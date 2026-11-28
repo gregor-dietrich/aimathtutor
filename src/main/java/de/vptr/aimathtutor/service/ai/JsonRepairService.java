@@ -42,29 +42,14 @@ public class JsonRepairService {
      *            the raw JSON response from the AI provider
      * @return parsed feedback DTO
      */
-    @SuppressWarnings("PMD.CyclomaticComplexity")
     public AiFeedbackDto parseFeedbackFromJson(final String jsonResponse) {
         if (jsonResponse == null) {
             throw new IllegalArgumentException("jsonResponse cannot be null");
         }
         try {
             // Try to extract JSON from response (AI provider might wrap it in markdown)
-            var json = jsonResponse.trim();
-
-            // Remove markdown code block if present
-            if (json.startsWith("```json")) {
-                json = json.substring(7);
-            }
-            if (json.startsWith("```")) {
-                json = json.substring(3);
-            }
-            if (json.endsWith("```")) {
-                json = json.substring(0, json.length() - 3);
-            }
-            json = json.trim();
-
-            // Try to repair truncated JSON (missing closing braces/brackets)
-            json = this.repairTruncatedJson(json);
+            // and to repair truncated JSON (missing closing braces/brackets)
+            final var json = this.repairTruncatedJson(stripMarkdownFence(jsonResponse.trim()));
 
             // Parse JSON to AIFeedbackDto
             final var feedback = this.objectMapper.readValue(json, AiFeedbackDto.class);
@@ -77,9 +62,7 @@ public class JsonRepairService {
             return feedback;
 
         } catch (final IOException e) {
-            final String trimmed = jsonResponse.trim();
-            if (trimmed.startsWith("{") && !trimmed.contains("<")
-                    && (trimmed.contains("\"message\"") || trimmed.endsWith(","))) {
+            if (looksLikeTruncatedFeedback(jsonResponse.trim())) {
                 LOG.warn("Failed to parse AI provider response as JSON, creating simple feedback", e);
 
                 // Fallback: try to extract the message field from truncated JSON
@@ -95,6 +78,26 @@ public class JsonRepairService {
         }
     }
 
+    /** Removes a leading {@code ```json} or {@code ```} marker and a trailing {@code ```} marker, then trims. */
+    private static String stripMarkdownFence(final String trimmedResponse) {
+        var json = trimmedResponse;
+        if (json.startsWith("```json")) {
+            json = json.substring(7);
+        }
+        if (json.startsWith("```")) {
+            json = json.substring(3);
+        }
+        if (json.endsWith("```")) {
+            json = json.substring(0, json.length() - 3);
+        }
+        return json.trim();
+    }
+
+    private static boolean looksLikeTruncatedFeedback(final String trimmed) {
+        return trimmed.startsWith("{") && !trimmed.contains("<")
+                && (trimmed.contains("\"message\"") || trimmed.endsWith(","));
+    }
+
     /**
      * Attempts to repair truncated JSON by adding missing closing braces and brackets. This handles cases where Ollama
      * runs out of tokens mid-response.
@@ -103,40 +106,18 @@ public class JsonRepairService {
      *            the potentially truncated JSON string
      * @return repaired JSON string
      */
-    @SuppressWarnings({ "PMD.CognitiveComplexity", "PMD.CyclomaticComplexity", "PMD.NPathComplexity" })
     public String repairTruncatedJson(final String json) {
         if (json == null || json.isEmpty()) {
             return json;
         }
 
         // Count opening and closing braces/brackets
-        int openBraces = 0;
-        int openBrackets = 0;
-        boolean inString = false;
-        // Track whether the previous character is an unescaped backslash
-        // This correctly handles consecutive backslashes (e.g., \\" is escaped
-        // backslash + quote)
-        boolean prevCharIsEscape = false;
-
+        final var scan = new BracketScan();
         for (int i = 0; i < json.length(); ++i) {
-            final char c = json.charAt(i);
-            // Track string state (ignore escaped quotes)
-            if (c == '"' && !prevCharIsEscape) {
-                inString = !inString;
-            } else if (!inString) {
-                if (c == '{') {
-                    openBraces++;
-                } else if (c == '}') {
-                    openBraces--;
-                } else if (c == '[') {
-                    openBrackets++;
-                } else if (c == ']') {
-                    openBrackets--;
-                }
-            }
-            // A backslash is only an escape if it's not itself escaped
-            prevCharIsEscape = (c == '\\' && !prevCharIsEscape);
+            scan.accept(json.charAt(i));
         }
+        final int openBraces = scan.openBraces;
+        final int openBrackets = scan.openBrackets;
 
         // If unbalanced, try to repair
         if (openBraces > 0 || openBrackets > 0) {
@@ -146,7 +127,7 @@ public class JsonRepairService {
             final var repaired = new StringBuilder(json);
 
             // Close any open string
-            if (inString) {
+            if (scan.inString) {
                 repaired.append('"');
             }
 
@@ -164,6 +145,39 @@ public class JsonRepairService {
         }
 
         return json;
+    }
+
+    /** Running count of unclosed braces and brackets outside strings, as {@link #repairTruncatedJson} scans. */
+    private static final class BracketScan {
+        private int openBraces;
+        private int openBrackets;
+        private boolean inString;
+        // Whether the previous character is an unescaped backslash. This correctly handles consecutive
+        // backslashes (e.g., \\" is escaped backslash + quote)
+        private boolean prevCharIsEscape;
+
+        void accept(final char c) {
+            // Track string state (ignore escaped quotes)
+            if (c == '"' && !this.prevCharIsEscape) {
+                this.inString = !this.inString;
+            } else if (!this.inString) {
+                this.countBracket(c);
+            }
+            // A backslash is only an escape if it's not itself escaped
+            this.prevCharIsEscape = c == '\\' && !this.prevCharIsEscape;
+        }
+
+        private void countBracket(final char c) {
+            switch (c) {
+                case '{' -> this.openBraces++;
+                case '}' -> this.openBraces--;
+                case '[' -> this.openBrackets++;
+                case ']' -> this.openBrackets--;
+                default -> {
+                    // not a bracket
+                }
+            }
+        }
     }
 
     /**
@@ -241,7 +255,6 @@ public class JsonRepairService {
      *            The text to process
      * @return The text with quotation marks removed, or the original text if null
      */
-    @SuppressWarnings("PMD.CyclomaticComplexity")
     public String stripQuotationMarks(final String input) {
         if (input == null || input.isEmpty()) {
             return input;
@@ -253,16 +266,16 @@ public class JsonRepairService {
         // Handles: "text", "text" (smart double), 'text' (smart single)
         // Length check (> 1) prevents StringIndexOutOfBoundsException for single-char
         // strings
-        while (text.length() > 1) {
-            if ((text.startsWith("\"") && text.endsWith("\""))
-                    || (text.startsWith(LEFT_DOUBLE_QUOTE) && text.endsWith(RIGHT_DOUBLE_QUOTE))
-                    || (text.startsWith(LEFT_SINGLE_QUOTE) && text.endsWith(RIGHT_SINGLE_QUOTE))) {
-                text = text.substring(1, text.length() - 1).trim();
-            } else {
-                break;
-            }
+        while (text.length() > 1 && isWrappedInQuotes(text)) {
+            text = text.substring(1, text.length() - 1).trim();
         }
 
         return text;
+    }
+
+    private static boolean isWrappedInQuotes(final String text) {
+        return (text.startsWith("\"") && text.endsWith("\""))
+                || (text.startsWith(LEFT_DOUBLE_QUOTE) && text.endsWith(RIGHT_DOUBLE_QUOTE))
+                || (text.startsWith(LEFT_SINGLE_QUOTE) && text.endsWith(RIGHT_SINGLE_QUOTE));
     }
 }

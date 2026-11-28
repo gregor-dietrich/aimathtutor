@@ -73,7 +73,6 @@ public class OllamaService extends AbstractProviderService {
      */
     @Retry(maxRetries = AppConstants.RETRY_MAX_RETRIES, delay = AppConstants.RETRY_DELAY_MS,
             jitter = AppConstants.RETRY_JITTER_MS, abortOn = NonRetryableProviderException.class)
-    @SuppressWarnings("PMD.CyclomaticComplexity")
     public String generateContent(final String prompt) {
         LOG.debugf("Generating content with Ollama for prompt length: %s", prompt != null ? prompt.length() : 0);
 
@@ -102,37 +101,7 @@ public class OllamaService extends AbstractProviderService {
 
                 final long duration = System.currentTimeMillis() - startTime;
 
-                if (response.getStatus() != Response.Status.OK.getStatusCode()) {
-                    final String errorBody = response.readEntity(String.class);
-                    LOG.errorf("Ollama API error (status %s): %s", response.getStatus(), LogUtil.safe(errorBody));
-                    throw ProviderException.httpFailure(this.getProviderName(), response.getStatus(), errorBody);
-                }
-
-                // Parse response
-                final var ollamaResponse = response.readEntity(OllamaResponseDto.class);
-
-                if (!ollamaResponse.isComplete()) {
-                    LOG.warn("Ollama response not complete");
-                }
-
-                if (ollamaResponse.isTruncated()) {
-                    LOG.warnf("Ollama response was truncated due to max-tokens limit (done_reason=%s)",
-                            LogUtil.safe(ollamaResponse.doneReason));
-                }
-
-                final String content = this.requireNonEmptyContent(ollamaResponse.getTextContent());
-
-                // Log performance metrics
-                final Double tokensPerSecond = ollamaResponse.getTokensPerSecond();
-                if (tokensPerSecond != null) {
-                    LOG.debugf("Ollama generated %s tokens at %s tokens/second in %sms",
-                            (Object) ollamaResponse.evalCount, String.format("%.2f", tokensPerSecond), duration);
-                } else {
-                    LOG.debugf("Successfully generated content from Ollama in %sms, length: %s", duration,
-                            content.length());
-                }
-
-                return content;
+                return this.readContent(response, duration);
             }
 
         } catch (final ProviderException e) {
@@ -143,6 +112,43 @@ public class OllamaService extends AbstractProviderService {
             throw ProviderException.transportFailure(this.getProviderName(),
                     "Failed to call Ollama API: " + e.getMessage(), e);
         }
+    }
+
+    /**
+     * Maps a response to the generated text: a non-OK status is an HTTP failure, an incomplete or truncated response is
+     * logged, and an empty text is refused.
+     */
+    private String readContent(final Response response, final long duration) {
+        if (response.getStatus() != Response.Status.OK.getStatusCode()) {
+            final String errorBody = response.readEntity(String.class);
+            LOG.errorf("Ollama API error (status %s): %s", response.getStatus(), LogUtil.safe(errorBody));
+            throw ProviderException.httpFailure(this.getProviderName(), response.getStatus(), errorBody);
+        }
+
+        // Parse response
+        final var ollamaResponse = response.readEntity(OllamaResponseDto.class);
+
+        if (!ollamaResponse.isComplete()) {
+            LOG.warn("Ollama response not complete");
+        }
+
+        if (ollamaResponse.isTruncated()) {
+            LOG.warnf("Ollama response was truncated due to max-tokens limit (done_reason=%s)",
+                    LogUtil.safe(ollamaResponse.doneReason));
+        }
+
+        final String content = this.requireNonEmptyContent(ollamaResponse.getTextContent());
+
+        // Log performance metrics
+        final Double tokensPerSecond = ollamaResponse.getTokensPerSecond();
+        if (tokensPerSecond != null) {
+            LOG.debugf("Ollama generated %s tokens at %s tokens/second in %sms", (Object) ollamaResponse.evalCount,
+                    String.format("%.2f", tokensPerSecond), duration);
+        } else {
+            LOG.debugf("Successfully generated content from Ollama in %sms, length: %s", duration, content.length());
+        }
+
+        return content;
     }
 
     /**

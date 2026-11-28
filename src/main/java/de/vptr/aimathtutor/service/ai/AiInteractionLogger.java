@@ -3,6 +3,7 @@ package de.vptr.aimathtutor.service.ai;
 import java.io.IOException;
 import java.util.HashMap;
 
+import jakarta.annotation.Nullable;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
@@ -105,7 +106,6 @@ public class AiInteractionLogger {
      * @param aiAnswer
      *            the AI's answer
      */
-    @SuppressWarnings({ "PMD.CognitiveComplexity", "PMD.CyclomaticComplexity", "PMD.NPathComplexity" })
     @Transactional
     public void logQuestionInteraction(final String sessionId, final Long userId, final Long exerciseId,
             final String studentQuestion, final String aiAnswer) {
@@ -113,22 +113,13 @@ public class AiInteractionLogger {
             LOG.infof(
                     "Logging question interaction: sessionId=%s, userId=%s, exerciseId=%s, "
                             + "questionLen=%s, answerLen=%s",
-                    LogUtil.safe(sessionId), LogUtil.safe(userId), LogUtil.safe(exerciseId),
-                    studentQuestion != null ? studentQuestion.length() : 0, aiAnswer != null ? aiAnswer.length() : 0);
+                    LogUtil.safe(sessionId), LogUtil.safe(userId), LogUtil.safe(exerciseId), lengthOf(studentQuestion),
+                    lengthOf(aiAnswer));
 
             // Create TWO separate records: one for student question, one for AI answer
             // This ensures they appear as separate rows in the SessionDetailView grid
 
-            String contextJson;
-            try {
-                final var contextMap = new HashMap<String, Object>();
-                contextMap.put("questionLength", studentQuestion != null ? studentQuestion.length() : 0);
-                contextMap.put("answerLength", aiAnswer != null ? aiAnswer.length() : 0);
-                contextJson = this.objectMapper.writeValueAsString(contextMap);
-            } catch (final IOException e) {
-                LOG.error("Failed to serialize question context", e);
-                contextJson = null;
-            }
+            final var contextJson = this.questionContextJson(studentQuestion, aiAnswer);
 
             // 1. Log the student question
             final var studentQuestionRecord = new AiInteractionEntity();
@@ -138,30 +129,15 @@ public class AiInteractionLogger {
             studentQuestionRecord.studentMessage = studentQuestion;
             studentQuestionRecord.conversationContext = contextJson;
 
-            UserEntity user = null;
-            if (userId != null) {
-                user = this.userRepository.findById(userId);
-                if (user == null) {
-                    LOG.warnf("User not found for logging question interaction: userId=%s", LogUtil.safe(userId));
-                } else {
-                    studentQuestionRecord.user = user;
-                }
-            }
+            final var user = this.findQuestionUser(userId);
+            studentQuestionRecord.user = user;
 
-            ExerciseEntity exercise = null;
-            if (exerciseId != null) {
-                exercise = this.exerciseRepository.findById(exerciseId);
-                if (exercise == null) {
-                    LOG.warnf("Exercise not found for logging question interaction: exerciseId=%s",
-                            LogUtil.safe(exerciseId));
-                } else {
-                    studentQuestionRecord.exercise = exercise;
-                }
-            }
+            final var exercise = this.findQuestionExercise(exerciseId);
+            studentQuestionRecord.exercise = exercise;
 
             this.aiInteractionRepository.persist(studentQuestionRecord);
             LOG.infof("Successfully logged student question: id=%s, msgLen=%s", studentQuestionRecord.id,
-                    studentQuestionRecord.studentMessage != null ? studentQuestionRecord.studentMessage.length() : 0);
+                    lengthOf(studentQuestionRecord.studentMessage));
 
             // 2. Log the AI answer as a separate record
             final var aiAnswerRecord = new AiInteractionEntity();
@@ -176,10 +152,51 @@ public class AiInteractionLogger {
 
             this.aiInteractionRepository.persist(aiAnswerRecord);
             LOG.infof("Successfully logged AI answer: id=%s, msgLen=%s", aiAnswerRecord.id,
-                    aiAnswerRecord.feedbackMessage != null ? aiAnswerRecord.feedbackMessage.length() : 0);
+                    lengthOf(aiAnswerRecord.feedbackMessage));
         } catch (final RuntimeException e) {
             LOG.error("Failed to log question interaction", e);
             // Don't fail the request if logging fails
         }
+    }
+
+    private static int lengthOf(@Nullable final String text) {
+        return text != null ? text.length() : 0;
+    }
+
+    @Nullable
+    private String questionContextJson(@Nullable final String studentQuestion, @Nullable final String aiAnswer) {
+        try {
+            final var contextMap = new HashMap<String, Object>();
+            contextMap.put("questionLength", lengthOf(studentQuestion));
+            contextMap.put("answerLength", lengthOf(aiAnswer));
+            return this.objectMapper.writeValueAsString(contextMap);
+        } catch (final IOException e) {
+            LOG.error("Failed to serialize question context", e);
+            return null;
+        }
+    }
+
+    @Nullable
+    private UserEntity findQuestionUser(@Nullable final Long userId) {
+        if (userId == null) {
+            return null;
+        }
+        final var user = this.userRepository.findById(userId);
+        if (user == null) {
+            LOG.warnf("User not found for logging question interaction: userId=%s", LogUtil.safe(userId));
+        }
+        return user;
+    }
+
+    @Nullable
+    private ExerciseEntity findQuestionExercise(@Nullable final Long exerciseId) {
+        if (exerciseId == null) {
+            return null;
+        }
+        final var exercise = this.exerciseRepository.findById(exerciseId);
+        if (exercise == null) {
+            LOG.warnf("Exercise not found for logging question interaction: exerciseId=%s", LogUtil.safe(exerciseId));
+        }
+        return exercise;
     }
 }

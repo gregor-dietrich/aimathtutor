@@ -79,7 +79,6 @@ public class GoogleResponseDto {
      * return parts where {@code thought=true} containing internal reasoning that should not be shown to students. Only
      * parts where {@code thought} is absent or {@code false} contain the actual response text.
      */
-    @SuppressWarnings("PMD.CyclomaticComplexity")
     @Nullable
     public String getTextContent() {
         if (this.candidates == null || this.candidates.isEmpty()) {
@@ -87,21 +86,22 @@ public class GoogleResponseDto {
         }
 
         final var candidate = this.candidates.get(0);
-        if (candidate == null || candidate.content == null || candidate.content.parts == null
-                || candidate.content.parts.isEmpty()) {
+        if (candidate == null || candidate.content == null || candidate.content.parts == null) {
             return null;
         }
 
         for (final var part : candidate.content.parts) {
-            if (part == null) {
-                continue;
-            }
-            if (!Boolean.TRUE.equals(part.thought) && part.text != null && !part.text.isBlank()) {
+            if (part != null && isAnswerText(part)) {
                 return part.text;
             }
         }
 
         return null;
+    }
+
+    /** Whether the part is not a thought and holds non-blank text. */
+    private static boolean isAnswerText(final Part part) {
+        return !Boolean.TRUE.equals(part.thought) && part.text != null && !part.text.isBlank();
     }
 
     /**

@@ -53,7 +53,6 @@ public class GoogleService extends AbstractProviderService {
      */
     @Retry(maxRetries = AppConstants.RETRY_MAX_RETRIES, delay = AppConstants.RETRY_DELAY_MS,
             jitter = AppConstants.RETRY_JITTER_MS, abortOn = NonRetryableProviderException.class)
-    @SuppressWarnings("PMD.CyclomaticComplexity")
     public String generateContent(final String prompt) {
         LOG.debugf("Generating content with Google for prompt length: %s", prompt != null ? prompt.length() : 0);
 
@@ -82,31 +81,7 @@ public class GoogleService extends AbstractProviderService {
             try (Response response = this.getClient().target(baseUrl).path(path).request(MediaType.APPLICATION_JSON)
                     .header("x-goog-api-key", this.apiKey).post(Entity.json(requestDto))) {
 
-                final int statusCode = response.getStatus();
-                if (statusCode != 200) {
-                    final String errorBody = response.readEntity(String.class);
-                    LOG.errorf("Google API error (status %s): %s", statusCode, LogUtil.safe(errorBody));
-                    throw ProviderException.httpFailure(this.getProviderName(), statusCode, errorBody);
-                }
-
-                // Parse response
-                final var googleResponse = response.readEntity(GoogleResponseDto.class);
-
-                if (googleResponse.isBlocked()) {
-                    LOG.warn("Google response was blocked by safety filters");
-                    throw new NonRetryableProviderException(this.getProviderName(),
-                            "Response blocked by safety filters");
-                }
-
-                if (googleResponse.isTruncated()) {
-                    LOG.warnf("Google response was truncated due to token limit (finishReason=%s)",
-                            LogUtil.safe(googleResponse.getFinishReason()));
-                }
-
-                final String content = this.requireNonEmptyContent(googleResponse.getTextContent());
-
-                LOG.debugf("Successfully generated content from Google, length: %s", content.length());
-                return content;
+                return this.readContent(response);
             }
 
         } catch (final ProviderException e) {
@@ -115,5 +90,36 @@ public class GoogleService extends AbstractProviderService {
             LOG.error("Error calling Google API", e);
             throw ProviderException.transportFailure(this.getProviderName(), "Failed to call Google API", e);
         }
+    }
+
+    /**
+     * Maps a response to the generated text: a non-200 status is an HTTP failure, a blocked response is refused for
+     * good, a truncated one is logged, and an empty text is refused.
+     */
+    private String readContent(final Response response) {
+        final int statusCode = response.getStatus();
+        if (statusCode != 200) {
+            final String errorBody = response.readEntity(String.class);
+            LOG.errorf("Google API error (status %s): %s", statusCode, LogUtil.safe(errorBody));
+            throw ProviderException.httpFailure(this.getProviderName(), statusCode, errorBody);
+        }
+
+        // Parse response
+        final var googleResponse = response.readEntity(GoogleResponseDto.class);
+
+        if (googleResponse.isBlocked()) {
+            LOG.warn("Google response was blocked by safety filters");
+            throw new NonRetryableProviderException(this.getProviderName(), "Response blocked by safety filters");
+        }
+
+        if (googleResponse.isTruncated()) {
+            LOG.warnf("Google response was truncated due to token limit (finishReason=%s)",
+                    LogUtil.safe(googleResponse.getFinishReason()));
+        }
+
+        final String content = this.requireNonEmptyContent(googleResponse.getTextContent());
+
+        LOG.debugf("Successfully generated content from Google, length: %s", content.length());
+        return content;
     }
 }

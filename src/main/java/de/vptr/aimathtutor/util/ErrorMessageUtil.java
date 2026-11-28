@@ -23,7 +23,6 @@ public final class ErrorMessageUtil {
      * Extracts error message from HTTP response body. Attempts to parse structured error response, falls back to status
      * text.
      */
-    @SuppressWarnings({ "PMD.CognitiveComplexity", "PMD.CyclomaticComplexity" })
     public static String extractErrorMessage(@Nullable final Response response) {
         final int status = response != null ? response.getStatus() : -1;
         try {
@@ -33,24 +32,7 @@ public final class ErrorMessageUtil {
             if (response.hasEntity() && status >= 400) {
                 final String responseBody = response.readEntity(String.class);
                 if (responseBody != null && !responseBody.isBlank()) {
-                    final String trimmed = responseBody.trim();
-                    if (trimmed.startsWith("{")) {
-                        JsonNode root = null;
-                        try {
-                            root = OBJECT_MAPPER.readTree(trimmed);
-                            final String msg = findMessageNode(root);
-                            if (msg != null && !msg.isEmpty()) {
-                                return msg;
-                            }
-                        } catch (final Exception e) {
-                            LOG.debugf(e, "JSON parse failed for error response, trying regex fallback");
-                        }
-                        final String regexMsg = extractMessageWithRegex(trimmed, root);
-                        if (regexMsg != null) {
-                            return regexMsg;
-                        }
-                    }
-                    return trimmed;
+                    return messageFromBody(responseBody.trim());
                 }
             }
         } catch (final Exception e) {
@@ -58,6 +40,25 @@ public final class ErrorMessageUtil {
         }
 
         return "HTTP " + status;
+    }
+
+    /** The message of a JSON error body, found by parsing it or else by regex; any other body is returned as is. */
+    private static String messageFromBody(final String trimmed) {
+        if (!trimmed.startsWith("{")) {
+            return trimmed;
+        }
+        JsonNode root = null;
+        try {
+            root = OBJECT_MAPPER.readTree(trimmed);
+            final String msg = findMessageNode(root);
+            if (msg != null && !msg.isEmpty()) {
+                return msg;
+            }
+        } catch (final Exception e) {
+            LOG.debugf(e, "JSON parse failed for error response, trying regex fallback");
+        }
+        final String regexMsg = extractMessageWithRegex(trimmed, root);
+        return regexMsg != null ? regexMsg : trimmed;
     }
 
     @Nullable
@@ -77,59 +78,64 @@ public final class ErrorMessageUtil {
         return null;
     }
 
-    @SuppressWarnings({ "PMD.CognitiveComplexity", "PMD.CyclomaticComplexity", "PMD.NPathComplexity" })
     @Nullable
     private static String extractMessageWithRegex(final String responseBody, @Nullable final JsonNode alreadyParsed) {
-        if (alreadyParsed != null) {
-            final String msg = findMessageNode(alreadyParsed);
-            if (msg != null && !msg.isEmpty()) {
-                return msg;
-            }
-        } else {
-            try {
-                final JsonNode root = OBJECT_MAPPER.readTree(responseBody);
-                final String msg = findMessageNode(root);
-                if (msg != null && !msg.isEmpty()) {
-                    return msg;
-                }
-            } catch (final Exception ignored) {
-                // Not valid JSON, fall through to regex
-            }
+        final String parsedMsg =
+                alreadyParsed != null ? findMessageNode(alreadyParsed) : parseAndFindMessage(responseBody);
+        if (parsedMsg != null && !parsedMsg.isEmpty()) {
+            return parsedMsg;
         }
+        return scanMessageField(responseBody);
+    }
 
-        if (!responseBody.contains("\"message\"")) {
+    @Nullable
+    private static String parseAndFindMessage(final String responseBody) {
+        try {
+            return findMessageNode(OBJECT_MAPPER.readTree(responseBody));
+        } catch (final Exception ignored) {
+            // Not valid JSON, fall through to regex
             return null;
         }
-        var messageStart = responseBody.indexOf("\"message\"");
-        if (messageStart == -1) {
+    }
+
+    /** Reads the string value that follows the first {@code "message"} key, without parsing the rest of the body. */
+    @Nullable
+    private static String scanMessageField(final String responseBody) {
+        final int keyStart = responseBody.indexOf("\"message\"");
+        if (keyStart == -1) {
             return null;
         }
-        final int colonPos = responseBody.indexOf(":", messageStart);
+        final int colonPos = responseBody.indexOf(":", keyStart);
         if (colonPos == -1) {
             return null;
         }
-        messageStart = colonPos + 1;
+        var messageStart = colonPos + 1;
         while (messageStart < responseBody.length() && Character.isWhitespace(responseBody.charAt(messageStart))) {
             messageStart++;
         }
         if (messageStart >= responseBody.length() || responseBody.charAt(messageStart) != '"') {
             return null;
         }
-        int messageEnd = messageStart + 1;
+        final int messageEnd = closingQuoteIndex(responseBody, messageStart + 1);
+        if (messageEnd >= responseBody.length()) {
+            return null;
+        }
+        final String trimmed = responseBody.substring(messageStart + 1, messageEnd).trim();
+        return trimmed.isEmpty() ? null : trimmed;
+    }
+
+    /** Index of the first unescaped quote at or after {@code from}, or the body's length when there is none. */
+    private static int closingQuoteIndex(final String responseBody, final int from) {
+        int index = from;
         boolean escaped = false;
-        while (messageEnd < responseBody.length()) {
-            final char ch = responseBody.charAt(messageEnd);
+        while (index < responseBody.length()) {
+            final char ch = responseBody.charAt(index);
             if (ch == '"' && !escaped) {
                 break;
             }
             escaped = ch == '\\' && !escaped;
-            messageEnd++;
+            index++;
         }
-        if (messageEnd >= responseBody.length()) {
-            return null;
-        }
-        final var message = responseBody.substring(messageStart + 1, messageEnd);
-        final String trimmed = message.trim();
-        return trimmed.isEmpty() ? null : trimmed;
+        return index;
     }
 }

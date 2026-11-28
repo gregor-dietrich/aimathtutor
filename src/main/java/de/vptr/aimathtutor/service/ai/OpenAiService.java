@@ -73,7 +73,6 @@ public class OpenAiService extends AbstractProviderService {
         return this.doGenerate(prompt, JSON_SYSTEM_PROMPT, true);
     }
 
-    @SuppressWarnings("PMD.CyclomaticComplexity")
     private String doGenerate(final String prompt, final String systemPrompt, final boolean jsonMode) {
         LOG.debugf("Generating %s content with OpenAI for prompt length: %s", jsonMode ? "JSON" : "text",
                 prompt != null ? prompt.length() : 0);
@@ -102,17 +101,7 @@ public class OpenAiService extends AbstractProviderService {
                 builder = builder.header("OpenAI-Organization", organizationId);
             }
             try (Response response = builder.post(Entity.json(requestDto))) {
-                final int status = response.getStatus();
-                if (status != 200) {
-                    final String errorBody = response.readEntity(String.class);
-                    LOG.errorf("OpenAI API error (status %s): %s", status, LogUtil.safe(errorBody));
-                    throw ProviderException.httpFailure(this.getProviderName(), status, errorBody);
-                }
-
-                final var responseDto = response.readEntity(OpenAiResponseDto.class);
-                final String content = responseDto.getTextContent();
-
-                return this.requireNonEmptyContent(content);
+                return this.readContent(response);
             }
         } catch (final ProviderException e) {
             throw e;
@@ -120,5 +109,22 @@ public class OpenAiService extends AbstractProviderService {
             LOG.error("Error calling OpenAI API", e);
             throw ProviderException.transportFailure(this.getProviderName(), "Failed to call OpenAI API", e);
         }
+    }
+
+    /**
+     * Maps a response to the generated text: a non-200 status is an HTTP failure and an empty text is refused.
+     */
+    private String readContent(final Response response) {
+        final int status = response.getStatus();
+        if (status != 200) {
+            final String errorBody = response.readEntity(String.class);
+            LOG.errorf("OpenAI API error (status %s): %s", status, LogUtil.safe(errorBody));
+            throw ProviderException.httpFailure(this.getProviderName(), status, errorBody);
+        }
+
+        final var responseDto = response.readEntity(OpenAiResponseDto.class);
+        final String content = responseDto.getTextContent();
+
+        return this.requireNonEmptyContent(content);
     }
 }
