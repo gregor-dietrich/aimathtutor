@@ -4,3 +4,9 @@
 
 # Wrap Markdown at 80 columns for devkit's lint-md (whitespace only)
 e867383133b07c7ce502ab0ebb936cf4f571a9fd
+
+# Sort jakarta imports after javax for devkit v0.10.0 (make format)
+c944a2134928a56c36aa9a0b64ab3500c4e7a40f
+
+# Declare never-reassigned locals and parameters final for devkit v0.10.0
+65dac701fca18080c3b1d62f0132af81a786d49b
