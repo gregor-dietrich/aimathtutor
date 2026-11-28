@@ -234,16 +234,16 @@ public class JsonRepairService {
      * Strips matching leading and trailing quotation marks from a string. Only removes quotes if they wrap the entire
      * string (both start and end match). Handles both double quotes (") and smart quotes.
      *
-     * @param text
+     * @param input
      *            The text to process
      * @return The text with quotation marks removed, or the original text if null
      */
-    public String stripQuotationMarks(String text) {
-        if (text == null || text.isEmpty()) {
-            return text;
+    public String stripQuotationMarks(final String input) {
+        if (input == null || input.isEmpty()) {
+            return input;
         }
 
-        text = text.trim();
+        var text = input.trim();
 
         // Remove matching quotation marks (only if both start and end match)
         // Handles: "text", "text" (smart double), 'text' (smart single)
