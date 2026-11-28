@@ -15,6 +15,8 @@ import jakarta.ws.rs.core.Response;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import de.vptr.aimathtutor.dto.CommentDto.CommentStatus;
 import de.vptr.aimathtutor.entity.CommentEntity;
@@ -155,6 +157,72 @@ class CommentModerationServiceTest {
 
         assertThrows(ValidationException.class, () -> this.moderationService.moderateComment(fixture.comment().publicId,
                 null, fixture.moderator(), "reason"));
+    }
+
+    @SuppressWarnings("NullAway")
+    @ParameterizedTest
+    @ValueSource(strings = { "SHOW", "RESTORE", "DELETE" })
+    @DisplayName("Should record reason, moderator, upper-case action and time for every action")
+    @TestTransaction
+    void shouldRecordModerationFields(final String action) {
+        final var fixture = this.createModerationFixture();
+
+        this.moderationService.moderateComment(fixture.comment().publicId, action, fixture.moderator(), "Because");
+
+        assertEquals("Because", fixture.comment().moderationReason);
+        assertEquals(fixture.moderator().id, fixture.comment().moderator.id);
+        assertEquals(action, fixture.comment().moderationAction);
+        assertNotNull(fixture.comment().moderatedAt);
+    }
+
+    @SuppressWarnings("NullAway")
+    @Test
+    @DisplayName("Should clear flags and deletion marks when restoring")
+    @TestTransaction
+    void shouldRestoreClearFlagsAndDeletion() {
+        final var fixture = this.createModerationFixture();
+        fixture.comment().status = CommentStatus.DELETED;
+        fixture.comment().flagsCount = 4;
+        fixture.comment().deletedBy = fixture.moderator();
+        fixture.comment().deletedAt = LocalDateTime.now(ZoneId.systemDefault());
+
+        this.moderationService.moderateComment(fixture.comment().publicId, "RESTORE", fixture.moderator(), "Restored");
+
+        assertEquals(CommentStatus.VISIBLE, fixture.comment().status);
+        assertEquals(0, fixture.comment().flagsCount);
+        assertNull(fixture.comment().deletedBy);
+        assertNull(fixture.comment().deletedAt);
+    }
+
+    @SuppressWarnings("NullAway")
+    @Test
+    @DisplayName("Should accept a lower-case action and store it upper-cased")
+    @TestTransaction
+    void shouldAcceptLowerCaseAction() {
+        final var fixture = this.createModerationFixture();
+
+        this.moderationService.moderateComment(fixture.comment().publicId, "hide", fixture.moderator(), "reason");
+
+        assertEquals(CommentStatus.HIDDEN, fixture.comment().status);
+        assertEquals("HIDE", fixture.comment().moderationAction);
+    }
+
+    @SuppressWarnings("NullAway")
+    @Test
+    @DisplayName("Should name the invalid action and leave the comment unchanged")
+    @TestTransaction
+    void shouldLeaveCommentUnchangedForInvalidAction() {
+        final var fixture = this.createModerationFixture();
+
+        final var ex = assertThrows(ValidationException.class, () -> this.moderationService
+                .moderateComment(fixture.comment().publicId, "INVALID", fixture.moderator(), "reason"));
+
+        assertEquals("Invalid moderation action: INVALID", ex.getMessage());
+        assertEquals(CommentStatus.VISIBLE, fixture.comment().status);
+        assertNull(fixture.comment().moderationAction);
+        assertNull(fixture.comment().moderator);
+        assertNull(fixture.comment().moderationReason);
+        assertNull(fixture.comment().moderatedAt);
     }
 
     private record ModerationFixture(UserEntity moderator, CommentEntity comment) {

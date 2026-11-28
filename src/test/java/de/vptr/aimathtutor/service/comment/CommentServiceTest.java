@@ -15,8 +15,12 @@ import static org.mockito.Mockito.when;
 
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
 
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Observes;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import jakarta.validation.ValidationException;
@@ -27,6 +31,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 import de.vptr.aimathtutor.dto.CommentDto;
 import de.vptr.aimathtutor.dto.CommentDto.CommentStatus;
@@ -35,6 +41,7 @@ import de.vptr.aimathtutor.dto.ExerciseDto;
 import de.vptr.aimathtutor.dto.ExerciseViewDto;
 import de.vptr.aimathtutor.dto.SessionCredentials;
 import de.vptr.aimathtutor.entity.UserEntity;
+import de.vptr.aimathtutor.event.CommentCreatedEvent;
 import de.vptr.aimathtutor.repository.CommentFlagRepository;
 import de.vptr.aimathtutor.repository.CommentRepository;
 import de.vptr.aimathtutor.repository.UserRepository;
@@ -42,6 +49,7 @@ import de.vptr.aimathtutor.service.ExerciseService;
 import de.vptr.aimathtutor.service.security.AuthService;
 import de.vptr.aimathtutor.service.security.PermissionService;
 import de.vptr.aimathtutor.util.AppConstants;
+import de.vptr.aimathtutor.util.UlidUtil;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.TestTransaction;
 import io.quarkus.test.junit.QuarkusTest;
@@ -68,6 +76,9 @@ class CommentServiceTest {
 
     @Inject
     private CommentFlagRepository commentFlagRepository;
+
+    @Inject
+    CommentCreatedEventRecorder eventRecorder;
 
     @InjectMock
     private PermissionService permissionService;
@@ -533,6 +544,7 @@ class CommentServiceTest {
 
         final var ex = assertThrows(WebApplicationException.class, () -> this.as(student).createComment(dto));
         assertEquals(Response.Status.BAD_REQUEST.getStatusCode(), ex.getResponse().getStatus());
+        assertEquals("Parent comment not found", ex.getMessage());
     }
 
     @SuppressWarnings("NullAway")
@@ -556,6 +568,7 @@ class CommentServiceTest {
 
         final var ex = assertThrows(WebApplicationException.class, () -> this.as(student).createComment(replyDto));
         assertEquals(Response.Status.BAD_REQUEST.getStatusCode(), ex.getResponse().getStatus());
+        assertEquals("Parent comment belongs to a different exercise", ex.getMessage());
     }
 
     @SuppressWarnings("NullAway")
@@ -711,6 +724,84 @@ class CommentServiceTest {
         assertEquals(student.publicId,
                 this.commentRepository.findByPublicId(created.publicId).orElseThrow().user.publicId);
         verify(this.commentRateLimitService).checkRateLimit(student.id);
+    }
+
+    @SuppressWarnings("NullAway")
+    @ParameterizedTest
+    @EnumSource(value = CommentStatus.class, names = { "HIDDEN", "DELETED" })
+    @DisplayName("createComment refuses a reply to a hidden or deleted parent")
+    @TestTransaction
+    void testCreateComment_parentNotVisible(final CommentStatus status) {
+        final var exercise = this.createCommentableExercise();
+        final var student = this.userRepository.findByUsername("student1");
+        final var parentDto = new CommentDto();
+        parentDto.content = "parent";
+        parentDto.exercisePublicId = exercise.publicId;
+        final var parent = this.as(student).createComment(parentDto);
+        this.commentRepository.findByPublicId(parent.publicId).orElseThrow().status = status;
+
+        final var replyDto = new CommentDto();
+        replyDto.content = "reply";
+        replyDto.exercisePublicId = exercise.publicId;
+        replyDto.parentCommentPublicId = parent.publicId;
+
+        final var ex = assertThrows(WebApplicationException.class, () -> this.as(student).createComment(replyDto));
+        assertEquals(Response.Status.BAD_REQUEST.getStatusCode(), ex.getResponse().getStatus());
+        assertEquals("Cannot reply to deleted/hidden comment", ex.getMessage());
+    }
+
+    @SuppressWarnings("NullAway")
+    @Test
+    @DisplayName("createComment with an unknown exercise publicId throws NOT_FOUND")
+    @TestTransaction
+    void testCreateComment_unknownExercise() {
+        final var student = this.userRepository.findByUsername("student1");
+        final var dto = new CommentDto();
+        dto.content = "nowhere";
+        dto.exercisePublicId = UlidUtil.generate();
+
+        final var ex = assertThrows(WebApplicationException.class, () -> this.as(student).createComment(dto));
+        assertEquals(Response.Status.NOT_FOUND.getStatusCode(), ex.getResponse().getStatus());
+        assertEquals("Exercise not found", ex.getMessage());
+    }
+
+    @SuppressWarnings("NullAway")
+    @Test
+    @DisplayName("createComment fires one CommentCreatedEvent describing the created comment")
+    @TestTransaction
+    void testCreateComment_firesEvent() {
+        final var exercise = this.createCommentableExercise();
+        final var student = this.userRepository.findByUsername("student1");
+        final var dto = new CommentDto();
+        dto.content = "event content " + UUID.randomUUID();
+        dto.exercisePublicId = exercise.publicId;
+        this.eventRecorder.events().clear();
+
+        final var created = this.as(student).createComment(dto);
+
+        final var stored = this.commentRepository.findByPublicId(created.publicId).orElseThrow();
+        assertEquals(1, this.eventRecorder.events().size());
+        final var event = this.eventRecorder.events().get(0);
+        assertEquals(stored.id, event.getCommentId());
+        assertEquals(stored.exercise.id, event.getExerciseId());
+        assertEquals(student.id, event.getUserId());
+        assertEquals(student.username, event.getUsername());
+        assertEquals(dto.content, event.getContent());
+    }
+
+    /** Test-scope observer that records the events the service fires, in the firing thread and transaction. */
+    @ApplicationScoped
+    static class CommentCreatedEventRecorder {
+        private final List<CommentCreatedEvent> events = new CopyOnWriteArrayList<>();
+
+        // Methods, not field reads: the injected reference is a client proxy, whose own fields are empty
+        List<CommentCreatedEvent> events() {
+            return this.events;
+        }
+
+        void record(@Observes final CommentCreatedEvent event) {
+            this.events.add(event);
+        }
     }
 
 }

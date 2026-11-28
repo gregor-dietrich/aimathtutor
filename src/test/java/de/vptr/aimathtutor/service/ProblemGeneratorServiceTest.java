@@ -13,7 +13,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.mockito.Mockito;
 
 import de.vptr.aimathtutor.dto.ExerciseDto.DifficultyLevel;
 import de.vptr.aimathtutor.dto.GraspableProblemDto;
@@ -167,5 +169,55 @@ class ProblemGeneratorServiceTest {
         assertTrue(problem.initialExpression.contains("x^"));
         assertTrue(problem.targetExpression.startsWith("x^"));
         assertTrue(problem.allowedOperations.contains("simplify"));
+    }
+
+    // The constructor re-seeds from the Random it is given (new Random(random.nextLong())), so the draws can only
+    // be scripted by replacing the Random it constructs: every bounded draw returns the largest value allowed, which
+    // exposes each difficulty bound.
+    @SuppressWarnings("try")
+    private static GraspableProblemDto generateWithMaximumDraws(final DifficultyLevel difficulty,
+            final ProblemCategory category) {
+        try (var ignored = Mockito.mockConstruction(Random.class, (random, context) -> Mockito
+                .when(random.nextInt(Mockito.anyInt())).thenAnswer(call -> (int) call.getArgument(0) - 1))) {
+            return new ProblemGeneratorService(new Random(0L)).generateProblem(difficulty, category);
+        }
+    }
+
+    @SuppressWarnings("NullAway")
+    @ParameterizedTest(name = "{0} at {1}")
+    @CsvSource(delimiter = '|', value = { "LINEAR_EQUATIONS | BEGINNER | 4x + 6 = 30 | x = 6",
+            "LINEAR_EQUATIONS | INTERMEDIATE | 9x + 10 = 100 | x = 10",
+            "LINEAR_EQUATIONS | ADVANCED | 15x + 20 = 320 | x = 20",
+            "LINEAR_EQUATIONS | EXPERT | 20x + 30 = 630 | x = 30", "QUADRATIC_EQUATIONS | BEGINNER | x^2 = 25 | x = ±5",
+            "QUADRATIC_EQUATIONS | INTERMEDIATE | x^2 = 100 | x = ±10",
+            "QUADRATIC_EQUATIONS | ADVANCED | x^2 = 225 | x = ±15",
+            "QUADRATIC_EQUATIONS | EXPERT | x^2 = 400 | x = ±20", "POLYNOMIAL_SIMPLIFICATION | BEGINNER | 4x + 4x | 8x",
+            "POLYNOMIAL_SIMPLIFICATION | INTERMEDIATE | 9x + 9x | 18x",
+            "POLYNOMIAL_SIMPLIFICATION | ADVANCED | 15x + 15x | 30x",
+            "POLYNOMIAL_SIMPLIFICATION | EXPERT | 20x + 20x | 40x",
+            "FACTORING | BEGINNER | x^2 + 10x + 25 | (x + 5)(x + 5)",
+            "FACTORING | INTERMEDIATE | x^2 + 18x + 81 | (x + 9)(x + 9)",
+            "FACTORING | ADVANCED | x^2 + 30x + 225 | (x + 15)(x + 15)",
+            "FACTORING | EXPERT | x^2 + 40x + 400 | (x + 20)(x + 20)",
+            "FRACTIONS | BEGINNER | 3/4 + 3/4 | Simplified form",
+            "FRACTIONS | INTERMEDIATE | 5/6 + 5/6 | Simplified form",
+            "FRACTIONS | ADVANCED | 9/10 + 9/10 | Simplified form",
+            "FRACTIONS | EXPERT | 12/13 + 12/13 | Simplified form", "EXPONENTS | BEGINNER | x^4 * x^4 | x^8",
+            "EXPONENTS | INTERMEDIATE | x^6 * x^6 | x^12", "EXPONENTS | ADVANCED | x^9 * x^9 | x^18",
+            "EXPONENTS | EXPERT | x^13 * x^13 | x^26",
+            "SYSTEMS_OF_EQUATIONS | BEGINNER | y = 5; 4x + y = 25 | x = 5; y = 5",
+            "SYSTEMS_OF_EQUATIONS | INTERMEDIATE | y = 10; 9x + y = 100 | x = 10; y = 10",
+            "SYSTEMS_OF_EQUATIONS | ADVANCED | y = 20; 15x + y = 320 | x = 20; y = 20",
+            "SYSTEMS_OF_EQUATIONS | EXPERT | y = 30; 20x + y = 630 | x = 30; y = 30",
+            "INEQUALITIES | BEGINNER | 4x + 6 < 23 | x < 17/4", "INEQUALITIES | INTERMEDIATE | 9x + 10 < 39 | x < 29/9",
+            "INEQUALITIES | ADVANCED | 15x + 20 < 79 | x < 59/15",
+            "INEQUALITIES | EXPERT | 20x + 30 < 119 | x < 89/20" })
+    @DisplayName("Should draw each category's numbers up to its per-difficulty bound")
+    void shouldBoundEachCategoryByDifficulty(final ProblemCategory category, final DifficultyLevel difficulty,
+            final String initial, final String target) {
+        final GraspableProblemDto problem = generateWithMaximumDraws(difficulty, category);
+
+        assertEquals(initial, problem.initialExpression);
+        assertEquals(target, problem.targetExpression);
     }
 }
