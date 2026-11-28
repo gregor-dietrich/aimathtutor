@@ -5,7 +5,9 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayDeque;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Random;
 import java.util.Set;
 
@@ -16,6 +18,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.Mockito;
+import org.mockito.stubbing.Answer;
 
 import de.vptr.aimathtutor.dto.ExerciseDto.DifficultyLevel;
 import de.vptr.aimathtutor.dto.GraspableProblemDto;
@@ -172,15 +175,33 @@ class ProblemGeneratorServiceTest {
     }
 
     // The constructor re-seeds from the Random it is given (new Random(random.nextLong())), so the draws can only
-    // be scripted by replacing the Random it constructs: every bounded draw returns the largest value allowed, which
-    // exposes each difficulty bound.
+    // be scripted by replacing the Random it constructs, with an answer for every bounded draw.
     @SuppressWarnings("try")
-    private static GraspableProblemDto generateWithMaximumDraws(final DifficultyLevel difficulty,
-            final ProblemCategory category) {
-        try (var ignored = Mockito.mockConstruction(Random.class, (random, context) -> Mockito
-                .when(random.nextInt(Mockito.anyInt())).thenAnswer(call -> (int) call.getArgument(0) - 1))) {
+    private static GraspableProblemDto generateWithDraws(final DifficultyLevel difficulty,
+            final ProblemCategory category, final Answer<Integer> nextInt) {
+        try (var ignored = Mockito.mockConstruction(Random.class,
+                (random, context) -> Mockito.when(random.nextInt(Mockito.anyInt())).thenAnswer(nextInt))) {
             return new ProblemGeneratorService(new Random(0L)).generateProblem(difficulty, category);
         }
+    }
+
+    // Every bounded draw returns the largest value allowed, which exposes each difficulty bound
+    private static GraspableProblemDto generateWithMaximumDraws(final DifficultyLevel difficulty,
+            final ProblemCategory category) {
+        return generateWithDraws(difficulty, category, call -> (int) call.getArgument(0) - 1);
+    }
+
+    @Test
+    @DisplayName("Should draw a system's y value before its x value and its coefficient")
+    void shouldDrawSystemValuesInOrder() {
+        // Raw draws in consumption order: y = 0 + 1, x = 4 + 1, coefficient = 3 + 1; swapping y and x would give
+        // "y = 5; 4x + y = 9"
+        final var draws = new ArrayDeque<>(List.of(0, 4, 3));
+        final GraspableProblemDto problem = generateWithDraws(DifficultyLevel.BEGINNER,
+                ProblemCategory.SYSTEMS_OF_EQUATIONS, call -> draws.removeFirst());
+
+        assertEquals("y = 1; 4x + y = 21", problem.initialExpression);
+        assertEquals("x = 5; y = 1", problem.targetExpression);
     }
 
     @SuppressWarnings("NullAway")
