@@ -135,26 +135,26 @@ however.
 
 - **Pinned, not copied:** the shared Make targets, scripts,
   Checkstyle/PMD/formatter configs, the SpotBugs baseline and the parent POM
-  (`de.vptr.devkit:devkit-vaadin-parent`, derived from
-  `devkit-quarkus-parent`, which derives from `devkit-parent`; together they
-  configure and activate every Maven gate plugin and pin their versions) come
-  from devkit, pinned by `version` and `commit` in `devkit.toml`. The Quarkus
-  and Vaadin parents own the Quarkus and Vaadin versions and BOMs, the Vaadin
-  extension, `quarkus-junit` and `quarkus-jacoco`, the `quarkus-maven-plugin`
-  with the shared dev JVM arguments, the `native` and `production` profiles
-  (the latter runs Vaadin's frontend build), and Vaadin's opt-outs
-  (`-Xlint:-serial`, `-Xlint:-this-escape`, a SpotBugs filter and a PMD
-  ruleset). Dependabot therefore proposes no Quarkus or Vaadin
-  versions. A Quarkus fix arrives with a devkit release; ahead of one, only
-  through the command-line override `.devkit/docs/contract.md` describes
-  (`-Dquarkus.platform.version=…`, also through `MAVEN_ARGS`), which is
-  unrecorded and unchecked. `./devkitw` fetches that pin into a read-only
-  per-user cache, after verifying the release tag's SSH signature and that the
-  commit is on devkit's `main`, and links it as `.devkit`. Any `make` target
-  creates the link; a bare `./mvnw` or an IDE import fails on a fresh clone
-  because Maven cannot resolve the parent POM without the link. The pom
-  therefore declares no repository besides Central: any other repository would
-  be asked for the parent.
+  (`de.vptr.devkit:devkit-vaadin-parent`, derived from `devkit-quarkus-parent`,
+  which derives from `devkit-parent`; together they configure and activate every
+  Maven gate plugin and pin their versions) come from devkit, pinned by
+  `version` and `commit` in `devkit.toml`. The Quarkus and Vaadin parents own
+  the Quarkus and Vaadin versions and BOMs, the Vaadin extension,
+  `quarkus-junit` and `quarkus-jacoco`, the `quarkus-maven-plugin` with the
+  shared dev JVM arguments, the `native` and `production` profiles (the latter
+  runs Vaadin's frontend build), and Vaadin's opt-outs (`-Xlint:-serial`,
+  `-Xlint:-this-escape`, a SpotBugs filter and a PMD ruleset). Dependabot
+  therefore proposes no Quarkus or Vaadin versions. A Quarkus or Vaadin fix
+  arrives with a devkit release; ahead of one, only through the command-line
+  overrides `.devkit/docs/contract.md` describes (`-Dquarkus.platform.version=…`
+  or `-Dvaadin.version=…`, also through `MAVEN_ARGS`), which are unrecorded and
+  unchecked; a Vaadin override also needs `make regen-frontend`. `./devkitw`
+  fetches the `devkit.toml` pin into a read-only per-user cache, after verifying
+  the release tag's SSH signature and that the commit is on devkit's `main`, and
+  links it as `.devkit`. Any `make` target creates the link; a bare `./mvnw` or
+  an IDE import fails on a fresh clone because Maven cannot resolve the parent
+  POM without the link. The pom therefore declares no repository besides
+  Central: any other repository would be asked for the parent.
 - **Never edit `.devkit` or `devkitw`.** A shared gate changes in devkit and is
   released there. To adopt a release, edit `version` and `commit` in
   `devkit.toml` together with the root pom's `<parent><version>` (the tag
@@ -208,11 +208,13 @@ however.
   (`infof`, `debugf`) with `%s` placeholders, not `*v` MessageFormat methods.
   Both enforced by Checkstyle.
 - **Log arguments that can hold outside text go through `LogUtil.safe()`**,
-  which escapes line breaks and other control characters. find-sec-bugs reads it
-  as CR/LF encoding through `findsecbugs-taint.txt` (`CRLF_INJECTION_LOGS`). A
-  `Throwable`'s message is logged unescaped, so outside text going into an
-  exception message is escaped there (`ProviderException` does). Wrap a class
-  name, number or enum value only where find-sec-bugs reports it.
+  which escapes line breaks and other control characters (TAB excepted).
+  find-sec-bugs reads it as CR/LF encoding through `findsecbugs-taint.txt`
+  (`CRLF_INJECTION_LOGS`). Wrap a class name, number or enum value only where
+  find-sec-bugs reports it. A logged `Throwable`'s message, and its causes',
+  are printed unescaped: `ProviderException` escapes the text it puts into its
+  own message, but a third-party exception (a Jackson or transport error, a
+  `ProviderException`'s cause) is printed as it is.
 - **ULIDs:** Use `UlidUtil`, never import `com.github.f4b6a3.ulid.UlidCreator`
   directly. Enforced by Checkstyle `IllegalImport`.
 - **Vaadin UI threading:** Never block the UI thread. Load view data through

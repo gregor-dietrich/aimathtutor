@@ -22,7 +22,7 @@ class LogUtilTest {
     }
 
     @Test
-    @DisplayName("leaves text without line breaks unchanged")
+    @DisplayName("leaves text without control characters (TAB aside) unchanged")
     void plainTextIsUnchanged() {
         assertEquals("user-1 logged in: 100% \\ \t ok ü", LogUtil.safe("user-1 logged in: 100% \\ \t ok ü"));
     }
@@ -34,13 +34,13 @@ class LogUtilTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("lineBreaks")
-    @DisplayName("escapes a line break so it cannot start a new log line")
-    void lineBreaksAreEscaped(final String name, final String input, final String expected) {
+    @MethodSource("controlCharacters")
+    @DisplayName("escapes a control character so it cannot start or overwrite a log line")
+    void controlCharactersAreEscaped(final String name, final String input, final String expected) {
         assertEquals(expected, LogUtil.safe(input));
     }
 
-    private static Stream<Arguments> lineBreaks() {
+    private static Stream<Arguments> controlCharacters() {
         return Stream.of(arguments("CR", "a\rb", "a\\rb"), arguments("LF", "a\nb", "a\\nb"),
                 arguments("CRLF", "a\r\nb", "a\\r\\nb"), arguments("NEL", "a\u0085b", "a\\u0085b"),
                 arguments("LS", "a\u2028b", "a\\u2028b"), arguments("PS", "a\u2029b", "a\\u2029b"),

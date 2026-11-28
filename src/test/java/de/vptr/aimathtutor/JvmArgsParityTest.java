@@ -112,11 +112,12 @@ class JvmArgsParityTest {
             final var arguments = jvmArgs.group(1);
             assertFalse(jvmArgs.find(), file + " must declare jvmArgs exactly once");
             assertTrue(arguments.contains(JVM_ARGS_PROPERTY), file + " must append " + JVM_ARGS_PROPERTY);
-            final var own = POM_JVM_ARGS_PROPERTY.matcher(Files.readString(POM));
+            final var pom = Files.readString(POM);
+            final var own = POM_JVM_ARGS_PROPERTY.matcher(pom);
             assertTrue(own.find(), POM + " must declare the jvm.args property");
             final var ownArguments = own.group(1);
             assertFalse(own.find(), POM + " must declare the jvm.args property exactly once");
-            assertFalse(POM_JVM_ARGS.matcher(Files.readString(POM)).find(),
+            assertFalse(POM_JVM_ARGS.matcher(pom).find(),
                     POM + " must not declare its own jvmArgs: it would replace the parent's list unseen");
             return new TreeSet<>(fold(split(arguments.replace(JVM_ARGS_PROPERTY, ownArguments))));
         }
