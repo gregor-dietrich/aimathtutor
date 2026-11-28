@@ -34,7 +34,7 @@ frontend-manifest:
 # The script tests need no Maven or network access, so they run before the Java tests.
 test: test-scripts
 test-scripts: ## run the Python tests of the build scripts
-	@python3 -B -m unittest discover -s scripts/tests -v
+	@python3 -B -m unittest -v scripts/tests/test_check_base_images.py scripts/tests/test_frontend_lifecycle.py
 
 check-base-images: ## check the Temurin bases' JAVA_VERSION and trusted roots (needs Docker with buildx, keytool, network)
 	@python3 -B scripts/check_base_images.py

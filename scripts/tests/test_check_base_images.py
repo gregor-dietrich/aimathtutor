@@ -334,17 +334,69 @@ class CheckBaseImagesTest(unittest.TestCase):
         reference = f"eclipse-temurin:25.0.5.1_2-jre-alpine@sha256:{DIGEST}"
         (self.root / ALPINE).write_text(f"\ufeffFROM busybox:1.36\nRUN echo \\\nFROM {reference}\n")
 
-        self.assert_fails(f"{ALPINE}: FROM must be the first instruction, found '\\ufeffFROM busybox:1.36'")
+        self.assert_fails(f"{ALPINE}: expected exactly one FROM, found 2")
+
+    def test_accepts_a_byte_order_mark_before_a_valid_dockerfile(self):
+        reference = f"eclipse-temurin:25.0.5.1_2-jre-alpine@sha256:{DIGEST}"
+        (self.root / ALPINE).write_bytes(b"\xef\xbb\xbf" + f"# comment\nFROM {reference}\nUSER 185\n".encode())
+
+        result = self.run_check()
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_fails_for_a_directive_behind_a_byte_order_mark(self):
+        reference = f"eclipse-temurin:25.0.5.1_2-jre-alpine@sha256:{DIGEST}"
+        (self.root / ALPINE).write_bytes(b"\xef\xbb\xbf" + f"# syntax=x\nFROM {reference}\n".encode())
+
+        self.assert_fails(f"{ALPINE}: a parser directive is not allowed: '# syntax=x'")
+
+    def test_fails_for_a_from_led_by_a_form_feed_or_vertical_tab(self):
+        reference = f"eclipse-temurin:25.0.5.1_2-jre-alpine@sha256:{DIGEST}"
+        for byte in ("\x0c", "\x0b"):
+            with self.subTest(byte=repr(byte)):
+                (self.root / ALPINE).write_bytes(f"FROM {reference}\nRUN true\n{byte}FROM busybox:1.36\n".encode())
+
+                self.assert_fails(f"{ALPINE}: byte 0x{ord(byte):02x} on line 3 is not printable ASCII, tab or newline")
+
+    def test_fails_for_a_non_ascii_whitespace_byte(self):
+        reference = f"eclipse-temurin:25.0.5.1_2-jre-alpine@sha256:{DIGEST}"
+        (self.root / ALPINE).write_bytes(f"FROM {reference}\n".encode() + b"\xc2\x85FROM busybox:1.36\n")
+
+        self.assert_fails(f"{ALPINE}: byte 0xc2 on line 2 is not printable ASCII, tab or newline")
+
+    def test_fails_for_a_carriage_return(self):
+        reference = f"eclipse-temurin:25.0.5.1_2-jre-alpine@sha256:{DIGEST}"
+        (self.root / ALPINE).write_bytes(f"FROM {reference}\r\nUSER 185\r\n".encode())
+
+        self.assert_fails(f"{ALPINE}: byte 0x0d on line 1 is not printable ASCII, tab or newline")
+
+    def test_fails_for_a_parser_directive(self):
+        reference = f"eclipse-temurin:25.0.5.1_2-jre-alpine@sha256:{DIGEST}"
+        for directive in (f"# syntax=docker/dockerfile:1@sha256:{DIGEST}", "#syntax = x", "# escape=`", "# check=skip=all"):
+            with self.subTest(directive=directive):
+                (self.root / ALPINE).write_text(f"{directive}\nFROM {reference}\n")
+
+                self.assert_fails(f"{ALPINE}: a parser directive is not allowed: {directive!r}")
+
+    def test_accepts_a_banner_comment_first_line(self):
+        reference = f"eclipse-temurin:25.0.5.1_2-jre-alpine@sha256:{DIGEST}"
+        for first in ("####", "# This Dockerfile is used by the build"):
+            with self.subTest(first=first):
+                (self.root / ALPINE).write_text(f"{first}\nFROM {reference}\n")
+
+                result = self.run_check()
+
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_fails_for_an_instruction_before_from(self):
         (self.root / ALPINE).write_text(f"ARG X=1\nFROM eclipse-temurin:25.0.5.1_2-jre-alpine@sha256:{DIGEST}\n")
 
         self.assert_fails(f"{ALPINE}: FROM must be the first instruction, found 'ARG X=1'")
 
-    def test_fails_for_a_dockerfile_that_is_not_utf8(self):
+    def test_fails_for_a_dockerfile_with_a_non_ascii_byte(self):
         (self.root / ALPINE).write_bytes(b"# caf\xe9\nFROM x\n")
 
-        self.assert_fails(f"FAIL {ALPINE}: ", "codec can't decode")
+        self.assert_fails(f"FAIL {ALPINE}: byte 0xe9 on line 1 is not printable ASCII, tab or newline")
 
     def test_reports_both_streams_of_a_failed_command(self):
         self.state["keytool"]["alpine"]["linux/amd64"] = {

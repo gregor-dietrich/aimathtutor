@@ -32,10 +32,17 @@ COMMAND_TIMEOUT_SECONDS = 180
 REFERENCE = re.compile(
     r"eclipse-temurin:(?P<version>\d+(?:\.\d+)*)_(?P<build>\d+)-jre-[a-z]+@sha256:[0-9a-f]{64}"
 )
-# Every line whose first token is the keyword counts, whatever follows it. Docker joins
-# continuation lines and strips a byte order mark first, so parse_reference also requires the
-# FROM to be the first instruction: a FROM split across lines then cannot hide behind a decoy.
+# Every line whose first token is the keyword counts, whatever follows it. The byte allowlist leaves
+# space and tab as the only whitespace before a keyword, so `^[ \t]*FROM` sees every FROM line BuildKit
+# would, and the first-instruction rule catches a FROM continued across lines before the pinned one.
+# A keyword split by a continuation after it (`FR\` + `OM <image>`) is refused only by devkit's
+# `lint-pins` ("a continued line"), not here.
 FROM_LINE = re.compile(r"^[ \t]*FROM\b.*$", re.IGNORECASE | re.MULTILINE)
+# BuildKit reads parser directives only at the top of the file, and `syntax` swaps the whole frontend.
+PARSER_DIRECTIVE = re.compile(r"^[ \t]*#[ \t]*[A-Za-z][A-Za-z0-9_-]*[ \t]*=")
+# Any byte but tab, LF and printable ASCII: BuildKit trims other whitespace (form feed, U+0085, ...) before a keyword.
+FORBIDDEN_BYTE = re.compile(rb"[^\t\n\x20-\x7e]")
+BYTE_ORDER_MARK = b"\xef\xbb\xbf"
 FROM_FORM = re.compile(r"FROM[ \t]+(?P<reference>\S+)(?:[ \t]+AS[ \t]+\S+)?", re.IGNORECASE)
 JAVA_HOME_PATH = re.compile(r"/[A-Za-z0-9._+/-]+")
 
@@ -49,7 +56,8 @@ def run(command: list[str], stdin: str | None = None) -> str:
     name = " ".join(command[:3])
     try:
         result = subprocess.run(
-            command, input=stdin, capture_output=True, text=True, check=False, timeout=COMMAND_TIMEOUT_SECONDS
+            command, input=stdin, capture_output=True, text=True, encoding="utf-8", check=False,
+            timeout=COMMAND_TIMEOUT_SECONDS
         )
     except (OSError, ValueError, subprocess.TimeoutExpired) as error:  # ValueError: undecodable output
         raise CheckError(f"`{name}` could not run: {error}") from error
@@ -63,7 +71,17 @@ def run(command: list[str], stdin: str | None = None) -> str:
 
 def parse_reference(dockerfile: Path) -> tuple[str, str]:
     """Return the image reference and the expected JAVA_VERSION of the single FROM."""
-    text = dockerfile.read_text()
+    data = dockerfile.read_bytes().removeprefix(BYTE_ORDER_MARK)
+    offending = FORBIDDEN_BYTE.search(data)
+    if offending is not None:
+        line_number = data.count(b"\n", 0, offending.start()) + 1
+        raise CheckError(
+            f"byte 0x{data[offending.start()]:02x} on line {line_number} is not printable ASCII, tab or newline"
+        )
+    text = data.decode("ascii")
+    first_line = text.split("\n", 1)[0]
+    if PARSER_DIRECTIVE.match(first_line):
+        raise CheckError(f"a parser directive is not allowed: {first_line!r}")
     instructions = FROM_LINE.findall(text)
     if len(instructions) != 1:
         raise CheckError(f"expected exactly one FROM, found {len(instructions)}")
@@ -203,7 +221,7 @@ def check_dockerfile(relative: str) -> tuple[list[str], list[str]]:
     try:
         reference, expected = parse_reference(ROOT / relative)
         configs = platform_configs(reference)
-    except (CheckError, OSError, ValueError) as error:  # ValueError: a Dockerfile that is not UTF-8
+    except (CheckError, OSError) as error:
         return [], [f"{relative}: {error}"]
     matched, version_failures = check_versions(configs, expected)
     successes = [
