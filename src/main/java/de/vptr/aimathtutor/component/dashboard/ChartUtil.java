@@ -128,7 +128,7 @@ public final class ChartUtil {
         }
     }
 
-    /** Appends the date labels below the line chart's x axis, about seven of them at most. */
+    /** Appends the date labels below the line chart's x axis. */
     private static void appendDateLabels(final StringBuilder sb, final List<LocalDate> dates, final int left,
             final int plotW, final int y) {
         final int steps = dates.size() - 1;

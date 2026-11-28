@@ -292,7 +292,7 @@ public class CommentsPanel extends VerticalLayout {
         return header;
     }
 
-    /** Content, on its own line below the header. */
+    /** Content, on its own line below the header and the edited note. */
     private static Span createContent(final CommentViewDto comment) {
         final String displayContent = CommentStatus.DELETED.equals(comment.status) ? "[deleted]" : comment.content;
         final Span content = new Span(displayContent != null ? displayContent : "");

@@ -289,17 +289,12 @@ public class MathWorkspaceView extends HorizontalLayout implements BeforeEnterOb
         // Add action to conversation context
         this.conversationContext.addAction(event);
 
-        final boolean wasAlreadySolved = this.problemSolved;
-
-        if (!wasAlreadySolved) {
-            this.completeIfSolved(event, expressionAfter);
-        }
-
         // Skip action analysis if problem was already solved before this action
-        if (wasAlreadySolved) {
+        if (this.problemSolved) {
             return;
         }
 
+        this.completeIfSolved(event, expressionAfter);
         this.requestAiFeedback(event, userId);
     }
 
@@ -329,7 +324,7 @@ public class MathWorkspaceView extends HorizontalLayout implements BeforeEnterOb
 
     /**
      * Gets AI feedback asynchronously (may be null if the action is insignificant). No typing indicator is shown for
-     * math actions, only once there is actual feedback.
+     * math actions.
      */
     private void requestAiFeedback(final GraspableEventDto event, final Long userId) {
         final var ui = this.getUI().orElse(null);

@@ -168,7 +168,7 @@ public class LessonsView extends VerticalLayout implements BeforeEnterObserver {
                     "var(--vaadin-padding-m)");
         }
 
-        section.add(this.createLessonHeading(lesson, depth));
+        section.add(createLessonHeading(lesson, depth));
 
         visited.add(lesson.getPublicId());
 
@@ -205,7 +205,7 @@ public class LessonsView extends VerticalLayout implements BeforeEnterObserver {
         }
     }
 
-    private Component createLessonHeading(final LessonViewDto lesson, final int depth) {
+    private static Component createLessonHeading(final LessonViewDto lesson, final int depth) {
         if (depth == 0) {
             final var h = new H3(lesson.getName());
             h.getStyle().set("margin", "0 0 var(--vaadin-gap-s) 0");

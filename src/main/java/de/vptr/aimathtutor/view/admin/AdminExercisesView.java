@@ -3,7 +3,6 @@ package de.vptr.aimathtutor.view.admin;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.function.Predicate;
 
 import jakarta.annotation.Nullable;
 import jakarta.inject.Inject;
@@ -34,6 +33,7 @@ import com.vaadin.flow.data.binder.Binder;
 import com.vaadin.flow.data.binder.ValidationException;
 import com.vaadin.flow.data.binder.ValidationResult;
 import com.vaadin.flow.data.binder.Validator;
+import com.vaadin.flow.function.SerializablePredicate;
 import com.vaadin.flow.router.QueryParameters;
 import com.vaadin.flow.router.Route;
 
@@ -445,8 +445,8 @@ public class AdminExercisesView extends AbstractAdminView {
     }
 
     /** Validator that reports {@code message} when the Graspable Math checkbox is on and the value is missing. */
-    private static <T> Validator<T> requiredWhenEnabled(final Checkbox enabledField, final Predicate<T> missing,
-            final String message) {
+    private static <T> Validator<T> requiredWhenEnabled(final Checkbox enabledField,
+            final SerializablePredicate<T> missing, final String message) {
         return (value, ignored) -> enabledField.getValue() && missing.test(value) ? ValidationResult.error(message)
                 : ValidationResult.ok();
     }

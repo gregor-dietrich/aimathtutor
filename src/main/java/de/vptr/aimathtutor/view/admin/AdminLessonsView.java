@@ -238,7 +238,7 @@ public class AdminLessonsView extends AbstractAdminView {
         return layout;
     }
 
-    private void openLessonDialog(final LessonDto lesson) {
+    private void openLessonDialog(@Nullable final LessonDto lesson) {
         this.lessonDialog.removeAll();
         // Use provided LessonDto or start fresh for create
         this.currentLesson = lesson != null ? lesson : new LessonDto();
@@ -310,7 +310,6 @@ public class AdminLessonsView extends AbstractAdminView {
     private LessonDto parentOf(final LessonDto cat) {
         final var catParent = cat.parent;
         if (catParent != null && catParent.publicId != null && this.allLessons != null) {
-            // Find the LessonDto from available parents
             return this.allLessons.stream().map(LessonViewDto::toLessonDto)
                     .filter(c -> Objects.equals(c.publicId, catParent.publicId)).findFirst().orElse(null);
         }

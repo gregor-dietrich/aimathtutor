@@ -253,7 +253,7 @@ public class ExerciseWorkspaceView extends HorizontalLayout implements BeforeEnt
         return true;
     }
 
-    /** Creates the exercise header: title, back button, completion status and instructions. */
+    /** Creates the exercise header: title, back button, difficulty badge, completion status and instructions. */
     private VerticalLayout createHeader() {
         final var header = new VerticalLayout();
         header.setSpacing(false);
@@ -336,7 +336,7 @@ public class ExerciseWorkspaceView extends HorizontalLayout implements BeforeEnt
         return contentSection;
     }
 
-    /** Creates the hints section (below canvas or instructions). */
+    /** Creates the hints section (below the canvas, or below the notice when Graspable Math is off). */
     private VerticalLayout createHintsSection() {
         final var hintsHeader = new H4("Hints");
         this.hintsPanel = new VerticalLayout();
@@ -506,7 +506,7 @@ public class ExerciseWorkspaceView extends HorizontalLayout implements BeforeEnt
 
         final boolean wasAlreadySolved = this.problemSolved;
 
-        if (!wasAlreadySolved && !this.completeIfSolved(event, expressionAfter)) {
+        if (!wasAlreadySolved && this.completionRefused(event, expressionAfter)) {
             return;
         }
 
@@ -527,19 +527,19 @@ public class ExerciseWorkspaceView extends HorizontalLayout implements BeforeEnt
      * Checks the action against the target expression (only if one is defined) and, on completion, marks the event and
      * the session complete and shows the success notification.
      *
-     * @return false if marking the session complete was refused, so the action must not be processed further
+     * @return true only if marking the session complete was refused, so the action must not be processed further
      */
-    private boolean completeIfSolved(final GraspableEventDto event, final String expressionAfter) {
+    private boolean completionRefused(final GraspableEventDto event, final String expressionAfter) {
         if (this.exercise.graspableTargetExpression == null || this.exercise.graspableTargetExpression.isBlank()
                 || !this.graspableMathService.checkCompletion(expressionAfter,
                         this.exercise.graspableTargetExpression)) {
-            return true;
+            return false;
         }
         event.isComplete = true;
         // Mark session as completed
         if (!ServiceRejectionUtil
                 .runOrShowRejection(() -> this.graspableMathService.markSessionComplete(this.currentSessionId))) {
-            return false;
+            return true;
         }
         this.problemSolved = true;
 
@@ -550,12 +550,12 @@ public class ExerciseWorkspaceView extends HorizontalLayout implements BeforeEnt
                 NotificationUtil.showSuccess(AppConstants.EXERCISE_SOLVED_MESSAGE);
             });
         }
-        return true;
+        return false;
     }
 
     /**
      * Gets AI feedback asynchronously (may be null if the action is insignificant). No typing indicator is shown for
-     * math actions, only once there is actual feedback.
+     * math actions.
      */
     private void requestAiFeedback(final GraspableEventDto event, final Long userId) {
         final var ui = this.getUI().orElse(null);

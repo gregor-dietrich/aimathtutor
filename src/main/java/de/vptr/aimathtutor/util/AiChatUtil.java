@@ -75,7 +75,7 @@ public final class AiChatUtil {
      *            the logger
      */
     public static void displayAiError(final Throwable ex, final AiChatPanel chatPanel, final Logger log) {
-        final Throwable cause = ex instanceof CompletionException ? ex.getCause() : ex;
+        final Throwable cause = unwrapCompletion(ex);
         if (cause instanceof CancellationException) {
             return;
         }
@@ -129,7 +129,8 @@ public final class AiChatUtil {
 
     /**
      * Shows the result of an async AI feedback request on the Vaadin UI thread. A null feedback (an insignificant
-     * action) is not shown; an error is logged, unless the request was cancelled.
+     * action) is not shown; an error is logged, unless the request was cancelled. Unlike {@link #handleAsyncAnswer}, it
+     * does not check that the UI is still attached: a detached UI makes {@code access} throw, which ends the chain.
      *
      * @param ui
      *            the UI
@@ -152,11 +153,16 @@ public final class AiChatUtil {
                 }
             });
         }).exceptionally(ex -> {
-            final Throwable cause = ex instanceof CompletionException ? ex.getCause() : ex;
-            if (!(cause instanceof CancellationException)) {
+            if (!(unwrapCompletion(ex) instanceof CancellationException)) {
                 final var _ = ui.access(() -> log.error("Error getting AI feedback", ex));
             }
             return null;
         });
+    }
+
+    /** The failure a {@link CompletionException} wraps (null if it wraps none), or the failure itself. */
+    @Nullable
+    private static Throwable unwrapCompletion(final Throwable ex) {
+        return ex instanceof CompletionException ? ex.getCause() : ex;
     }
 }
