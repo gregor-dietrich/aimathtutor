@@ -19,8 +19,11 @@
   NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE. SpotBugs 4.10 reports every read of a
   @Nullable-annotated field, including reads already guarded by an explicit null
   check. That is noisy, but the fix is cheap and improves the code: read the field
-  (or the getter) once into a local and branch on the local. This project is clean
-  under these detectors; keep them that way rather than switching them off.
+  (or the getter) once into a local and branch on the local. Keep new code clean
+  under these detectors rather than switching them off. A few Vaadin views and
+  components still suppress NP_NULL_ON_SOME_PATH at the site with
+  @SuppressFBWarnings, each saying the field is built before it is read; prefer the
+  local over adding another.
 -->
 <FindBugsFilter xmlns="http://findbugs.sourceforge.net/filter/3.0.0">
 
