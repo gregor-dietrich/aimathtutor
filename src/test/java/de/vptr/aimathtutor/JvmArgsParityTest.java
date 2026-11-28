@@ -16,10 +16,18 @@ import java.util.regex.Pattern;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+/**
+ * The {@code make dev} JVM is the {@code <jvmArgs>} of devkit's Quarkus parent POM with the
+ * {@code <jvm.args>} property of this project's {@code pom.xml} substituted for {@code ${jvm.args}}.
+ */
 @DisplayName("Runtime JVM arguments stay aligned across the images and the dev JVMs")
 class JvmArgsParityTest {
 
     private static final Path POM = Path.of("pom.xml");
+
+    private static final Path QUARKUS_PARENT = Path.of(".devkit/java/quarkus/pom.xml");
+
+    private static final String JVM_ARGS_PROPERTY = "${jvm.args}";
 
     private static final Path JVM_CONFIG = Path.of(".mvn/jvm.config");
 
@@ -28,6 +36,8 @@ class JvmArgsParityTest {
     private static final Path UBUNTU = Path.of("src/main/docker/Dockerfile.ubuntu");
 
     private static final Pattern POM_JVM_ARGS = Pattern.compile("(?s)<jvmArgs>(.*?)</jvmArgs>");
+
+    private static final Pattern POM_JVM_ARGS_PROPERTY = Pattern.compile("(?s)<jvm\\.args>(.*?)</jvm\\.args>");
 
     private static final Pattern ENTRYPOINT = Pattern.compile("(?ms)^ENTRYPOINT\\h*\\[(.*?)\\]");
 
@@ -68,7 +78,7 @@ class JvmArgsParityTest {
     @Test
     void testDevJvmsCarryEveryRuntimeArgument() throws IOException {
         final var runtime = entrypoint(ALPINE);
-        for (final var dev : List.of(POM, JVM_CONFIG)) {
+        for (final var dev : List.of(QUARKUS_PARENT, JVM_CONFIG)) {
             final var missing = new TreeSet<>(runtime);
             missing.removeAll(devArguments(dev));
             assertEquals(Set.of(), missing, dev + " lacks runtime arguments of the images");
@@ -77,10 +87,10 @@ class JvmArgsParityTest {
 
     @Test
     void testCompilerAccessOnlyInDevJvms() throws IOException {
-        final var fromPom = compilerArguments(devArguments(POM));
-        assertFalse(fromPom.isEmpty(), "pom.xml must open jdk.compiler for Error Prone");
-        assertEquals(fromPom, compilerArguments(devArguments(JVM_CONFIG)),
-                "pom.xml and .mvn/jvm.config must carry the same jdk.compiler arguments");
+        final var fromParent = compilerArguments(devArguments(QUARKUS_PARENT));
+        assertFalse(fromParent.isEmpty(), "the Quarkus parent must open jdk.compiler for Error Prone");
+        assertEquals(fromParent, compilerArguments(devArguments(JVM_CONFIG)),
+                "the Quarkus parent and .mvn/jvm.config must carry the same jdk.compiler arguments");
         for (final var image : List.of(ALPINE, UBUNTU)) {
             assertEquals(Set.of(), compilerArguments(Set.copyOf(entrypoint(image))),
                     image + " must carry no jdk.compiler arguments");
@@ -95,12 +105,15 @@ class JvmArgsParityTest {
 
     private static Set<String> devArguments(final Path file) throws IOException {
         final var content = Files.readString(file);
-        if (file.equals(POM)) {
+        if (file.equals(QUARKUS_PARENT)) {
             final var jvmArgs = POM_JVM_ARGS.matcher(content);
             assertTrue(jvmArgs.find(), file + " must declare jvmArgs");
             final var arguments = jvmArgs.group(1);
             assertFalse(jvmArgs.find(), file + " must declare jvmArgs exactly once");
-            return new TreeSet<>(fold(split(arguments)));
+            assertTrue(arguments.contains(JVM_ARGS_PROPERTY), file + " must append " + JVM_ARGS_PROPERTY);
+            final var own = POM_JVM_ARGS_PROPERTY.matcher(Files.readString(POM));
+            assertTrue(own.find(), POM + " must declare the jvm.args property");
+            return new TreeSet<>(fold(split(arguments.replace(JVM_ARGS_PROPERTY, own.group(1)))));
         }
         return new TreeSet<>(fold(split(content)));
     }

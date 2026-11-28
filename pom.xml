@@ -6,9 +6,9 @@
 
   <parent>
     <groupId>de.vptr.devkit</groupId>
-    <artifactId>devkit-parent</artifactId>
-    <version>0.8.0</version>
-    <relativePath>.devkit/java/parent/pom.xml</relativePath>
+    <artifactId>devkit-vaadin-parent</artifactId>
+    <version>0.10.0</version>
+    <relativePath>.devkit/java/vaadin/pom.xml</relativePath>
   </parent>
 
   <groupId>de.vptr</groupId>
@@ -21,7 +21,6 @@
     <revision>1.0.0-SNAPSHOT</revision>
 
     <!-- Project Settings -->
-    <skipITs>true</skipITs>
     <!-- The coverage minima below are calibrated against a run that includes the *IT
     tests, which are the only coverage of the repository package, so the check has to
     stand down when ITs are skipped. -->
@@ -34,66 +33,17 @@
     <maven.compiler.source>${java.version}</maven.compiler.source>
     <maven.compiler.target>${java.version}</maven.compiler.target>
 
-    <!-- Quarkus Platform. Tracks the latest LTS line, NOT the latest stable release: LTS
-    lines receive patch releases for far longer, which is what a project that ships releases
-    needs. 3.40.x is the current LTS, so newer stable releases are deliberately not adopted;
-    `make check` reporting one as "outdated" is expected and informational, and
-    .github/dependabot.yml ignores io.quarkus(.platform):* >=3.41.0 to match. Move to a new
-    LTS line only, and raise the Dependabot bound in the same change. -->
-    <quarkus.platform.artifact-id>quarkus-bom</quarkus.platform.artifact-id>
-    <quarkus.platform.group-id>io.quarkus.platform</quarkus.platform.group-id>
-    <quarkus.platform.version>3.40.1.1</quarkus.platform.version>
+    <!-- The app's own dev-mode JVM flags, appended to the shared list of devkit's Quarkus
+    parent (JvmArgsParityTest reads this property). -->
+    <jvm.args>-Dio.netty.tryReflectionSetAccessible=true -Dio.netty.allocator.useCacheForAllThreads=false</jvm.args>
 
     <!-- Other Dependencies & Plugins -->
     <html-sanitizer.version>20261031.1</html-sanitizer.version>
     <line-awesome.version>2.1.0</line-awesome.version>
     <ulid-creator.version>5.2.4</ulid-creator.version>
-    <!-- On a Vaadin minor upgrade, re-check ADR-2's premise in docs/decisions.md (base-theme
-    bridge). -->
-    <vaadin.version>25.3.4</vaadin.version>
-    <!-- Node.js for every Vaadin frontend build. vaadin-maven-plugin reads these two properties
-    directly; quarkus-maven-plugin passes them to the Quarkus build step and to dev mode (see its
-    systemProperties). Vaadin downloads this version to ~/.vaadin instead of using a node on PATH,
-    so the npm bundled with it, and with that package-lock.json, is the same on every machine.
-    Bump together with vaadin.version, to the new release's FrontendTools.DEFAULT_NODE_VERSION. -->
-    <vaadin.node.version>v24.21.0</vaadin.node.version>
-    <vaadin.require.home.node>true</vaadin.require.home.node>
-    <!-- npm ci instead of npm install: installs exactly what package-lock.json records and fails
-    the build when package.json and the lockfile disagree, instead of rewriting the lockfile.
-    Off only in the regen-frontend profile, which recreates the lockfile from scratch. -->
-    <vaadin.ci.build>true</vaadin.ci.build>
   </properties>
 
-  <dependencyManagement>
-    <dependencies>
-      <!-- Quarkus -->
-      <dependency>
-        <groupId>${quarkus.platform.group-id}</groupId>
-        <artifactId>${quarkus.platform.artifact-id}</artifactId>
-        <version>${quarkus.platform.version}</version>
-        <type>pom</type>
-        <scope>import</scope>
-      </dependency>
-
-      <!-- Vaadin -->
-      <dependency>
-        <groupId>com.vaadin</groupId>
-        <artifactId>vaadin-bom</artifactId>
-        <version>${vaadin.version}</version>
-        <type>pom</type>
-        <scope>import</scope>
-      </dependency>
-    </dependencies>
-  </dependencyManagement>
-
   <dependencies>
-    <!-- Vaadin Core dependencies -->
-    <dependency>
-      <groupId>com.vaadin</groupId>
-      <artifactId>vaadin-quarkus-extension</artifactId>
-      <version>${vaadin.version}</version>
-    </dependency>
-
     <!-- Quarkus Core dependencies -->
     <dependency>
       <groupId>io.quarkus</groupId>
@@ -183,29 +133,10 @@
       <version>${line-awesome.version}</version>
     </dependency>
 
-    <!-- Quarkus Test Framework for unit and integration tests -->
-    <dependency>
-      <groupId>io.quarkus</groupId>
-      <artifactId>quarkus-junit</artifactId>
-      <scope>test</scope>
-    </dependency>
-
     <!-- Mockito for mocking dependencies -->
     <dependency>
       <groupId>io.quarkus</groupId>
       <artifactId>quarkus-junit-mockito</artifactId>
-      <scope>test</scope>
-    </dependency>
-
-    <!-- Add JaCoCo coverage for Quarkus. Required, not optional: it offline-instruments the
-    application classes, which is the only way @QuarkusTest coverage reaches jacoco.exec.
-    Removing it drops every service/repository/entity class to 0% (measured: 89.8% -> 28.1%),
-    because the jacoco-maven-plugin's java agent cannot map classes loaded via
-    QuarkusClassLoader. Its org.jacoco version is aligned with the plugin in the devkit parent's
-    dependencyManagement. -->
-    <dependency>
-      <groupId>io.quarkus</groupId>
-      <artifactId>quarkus-jacoco</artifactId>
       <scope>test</scope>
     </dependency>
 
@@ -237,53 +168,6 @@
   <build>
     <plugins>
       <plugin>
-        <groupId>${quarkus.platform.group-id}</groupId>
-        <artifactId>quarkus-maven-plugin</artifactId>
-        <version>${quarkus.platform.version}</version>
-        <extensions>true</extensions>
-        <configuration>
-          <jvmArgs>--add-opens java.base/java.lang=ALL-UNNAMED
-            --add-opens java.base/jdk.internal.ref=ALL-UNNAMED
-            --add-opens java.base/jdk.internal.misc=ALL-UNNAMED
-            --add-opens java.base/java.nio=ALL-UNNAMED
-            --add-opens java.base/sun.nio.ch=ALL-UNNAMED
-            --enable-native-access=ALL-UNNAMED
-            --sun-misc-unsafe-memory-access=allow
-            -XX:+EnableDynamicAgentLoading
-            -Xshare:off
-            --add-exports jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED
-            --add-exports jdk.compiler/com.sun.tools.javac.file=ALL-UNNAMED
-            --add-exports jdk.compiler/com.sun.tools.javac.main=ALL-UNNAMED
-            --add-exports jdk.compiler/com.sun.tools.javac.model=ALL-UNNAMED
-            --add-exports jdk.compiler/com.sun.tools.javac.parser=ALL-UNNAMED
-            --add-exports jdk.compiler/com.sun.tools.javac.processing=ALL-UNNAMED
-            --add-exports jdk.compiler/com.sun.tools.javac.tree=ALL-UNNAMED
-            --add-exports jdk.compiler/com.sun.tools.javac.util=ALL-UNNAMED
-            --add-exports jdk.compiler/com.sun.tools.javac.comp=ALL-UNNAMED
-            --add-exports jdk.compiler/com.sun.tools.javac.code=ALL-UNNAMED
-            --add-opens jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED
-            --add-opens jdk.compiler/com.sun.tools.javac.file=ALL-UNNAMED
-            --add-opens jdk.compiler/com.sun.tools.javac.main=ALL-UNNAMED
-            --add-opens jdk.compiler/com.sun.tools.javac.model=ALL-UNNAMED
-            --add-opens jdk.compiler/com.sun.tools.javac.parser=ALL-UNNAMED
-            --add-opens jdk.compiler/com.sun.tools.javac.processing=ALL-UNNAMED
-            --add-opens jdk.compiler/com.sun.tools.javac.tree=ALL-UNNAMED
-            --add-opens jdk.compiler/com.sun.tools.javac.util=ALL-UNNAMED
-            --add-opens jdk.compiler/com.sun.tools.javac.comp=ALL-UNNAMED
-            --add-opens jdk.compiler/com.sun.tools.javac.code=ALL-UNNAMED
-            -Dio.netty.tryReflectionSetAccessible=true
-            -Dio.netty.allocator.useCacheForAllThreads=false</jvmArgs>
-          <systemProperties>
-            <!-- vaadin.build.*: Quarkus build step; vaadin.*: dev mode's runtime dev server -->
-            <vaadin.build.node-version>${vaadin.node.version}</vaadin.build.node-version>
-            <vaadin.build.require-home-node-exec>${vaadin.require.home.node}</vaadin.build.require-home-node-exec>
-            <vaadin.build.ci-build>${vaadin.ci.build}</vaadin.build.ci-build>
-            <vaadin.node.version>${vaadin.node.version}</vaadin.node.version>
-            <vaadin.require.home.node>${vaadin.require.home.node}</vaadin.require.home.node>
-          </systemProperties>
-        </configuration>
-      </plugin>
-      <plugin>
         <groupId>org.jacoco</groupId>
         <artifactId>jacoco-maven-plugin</artifactId>
         <configuration>
@@ -313,39 +197,6 @@
   </build>
 
   <profiles>
-    <profile>
-      <id>native</id>
-      <activation>
-        <property>
-          <name>native</name>
-        </property>
-      </activation>
-      <properties>
-        <skipITs>false</skipITs>
-        <quarkus.native.enabled>true</quarkus.native.enabled>
-      </properties>
-    </profile>
-    <profile>
-      <id>production</id>
-      <build>
-        <plugins>
-          <plugin>
-            <groupId>com.vaadin</groupId>
-            <artifactId>vaadin-maven-plugin</artifactId>
-            <version>${vaadin.version}</version>
-            <executions>
-              <execution>
-                <phase>compile</phase>
-                <goals>
-                  <goal>prepare-frontend</goal>
-                  <goal>build-frontend</goal>
-                </goals>
-              </execution>
-            </executions>
-          </plugin>
-        </plugins>
-      </build>
-    </profile>
     <profile>
       <!--
         Regenerates the committed frontend manifest (package.json / package-lock.json)

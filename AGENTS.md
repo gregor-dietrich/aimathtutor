@@ -99,24 +99,30 @@ however.
   example `QUARKUS_HTTP_HOST`) is never overridden. Operators add JVM options,
   or restore a dropped argument, with `JDK_JAVA_OPTIONS`; do not bake a value
   for that variable into the images.
-- **Dev JVM arguments:** `pom.xml` (`quarkus-maven-plugin` `<jvmArgs>`, the
-  `make dev` JVM) and `.mvn/jvm.config` (Maven's own JVM, which also runs the
-  Quarkus build) carry their own arguments, kept unmeasured because they are
-  dev-only: the `java.base` opens and the native-access, Unsafe-access and
-  agent-loading flags each file lists; the
-  `jdk.compiler/com.sun.tools.javac.*` exports and opens for Error Prone
-  (including during live reload) and `-Xshare:off` in both; and the Netty
-  properties in `pom.xml` only. The `jdk.compiler` arguments never go into the
-  images. Plain JUnit `JvmArgsParityTest` checks that both entrypoints are
-  identical and set no `-D` property, that neither image sets a JVM options
-  variable, that both dev files contain every runtime argument, and that the
-  `jdk.compiler` set is the same in both dev files and absent from the images.
-- **Node.js is pinned:** `vaadin.node.version` in `pom.xml` (Vaadin's default
-  for the current release) is used by every frontend build path (production and
-  regen builds, the Quarkus build step, dev mode). Vaadin downloads it to
-  `~/.vaadin` and ignores any `node` on `PATH`, so `package-lock.json` comes out
-  the same everywhere. Bump it with `vaadin.version`.
-- **Frontend installs use `npm ci`** (`vaadin.ci.build` in `pom.xml`): builds
+- **Dev JVM arguments:** devkit's Quarkus parent (`.devkit/java/quarkus/pom.xml`,
+  `quarkus-maven-plugin` `<jvmArgs>`, the `make dev` JVM) and
+  `.mvn/jvm.config` (Maven's own JVM, which also runs the Quarkus build) carry
+  their own arguments, kept unmeasured because they are dev-only: the
+  `java.base` opens and the native-access, Unsafe-access and agent-loading
+  flags each file lists; the `jdk.compiler/com.sun.tools.javac.*` exports and
+  opens for Error Prone (including during live reload) and `-Xshare:off` in
+  both. The parent ends its list with `${jvm.args}`; the Netty properties are
+  this project's `<jvm.args>` in `pom.xml`, so they are in the `make dev` JVM
+  only. The `jdk.compiler` arguments never go into the images. Plain JUnit
+  `JvmArgsParityTest` substitutes `<jvm.args>` into the parent's list and
+  checks that both entrypoints are identical and set no `-D` property, that
+  neither image sets a JVM options variable, that both dev files contain every
+  runtime argument, and that the `jdk.compiler` set is the same in both dev
+  files and absent from the images.
+- **Node.js is pinned:** `vaadin.node.version`, set in devkit's Vaadin parent
+  (Vaadin's default for the release it pins), is used by every frontend build
+  path (production and regen builds, the Quarkus build step, dev mode). Vaadin
+  downloads it to `~/.vaadin` and ignores any `node` on `PATH`, so
+  `package-lock.json` comes out the same everywhere. It moves with the devkit
+  pin and is never bumped here by hand; CI reads it from
+  `.devkit/java/vaadin/pom.xml`.
+- **Frontend installs use `npm ci`** (`vaadin.ci.build`, default `true` in
+  devkit's Vaadin parent): builds
   install exactly what `package-lock.json` records and fail when `package.json`
   disagrees with it, e.g. after changing an `@NpmPackage`. Fix that with
   `make regen-frontend` (the only path that runs `npm install`, besides dev
@@ -129,11 +135,19 @@ however.
 
 - **Pinned, not copied:** the shared Make targets, scripts,
   Checkstyle/PMD/formatter configs, the SpotBugs baseline and the parent POM
-  (`de.vptr.devkit:devkit-parent`, which configures and activates every Maven
-  gate plugin and pins their versions) come from devkit, pinned by `version` and
-  `commit` in `devkit.toml`. `./devkitw` fetches that pin into a read-only
-  per-user cache, after verifying the release tag's SSH signature and that the
-  commit is on devkit's `main`, and links it as `.devkit`. Any `make` target
+  (`de.vptr.devkit:devkit-vaadin-parent`, derived from
+  `devkit-quarkus-parent`, which derives from `devkit-parent`; together they
+  configure and activate every Maven gate plugin and pin their versions) come
+  from devkit, pinned by `version` and `commit` in `devkit.toml`. The Quarkus
+  and Vaadin parents own the Quarkus and Vaadin versions and BOMs, the Vaadin
+  extension, `quarkus-junit` and `quarkus-jacoco`, the `quarkus-maven-plugin`
+  with the shared dev JVM arguments, the `native` and `production` profiles
+  (the latter runs Vaadin's frontend build), and Vaadin's opt-outs
+  (`-Xlint:-serial`, `-Xlint:-this-escape`, a SpotBugs filter and a PMD
+  ruleset). Dependabot therefore proposes no Quarkus or Vaadin
+  versions. `./devkitw` fetches that pin into a read-only per-user cache,
+  after verifying the release tag's SSH signature and that the commit is on
+  devkit's `main`, and links it as `.devkit`. Any `make` target
   creates the link; a bare `./mvnw` or an IDE import fails on a fresh clone
   because Maven cannot resolve the parent POM without the link. The pom
   therefore declares no repository besides Central: any other repository would
@@ -146,13 +160,14 @@ however.
   the upgrade notes in `.devkit/README.md` for every release the bump crosses.
   Dependabot cannot bump the pin, so bumps are by hand.
 - **Project values stay here:** `pom.xml` keeps overrides of the parent's
-  properties (`jacoco.check.*`, `nullaway.annotated.packages`), the project's
-  own plugin configuration (e.g. JaCoCo excludes) and any spelling the parent's
-  license allowlist lacks (appended in an `add-third-party` execution with
-  `combine.children="append"`). Beside it are `checkstyle-project.xml` (the
-  project's own Checkstyle rules, run as checkstyle execution `project`), and
-  the suppression/exclusion files (`checkstyle-suppressions.xml`,
-  `spotbugs-exclude.xml`, `dependency-check-suppression.xml`).
+  properties (`jacoco.check.*`, `nullaway.annotated.packages`), `jvm.args`, the
+  project's own plugin configuration (e.g. JaCoCo excludes) and any spelling
+  the parent's license allowlist lacks (appended in an `add-third-party`
+  execution with `combine.children="append"`). Beside it are
+  `checkstyle-project.xml` (the project's own Checkstyle rules, run as
+  checkstyle execution `project`), and the suppression/exclusion files
+  (`checkstyle-suppressions.xml`, `spotbugs-exclude.xml`,
+  `dependency-check-suppression.xml`).
 - **Hooks:** run `make hooks` once per clone: pre-commit runs `make lint-repo`,
   pre-push runs `make lint-repo test`. `make gate` runs the push gate and
   records a passing clean HEAD, so the next push skips it.
@@ -511,10 +526,11 @@ workflow.
 
 - **Compiler warnings are build failures.** `maven-compiler-plugin`, configured
   in devkit's parent POM, passes `-Werror` and
-  `-Xlint:all,-serial,-this-escape,-classfile`, so every javac lint warning and
-  every Error Prone warning (any severity) fails compilation. The three excluded
-  lint categories are deliberate and documented in the parent POM; do not
-  exclude further categories to work around a warning — fix the code.
+  `-Xlint:all,-classfile`, plus `-Xlint:-serial` and `-Xlint:-this-escape`
+  appended by the Vaadin parent, so every javac lint warning and every Error
+  Prone warning (any severity) fails compilation. The three excluded lint
+  categories are deliberate and documented in the parent POMs; do not exclude
+  further categories to work around a warning — fix the code.
 - **Intentional build warning (do not fix):** `[WARNING]
   [io.quarkus.arc.deployment.ObserverValidationProcessor] The method
   de.vptr.aimathtutor.ProductionProfileGuard#checkProfiles is an observer for
