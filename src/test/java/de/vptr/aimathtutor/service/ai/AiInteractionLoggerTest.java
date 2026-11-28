@@ -2,6 +2,7 @@ package de.vptr.aimathtutor.service.ai;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.UUID;
@@ -12,6 +13,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 import de.vptr.aimathtutor.dto.AiFeedbackDto;
 import de.vptr.aimathtutor.dto.GraspableEventDto;
@@ -36,6 +39,9 @@ class AiInteractionLoggerTest {
 
     @Inject
     UserRepository userRepository;
+
+    @Inject
+    ObjectMapper objectMapper;
 
     @Inject
     ExerciseService exerciseService;
@@ -205,5 +211,60 @@ class AiInteractionLoggerTest {
 
         assertEquals(2, this.aiInteractionRepository.findBySessionId(sessionId).size(),
                 "Two records should still be persisted when user/exercise not found");
+    }
+
+    @SuppressWarnings("NullAway")
+    @Test
+    @DisplayName("logQuestionInteraction links both records to the looked-up user and exercise")
+    @TestTransaction
+    void testLogQuestionInteraction_linksUserAndExercise() {
+        final String sessionId = "link-session-" + UUID.randomUUID();
+        final Long userId = this.teacherId();
+        final Long exerciseId = this.createExerciseId();
+
+        this.aiInteractionLogger.logQuestionInteraction(sessionId, userId, exerciseId, "Q?", "A.");
+
+        final var records = this.aiInteractionRepository.findBySessionId(sessionId);
+        assertEquals(2, records.size());
+        records.forEach(r -> {
+            assertNotNull(r.user, "record must carry the user");
+            assertEquals(userId, r.user.id);
+            assertNotNull(r.exercise, "record must carry the exercise");
+            assertEquals(exerciseId, r.exercise.id);
+        });
+    }
+
+    @Test
+    @DisplayName("logQuestionInteraction leaves user and exercise null on both records for unknown ids")
+    @TestTransaction
+    void testLogQuestionInteraction_unknownIdsLeaveLinksNull() {
+        final String sessionId = "nolink-session-" + UUID.randomUUID();
+
+        this.aiInteractionLogger.logQuestionInteraction(sessionId, 999_999L, 999_999L, "Q?", "A.");
+
+        final var records = this.aiInteractionRepository.findBySessionId(sessionId);
+        assertEquals(2, records.size());
+        records.forEach(r -> {
+            assertNull(r.user);
+            assertNull(r.exercise);
+        });
+    }
+
+    @SuppressWarnings("NullAway")
+    @Test
+    @DisplayName("logQuestionInteraction stores the question and answer lengths as the conversation context")
+    @TestTransaction
+    void testLogQuestionInteraction_conversationContext() throws Exception {
+        final String sessionId = "ctx-session-" + UUID.randomUUID();
+
+        this.aiInteractionLogger.logQuestionInteraction(sessionId, null, null, "What?", "Because of this.");
+
+        final var records = this.aiInteractionRepository.findBySessionId(sessionId);
+        final var question = records.stream().filter(r -> "QUESTION".equals(r.eventType)).findFirst().orElseThrow();
+        assertNotNull(question.conversationContext);
+        final var json = this.objectMapper.readTree(question.conversationContext);
+        assertEquals(2, json.size(), "only the two length keys");
+        assertEquals(5, json.get("questionLength").asInt());
+        assertEquals(16, json.get("answerLength").asInt());
     }
 }

@@ -17,6 +17,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import de.vptr.aimathtutor.dto.OpenAiResponseDto;
+import de.vptr.aimathtutor.exception.NonRetryableProviderException;
 import de.vptr.aimathtutor.exception.ProviderException;
 import de.vptr.aimathtutor.util.RetryAnnotationVerifier;
 import io.quarkus.test.junit.QuarkusTest;
@@ -158,5 +159,22 @@ class OpenAiServiceTest extends AbstractJaxRsAiServiceTest {
     void testGenerateJsonContentRejectedUrl() {
         this.assertRejectedUrlStopsRequest(AiConfigService.ProviderType.OPENAI,
                 () -> this.openAiService.generateJsonContent("Test prompt"));
+    }
+
+    @Test
+    @DisplayName("generateContent should refuse a 200 response with empty content for good")
+    void testGenerateContentEmptyContent() {
+        when(this.mockResponse.getStatus()).thenReturn(200);
+
+        final var choice = new OpenAiResponseDto.Choice();
+        final var message = new OpenAiResponseDto.Message();
+        message.content = "";
+        choice.message = message;
+        final var openAiResponse = new OpenAiResponseDto();
+        openAiResponse.choices = List.of(choice);
+        when(this.mockResponse.readEntity(OpenAiResponseDto.class)).thenReturn(openAiResponse);
+
+        assertThrowsExactly(NonRetryableProviderException.class,
+                () -> this.openAiService.generateContent("Test prompt"));
     }
 }

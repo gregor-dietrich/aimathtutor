@@ -9,12 +9,18 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import java.util.Locale;
+import java.util.stream.Stream;
+
 import jakarta.annotation.Nullable;
 import jakarta.inject.Inject;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import de.vptr.aimathtutor.dto.AiFeedbackDto;
 import de.vptr.aimathtutor.dto.ConversationContextDto;
@@ -225,5 +231,53 @@ class AiTutorServiceConfigTest {
         final var result =
                 this.aiTutorService.analyzeMathAction(this.buildSignificantEvent(), new ConversationContextDto(), "u1");
         assertNotNull(result);
+    }
+
+    static Stream<Arguments> actionKeywords() {
+        final var significant = Stream.of("addsubinvert", "muldivinvert", "fractioncancel", "distribute", "factor",
+                "collect", "commute", "associate", "simplify", "expand", "solve", "combine", "isolate", "substitute");
+        final var automatic = Stream.of("postinteraction", "addsubnumbers", "autosimp");
+        return Stream.concat(significant.map(keyword -> Arguments.of(keyword, true)),
+                automatic.map(keyword -> Arguments.of(keyword, false)));
+    }
+
+    static Stream<String> significantAndAutomaticEventTypes() {
+        return Stream.of("autosimplify", "addsubnumbers_collect", "postinteraction_factor");
+    }
+
+    @SuppressWarnings("NullAway")
+    @ParameterizedTest
+    @MethodSource("actionKeywords")
+    @DisplayName("analyzeMathAction analyses every significant keyword and skips every automatic one")
+    void analyzeMathAction_significanceByKeyword(final String keyword, final boolean analysed) {
+        configureProvider("google", true);
+        when(this.googleAiProvider.isAvailable()).thenReturn(true);
+        final var event = new GraspableEventDto();
+        event.eventType = "Pre" + keyword.toUpperCase(Locale.ROOT) + "Action";
+        final var context = new ConversationContextDto();
+
+        this.aiTutorService.analyzeMathAction(event, context, "u1");
+
+        if (analysed) {
+            verify(this.googleAiProvider).analyzeMathAction(event, context);
+        } else {
+            verifyNoInteractions(this.googleAiProvider);
+        }
+    }
+
+    @SuppressWarnings("NullAway")
+    @ParameterizedTest
+    @MethodSource("significantAndAutomaticEventTypes")
+    @DisplayName("analyzeMathAction counts an event type matching significant and automatic keywords as significant")
+    void analyzeMathAction_significantKeywordWinsOverAutomatic(final String eventType) {
+        configureProvider("google", true);
+        when(this.googleAiProvider.isAvailable()).thenReturn(true);
+        final var event = new GraspableEventDto();
+        event.eventType = eventType;
+        final var context = new ConversationContextDto();
+
+        this.aiTutorService.analyzeMathAction(event, context, "u1");
+
+        verify(this.googleAiProvider).analyzeMathAction(event, context);
     }
 }
