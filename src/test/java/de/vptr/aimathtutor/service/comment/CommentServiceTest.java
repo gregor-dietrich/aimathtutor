@@ -78,7 +78,7 @@ class CommentServiceTest {
     private CommentFlagRepository commentFlagRepository;
 
     @Inject
-    CommentCreatedEventRecorder eventRecorder;
+    private CommentCreatedEventRecorder eventRecorder;
 
     @InjectMock
     private PermissionService permissionService;
@@ -787,6 +787,7 @@ class CommentServiceTest {
         assertEquals(student.id, event.getUserId());
         assertEquals(student.username, event.getUsername());
         assertEquals(dto.content, event.getContent());
+        assertEquals(stored.created, event.getCreatedAt());
     }
 
     /** Test-scope observer that records the events the service fires, in the firing thread and transaction. */

@@ -254,8 +254,7 @@ public class ExerciseService {
         // Complete replacement (PUT semantics)
         replaceFields(existingExercise, exerciseDto);
 
-        // userPublicId changes are not allowed; preserve existing user.
-        // If Admins need to change ownership, it should be done via a dedicated admin method.
+        // The owner is kept; ownership changes would need a dedicated admin method.
 
         // Set lesson if provided
         this.applyLessonToExercise(existingExercise, exerciseDto.lessonPublicId, true);
@@ -392,7 +391,9 @@ public class ExerciseService {
         }
     }
 
-    /** Overwrites the content, flag and Graspable Math fields from the DTO, defaulting missing flags to false. */
+    /**
+     * Overwrites the title, content, flag and Graspable Math fields from the DTO, defaulting missing flags to false.
+     */
     private static void replaceFields(final ExerciseEntity exercise, final ExerciseDto exerciseDto) {
         exercise.title = exerciseDto.title;
         exercise.content = STRICT_HTML_POLICY.sanitize(exerciseDto.content);
@@ -455,15 +456,15 @@ public class ExerciseService {
      * <p>
      * When {@code lessonPublicId} is null or blank, the lesson is cleared (set to null) only if {@code clearIfMissing}
      * is true; otherwise the existing lesson is preserved. When {@code lessonPublicId} is non-blank and cannot be
-     * resolved, a {@link ValidationException} is thrown if {@code clearIfMissing} is false.
+     * resolved, a {@link ValidationException} is thrown.
      *
      * @param exercise
      *            the exercise to update
      * @param lessonPublicId
      *            the lesson public ID (null/blank clears the lesson when clearIfMissing is true)
      * @param clearIfMissing
-     *            if true, clears the lesson when lessonPublicId is null/blank; if false, throws for unresolvable
-     *            non-blank IDs and preserves existing for null/blank
+     *            if true, clears the lesson when lessonPublicId is null/blank; if false, preserves the existing lesson
+     *            for null/blank
      */
     private void applyLessonToExercise(final ExerciseEntity exercise, @Nullable final String lessonPublicId,
             final boolean clearIfMissing) {

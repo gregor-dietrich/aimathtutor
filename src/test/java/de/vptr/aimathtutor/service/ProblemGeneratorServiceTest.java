@@ -95,9 +95,9 @@ class ProblemGeneratorServiceTest {
     // makes the JaCoCo branch count fluctuate between runs.
     //
     // The seeds are hard-coded because the constructor re-seeds from the supplied Random
-    // (new Random(random.nextLong())), so a stub returning scripted values cannot be injected
-    // -- the seed is the only lever. The JDK's Random is a contractually specified linear
-    // congruential generator, so a seed always yields the same sequence on every JVM.
+    // (new Random(random.nextLong())); scripting the draws instead means replacing the Random it
+    // constructs, as generateWithMaximumDraws does. The JDK's Random is a contractually specified
+    // linear congruential generator, so a seed always yields the same sequence on every JVM.
 
     @Test
     @DisplayName("Should omit the coefficient when the linear coefficient is 1")

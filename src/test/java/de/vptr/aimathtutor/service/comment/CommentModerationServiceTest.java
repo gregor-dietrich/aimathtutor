@@ -102,11 +102,16 @@ class CommentModerationServiceTest {
     void shouldRestoreComment() {
         final var fixture = this.createModerationFixture();
         fixture.comment().status = CommentStatus.DELETED;
+        fixture.comment().flagsCount = 4;
+        fixture.comment().deletedBy = fixture.moderator();
+        fixture.comment().deletedAt = LocalDateTime.now(ZoneId.systemDefault());
 
         this.moderationService.moderateComment(fixture.comment().publicId, "RESTORE", fixture.moderator(), "Restored");
 
         assertEquals(CommentStatus.VISIBLE, fixture.comment().status);
         assertEquals(0, fixture.comment().flagsCount);
+        assertNull(fixture.comment().deletedBy);
+        assertNull(fixture.comment().deletedAt);
         assertEquals("RESTORE", fixture.comment().moderationAction);
     }
 
@@ -173,25 +178,6 @@ class CommentModerationServiceTest {
         assertEquals(fixture.moderator().id, fixture.comment().moderator.id);
         assertEquals(action, fixture.comment().moderationAction);
         assertNotNull(fixture.comment().moderatedAt);
-    }
-
-    @SuppressWarnings("NullAway")
-    @Test
-    @DisplayName("Should clear flags and deletion marks when restoring")
-    @TestTransaction
-    void shouldRestoreClearFlagsAndDeletion() {
-        final var fixture = this.createModerationFixture();
-        fixture.comment().status = CommentStatus.DELETED;
-        fixture.comment().flagsCount = 4;
-        fixture.comment().deletedBy = fixture.moderator();
-        fixture.comment().deletedAt = LocalDateTime.now(ZoneId.systemDefault());
-
-        this.moderationService.moderateComment(fixture.comment().publicId, "RESTORE", fixture.moderator(), "Restored");
-
-        assertEquals(CommentStatus.VISIBLE, fixture.comment().status);
-        assertEquals(0, fixture.comment().flagsCount);
-        assertNull(fixture.comment().deletedBy);
-        assertNull(fixture.comment().deletedAt);
     }
 
     @SuppressWarnings("NullAway")

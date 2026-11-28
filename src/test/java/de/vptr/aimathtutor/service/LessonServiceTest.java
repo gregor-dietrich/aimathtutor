@@ -456,9 +456,7 @@ class LessonServiceTest {
     private LessonViewDto createLessonUnder(final String prefix, @Nullable final LessonViewDto parent) {
         final LessonEntity entity = this.buildLesson(prefix);
         if (parent != null) {
-            final LessonEntity parentRef = new LessonEntity();
-            parentRef.id = this.getLessonNumericId(parent.publicId);
-            entity.parent = parentRef;
+            entity.parent = this.parentRefTo(parent);
         }
         return this.lessonService.createLesson(entity);
     }
