@@ -3,6 +3,7 @@ package de.vptr.aimathtutor.util;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -11,24 +12,22 @@ import java.io.IOException;
 import java.io.StringReader;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Properties;
 import java.util.logging.Level;
 import java.util.logging.LogRecord;
-
-import jakarta.annotation.Nullable;
 
 import org.jboss.logmanager.ExtLogRecord;
 import org.jboss.logmanager.ExtLogRecord.FormatStyle;
 import org.jboss.logmanager.formatters.PatternFormatter;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 @DisplayName("LogEscapingFilter escapes whole log records")
 class LogEscapingFilterTest {
-
-    private static final String FILTER_KEY_PREFIX = "quarkus.log.";
 
     private final LogEscapingFilter filter = new LogEscapingFilter();
     private final PatternFormatter formatter = new PatternFormatter("%s%e%n");
@@ -54,30 +53,19 @@ class LogEscapingFilterTest {
 
     private static boolean validLine(final String line) {
         final var text = line.stripLeading();
-        return text.isEmpty() || text.startsWith("failed") || text.startsWith("at ") || text.startsWith("Caused by: ")
-                || text.startsWith("Suppressed: ") || text.startsWith("... ") || text.startsWith("[CIRCULAR REFERENCE");
+        // A frame line names a class; "at [Source" is the redacted Jackson location, not a frame.
+        return text.isEmpty() || text.startsWith("failed")
+                || (text.startsWith("at ") && text.length() > 3 && Character.isLetter(text.charAt(3)))
+                || text.startsWith("Caused by: ") || text.startsWith("Suppressed: ") || text.startsWith("... ")
+                || text.startsWith("[CIRCULAR REFERENCE");
     }
 
-    private static class Hostile extends RuntimeException {
+    private static void assertAllLinesValid(final String out) {
+        assertEquals(List.of(), out.lines().filter(l -> !validLine(l)).toList(), out);
+    }
 
-        private static final long serialVersionUID = 1L;
-        @Nullable
-        private transient Throwable cause;
-
-        Hostile(final String message, @Nullable final Throwable cause) {
-            super(message);
-            this.cause = cause;
-        }
-
-        void setCause(@Nullable final Throwable cause) {
-            this.cause = cause;
-        }
-
-        @Override
-        @Nullable
-        public synchronized Throwable getCause() {
-            return this.cause;
-        }
+    private static String frame0(final Throwable thrown) {
+        return "at " + thrown.getStackTrace()[0];
     }
 
     @Test
@@ -106,24 +94,26 @@ class LogEscapingFilterTest {
     void testCauseAndSuppressedEscaped() {
         final var cause = new IllegalArgumentException("cause\nforged\u001b[2K");
         final var thrown = new IllegalStateException("top\r\nforged", cause);
-        thrown.addSuppressed(new UnsupportedOperationException("sup\nforged"));
+        final var suppressed = new UnsupportedOperationException("sup\nforged");
+        thrown.addSuppressed(suppressed);
         final var record = withThrown(thrown);
         final var out = filtered(record);
-        for (final var line : (Iterable<String>) out.lines()::iterator) {
-            assertTrue(validLine(line), () -> "unexpected line: " + line);
-        }
+        assertAllLinesValid(out);
         assertTrue(out.contains(IllegalStateException.class.getName() + ": top\\r\\nforged"));
         assertTrue(
                 out.contains("Caused by: " + IllegalArgumentException.class.getName() + ": cause\\nforged\\u001b[2K"));
         assertTrue(out.contains("Suppressed: " + UnsupportedOperationException.class.getName() + ": sup\\nforged"));
+        assertTrue(out.contains("\tat " + frame0(thrown).substring(3)), out);
+        assertTrue(out.contains("\tat " + frame0(cause).substring(3)), out);
+        assertTrue(out.contains(frame0(suppressed)), out);
         assertNotSame(thrown, record.getThrown());
         assertEquals(thrown.getStackTrace().length, record.getThrown().getStackTrace().length);
         assertEquals(thrown.getStackTrace()[0], record.getThrown().getStackTrace()[0]);
     }
 
     @Test
-    @DisplayName("hostile throwables terminate and never drop the record")
-    void testHostileThrowables() {
+    @DisplayName("an overridden toString is escaped")
+    void testOverriddenToString() {
         final var overridden = new RuntimeException("x") {
 
             private static final long serialVersionUID = 1L;
@@ -135,7 +125,11 @@ class LogEscapingFilterTest {
             }
         };
         assertTrue(filtered(withThrown(overridden)).contains("custom\\nforged"));
+    }
 
+    @Test
+    @DisplayName("a throwing toString prints the class name with a note")
+    void testThrowingToString() {
         final var throwing = new RuntimeException("x") {
 
             private static final long serialVersionUID = 1L;
@@ -146,10 +140,18 @@ class LogEscapingFilterTest {
                 throw new IllegalStateException("boom");
             }
         };
-        assertTrue(
-                filtered(withThrown(throwing)).contains("toString failed: " + IllegalStateException.class.getName()));
+        final var record = withThrown(throwing);
+        final var out = filtered(record);
+        assertTrue(out.contains(
+                throwing.getClass().getName() + " (toString failed: " + IllegalStateException.class.getName() + ")"),
+                out);
+        assertNotSame(throwing, record.getThrown());
+    }
 
-        final var brokenCause = new RuntimeException("broken\ncause") {
+    @Test
+    @DisplayName("a throwing getCause is replaced by a copy without a cause")
+    void testThrowingGetCause() {
+        final var brokenCause = new RuntimeException("broken") {
 
             private static final long serialVersionUID = 1L;
 
@@ -158,25 +160,93 @@ class LogEscapingFilterTest {
                 throw new IllegalStateException("boom");
             }
         };
-        assertTrue(filtered(withThrown(brokenCause)).contains("broken\\ncause"));
+        final var record = withThrown(brokenCause);
+        final var out = filtered(record);
+        assertTrue(out.contains(brokenCause.toString()), out);
+        assertNotSame(brokenCause, record.getThrown());
+    }
 
-        final var a = new Hostile("a\nforged", null);
-        final var b = new Hostile("b", a);
-        a.setCause(b);
-        final var cycleOut = filtered(withThrown(a));
-        assertTrue(cycleOut.contains("[CIRCULAR REFERENCE"), cycleOut);
+    @Test
+    @DisplayName("a throwing getStackTrace is replaced by a copy without frames")
+    void testThrowingGetStackTrace() {
+        final var brokenFrames = new RuntimeException("broken") {
 
-        final Throwable[] selfRef = new Throwable[1];
-        selfRef[0] = new Hostile("self\nforged", null) {
+            private static final long serialVersionUID = 1L;
+
+            @Override
+            public StackTraceElement[] getStackTrace() {
+                throw new IllegalStateException("boom");
+            }
+        };
+        final var record = withThrown(brokenFrames);
+        final var out = filtered(record);
+        assertTrue(out.contains(brokenFrames.toString()), out);
+        assertNotSame(brokenFrames, record.getThrown());
+    }
+
+    @Test
+    @Timeout(10)
+    @DisplayName("a cause cycle terminates and is reproduced")
+    void testCauseCycle() {
+        final var a = new RuntimeException("a\nforged");
+        final var b = new RuntimeException("b", a);
+        a.initCause(b);
+        final var out = filtered(withThrown(a));
+        assertTrue(out.contains("[CIRCULAR REFERENCE"), out);
+        assertTrue(out.contains("a\\nforged"), out);
+        assertTrue(out.contains("\t" + frame0(a)), out);
+        assertTrue(out.contains("\t" + frame0(b)), out);
+        assertAllLinesValid(out);
+    }
+
+    @Test
+    @Timeout(10)
+    @DisplayName("a throwable that is its own cause terminates")
+    void testSelfCause() {
+        final var self = new RuntimeException("self\nforged") {
 
             private static final long serialVersionUID = 1L;
 
             @Override
             public synchronized Throwable getCause() {
-                return selfRef[0];
+                return this;
             }
         };
-        assertTrue(filtered(withThrown(selfRef[0])).contains("self\\nforged"));
+        final var out = filtered(withThrown(self));
+        assertTrue(out.contains("self\\nforged"), out);
+        assertAllLinesValid(out);
+    }
+
+    @Test
+    @DisplayName("a pattern that does not match its parameters is logged as its escaped pattern")
+    void testUnmatchedPattern() {
+        final var record = printf("%d", "text");
+        assertTrue(this.filter.isLoggable(record));
+        assertEquals("[unformattable message] %d", record.getMessage());
+    }
+
+    @Test
+    @DisplayName("a parameter whose toString throws is logged as its escaped pattern")
+    void testThrowingParameter() {
+        final var parameter = new Object() {
+
+            @Override
+            public String toString() {
+                throw new IllegalStateException("boom");
+            }
+        };
+        final var record = printf("v %s", parameter);
+        assertTrue(this.filter.isLoggable(record));
+        assertEquals("[unformattable message] v %s", record.getMessage());
+    }
+
+    @Test
+    @DisplayName("a null message does not drop the record")
+    @SuppressWarnings("NullAway")
+    void testNullMessage() {
+        final var record = printf(null);
+        assertTrue(this.filter.isLoggable(record));
+        assertNull(record.getMessage());
     }
 
     @Test
@@ -196,12 +266,31 @@ class LogEscapingFilterTest {
     @DisplayName("a Jackson parse failure renders without control characters")
     void testJacksonParseFailure() {
         final var failure = assertThrows(IOException.class, () -> new ObjectMapper().readTree("{\"a\":\n\u001b[2K"));
-        final var out = filtered(withThrown(failure));
+        final var unfiltered = this.formatter.format(withThrown(failure));
+        assertTrue(unfiltered.contains("\n at [Source"), () -> "not self-proving: " + unfiltered);
+        final var record = withThrown(failure);
+        final var out = filtered(record);
+        assertTrue(out.contains("\\n at [Source"), out);
+        assertNotSame(failure, record.getThrown());
         assertFalse(out.chars().anyMatch(c -> Character.isISOControl(c) && c != '\n' && c != '\r' && c != '\t'),
                 () -> "control character in " + out);
-        for (final var line : (Iterable<String>) out.lines()::iterator) {
-            assertTrue(validLine(line), () -> "unexpected line: " + line);
-        }
+        assertAllLinesValid(out);
+    }
+
+    @Test
+    @DisplayName("a Jackson message with an unrecognized token renders without control characters")
+    void testJacksonUnrecognizedToken() {
+        final var failure =
+                assertThrows(IOException.class, () -> new ObjectMapper().readTree("{\"message\": tru\u001b\u009bx}"));
+        final var unfiltered = this.formatter.format(withThrown(failure));
+        assertTrue(unfiltered.contains("tru\u001b\u009bx"), () -> "not self-proving: " + unfiltered);
+        final var record = withThrown(failure);
+        final var out = filtered(record);
+        assertFalse(out.chars().anyMatch(c -> Character.isISOControl(c) && c != '\n' && c != '\r' && c != '\t'),
+                () -> "control character in " + out);
+        assertNotSame(failure, record.getThrown());
+        assertTrue(out.contains("tru\\u001b\\u009bx"), out);
+        assertAllLinesValid(out);
     }
 
     @Test
@@ -211,7 +300,7 @@ class LogEscapingFilterTest {
         record.setParameters(new Object[] { "c\u001bd" });
         assertTrue(this.filter.isLoggable(record));
         assertEquals("a\\nb c\\u001bd", record.getMessage());
-        assertEquals(null, record.getParameters());
+        assertNull(record.getParameters());
     }
 
     @Test
@@ -219,7 +308,12 @@ class LogEscapingFilterTest {
     void testPropertiesPin() throws IOException {
         final var properties = new Properties();
         properties.load(new StringReader(Files.readString(Path.of("src/main/resources/application.properties"))));
-        assertEquals(LogEscapingFilter.NAME, properties.getProperty(FILTER_KEY_PREFIX + "console.filter"));
-        assertEquals(LogEscapingFilter.NAME, properties.getProperty(FILTER_KEY_PREFIX + "file.filter"));
+        assertEquals(LogEscapingFilter.NAME, properties.getProperty("quarkus.log.console.filter"));
+        assertEquals(LogEscapingFilter.NAME, properties.getProperty("quarkus.log.file.filter"));
+        for (final var key : properties.stringPropertyNames()) {
+            if (key.endsWith("quarkus.log.console.filter") || key.endsWith("quarkus.log.file.filter")) {
+                assertEquals(LogEscapingFilter.NAME, properties.getProperty(key), key);
+            }
+        }
     }
 }

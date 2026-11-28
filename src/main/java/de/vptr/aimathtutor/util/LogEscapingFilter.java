@@ -12,7 +12,6 @@ import org.jboss.logmanager.ExtLogRecord;
 import org.jboss.logmanager.ExtLogRecord.FormatStyle;
 import org.jboss.logmanager.formatters.PatternFormatter;
 
-import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import io.quarkus.logging.LoggingFilter;
 
 /**
@@ -21,15 +20,22 @@ import io.quarkus.logging.LoggingFilter;
  * <p>
  * It applies {@link LogUtil#safe(Object)} to the formatted message, other libraries' records included, and to the
  * {@code toString()} of the logged {@link Throwable}, its causes and its suppressed exceptions, which {@code %e} prints
- * unescaped. A record that needs nothing keeps its message, parameters and throwable untouched. Otherwise the message
- * is replaced by the escaped text, and the throwable by an escaped copy (same stack frames, causes and suppressed
- * exceptions) only when one of those texts needs escaping. Stack frames are not escaped.
+ * unescaped.
  * <p>
- * The filter never drops a record and never throws: a part it cannot render is replaced by its class name. It is
- * idempotent, because the handlers may share one record.
+ * The message is replaced only when it needs escaping. Independently, the throwable is replaced by an escaped copy only
+ * when one of its texts needs escaping or one of its parts cannot be read. The copy keeps the original's stack frames
+ * and copies its causes and suppressed exceptions. Stack frames are not escaped.
+ * <p>
+ * The filter never drops a record and never throws a {@link RuntimeException}. A throwable whose {@code toString()}
+ * fails prints as its class name with a note. A cause or stack trace that cannot be read is left out. A message that
+ * cannot be formatted prints its escaped pattern. It is idempotent, because the handlers share one record.
+ * <p>
+ * Accepted risk: a record found clean keeps its parameters and throwable, which the handler renders again, so the
+ * filter assumes a logged value renders the same text both times. The app's own arguments are immutable strings; a
+ * value whose {@code toString()} changed in between would print as it then reads.
  * <p>
  * The per-call {@code LogUtil.safe()} wraps stay: find-sec-bugs' {@code CRLF_INJECTION_LOGS} is a static check of each
- * call, and a handler added without this filter would still be covered.
+ * call, and on a handler without this filter the wraps still cover the app's own arguments.
  */
 @LoggingFilter(name = LogEscapingFilter.NAME)
 public final class LogEscapingFilter implements Filter {
@@ -61,8 +67,7 @@ public final class LogEscapingFilter implements Filter {
         final var rawMessage = record.getMessage();
         String escaped;
         try {
-            final var formatted = MESSAGE_FORMATTER
-                    .format(record instanceof final ExtLogRecord ext ? ext : ExtLogRecord.wrap(record));
+            final var formatted = MESSAGE_FORMATTER.format(ExtLogRecord.wrap(record));
             escaped = LogUtil.safe(formatted);
             if (escaped.equals(formatted)) {
                 return;
@@ -84,8 +89,8 @@ public final class LogEscapingFilter implements Filter {
             return;
         }
         final var copier = new Copier();
-        final var copy = copier.copy(thrown);
-        if (copier.dirty) {
+        final var copy = copier.copyGraph(thrown);
+        if (copier.changed) {
             record.setThrown(copy);
         }
     }
@@ -95,25 +100,29 @@ public final class LogEscapingFilter implements Filter {
 
         private final IdentityHashMap<Throwable, EscapedThrowable> copies = new IdentityHashMap<>();
         private final ArrayDeque<Throwable> pending = new ArrayDeque<>();
-        private boolean dirty;
+        private boolean changed;
 
-        EscapedThrowable copy(final Throwable root) {
-            final var rootCopy = copyOf(root);
+        EscapedThrowable copyGraph(final Throwable root) {
+            final var rootCopy = copyNode(root);
             while (!pending.isEmpty()) {
                 final var original = pending.poll();
                 final var copy = Objects.requireNonNull(this.copies.get(original));
                 final var cause = causeOf(original);
                 if (cause != null) {
-                    copy.setCause(copyOf(cause));
+                    final var causeCopy = copyNode(cause);
+                    // initCause refuses a self-cause; EscapedThrowable keeps identity equals.
+                    if (!causeCopy.equals(copy)) {
+                        copy.initCause(causeCopy);
+                    }
                 }
-                for (final var suppressed : suppressedOf(original)) {
-                    copy.addSuppressed(copyOf(suppressed));
+                for (final var suppressed : original.getSuppressed()) {
+                    copy.addSuppressed(copyNode(suppressed));
                 }
             }
             return rootCopy;
         }
 
-        private EscapedThrowable copyOf(final Throwable original) {
+        private EscapedThrowable copyNode(final Throwable original) {
             final var existing = this.copies.get(original);
             if (existing != null) {
                 return existing;
@@ -123,10 +132,10 @@ public final class LogEscapingFilter implements Filter {
                 text = String.valueOf(original.toString());
             } catch (final RuntimeException e) {
                 text = original.getClass().getName() + " (toString failed: " + e.getClass().getName() + ")";
-                this.dirty = true;
+                this.changed = true;
             }
             final var escaped = LogUtil.safe(text);
-            this.dirty |= !escaped.equals(text);
+            this.changed |= !escaped.equals(text);
             final var copy = new EscapedThrowable(escaped, framesOf(original));
             this.copies.put(original, copy);
             this.pending.add(original);
@@ -134,27 +143,21 @@ public final class LogEscapingFilter implements Filter {
         }
 
         @Nullable
-        private static Throwable causeOf(final Throwable original) {
+        private Throwable causeOf(final Throwable original) {
             try {
                 return original.getCause();
             } catch (final RuntimeException e) {
+                this.changed = true;
                 return null;
             }
         }
 
-        private static Throwable[] suppressedOf(final Throwable original) {
+        private StackTraceElement[] framesOf(final Throwable original) {
             try {
-                final var suppressed = original.getSuppressed();
-                return suppressed == null ? new Throwable[0] : suppressed;
+                // A subclass may return null, which the NullPointerException turns into a failure.
+                return Objects.requireNonNull(original.getStackTrace());
             } catch (final RuntimeException e) {
-                return new Throwable[0];
-            }
-        }
-
-        private static StackTraceElement[] framesOf(final Throwable original) {
-            try {
-                return Objects.requireNonNullElse(original.getStackTrace(), NO_FRAMES);
-            } catch (final RuntimeException e) {
+                this.changed = true;
                 return NO_FRAMES;
             }
         }
@@ -165,39 +168,22 @@ public final class LogEscapingFilter implements Filter {
 
         private static final long serialVersionUID = 1L;
 
-        private final String text;
-        private final transient StackTraceElement[] frames;
-        @Nullable
-        private transient Throwable cause;
-
         EscapedThrowable(final String text, final StackTraceElement[] frames) {
-            super(text, null, true, false);
-            this.text = text;
-            this.frames = frames.clone();
+            super(text);
+            setStackTrace(frames);
         }
 
-        synchronized void setCause(final EscapedThrowable cause) {
-            this.cause = cause;
+        /** Building a copy walks no stack: the original's frames are set instead. */
+        @Override
+        public synchronized Throwable fillInStackTrace() {
+            return this;
         }
 
         // The copy must print the original's class name and text, which getMessage() alone cannot.
         @SuppressWarnings("OverrideThrowableToString")
         @Override
         public String toString() {
-            return this.text;
-        }
-
-        @Override
-        public StackTraceElement[] getStackTrace() {
-            return this.frames.clone();
-        }
-
-        @SuppressFBWarnings(value = "EI_EXPOSE_REP",
-                justification = "getCause() is the Throwable contract; the cause is another escaped copy")
-        @Override
-        @Nullable
-        public synchronized Throwable getCause() {
-            return this.cause;
+            return String.valueOf(getMessage());
         }
     }
 }
