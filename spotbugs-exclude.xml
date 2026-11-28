@@ -155,7 +155,6 @@
     <Bug pattern="POTENTIAL_XML_INJECTION" />
     <Class name="de.vptr.aimathtutor.component.dashboard.ChartUtil" />
     <Or>
-      <Method name="lineChart" />
       <Method name="horizontalBarChart" />
       <Method name="donutChart" />
     </Or>
