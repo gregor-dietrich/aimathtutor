@@ -16,8 +16,13 @@ paths:
   differ only where the distribution does: the base image, the package and
   user-creation commands, and the healthcheck tool (`wget` on Alpine, `curl`
   on Ubuntu). A change to one goes into the other:
-  the Temurin 25 JRE base, pinned by digest in a single `FROM` at the same
-  `<version>_<build>` in both (`TemurinBasePinTest`), the fast-jar copy to
+  the Temurin 25 JRE base, pinned by digest in a single `FROM`, the first
+  instruction, at the same `<version>_<build>` in both (`TemurinBasePinTest`;
+  the files hold only tab, LF and printable ASCII after an optional BOM and
+  start with no `#!` line or parser directive, because BuildKit trims other
+  whitespace before an instruction and a directive (`syntax`, `escape`)
+  changes how the file is read, so either would let another base hide from
+  that test and `make check-base-images`), the fast-jar copy to
   `/deployments`, user `185`, port `9001`, the `/q/health/ready`
   healthcheck, and the runtime JVM arguments in the exec-form Java
   entrypoint, each with its measured reason in `AGENTS.md` ("Runtime JVM
