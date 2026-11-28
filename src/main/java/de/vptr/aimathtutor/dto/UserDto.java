@@ -1,10 +1,11 @@
 package de.vptr.aimathtutor.dto;
 
-import de.vptr.aimathtutor.util.AppConstants;
 import jakarta.annotation.Nullable;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+
+import de.vptr.aimathtutor.util.AppConstants;
 
 /**
  * DTO representing a user used for API and UI binding.

@@ -2,6 +2,8 @@ package de.vptr.aimathtutor.view.admin;
 
 import java.util.Objects;
 
+import jakarta.inject.Inject;
+
 import org.jboss.logging.Logger;
 
 import com.vaadin.flow.component.AttachEvent;
@@ -32,7 +34,6 @@ import de.vptr.aimathtutor.util.LayoutNavigationUtil;
 import de.vptr.aimathtutor.view.LessonsView;
 import de.vptr.aimathtutor.view.LoginView;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
-import jakarta.inject.Inject;
 
 /**
  * Main layout for the admin panel providing navigation, top bar, and content area. Implements authentication checks,

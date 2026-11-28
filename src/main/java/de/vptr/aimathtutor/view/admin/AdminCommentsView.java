@@ -4,6 +4,9 @@ import java.util.Collections;
 import java.util.Objects;
 import java.util.function.Consumer;
 
+import jakarta.annotation.Nullable;
+import jakarta.inject.Inject;
+
 import org.jboss.logging.Logger;
 
 import com.vaadin.flow.component.AttachEvent;
@@ -52,8 +55,6 @@ import de.vptr.aimathtutor.util.DateTimeFormatterUtil;
 import de.vptr.aimathtutor.util.NotificationUtil;
 import de.vptr.aimathtutor.util.ServiceRejectionUtil;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
-import jakarta.annotation.Nullable;
-import jakarta.inject.Inject;
 
 /**
  * Administrative view for managing comments. Provides search, filtering, editing and moderation tools for

@@ -2,10 +2,11 @@ package de.vptr.aimathtutor.dto;
 
 import java.util.List;
 
+import jakarta.annotation.Nullable;
+
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
-import jakarta.annotation.Nullable;
 
 /**
  * Request DTO for Google AI API Based on Google REST API specification

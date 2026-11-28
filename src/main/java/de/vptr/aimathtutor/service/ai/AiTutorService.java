@@ -3,6 +3,10 @@ package de.vptr.aimathtutor.service.ai;
 import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
 
+import jakarta.annotation.Nullable;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
 import org.eclipse.microprofile.context.ManagedExecutor;
 import org.jboss.logging.Logger;
 
@@ -20,9 +24,6 @@ import de.vptr.aimathtutor.service.ai.provider.OllamaProvider;
 import de.vptr.aimathtutor.service.ai.provider.OpenAiProvider;
 import de.vptr.aimathtutor.service.ai.provider.ProviderInterface;
 import de.vptr.aimathtutor.service.security.RateLimitService;
-import jakarta.annotation.Nullable;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
 
 /**
  * AI Tutor Service - Analyzes student math actions and provides feedback.

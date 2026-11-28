@@ -4,6 +4,9 @@ import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
+import jakarta.annotation.Nullable;
+import jakarta.inject.Inject;
+
 import org.jboss.logging.Logger;
 
 import com.vaadin.flow.component.button.Button;
@@ -21,8 +24,6 @@ import de.vptr.aimathtutor.service.UserRankService;
 import de.vptr.aimathtutor.service.security.AuthService;
 import de.vptr.aimathtutor.util.AsyncDataLoader;
 import de.vptr.aimathtutor.view.LoginView;
-import jakarta.annotation.Nullable;
-import jakarta.inject.Inject;
 
 /**
  * Abstract base class for admin views providing standardized authentication and authorization checks.

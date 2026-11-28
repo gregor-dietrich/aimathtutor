@@ -2,9 +2,10 @@ package de.vptr.aimathtutor.dto;
 
 import java.time.LocalDateTime;
 
+import jakarta.annotation.Nullable;
+
 import de.vptr.aimathtutor.dto.CommentDto.CommentStatus;
 import de.vptr.aimathtutor.entity.CommentEntity;
-import jakarta.annotation.Nullable;
 
 /**
  * View DTO for comments used in UI grids and panels.

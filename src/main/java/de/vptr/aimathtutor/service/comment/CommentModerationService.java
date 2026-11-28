@@ -4,18 +4,19 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.Locale;
 
-import org.jboss.logging.Logger;
-
-import de.vptr.aimathtutor.dto.CommentDto.CommentStatus;
-import de.vptr.aimathtutor.entity.CommentEntity;
-import de.vptr.aimathtutor.entity.UserEntity;
-import de.vptr.aimathtutor.repository.CommentRepository;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import jakarta.validation.ValidationException;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Response;
+
+import org.jboss.logging.Logger;
+
+import de.vptr.aimathtutor.dto.CommentDto.CommentStatus;
+import de.vptr.aimathtutor.entity.CommentEntity;
+import de.vptr.aimathtutor.entity.UserEntity;
+import de.vptr.aimathtutor.repository.CommentRepository;
 
 /**
  * Service for moderating comments (hide, show, restore, delete).

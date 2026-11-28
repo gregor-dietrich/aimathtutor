@@ -4,12 +4,13 @@ import java.sql.SQLException;
 
 import javax.sql.DataSource;
 
+import jakarta.inject.Inject;
+
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import io.quarkus.test.TestTransaction;
 import io.quarkus.test.junit.QuarkusTest;
-import jakarta.inject.Inject;
 
 /**
  * Tests for {@link EncryptionKeyManager}: verifies key availability, defensive copying and the query that detects

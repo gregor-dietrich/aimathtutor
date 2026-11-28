@@ -1,8 +1,8 @@
 package de.vptr.aimathtutor.dto;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
-
 import jakarta.annotation.Nullable;
+
+import com.fasterxml.jackson.annotation.JsonProperty;
 
 /**
  * Data Transfer Object for updating AI configuration. Minimal DTO used when submitting configuration updates from the

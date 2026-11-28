@@ -9,9 +9,10 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
-import de.vptr.aimathtutor.util.ExecutorShutdownUtil;
 import jakarta.annotation.PreDestroy;
 import jakarta.enterprise.context.ApplicationScoped;
+
+import de.vptr.aimathtutor.util.ExecutorShutdownUtil;
 
 /**
  * In-memory per-user rate limiting service using a sliding window. Tracks timestamps of user actions and enforces

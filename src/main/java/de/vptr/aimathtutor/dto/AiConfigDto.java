@@ -3,10 +3,10 @@ package de.vptr.aimathtutor.dto;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 
+import jakarta.annotation.Nullable;
+
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonValue;
-
-import jakarta.annotation.Nullable;
 
 /**
  * Data Transfer Object for AI configuration. Used for transferring AI configuration data between backend and frontend.

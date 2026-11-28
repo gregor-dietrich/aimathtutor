@@ -9,6 +9,9 @@ import static org.mockito.Mockito.when;
 
 import java.util.UUID;
 
+import jakarta.inject.Inject;
+import jakarta.validation.ValidationException;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
@@ -22,8 +25,6 @@ import de.vptr.aimathtutor.util.AppConstants;
 import de.vptr.aimathtutor.util.TestSessionCredentials;
 import io.quarkus.test.TestTransaction;
 import io.quarkus.test.junit.QuarkusTest;
-import jakarta.inject.Inject;
-import jakarta.validation.ValidationException;
 
 @QuarkusTest
 class AuthServiceRequireUserTest {

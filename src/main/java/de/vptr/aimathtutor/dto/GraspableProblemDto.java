@@ -3,11 +3,12 @@ package de.vptr.aimathtutor.dto;
 import java.util.ArrayList;
 import java.util.List;
 
+import jakarta.annotation.Nullable;
+import jakarta.validation.constraints.NotNull;
+
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 import de.vptr.aimathtutor.dto.ExerciseDto.DifficultyLevel;
-import jakarta.annotation.Nullable;
-import jakarta.validation.constraints.NotNull;
 
 /**
  * Represents a Graspable Math problem definition. This DTO is used to initialize the Graspable Math canvas with a

@@ -7,17 +7,18 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 
-import org.jboss.logging.Logger;
-
-import de.vptr.aimathtutor.dto.ProviderTestResultDto;
-import de.vptr.aimathtutor.dto.SessionCredentials;
-import de.vptr.aimathtutor.exception.PermissionDeniedException;
 import jakarta.annotation.Nullable;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import jakarta.transaction.Transactional.TxType;
 import jakarta.validation.ValidationException;
+
+import org.jboss.logging.Logger;
+
+import de.vptr.aimathtutor.dto.ProviderTestResultDto;
+import de.vptr.aimathtutor.dto.SessionCredentials;
+import de.vptr.aimathtutor.exception.PermissionDeniedException;
 
 /**
  * Service for testing connectivity to AI providers. Performs lightweight health checks without consuming API quota. The

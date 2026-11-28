@@ -1,5 +1,7 @@
 package de.vptr.aimathtutor.component.button;
 
+import jakarta.annotation.Nullable;
+
 import org.vaadin.lineawesome.LineAwesomeIcon;
 
 import com.vaadin.flow.component.ClickEvent;
@@ -8,7 +10,6 @@ import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
 
 import de.vptr.aimathtutor.component.dialog.ConfirmationDialog;
-import jakarta.annotation.Nullable;
 
 /**
  * Button used to delete an item. Applies a destructive theme and invokes the provided click listener when activated.

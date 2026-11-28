@@ -6,14 +6,15 @@ import java.time.ZoneId;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
+import jakarta.annotation.Nullable;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
 import org.jboss.logging.Logger;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import de.vptr.aimathtutor.dto.AiFeedbackDto;
-import jakarta.annotation.Nullable;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
 
 /**
  * Service for parsing, repairing, and sanitizing AI provider JSON responses.

@@ -1,16 +1,17 @@
 package de.vptr.aimathtutor.service.security;
 
-import de.vptr.aimathtutor.dto.SessionCredentials;
-import de.vptr.aimathtutor.entity.UserEntity;
-import de.vptr.aimathtutor.entity.UserRankEntity;
-import de.vptr.aimathtutor.exception.PermissionDeniedException;
-import de.vptr.aimathtutor.service.UserRankService;
 import jakarta.annotation.Nullable;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import jakarta.transaction.Transactional.TxType;
 import jakarta.validation.ValidationException;
+
+import de.vptr.aimathtutor.dto.SessionCredentials;
+import de.vptr.aimathtutor.entity.UserEntity;
+import de.vptr.aimathtutor.entity.UserRankEntity;
+import de.vptr.aimathtutor.exception.PermissionDeniedException;
+import de.vptr.aimathtutor.service.UserRankService;
 
 /**
  * Service for checking user permissions based on their rank. Throws {@link PermissionDeniedException} when the

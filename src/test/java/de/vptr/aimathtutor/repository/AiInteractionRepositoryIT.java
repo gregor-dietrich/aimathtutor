@@ -2,13 +2,14 @@ package de.vptr.aimathtutor.repository;
 
 import java.util.List;
 
+import jakarta.inject.Inject;
+
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import de.vptr.aimathtutor.entity.AiInteractionEntity;
 import io.quarkus.test.TestTransaction;
 import io.quarkus.test.junit.QuarkusTest;
-import jakarta.inject.Inject;
 
 /**
  * Integration tests for {@link AiInteractionRepository}.

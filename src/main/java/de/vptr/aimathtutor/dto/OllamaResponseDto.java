@@ -1,8 +1,8 @@
 package de.vptr.aimathtutor.dto;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
-
 import jakarta.annotation.Nullable;
+
+import com.fasterxml.jackson.annotation.JsonProperty;
 
 /**
  * Response DTO for Ollama Generate API Based on Ollama REST API specification

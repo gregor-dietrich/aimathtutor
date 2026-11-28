@@ -6,6 +6,9 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.function.Consumer;
 
+import jakarta.annotation.Nullable;
+import jakarta.enterprise.inject.spi.CDI;
+
 import org.jboss.logging.Logger;
 
 import com.vaadin.flow.component.DetachEvent;
@@ -34,8 +37,6 @@ import de.vptr.aimathtutor.util.AppStyles;
 import de.vptr.aimathtutor.util.NotificationUtil;
 import de.vptr.aimathtutor.util.ServiceRejectionUtil;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
-import jakarta.annotation.Nullable;
-import jakarta.enterprise.inject.spi.CDI;
 
 /**
  * CommentsPanel: Reusable Vaadin component for displaying and creating comments on exercises. Supports threading,

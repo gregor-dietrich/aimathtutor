@@ -2,10 +2,11 @@ package de.vptr.aimathtutor.repository;
 
 import java.util.List;
 
-import de.vptr.aimathtutor.entity.UserGroupMetaEntity;
 import jakarta.annotation.Nullable;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
+
+import de.vptr.aimathtutor.entity.UserGroupMetaEntity;
 
 /**
  * Repository for managing user group membership entities (UserGroupMeta). Provides database access for user-group

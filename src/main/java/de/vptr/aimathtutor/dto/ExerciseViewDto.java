@@ -2,9 +2,10 @@ package de.vptr.aimathtutor.dto;
 
 import java.time.LocalDateTime;
 
+import jakarta.annotation.Nullable;
+
 import de.vptr.aimathtutor.dto.ExerciseDto.DifficultyLevel;
 import de.vptr.aimathtutor.entity.ExerciseEntity;
-import jakarta.annotation.Nullable;
 
 /**
  * View DTO representing an exercise with denormalized user and lesson fields suitable for display in the UI.

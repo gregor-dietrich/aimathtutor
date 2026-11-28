@@ -2,10 +2,6 @@ package de.vptr.aimathtutor.entity;
 
 import java.time.LocalDateTime;
 
-import org.hibernate.annotations.Generated;
-import org.hibernate.generator.EventType;
-
-import de.vptr.aimathtutor.dto.CommentDto.CommentStatus;
 import jakarta.annotation.Nullable;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -18,6 +14,11 @@ import jakarta.persistence.NamedQueries;
 import jakarta.persistence.NamedQuery;
 import jakarta.persistence.Table;
 import jakarta.validation.constraints.NotBlank;
+
+import org.hibernate.annotations.Generated;
+import org.hibernate.generator.EventType;
+
+import de.vptr.aimathtutor.dto.CommentDto.CommentStatus;
 
 /**
  * Entity representing comments on exercises.

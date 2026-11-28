@@ -1,10 +1,11 @@
 package de.vptr.aimathtutor.entity.converter;
 
-import de.vptr.aimathtutor.service.security.EncryptionService;
 import jakarta.annotation.Nullable;
 import jakarta.enterprise.inject.spi.CDI;
 import jakarta.persistence.AttributeConverter;
 import jakarta.persistence.Converter;
+
+import de.vptr.aimathtutor.service.security.EncryptionService;
 
 /**
  * JPA {@link AttributeConverter} that transparently encrypts {@link String} fields with AES-256-GCM on write and

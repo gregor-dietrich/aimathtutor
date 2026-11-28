@@ -1,5 +1,7 @@
 package de.vptr.aimathtutor.view;
 
+import jakarta.inject.Inject;
+
 import org.jboss.logging.Logger;
 import org.vaadin.lineawesome.LineAwesomeIcon;
 
@@ -20,7 +22,6 @@ import de.vptr.aimathtutor.component.GlassAccentBar;
 import de.vptr.aimathtutor.service.security.AuthService;
 import de.vptr.aimathtutor.util.AppStyles;
 import de.vptr.aimathtutor.util.NotificationUtil;
-import jakarta.inject.Inject;
 
 /**
  * Login view for the application. Provides username/password fields and handles user authentication via the

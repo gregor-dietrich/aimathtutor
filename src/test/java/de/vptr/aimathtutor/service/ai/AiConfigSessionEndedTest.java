@@ -14,6 +14,11 @@ import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 
+import jakarta.annotation.Nullable;
+import jakarta.inject.Inject;
+import jakarta.persistence.EntityManager;
+import jakarta.validation.ValidationException;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -35,10 +40,6 @@ import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.TestTransaction;
 import io.quarkus.test.junit.QuarkusTest;
-import jakarta.annotation.Nullable;
-import jakarta.inject.Inject;
-import jakarta.persistence.EntityManager;
-import jakarta.validation.ValidationException;
 
 /**
  * An AI-config save or reset made with a session that has ended (stale credential stamp, banned or deactivated account)

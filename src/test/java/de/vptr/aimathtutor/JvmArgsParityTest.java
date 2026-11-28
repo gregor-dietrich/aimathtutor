@@ -17,8 +17,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * The {@code make dev} JVM is the {@code <jvmArgs>} of devkit's Quarkus parent POM with the
- * {@code <jvm.args>} property of this project's {@code pom.xml} substituted for {@code ${jvm.args}}.
+ * The {@code make dev} JVM is the {@code <jvmArgs>} of devkit's Quarkus parent POM with the {@code <jvm.args>} property
+ * of this project's {@code pom.xml} substituted for {@code ${jvm.args}}.
  */
 @DisplayName("Runtime JVM arguments stay aligned across the images and the dev JVMs")
 class JvmArgsParityTest {

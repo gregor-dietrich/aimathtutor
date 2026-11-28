@@ -1,9 +1,9 @@
 package de.vptr.aimathtutor.component.dialog;
 
+import jakarta.annotation.Nullable;
+
 import com.vaadin.flow.component.ComponentEventListener;
 import com.vaadin.flow.component.confirmdialog.ConfirmDialog;
-
-import jakarta.annotation.Nullable;
 
 /**
  * Simple confirm dialog wrapper with sensible defaults used across the UI. Allows callers to provide confirm action and

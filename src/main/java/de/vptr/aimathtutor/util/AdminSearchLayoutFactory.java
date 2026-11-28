@@ -1,5 +1,7 @@
 package de.vptr.aimathtutor.util;
 
+import jakarta.annotation.Nullable;
+
 import com.vaadin.flow.component.datepicker.DatePicker;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.textfield.TextField;
@@ -7,7 +9,6 @@ import com.vaadin.flow.component.textfield.TextField;
 import de.vptr.aimathtutor.component.button.RefreshButton;
 import de.vptr.aimathtutor.component.layout.SearchFilterBar;
 import de.vptr.aimathtutor.component.layout.SearchLayout;
-import jakarta.annotation.Nullable;
 
 /**
  * Factory for creating admin search layouts with consistent structure.

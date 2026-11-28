@@ -2,15 +2,16 @@ package de.vptr.aimathtutor.util;
 
 import java.util.function.Supplier;
 
+import jakarta.annotation.Nullable;
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.ConstraintViolationException;
+import jakarta.validation.ValidationException;
+
 import org.jboss.logging.Logger;
 
 import com.vaadin.flow.component.UI;
 
 import de.vptr.aimathtutor.view.LoginView;
-import jakarta.annotation.Nullable;
-import jakarta.validation.ConstraintViolation;
-import jakarta.validation.ConstraintViolationException;
-import jakarta.validation.ValidationException;
 
 /**
  * Shows why a service rejected a call, such as a save or delete. Services reject invalid input with

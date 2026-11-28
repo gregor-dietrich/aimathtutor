@@ -8,14 +8,15 @@ import java.util.concurrent.TimeoutException;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
+import jakarta.annotation.Nullable;
+import jakarta.validation.ValidationException;
+
 import org.jboss.logging.Logger;
 
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.UI;
 
 import de.vptr.aimathtutor.exception.PermissionDeniedException;
-import jakarta.annotation.Nullable;
-import jakarta.validation.ValidationException;
 
 /**
  * Utility for loading data asynchronously into Vaadin views with consistent timeout, error handling, and UI access

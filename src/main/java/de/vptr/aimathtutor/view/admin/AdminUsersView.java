@@ -6,6 +6,9 @@ import java.util.Objects;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import jakarta.annotation.Nullable;
+import jakarta.inject.Inject;
+
 import org.jboss.logging.Logger;
 import org.vaadin.lineawesome.LineAwesomeIcon;
 
@@ -49,8 +52,6 @@ import de.vptr.aimathtutor.util.DateTimeFormatterUtil;
 import de.vptr.aimathtutor.util.NotificationUtil;
 import de.vptr.aimathtutor.util.ServiceRejectionUtil;
 import de.vptr.aimathtutor.view.UserSettingsView;
-import jakarta.annotation.Nullable;
-import jakarta.inject.Inject;
 
 /**
  * Admin view for managing users: list, edit, create and remove user accounts.

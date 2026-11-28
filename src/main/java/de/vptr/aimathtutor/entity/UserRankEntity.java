@@ -4,12 +4,6 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Set;
 
-import org.hibernate.annotations.Generated;
-import org.hibernate.generator.EventType;
-
-import com.fasterxml.jackson.annotation.JsonIgnore;
-
-import de.vptr.aimathtutor.dto.Permission;
 import jakarta.annotation.Nullable;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -18,6 +12,13 @@ import jakarta.persistence.NamedQuery;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import jakarta.validation.constraints.NotBlank;
+
+import org.hibernate.annotations.Generated;
+import org.hibernate.generator.EventType;
+
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
+import de.vptr.aimathtutor.dto.Permission;
 
 /**
  * Entity representing user ranks in the system.

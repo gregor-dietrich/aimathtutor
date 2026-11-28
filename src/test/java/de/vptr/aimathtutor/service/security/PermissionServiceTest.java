@@ -14,6 +14,11 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import jakarta.annotation.Nullable;
+import jakarta.inject.Inject;
+import jakarta.transaction.TransactionalException;
+import jakarta.validation.ValidationException;
+
 import org.hibernate.LazyInitializationException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -31,10 +36,6 @@ import io.quarkus.test.InjectMock;
 import io.quarkus.test.TestTransaction;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.mockito.InjectSpy;
-import jakarta.annotation.Nullable;
-import jakarta.inject.Inject;
-import jakarta.transaction.TransactionalException;
-import jakarta.validation.ValidationException;
 
 @QuarkusTest
 @SuppressWarnings("PMD.TooManyMethods")

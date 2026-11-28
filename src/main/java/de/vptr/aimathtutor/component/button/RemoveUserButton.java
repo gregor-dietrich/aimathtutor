@@ -1,5 +1,7 @@
 package de.vptr.aimathtutor.component.button;
 
+import jakarta.annotation.Nullable;
+
 import org.vaadin.lineawesome.LineAwesomeIcon;
 
 import com.vaadin.flow.component.ClickEvent;
@@ -8,7 +10,6 @@ import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
 
 import de.vptr.aimathtutor.component.dialog.ConfirmationDialog;
-import jakarta.annotation.Nullable;
 
 /**
  * A custom button component for removing users. Displays a confirmation dialog before executing the delete action to

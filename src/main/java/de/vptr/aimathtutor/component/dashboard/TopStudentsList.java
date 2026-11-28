@@ -2,13 +2,14 @@ package de.vptr.aimathtutor.component.dashboard;
 
 import java.util.List;
 
+import jakarta.annotation.Nullable;
+
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 
 import de.vptr.aimathtutor.dto.StudentProgressSummaryDto;
 import de.vptr.aimathtutor.util.AppStyles;
-import jakarta.annotation.Nullable;
 
 /**
  * Compact ranked list of top students by session completion count.

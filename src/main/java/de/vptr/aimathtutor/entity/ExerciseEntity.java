@@ -3,13 +3,6 @@ package de.vptr.aimathtutor.entity;
 import java.time.LocalDateTime;
 import java.util.List;
 
-import org.hibernate.annotations.Formula;
-import org.hibernate.annotations.Generated;
-import org.hibernate.generator.EventType;
-
-import com.fasterxml.jackson.annotation.JsonIgnore;
-
-import de.vptr.aimathtutor.dto.ExerciseDto.DifficultyLevel;
 import jakarta.annotation.Nullable;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
@@ -24,6 +17,14 @@ import jakarta.persistence.NamedQuery;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import jakarta.validation.constraints.NotBlank;
+
+import org.hibernate.annotations.Formula;
+import org.hibernate.annotations.Generated;
+import org.hibernate.generator.EventType;
+
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
+import de.vptr.aimathtutor.dto.ExerciseDto.DifficultyLevel;
 
 /**
  * Entity representing math exercises in the system.

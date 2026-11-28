@@ -2,11 +2,12 @@ package de.vptr.aimathtutor.service.ai.provider;
 
 import java.util.Locale;
 
+import jakarta.annotation.Nullable;
+import jakarta.enterprise.context.ApplicationScoped;
+
 import de.vptr.aimathtutor.dto.AiFeedbackDto;
 import de.vptr.aimathtutor.dto.ConversationContextDto;
 import de.vptr.aimathtutor.dto.GraspableEventDto;
-import jakarta.annotation.Nullable;
-import jakarta.enterprise.context.ApplicationScoped;
 
 /**
  * Mock AI provider using rule-based logic. Provides reasonable feedback based on action type without calling external

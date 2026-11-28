@@ -1,9 +1,10 @@
 package de.vptr.aimathtutor.repository;
 
+import jakarta.inject.Inject;
+
 import de.vptr.aimathtutor.entity.ExerciseEntity;
 import de.vptr.aimathtutor.entity.UserEntity;
 import de.vptr.aimathtutor.entity.UserRankEntity;
-import jakarta.inject.Inject;
 
 /**
  * Base class for repository integration tests providing shared test data helpers.

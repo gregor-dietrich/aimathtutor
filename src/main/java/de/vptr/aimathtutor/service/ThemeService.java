@@ -1,5 +1,12 @@
 package de.vptr.aimathtutor.service;
 
+import jakarta.annotation.Nullable;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Observes;
+import jakarta.inject.Inject;
+import jakarta.transaction.Transactional;
+import jakarta.transaction.Transactional.TxType;
+
 import org.jboss.logging.Logger;
 import org.jsoup.nodes.Document;
 
@@ -13,12 +20,6 @@ import de.vptr.aimathtutor.dto.Appearance;
 import de.vptr.aimathtutor.dto.Appearance.Base;
 import de.vptr.aimathtutor.dto.SessionCredentials;
 import de.vptr.aimathtutor.service.security.AuthService;
-import jakarta.annotation.Nullable;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.enterprise.event.Observes;
-import jakarta.inject.Inject;
-import jakarta.transaction.Transactional;
-import jakarta.transaction.Transactional.TxType;
 
 /**
  * Facade for the signed-in user's appearance (design and colour mode): reads it from the session, saves a change, and

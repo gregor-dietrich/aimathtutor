@@ -6,10 +6,11 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 
+import jakarta.enterprise.inject.spi.CDI;
+
 import org.jboss.logging.Logger;
 
 import de.vptr.aimathtutor.service.security.PasswordHashingService;
-import jakarta.enterprise.inject.spi.CDI;
 
 /**
  * Small CLI utility to generate a bcrypt hash for a password using the project's PasswordHashingService. Intended for

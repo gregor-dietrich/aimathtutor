@@ -1,11 +1,12 @@
 package de.vptr.aimathtutor.dto;
 
+import jakarta.annotation.Nullable;
+import jakarta.validation.constraints.Size;
+
 import com.fasterxml.jackson.annotation.JsonValue;
 
 import de.vptr.aimathtutor.util.AppConstants;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
-import jakarta.annotation.Nullable;
-import jakarta.validation.constraints.Size;
 
 /**
  * DTO for exercise comment operations (POST, PUT, PATCH).

@@ -11,6 +11,8 @@ import static org.mockito.Mockito.when;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
+import jakarta.inject.Inject;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
@@ -22,7 +24,6 @@ import com.vaadin.flow.server.VaadinSession;
 import de.vptr.aimathtutor.dto.AuthResultDto;
 import de.vptr.aimathtutor.util.ClientIpUtil;
 import io.quarkus.test.junit.QuarkusTest;
-import jakarta.inject.Inject;
 
 // The subject of this test is IP address literals
 @QuarkusTest

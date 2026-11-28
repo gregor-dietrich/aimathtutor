@@ -1,8 +1,5 @@
 package de.vptr.aimathtutor.entity;
 
-import de.vptr.aimathtutor.util.AppConstants;
-import de.vptr.aimathtutor.util.UlidUtil;
-import io.quarkus.hibernate.orm.panache.PanacheEntityBase;
 import jakarta.annotation.Nullable;
 import jakarta.persistence.Column;
 import jakarta.persistence.GeneratedValue;
@@ -12,6 +9,10 @@ import jakarta.persistence.MappedSuperclass;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Version;
 import jakarta.validation.ValidationException;
+
+import de.vptr.aimathtutor.util.AppConstants;
+import de.vptr.aimathtutor.util.UlidUtil;
+import io.quarkus.hibernate.orm.panache.PanacheEntityBase;
 
 /**
  * Base entity providing common fields for all JPA entities: auto-generated primary key, optimistic locking version, and

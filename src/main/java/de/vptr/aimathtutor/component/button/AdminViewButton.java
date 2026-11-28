@@ -1,12 +1,12 @@
 package de.vptr.aimathtutor.component.button;
 
+import jakarta.annotation.Nullable;
+
 import org.vaadin.lineawesome.LineAwesomeIcon;
 
 import com.vaadin.flow.component.ClickEvent;
 import com.vaadin.flow.component.ComponentEventListener;
 import com.vaadin.flow.component.button.Button;
-
-import jakarta.annotation.Nullable;
 
 /**
  * A custom button component for accessing the admin panel. Displays an icon and tooltip text indicating its

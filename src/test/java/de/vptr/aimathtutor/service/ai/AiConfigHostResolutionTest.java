@@ -13,6 +13,9 @@ import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.util.Objects;
 
+import jakarta.inject.Inject;
+import jakarta.validation.ValidationException;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -26,8 +29,6 @@ import de.vptr.aimathtutor.util.TestSessionCredentials;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.TestTransaction;
 import io.quarkus.test.junit.QuarkusTest;
-import jakarta.inject.Inject;
-import jakarta.validation.ValidationException;
 
 /**
  * The SSRF checks of {@link AiConfigService} on what a host resolves to: the mocked {@link HostResolver} returns chosen

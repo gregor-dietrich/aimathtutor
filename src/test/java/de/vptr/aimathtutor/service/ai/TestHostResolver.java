@@ -3,8 +3,9 @@ package de.vptr.aimathtutor.service.ai;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
 
-import io.quarkus.test.Mock;
 import jakarta.enterprise.context.ApplicationScoped;
+
+import io.quarkus.test.Mock;
 
 /**
  * Replaces {@link HostResolver} in every {@code @QuarkusTest}, so that no test resolves a real host name. An address

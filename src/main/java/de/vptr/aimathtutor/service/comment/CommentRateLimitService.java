@@ -1,12 +1,13 @@
 package de.vptr.aimathtutor.service.comment;
 
-import org.jboss.logging.Logger;
-
-import de.vptr.aimathtutor.repository.CommentRepository;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Response;
+
+import org.jboss.logging.Logger;
+
+import de.vptr.aimathtutor.repository.CommentRepository;
 
 /**
  * Service for enforcing comment rate limits.

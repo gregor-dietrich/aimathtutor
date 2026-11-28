@@ -2,10 +2,11 @@ package de.vptr.aimathtutor.repository;
 
 import java.util.List;
 
-import de.vptr.aimathtutor.entity.AiInteractionEntity;
 import jakarta.annotation.Nullable;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
+
+import de.vptr.aimathtutor.entity.AiInteractionEntity;
 
 /**
  * Repository for managing AI interaction entities. Provides database access and query operations for AI interactions

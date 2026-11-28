@@ -2,9 +2,9 @@ package de.vptr.aimathtutor.dto;
 
 import java.util.List;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
-
 import jakarta.annotation.Nullable;
+
+import com.fasterxml.jackson.annotation.JsonProperty;
 
 /**
  * Response DTO for Google AI API Based on Google REST API specification

@@ -2,16 +2,17 @@ package de.vptr.aimathtutor.repository;
 
 import java.util.Objects;
 
-import org.hibernate.exception.ConstraintViolationException;
-
-import de.vptr.aimathtutor.entity.CommentEntity;
-import de.vptr.aimathtutor.entity.CommentFlagEntity;
-import de.vptr.aimathtutor.entity.UserEntity;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.persistence.PersistenceException;
 import jakarta.transaction.Transactional;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Response;
+
+import org.hibernate.exception.ConstraintViolationException;
+
+import de.vptr.aimathtutor.entity.CommentEntity;
+import de.vptr.aimathtutor.entity.CommentFlagEntity;
+import de.vptr.aimathtutor.entity.UserEntity;
 
 /**
  * Repository for managing comment flag entities (reports/flags). Provides database access for comment moderation

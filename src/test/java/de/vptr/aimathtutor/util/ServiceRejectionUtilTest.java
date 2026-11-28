@@ -11,6 +11,13 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 
+import jakarta.annotation.Nullable;
+import jakarta.inject.Inject;
+import jakarta.validation.ConstraintDeclarationException;
+import jakarta.validation.ConstraintViolationException;
+import jakarta.validation.UnexpectedTypeException;
+import jakarta.validation.ValidationException;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
@@ -26,12 +33,6 @@ import de.vptr.aimathtutor.view.LoginView;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.TestTransaction;
 import io.quarkus.test.junit.QuarkusTest;
-import jakarta.annotation.Nullable;
-import jakarta.inject.Inject;
-import jakarta.validation.ConstraintDeclarationException;
-import jakarta.validation.ConstraintViolationException;
-import jakarta.validation.UnexpectedTypeException;
-import jakarta.validation.ValidationException;
 
 @QuarkusTest
 class ServiceRejectionUtilTest {

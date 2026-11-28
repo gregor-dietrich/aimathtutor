@@ -2,8 +2,9 @@ package de.vptr.aimathtutor.dto;
 
 import java.time.LocalDateTime;
 
-import de.vptr.aimathtutor.entity.UserEntity;
 import jakarta.annotation.Nullable;
+
+import de.vptr.aimathtutor.entity.UserEntity;
 
 /**
  * DTO used to present a user in list and detail views. Contains non-sensitive fields intended for UI consumption.

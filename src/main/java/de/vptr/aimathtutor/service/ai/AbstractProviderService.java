@@ -2,14 +2,15 @@ package de.vptr.aimathtutor.service.ai;
 
 import java.util.concurrent.TimeUnit;
 
-import org.jboss.logging.Logger;
-
-import de.vptr.aimathtutor.exception.NonRetryableProviderException;
 import jakarta.annotation.Nullable;
 import jakarta.annotation.PreDestroy;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.client.Client;
 import jakarta.ws.rs.client.ClientBuilder;
+
+import org.jboss.logging.Logger;
+
+import de.vptr.aimathtutor.exception.NonRetryableProviderException;
 
 /**
  * Base class for AI provider services (OpenAI, Google, Ollama). Provides shared logic for config-driven model lookup,

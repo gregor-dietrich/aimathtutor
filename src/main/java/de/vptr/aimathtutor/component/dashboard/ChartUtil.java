@@ -7,8 +7,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-import de.vptr.aimathtutor.util.AppStyles;
 import jakarta.annotation.Nullable;
+
+import de.vptr.aimathtutor.util.AppStyles;
 
 /**
  * Utility for generating SVG chart strings for the admin dashboard. Produces line, horizontal bar, and donut charts

@@ -1,9 +1,10 @@
 package de.vptr.aimathtutor.dto;
 
+import jakarta.annotation.Nullable;
+
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
-import jakarta.annotation.Nullable;
 
 /**
  * Request DTO for Ollama Generate API Based on Ollama REST API specification

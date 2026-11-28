@@ -5,12 +5,13 @@ import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 
+import jakarta.annotation.Nullable;
+
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 
 import de.vptr.aimathtutor.dto.StudentSessionViewDto;
 import de.vptr.aimathtutor.util.AppStyles;
-import jakarta.annotation.Nullable;
 
 /**
  * Styled list of recent student sessions with relative timestamps.

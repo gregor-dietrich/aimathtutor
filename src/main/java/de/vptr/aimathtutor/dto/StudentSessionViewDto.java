@@ -3,8 +3,9 @@ package de.vptr.aimathtutor.dto;
 import java.time.Duration;
 import java.time.LocalDateTime;
 
-import de.vptr.aimathtutor.entity.StudentSessionEntity;
 import jakarta.annotation.Nullable;
+
+import de.vptr.aimathtutor.entity.StudentSessionEntity;
 
 /**
  * DTO for displaying student session information in admin views. Contains computed fields and safe data for client

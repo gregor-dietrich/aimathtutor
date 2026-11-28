@@ -10,6 +10,9 @@ import java.util.UUID;
 
 import javax.sql.DataSource;
 
+import jakarta.annotation.Nullable;
+import jakarta.inject.Inject;
+
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -18,8 +21,6 @@ import de.vptr.aimathtutor.entity.UserRankEntity;
 import de.vptr.aimathtutor.service.security.EncryptionService;
 import io.quarkus.test.TestTransaction;
 import io.quarkus.test.junit.QuarkusTest;
-import jakarta.annotation.Nullable;
-import jakarta.inject.Inject;
 
 /**
  * Integration tests verifying that PII fields are stored as ciphertext in the database and that blind-index lookups

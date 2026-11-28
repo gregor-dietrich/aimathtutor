@@ -2,8 +2,9 @@ package de.vptr.aimathtutor.dto;
 
 import java.time.LocalDateTime;
 
-import de.vptr.aimathtutor.entity.AiInteractionEntity;
 import jakarta.annotation.Nullable;
+
+import de.vptr.aimathtutor.entity.AiInteractionEntity;
 
 /**
  * DTO for displaying AI interaction information in admin views. Used for analyzing AI feedback and student

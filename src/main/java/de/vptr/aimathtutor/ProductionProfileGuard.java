@@ -4,15 +4,16 @@ import static jakarta.interceptor.Interceptor.Priority.PLATFORM_BEFORE;
 
 import java.util.List;
 
-import org.jboss.logging.Logger;
-
-import io.quarkus.runtime.LaunchMode;
-import io.smallrye.config.SmallRyeConfig;
 import jakarta.annotation.Priority;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.context.Initialized;
 import jakarta.enterprise.event.Observes;
 import jakarta.inject.Inject;
+
+import org.jboss.logging.Logger;
+
+import io.quarkus.runtime.LaunchMode;
+import io.smallrye.config.SmallRyeConfig;
 
 /**
  * Refuses a production launch with the dev or test profile. Profiles are chosen at runtime, so a production jar started
