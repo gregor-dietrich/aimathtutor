@@ -72,7 +72,7 @@ public class AppLifecycleBean {
              > ^ <  > ^ <  > ^ <  > ^ <  > ^ <  > ^ <  > ^ <  > ^ <  > ^ <  > ^ <  > ^ <  > ^ <""";
 
     void onStart(@Observes final StartupEvent ev) {
-        LOG.infof("\n\n%s\n", ASCII_ART);
+        ASCII_ART.lines().forEach(LOG::info);
         if (launchMode == LaunchMode.NORMAL && "changeit".equals(dbPassword)) {
             LOG.error("FATAL: Default database password 'changeit' is in use in the production environment!");
             LOG.error("Please set the QUARKUS_DATASOURCE_PASSWORD environment variable to a strong password.");

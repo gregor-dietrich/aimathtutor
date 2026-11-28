@@ -210,11 +210,26 @@ however.
 - **Log arguments that can hold outside text go through `LogUtil.safe()`**,
   which escapes line breaks and other control characters (TAB excepted).
   find-sec-bugs reads it as CR/LF encoding through `findsecbugs-taint.txt`
-  (`CRLF_INJECTION_LOGS`). Wrap a class name, number or enum value only where
-  find-sec-bugs reports it. A logged `Throwable`'s message, and its causes',
-  are printed unescaped: `ProviderException` escapes the text it puts into its
-  own message, but a third-party exception (a Jackson or transport error, a
-  `ProviderException`'s cause) is printed as it is.
+  (`CRLF_INJECTION_LOGS`), a static check of each call, so the wraps stay
+  although the filter below finds nothing left to escape in them. Wrap a class
+  name, number or enum value only where find-sec-bugs reports it.
+  - `LogEscapingFilter` (`util/`), named by `quarkus.log.console.filter` and
+    `quarkus.log.file.filter`, applies the same escaping to every record those
+    handlers print: the formatted message, other libraries' records included,
+    and the `toString()` of a logged `Throwable`, its causes and its suppressed
+    exceptions. Each is replaced only when it needs escaping, the throwable by
+    an escaped copy (also when one of its parts cannot be read); stack frames
+    are not escaped.
+  - A message's own line breaks print as `\n`, so log multi-line text as one
+    record per line.
+  - The filter never drops a record or throws a `RuntimeException`; its javadoc
+    says what it prints for a part it cannot read.
+  - The handlers share one record, so a handler after the console handler sees
+    the escaped record (no parameters, the copy's class as the exception type)
+    whether or not it names the filter. A syslog or socket handler added later
+    still needs the filter named on it, for the records the console handler
+    does not accept, and a JSON formatter reports the copy's class as the
+    exception type.
 - **ULIDs:** Use `UlidUtil`, never import `com.github.f4b6a3.ulid.UlidCreator`
   directly. Enforced by Checkstyle `IllegalImport`.
 - **Vaadin UI threading:** Never block the UI thread. Load view data through
