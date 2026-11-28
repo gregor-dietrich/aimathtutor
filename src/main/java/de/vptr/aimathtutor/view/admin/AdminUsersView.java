@@ -233,7 +233,6 @@ public class AdminUsersView extends AbstractAdminView {
         return rank == null || rank.grantsBeyond(this.callerPermissions());
     }
 
-    @SuppressWarnings("PMD.CognitiveComplexity")
     private void openUserDialog(@Nullable final UserViewDto user) {
         this.userDialog.removeAll();
         this.currentUser = user != null ? user.toUserDto() : new UserDto();
@@ -260,44 +259,7 @@ public class AdminUsersView extends AbstractAdminView {
 
         form.add(usernameField, emailField);
 
-        if (user == null) {
-            final var passwordField = new PasswordField("Password");
-            passwordField.setRequired(true);
-            passwordField.setInvalid(false);
-            form.add(passwordField);
-            this.binder.forField(passwordField).asRequired("Password is required").bind(user1 -> user1.password,
-                    (user1, value) -> user1.password = value);
-        } else {
-            // Create a vertical layout to match the text field styling
-            final var passwordLayout = new VerticalLayout();
-            passwordLayout.setPadding(false);
-            passwordLayout.setMargin(false);
-            passwordLayout.setSpacing(false);
-
-            // Add label that matches FormLayout styling
-            final var passwordLabel = new Span("Password");
-            passwordLabel.getStyle().set("font-size", "0.875em");
-            passwordLabel.getStyle().set("font-weight", "500");
-            passwordLabel.getStyle().set("color", "var(--vaadin-text-color-secondary)");
-            passwordLabel.getStyle().set("margin-bottom", "var(--vaadin-gap-xs)");
-
-            final var credentials = this.authService.currentSessionCredentials();
-            final boolean ownAccount = credentials != null && credentials.userPublicId().equals(user.publicId);
-            final var passwordButton = new Button(ownAccount ? AppConstants.OWN_PASSWORD_MESSAGE : "Change Password");
-            passwordButton.setPrefixComponent(LineAwesomeIcon.LOCK_SOLID.create());
-            passwordButton.addClickListener(e -> {
-                if (ownAccount) {
-                    // Close it first: the modal dialog is attached to the UI, not to this view
-                    this.userDialog.close();
-                    this.getUI().ifPresent(ui -> ui.navigate(UserSettingsView.class));
-                } else {
-                    this.openPasswordDialog(user);
-                }
-            });
-
-            passwordLayout.add(passwordLabel, passwordButton);
-            form.add(passwordLayout);
-        }
+        this.addPasswordSection(form, user);
 
         // Rank dropdown
         final var rankField = new ComboBox<UserRankViewDto>("Rank");
@@ -331,17 +293,12 @@ public class AdminUsersView extends AbstractAdminView {
 
         // Rank binding - convert between UserRankViewDto and rankPublicId
         // A read-only rank is not required and never written back: the item may be missing from the loaded ranks
-        final var rankBinding = this.binder.forField(rankField).asRequired("Rank is required").bind(user1 -> {
-            if (user1.rankPublicId != null && this.availableRanks != null) {
-                return this.availableRanks.stream().filter(rank -> Objects.equals(rank.publicId, user1.rankPublicId))
-                        .findFirst().orElse(null);
-            }
-            return null;
-        }, (user1, value) -> {
-            if (rankEditable) {
-                user1.rankPublicId = value != null ? value.publicId : null;
-            }
-        });
+        final var rankBinding =
+                this.binder.forField(rankField).asRequired("Rank is required").bind(this::rankOf, (user1, value) -> {
+                    if (rankEditable) {
+                        user1.rankPublicId = value != null ? value.publicId : null;
+                    }
+                });
         rankBinding.setAsRequiredEnabled(rankEditable);
 
         // Button layout
@@ -366,6 +323,61 @@ public class AdminUsersView extends AbstractAdminView {
         this.binder.readBean(this.currentUser);
 
         this.userDialog.open();
+    }
+
+    /** Adds the password field for a new user, or the change-password section for an existing one. */
+    private void addPasswordSection(final FormLayout form, @Nullable final UserViewDto user) {
+        if (user == null) {
+            final var passwordField = new PasswordField("Password");
+            passwordField.setRequired(true);
+            passwordField.setInvalid(false);
+            form.add(passwordField);
+            this.binder.forField(passwordField).asRequired("Password is required").bind(user1 -> user1.password,
+                    (user1, value) -> user1.password = value);
+        } else {
+            form.add(this.createPasswordChangeSection(user));
+        }
+    }
+
+    private VerticalLayout createPasswordChangeSection(final UserViewDto user) {
+        // Create a vertical layout to match the text field styling
+        final var passwordLayout = new VerticalLayout();
+        passwordLayout.setPadding(false);
+        passwordLayout.setMargin(false);
+        passwordLayout.setSpacing(false);
+
+        // Add label that matches FormLayout styling
+        final var passwordLabel = new Span("Password");
+        passwordLabel.getStyle().set("font-size", "0.875em");
+        passwordLabel.getStyle().set("font-weight", "500");
+        passwordLabel.getStyle().set("color", "var(--vaadin-text-color-secondary)");
+        passwordLabel.getStyle().set("margin-bottom", "var(--vaadin-gap-xs)");
+
+        final var credentials = this.authService.currentSessionCredentials();
+        final boolean ownAccount = credentials != null && credentials.userPublicId().equals(user.publicId);
+        final var passwordButton = new Button(ownAccount ? AppConstants.OWN_PASSWORD_MESSAGE : "Change Password");
+        passwordButton.setPrefixComponent(LineAwesomeIcon.LOCK_SOLID.create());
+        passwordButton.addClickListener(e -> {
+            if (ownAccount) {
+                // Close it first: the modal dialog is attached to the UI, not to this view
+                this.userDialog.close();
+                this.getUI().ifPresent(ui -> ui.navigate(UserSettingsView.class));
+            } else {
+                this.openPasswordDialog(user);
+            }
+        });
+
+        passwordLayout.add(passwordLabel, passwordButton);
+        return passwordLayout;
+    }
+
+    @Nullable
+    private UserRankViewDto rankOf(final UserDto user) {
+        if (user.rankPublicId != null && this.availableRanks != null) {
+            return this.availableRanks.stream().filter(rank -> Objects.equals(rank.publicId, user.rankPublicId))
+                    .findFirst().orElse(null);
+        }
+        return null;
     }
 
     private void openPasswordDialog(final UserViewDto user) {

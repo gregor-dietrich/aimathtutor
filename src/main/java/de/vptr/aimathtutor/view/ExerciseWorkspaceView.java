@@ -5,9 +5,7 @@ import java.time.ZoneId;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentHashMap;
 
 import jakarta.annotation.Nullable;
@@ -35,9 +33,11 @@ import com.vaadin.flow.router.Route;
 import de.vptr.aimathtutor.component.DifficultyBadge;
 import de.vptr.aimathtutor.component.layout.AiChatPanel;
 import de.vptr.aimathtutor.component.layout.CommentsPanel;
+import de.vptr.aimathtutor.dto.AiFeedbackDto;
 import de.vptr.aimathtutor.dto.ChatMessageDto;
 import de.vptr.aimathtutor.dto.ConversationContextDto;
 import de.vptr.aimathtutor.dto.ExerciseViewDto;
+import de.vptr.aimathtutor.dto.GraspableEventDto;
 import de.vptr.aimathtutor.service.ExerciseService;
 import de.vptr.aimathtutor.service.GraspableMathService;
 import de.vptr.aimathtutor.service.ai.AiTutorService;
@@ -167,8 +167,49 @@ public class ExerciseWorkspaceView extends HorizontalLayout implements BeforeEnt
         this.initializeView(event);
     }
 
-    @SuppressWarnings({ "PMD.CognitiveComplexity", "PMD.CyclomaticComplexity" })
     private void initializeView(final BeforeEnterEvent event) {
+        this.resetForNewExercise();
+
+        // Create session for this exercise
+        if (!this.startSession(event)) {
+            return;
+        }
+
+        // Left side: Exercise content and Graspable Math canvas (70%)
+        final var leftPanel = new VerticalLayout();
+        leftPanel.setWidthFull();
+        leftPanel.setSpacing(true);
+        leftPanel.setPadding(true);
+        leftPanel.getStyle().set("width", "70%");
+
+        final var header = this.createHeader();
+        final var hintsSection = this.createHintsSection();
+        this.addExerciseContent(leftPanel, header, hintsSection);
+
+        if (Boolean.TRUE.equals(this.exercise.commentable)) {
+            this.addCommentsSection(leftPanel);
+        }
+
+        // Right side: AI Chat panel with built-in styling (30%)
+        final var avatars = AiChatUtil.getAvatars(this.authService.getCurrentUserEntity());
+        this.chatPanel = new AiChatPanel(this::handleUserQuestion, avatars.userAvatar(), avatars.tutorAvatar());
+
+        // Add welcome message
+        this.chatPanel.addMessage(ChatMessageDto
+                .system("Work on the problem and I'll provide feedback. Feel free to ask questions anytime!"));
+
+        // Main layout: 70% for exercise + graspable + comments, 30% for chat
+        final var mainContentLayout = new HorizontalLayout();
+        mainContentLayout.setWidthFull();
+        mainContentLayout.setSpacing(false);
+        mainContentLayout.setPadding(false);
+        mainContentLayout.setFlexGrow(1, leftPanel);
+        mainContentLayout.add(leftPanel, this.chatPanel);
+
+        this.add(mainContentLayout);
+    }
+
+    private void resetForNewExercise() {
         // Cancel callbacks from the previous exercise so they cannot touch the rebuilt
         // UI or log with a stale sessionId, and drop the old AI conversation history.
         this.cancelPendingAsyncFutures();
@@ -183,8 +224,14 @@ public class ExerciseWorkspaceView extends HorizontalLayout implements BeforeEnt
         this.setSpacing(false);
         this.setPadding(false);
         this.setAlignItems(Alignment.STRETCH);
+    }
 
-        // Create session for this exercise
+    /**
+     * Creates the session for the exercise. If that fails or is refused, the user is sent back to the lessons view.
+     *
+     * @return false if no session was created
+     */
+    private boolean startSession(final BeforeEnterEvent event) {
         final String createdSessionId;
         try {
             createdSessionId = ServiceRejectionUtil.callOrShowRejection(
@@ -194,24 +241,20 @@ public class ExerciseWorkspaceView extends HorizontalLayout implements BeforeEnt
             NotificationUtil.showError("The exercise session could not be started");
             this.initializedExercisePublicId = null;
             event.rerouteTo(LessonsView.class);
-            return;
+            return false;
         }
         if (createdSessionId == null) {
             // Refused, and the rejection was shown (a session that ended reloads to login)
             this.initializedExercisePublicId = null;
             event.rerouteTo(LessonsView.class);
-            return;
+            return false;
         }
         this.currentSessionId = createdSessionId;
+        return true;
+    }
 
-        // Left side: Exercise content and Graspable Math canvas (70%)
-        final var leftPanel = new VerticalLayout();
-        leftPanel.setWidthFull();
-        leftPanel.setSpacing(true);
-        leftPanel.setPadding(true);
-        leftPanel.getStyle().set("width", "70%");
-
-        // Exercise header
+    /** Creates the exercise header: title, back button, completion status and instructions. */
+    private VerticalLayout createHeader() {
         final var header = new VerticalLayout();
         header.setSpacing(false);
         header.setPadding(false);
@@ -252,40 +295,49 @@ public class ExerciseWorkspaceView extends HorizontalLayout implements BeforeEnt
 
         // Completion status indicator (if applicable)
         if (Boolean.TRUE.equals(this.exercise.userCompleted)) {
-            final var completionInfo = new Paragraph();
-            completionInfo.getStyle().set("color", AppStyles.SUCCESS).set("font-weight", "500").set("margin",
-                    "0.5rem 0 0 0");
-            final String pluralSuffix =
-                    this.exercise.userCompletionCount != null && this.exercise.userCompletionCount > 1 ? "times"
-                            : "time";
-            completionInfo.setText("✓ You have completed this exercise "
-                    + (this.exercise.userCompletionCount != null ? this.exercise.userCompletionCount : 1) + " "
-                    + pluralSuffix);
-            header.add(completionInfo);
+            header.add(this.createCompletionInfo());
         }
 
         // Exercise content/instructions in a separate section
         if (this.exercise.content != null && !this.exercise.content.isBlank()) {
-            final var contentSection = new VerticalLayout();
-            contentSection.setPadding(true);
-            contentSection.setSpacing(true);
-            contentSection.getStyle().set("background-color", "var(--vaadin-background-container)")
-                    .set("border", "1px solid var(--vaadin-border-color-secondary)")
-                    .set("border-radius", "var(--vaadin-radius-m)").set("margin-top", "1rem");
-
-            final var instructionsHeader = new H4("Instructions");
-            instructionsHeader.getStyle().set("margin-top", "0");
-            contentSection.add(instructionsHeader);
-
-            final var contentDiv = new Div();
-            contentDiv.getStyle().set("white-space", "pre-wrap");
-            contentDiv.add(new Text(this.exercise.content));
-            contentSection.add(contentDiv);
-
-            header.add(contentSection);
+            header.add(this.createInstructionsSection());
         }
+        return header;
+    }
 
-        // Hints section (below canvas or instructions)
+    private Paragraph createCompletionInfo() {
+        final var completionInfo = new Paragraph();
+        completionInfo.getStyle().set("color", AppStyles.SUCCESS).set("font-weight", "500").set("margin",
+                "0.5rem 0 0 0");
+        final String pluralSuffix =
+                this.exercise.userCompletionCount != null && this.exercise.userCompletionCount > 1 ? "times" : "time";
+        completionInfo.setText("✓ You have completed this exercise "
+                + (this.exercise.userCompletionCount != null ? this.exercise.userCompletionCount : 1) + " "
+                + pluralSuffix);
+        return completionInfo;
+    }
+
+    private VerticalLayout createInstructionsSection() {
+        final var contentSection = new VerticalLayout();
+        contentSection.setPadding(true);
+        contentSection.setSpacing(true);
+        contentSection.getStyle().set("background-color", "var(--vaadin-background-container)")
+                .set("border", "1px solid var(--vaadin-border-color-secondary)")
+                .set("border-radius", "var(--vaadin-radius-m)").set("margin-top", "1rem");
+
+        final var instructionsHeader = new H4("Instructions");
+        instructionsHeader.getStyle().set("margin-top", "0");
+        contentSection.add(instructionsHeader);
+
+        final var contentDiv = new Div();
+        contentDiv.getStyle().set("white-space", "pre-wrap");
+        contentDiv.add(new Text(this.exercise.content));
+        contentSection.add(contentDiv);
+        return contentSection;
+    }
+
+    /** Creates the hints section (below canvas or instructions). */
+    private VerticalLayout createHintsSection() {
         final var hintsHeader = new H4("Hints");
         this.hintsPanel = new VerticalLayout();
         this.hintsPanel.setSpacing(true);
@@ -299,8 +351,12 @@ public class ExerciseWorkspaceView extends HorizontalLayout implements BeforeEnt
         hintsSection.setSpacing(true);
         hintsSection.setPadding(false);
         hintsSection.setWidthFull();
+        return hintsSection;
+    }
 
-        // Graspable Math canvas container (only if enabled)
+    /** Adds the exercise content to the left panel, with the canvas only if Graspable Math is enabled. */
+    private void addExerciseContent(final VerticalLayout leftPanel, final VerticalLayout header,
+            final VerticalLayout hintsSection) {
         if (Boolean.TRUE.equals(this.exercise.graspableEnabled)) {
             this.graspableCanvas = GraspableMathConnector.createCanvas();
 
@@ -318,37 +374,18 @@ public class ExerciseWorkspaceView extends HorizontalLayout implements BeforeEnt
                             + "if you have questions."));
             leftPanel.add(noticeDiv, hintsSection);
         }
+    }
 
-        if (Boolean.TRUE.equals(this.exercise.commentable)) {
-            // Create comments panel (full width, below canvas)
-            this.commentsPanel = new CommentsPanel(Objects.requireNonNull(this.exerciseId),
-                    Objects.requireNonNull(this.exercise.publicId), Objects.requireNonNull(this.currentSessionId),
-                    Objects.requireNonNull(this.authService.getUserId()));
-            this.commentsPanel.getStyle().set("margin-top", "1rem");
+    /** Adds the comments panel (full width, below canvas) with its header to the left panel. */
+    private void addCommentsSection(final VerticalLayout leftPanel) {
+        this.commentsPanel = new CommentsPanel(Objects.requireNonNull(this.exerciseId),
+                Objects.requireNonNull(this.exercise.publicId), Objects.requireNonNull(this.currentSessionId),
+                Objects.requireNonNull(this.authService.getUserId()));
+        this.commentsPanel.getStyle().set("margin-top", "1rem");
 
-            // Add comments section to left panel
-            final var commentsHeader = new H4("Discussion");
-            commentsHeader.getStyle().set("margin-top", "1.5rem");
-            leftPanel.add(commentsHeader, this.commentsPanel);
-        }
-
-        // Right side: AI Chat panel with built-in styling (30%)
-        final var avatars = AiChatUtil.getAvatars(this.authService.getCurrentUserEntity());
-        this.chatPanel = new AiChatPanel(this::handleUserQuestion, avatars.userAvatar(), avatars.tutorAvatar());
-
-        // Add welcome message
-        this.chatPanel.addMessage(ChatMessageDto
-                .system("Work on the problem and I'll provide feedback. Feel free to ask questions anytime!"));
-
-        // Main layout: 70% for exercise + graspable + comments, 30% for chat
-        final var mainContentLayout = new HorizontalLayout();
-        mainContentLayout.setWidthFull();
-        mainContentLayout.setSpacing(false);
-        mainContentLayout.setPadding(false);
-        mainContentLayout.setFlexGrow(1, leftPanel);
-        mainContentLayout.add(leftPanel, this.chatPanel);
-
-        this.add(mainContentLayout);
+        final var commentsHeader = new H4("Discussion");
+        commentsHeader.getStyle().set("margin-top", "1.5rem");
+        leftPanel.add(commentsHeader, this.commentsPanel);
     }
 
     /**
@@ -445,7 +482,6 @@ public class ExerciseWorkspaceView extends HorizontalLayout implements BeforeEnt
      * Called from JavaScript when student performs an action in Graspable Math. Updated to match the new event
      * signature from graspable-math-init.js
      */
-    @SuppressWarnings({ "PMD.CognitiveComplexity", "PMD.CyclomaticComplexity" })
     @ClientCallable
     public void onMathAction(final String eventType, final String expressionBefore, final String expressionAfter) {
         final var userId = this.resolveUserId();
@@ -470,29 +506,8 @@ public class ExerciseWorkspaceView extends HorizontalLayout implements BeforeEnt
 
         final boolean wasAlreadySolved = this.problemSolved;
 
-        // Check if problem is completed (only if target expression is defined)
-        if (!wasAlreadySolved && this.exercise.graspableTargetExpression != null
-                && !this.exercise.graspableTargetExpression.isBlank()) {
-            final boolean isComplete =
-                    this.graspableMathService.checkCompletion(expressionAfter, this.exercise.graspableTargetExpression);
-
-            if (isComplete) {
-                event.isComplete = true;
-                // Mark session as completed
-                if (!ServiceRejectionUtil.runOrShowRejection(
-                        () -> this.graspableMathService.markSessionComplete(this.currentSessionId))) {
-                    return;
-                }
-                this.problemSolved = true;
-
-                // Show success notification
-                final var notifyUi = this.getUI().orElse(null);
-                if (notifyUi != null) {
-                    final var _ = notifyUi.access(() -> {
-                        NotificationUtil.showSuccess(AppConstants.EXERCISE_SOLVED_MESSAGE);
-                    });
-                }
-            }
+        if (!wasAlreadySolved && !this.completeIfSolved(event, expressionAfter)) {
+            return;
         }
 
         // Process event through GraspableMathService (for session tracking)
@@ -505,9 +520,44 @@ public class ExerciseWorkspaceView extends HorizontalLayout implements BeforeEnt
             return;
         }
 
-        // Get AI feedback asynchronously (may return null if action is insignificant)
-        // Don't show typing indicator for math actions - only show it when we get
-        // actual feedback
+        this.requestAiFeedback(event, userId);
+    }
+
+    /**
+     * Checks the action against the target expression (only if one is defined) and, on completion, marks the event and
+     * the session complete and shows the success notification.
+     *
+     * @return false if marking the session complete was refused, so the action must not be processed further
+     */
+    private boolean completeIfSolved(final GraspableEventDto event, final String expressionAfter) {
+        if (this.exercise.graspableTargetExpression == null || this.exercise.graspableTargetExpression.isBlank()
+                || !this.graspableMathService.checkCompletion(expressionAfter,
+                        this.exercise.graspableTargetExpression)) {
+            return true;
+        }
+        event.isComplete = true;
+        // Mark session as completed
+        if (!ServiceRejectionUtil
+                .runOrShowRejection(() -> this.graspableMathService.markSessionComplete(this.currentSessionId))) {
+            return false;
+        }
+        this.problemSolved = true;
+
+        // Show success notification
+        final var notifyUi = this.getUI().orElse(null);
+        if (notifyUi != null) {
+            final var _ = notifyUi.access(() -> {
+                NotificationUtil.showSuccess(AppConstants.EXERCISE_SOLVED_MESSAGE);
+            });
+        }
+        return true;
+    }
+
+    /**
+     * Gets AI feedback asynchronously (may be null if the action is insignificant). No typing indicator is shown for
+     * math actions, only once there is actual feedback.
+     */
+    private void requestAiFeedback(final GraspableEventDto event, final Long userId) {
         final var ui = this.getUI().orElse(null);
         if (ui == null) {
             return;
@@ -517,32 +567,24 @@ public class ExerciseWorkspaceView extends HorizontalLayout implements BeforeEnt
                 this.aiTutorService.analyzeMathActionAsync(event, this.conversationContext, String.valueOf(userId));
         final String requestId = UUID.randomUUID().toString();
         this.pendingAsyncFutures.put(requestId, rootFuture);
-        final var _ = rootFuture.thenAccept(feedback -> {
-            final var _ = ui.access(() -> {
-                // Only log and display if we got feedback
-                if (feedback != null) {
-                    // Log interaction
-                    this.aiTutorService.logInteraction(event, feedback);
-                    // Build feedback message with hints
-                    final StringBuilder fullMessage = new StringBuilder(feedback.message);
-                    if (feedback.hints != null && !feedback.hints.isEmpty()) {
-                        for (final String hint : feedback.hints) {
-                            fullMessage.append("\n💡 ").append(hint);
-                        }
-                    }
-                    final var message = ChatMessageDto.aiFeedback(fullMessage.toString());
-                    message.sessionId = this.currentSessionId;
-                    this.conversationContext.addAiMessage(message);
-                    this.chatPanel.addMessage(message);
-                }
-            });
-        }).exceptionally(ex -> {
-            final Throwable cause = ex instanceof CompletionException ? ex.getCause() : ex;
-            if (!(cause instanceof CancellationException)) {
-                final var _ = ui.access(() -> LOG.error("Error getting AI feedback", ex));
+        final var _ = AiChatUtil.handleAsyncFeedback(ui, rootFuture, feedback -> {
+            this.aiTutorService.logInteraction(event, feedback);
+            this.showFeedback(feedback);
+        }, LOG).whenComplete((result, throwable) -> this.pendingAsyncFutures.remove(requestId));
+    }
+
+    /** Adds the feedback, with its hints, to the conversation and the chat. */
+    private void showFeedback(final AiFeedbackDto feedback) {
+        final StringBuilder fullMessage = new StringBuilder(feedback.message);
+        if (feedback.hints != null) {
+            for (final String hint : feedback.hints) {
+                fullMessage.append("\n💡 ").append(hint);
             }
-            return null;
-        }).whenComplete((result, throwable) -> this.pendingAsyncFutures.remove(requestId));
+        }
+        final var message = ChatMessageDto.aiFeedback(fullMessage.toString());
+        message.sessionId = this.currentSessionId;
+        this.conversationContext.addAiMessage(message);
+        this.chatPanel.addMessage(message);
     }
 
     /**

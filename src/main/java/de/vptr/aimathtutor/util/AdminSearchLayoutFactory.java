@@ -57,28 +57,15 @@ public final class AdminSearchLayoutFactory {
      *            mutable holder to receive created components
      * @return the search layout
      */
-    @SuppressWarnings("PMD.CyclomaticComplexity")
     public static SearchLayout create(final Runnable onClear, final Runnable onSearch, final String placeholder,
             final String buttonLabel, final Runnable onDateFilter, final Runnable onReset, final Runnable onRefresh,
             final Components out) {
-        if (onClear == null) {
-            throw new IllegalArgumentException("onClear must not be null");
-        }
-        if (onSearch == null) {
-            throw new IllegalArgumentException("onSearch must not be null");
-        }
-        if (onDateFilter == null) {
-            throw new IllegalArgumentException("onDateFilter must not be null");
-        }
-        if (onReset == null) {
-            throw new IllegalArgumentException("onReset must not be null");
-        }
-        if (onRefresh == null) {
-            throw new IllegalArgumentException("onRefresh must not be null");
-        }
-        if (out == null) {
-            throw new IllegalArgumentException("out must not be null");
-        }
+        requireArgument(onClear, "onClear");
+        requireArgument(onSearch, "onSearch");
+        requireArgument(onDateFilter, "onDateFilter");
+        requireArgument(onReset, "onReset");
+        requireArgument(onRefresh, "onRefresh");
+        requireArgument(out, "out");
         final var searchLayout = new SearchLayout(e -> {
             if (e.getValue() == null || e.getValue().isBlank()) {
                 onClear.run();
@@ -93,5 +80,11 @@ public final class AdminSearchLayoutFactory {
         buttons.add(new RefreshButton(ignored -> onRefresh.run()));
         out.buttonLayout = buttons;
         return searchLayout;
+    }
+
+    private static void requireArgument(final Object argument, final String name) {
+        if (argument == null) {
+            throw new IllegalArgumentException(name + " must not be null");
+        }
     }
 }

@@ -328,42 +328,14 @@ public class UserSettingsView extends VerticalLayout implements BeforeEnterObser
         this.updatePreview();
     }
 
-    @SuppressWarnings("PMD.CyclomaticComplexity")
     private void handlePasswordChange(final Button changePasswordButton) {
         final String currentPassword = this.currentPasswordField.getValue();
         final String newPassword = this.newPasswordField.getValue();
         final String confirmPassword = this.confirmPasswordField.getValue();
 
-        // Validation
-        if (currentPassword == null || currentPassword.isBlank()) {
-            NotificationUtil.showError("Please enter your current password");
-            return;
-        }
-
-        if (newPassword == null || newPassword.isBlank()) {
-            NotificationUtil.showError("Please enter a new password");
-            return;
-        }
-
-        if (newPassword.length() < AppConstants.PASSWORD_MIN_LENGTH) {
-            NotificationUtil.showError(
-                    "New password must be at least " + AppConstants.PASSWORD_MIN_LENGTH + " characters long");
-            return;
-        }
-
-        if (newPassword.length() > AppConstants.PASSWORD_MAX_LENGTH) {
-            NotificationUtil
-                    .showError("New password must not exceed " + AppConstants.PASSWORD_MAX_LENGTH + " characters");
-            return;
-        }
-
-        if (!newPassword.equals(confirmPassword)) {
-            NotificationUtil.showError("New password and confirmation do not match");
-            return;
-        }
-
-        if (currentPassword.equals(newPassword)) {
-            NotificationUtil.showError("New password must be different from current password");
+        final var validationError = passwordValidationError(currentPassword, newPassword, confirmPassword);
+        if (validationError != null) {
+            NotificationUtil.showError(validationError);
             return;
         }
 
@@ -392,6 +364,31 @@ public class UserSettingsView extends VerticalLayout implements BeforeEnterObser
             this.confirmPasswordField.clear();
             NotificationUtil.showSuccess("Password changed successfully");
         }, () -> this.setPasswordControlsEnabled(changePasswordButton, true), "Failed to change password");
+    }
+
+    /** Returns the message for the first failed password check, or null when all pass. */
+    @Nullable
+    private static String passwordValidationError(final String currentPassword, final String newPassword,
+            final String confirmPassword) {
+        if (currentPassword == null || currentPassword.isBlank()) {
+            return "Please enter your current password";
+        }
+        if (newPassword == null || newPassword.isBlank()) {
+            return "Please enter a new password";
+        }
+        if (newPassword.length() < AppConstants.PASSWORD_MIN_LENGTH) {
+            return "New password must be at least " + AppConstants.PASSWORD_MIN_LENGTH + " characters long";
+        }
+        if (newPassword.length() > AppConstants.PASSWORD_MAX_LENGTH) {
+            return "New password must not exceed " + AppConstants.PASSWORD_MAX_LENGTH + " characters";
+        }
+        if (!newPassword.equals(confirmPassword)) {
+            return "New password and confirmation do not match";
+        }
+        if (currentPassword.equals(newPassword)) {
+            return "New password must be different from current password";
+        }
+        return null;
     }
 
     private void setPasswordControlsEnabled(final Button changePasswordButton, final boolean enabled) {

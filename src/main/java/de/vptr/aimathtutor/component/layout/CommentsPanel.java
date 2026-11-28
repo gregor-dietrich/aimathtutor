@@ -11,6 +11,7 @@ import jakarta.enterprise.inject.spi.CDI;
 
 import org.jboss.logging.Logger;
 
+import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.DetachEvent;
 import com.vaadin.flow.component.Key;
 import com.vaadin.flow.component.KeyModifier;
@@ -173,77 +174,91 @@ public class CommentsPanel extends VerticalLayout {
         }
     }
 
-    @SuppressFBWarnings(value = "NP_NULL_ON_SOME_PATH",
-            justification = "Vaadin lifecycle: UI fields are assigned in buildUi() from the constructor before use")
-    @SuppressWarnings({ "PMD.CognitiveComplexity", "PMD.CyclomaticComplexity", "PMD.NPathComplexity" })
     private void displayComments(final List<CommentViewDto> comments) {
-        if (this.currentPage == 0 && this.commentsContainer != null) {
-            this.commentsContainer.removeAll();
-        }
-
-        if (comments.isEmpty() && this.currentPage == 0) {
-            if (this.commentsContainer != null) {
-                this.commentsContainer.add(new Span("No comments yet. Be the first to comment!"));
-            }
-            return;
-        }
-
-        if (this.currentPage > 0 && this.commentsContainer != null) {
-            this.commentsContainer.getChildren()
-                    .filter(c -> c instanceof final Button button && "Load More Comments".equals(button.getText()))
-                    .findFirst().ifPresent(this.commentsContainer::remove);
+        if (this.currentPage == 0) {
+            this.clearContainer();
+        } else {
+            this.removeLoadMoreButton();
         }
 
         if (comments.isEmpty()) {
+            if (this.currentPage == 0) {
+                this.addToContainer(new Span("No comments yet. Be the first to comment!"));
+            }
             return;
         }
 
         for (final CommentViewDto comment : comments) {
-            final Div commentDiv = this.createCommentElement(comment);
-            if (this.commentsContainer != null) {
-                this.commentsContainer.add(commentDiv);
-            }
-
-            // If this comment has replies, load and display them
-            if (comment.parentPublicId == null) {
-                final String publicId = comment.publicId;
-                if (publicId == null) {
-                    continue;
-                }
-                try {
-                    final List<CommentViewDto> replies = this.getCommentService().findReplies(publicId);
-                    if (!replies.isEmpty()) {
-                        final Div repliesContainer = new Div();
-                        repliesContainer.addClassName("comment-replies");
-                        repliesContainer.getStyle().set("margin-left", "2rem").set("margin-top", "0.5rem")
-                                .set("padding-left", "1rem").set("border-left", "2px solid var(--vaadin-border-color)");
-
-                        for (final CommentViewDto reply : replies) {
-                            repliesContainer.add(this.createCommentElement(reply));
-                        }
-                        if (this.commentsContainer != null) {
-                            this.commentsContainer.add(repliesContainer);
-                        }
-                    }
-
-                } catch (final Exception e) {
-                    LOG.debugf(e, "Failed to load replies for comment %s", LogUtil.safe(publicId));
-                }
-            }
+            this.addCommentWithReplies(comment);
         }
 
         // Add load more button if we got full page
-        if (comments.size() >= PAGE_SIZE && this.commentsContainer != null) {
+        if (comments.size() >= PAGE_SIZE) {
             final Button loadMoreButton = new Button("Load More Comments");
             loadMoreButton.addClickListener(e -> {
                 this.currentPage++;
                 this.loadComments();
             });
-            this.commentsContainer.add(loadMoreButton);
+            this.addToContainer(loadMoreButton);
         }
     }
 
-    @SuppressWarnings({ "PMD.CognitiveComplexity", "PMD.CyclomaticComplexity", "PMD.NPathComplexity" })
+    private void clearContainer() {
+        final Div container = this.commentsContainer;
+        if (container != null) {
+            container.removeAll();
+        }
+    }
+
+    private void addToContainer(final Component component) {
+        final Div container = this.commentsContainer;
+        if (container != null) {
+            container.add(component);
+        }
+    }
+
+    private void removeLoadMoreButton() {
+        final Div container = this.commentsContainer;
+        if (container != null) {
+            container.getChildren()
+                    .filter(c -> c instanceof final Button button && "Load More Comments".equals(button.getText()))
+                    .findFirst().ifPresent(container::remove);
+        }
+    }
+
+    private void addCommentWithReplies(final CommentViewDto comment) {
+        this.addToContainer(this.createCommentElement(comment));
+
+        // If this comment has replies, load and display them
+        if (comment.parentPublicId != null) {
+            return;
+        }
+        final String publicId = comment.publicId;
+        if (publicId == null) {
+            return;
+        }
+        try {
+            final List<CommentViewDto> replies = this.getCommentService().findReplies(publicId);
+            if (!replies.isEmpty()) {
+                this.addToContainer(this.createRepliesContainer(replies));
+            }
+        } catch (final Exception e) {
+            LOG.debugf(e, "Failed to load replies for comment %s", LogUtil.safe(publicId));
+        }
+    }
+
+    private Div createRepliesContainer(final List<CommentViewDto> replies) {
+        final Div repliesContainer = new Div();
+        repliesContainer.addClassName("comment-replies");
+        repliesContainer.getStyle().set("margin-left", "2rem").set("margin-top", "0.5rem").set("padding-left", "1rem")
+                .set("border-left", "2px solid var(--vaadin-border-color)");
+
+        for (final CommentViewDto reply : replies) {
+            repliesContainer.add(this.createCommentElement(reply));
+        }
+        return repliesContainer;
+    }
+
     private Div createCommentElement(final CommentViewDto comment) {
         final Div commentDiv = new Div();
         commentDiv.addClassName("comment-item");
@@ -251,58 +266,7 @@ public class CommentsPanel extends VerticalLayout {
                 .set("background-color", "var(--vaadin-background-color)")
                 .set("border", "1px solid var(--vaadin-border-color)").set("border-radius", "var(--vaadin-radius-m)");
 
-        // Header with author and date - styled differently from content
-        final LocalDateTime created = comment.created;
-        final String relativeDate = created != null ? this.formatRelativeDate(created) : "unknown";
-        final Span header = new Span((comment.username != null ? comment.username : "Unknown") + " · " + relativeDate);
-        header.addClassName("comment-header");
-        header.getStyle().set("display", "block").set("font-weight", "600").set("font-size", "0.875rem").set("color",
-                "var(--vaadin-text-color-secondary)");
-        commentDiv.add(header);
-
-        // Content with line break from header
-        final String displayContent = CommentStatus.DELETED.equals(comment.status) ? "[deleted]" : comment.content;
-        final Span content = new Span(displayContent != null ? displayContent : "");
-        content.addClassName("comment-content");
-        content.getStyle().set("display", "block").set("word-wrap", "break-word").set("white-space", "pre-wrap");
-
-        // Action buttons
-        final Div actions = new Div();
-        actions.addClassName("comment-actions");
-        actions.getStyle().set("display", "flex").set("gap", "0.5rem").set("margin-top", "0.75rem");
-
-        // Show/hide based on status
-        if (!CommentStatus.DELETED.equals(comment.status)) {
-            final String publicId = comment.publicId;
-            if (publicId != null) {
-                final Button replyButton = new ReplyButton(e -> this.onReplyClicked(publicId));
-                actions.add(replyButton);
-            }
-
-            if (comment.authorId == null || !comment.authorId.equals(this.currentUserId)) {
-                final String reportId = comment.publicId;
-                if (reportId != null) {
-                    final Button reportButton = new ReportButton(e -> this.onReportClicked(reportId));
-                    actions.add(reportButton);
-                }
-            }
-        }
-
-        // Edit/Delete if author
-        if (comment.authorId != null && comment.authorId.equals(this.currentUserId)) {
-            final String editId = comment.publicId;
-            final String commentText = comment.content;
-            if (editId != null && commentText != null) {
-                final Button editButton = new EditButton(e -> this.onEditClicked(editId, commentText));
-                actions.add(editButton);
-            }
-
-            final String deleteId = comment.publicId;
-            if (deleteId != null) {
-                final Button deleteButton = new DeleteButton(e -> this.onDeleteClicked(deleteId));
-                actions.add(deleteButton);
-            }
-        }
+        commentDiv.add(this.createHeader(comment));
 
         // Add edit timestamp if applicable
         if (comment.lastEdit != null) {
@@ -312,9 +276,56 @@ public class CommentsPanel extends VerticalLayout {
             commentDiv.add(editedNote);
         }
 
-        commentDiv.add(content, actions);
+        commentDiv.add(createContent(comment), this.createActions(comment));
 
         return commentDiv;
+    }
+
+    /** Header with author and date - styled differently from content. */
+    private Span createHeader(final CommentViewDto comment) {
+        final LocalDateTime created = comment.created;
+        final String relativeDate = created != null ? this.formatRelativeDate(created) : "unknown";
+        final Span header = new Span((comment.username != null ? comment.username : "Unknown") + " · " + relativeDate);
+        header.addClassName("comment-header");
+        header.getStyle().set("display", "block").set("font-weight", "600").set("font-size", "0.875rem").set("color",
+                "var(--vaadin-text-color-secondary)");
+        return header;
+    }
+
+    /** Content, on its own line below the header. */
+    private static Span createContent(final CommentViewDto comment) {
+        final String displayContent = CommentStatus.DELETED.equals(comment.status) ? "[deleted]" : comment.content;
+        final Span content = new Span(displayContent != null ? displayContent : "");
+        content.addClassName("comment-content");
+        content.getStyle().set("display", "block").set("word-wrap", "break-word").set("white-space", "pre-wrap");
+        return content;
+    }
+
+    private Div createActions(final CommentViewDto comment) {
+        final Div actions = new Div();
+        actions.addClassName("comment-actions");
+        actions.getStyle().set("display", "flex").set("gap", "0.5rem").set("margin-top", "0.75rem");
+
+        final String publicId = comment.publicId;
+        final boolean isAuthor = comment.authorId != null && comment.authorId.equals(this.currentUserId);
+
+        // Reply and report, unless deleted
+        if (!CommentStatus.DELETED.equals(comment.status) && publicId != null) {
+            actions.add(new ReplyButton(e -> this.onReplyClicked(publicId)));
+            if (!isAuthor) {
+                actions.add(new ReportButton(e -> this.onReportClicked(publicId)));
+            }
+        }
+
+        // Edit/Delete if author
+        if (isAuthor && publicId != null) {
+            final String commentText = comment.content;
+            if (commentText != null) {
+                actions.add(new EditButton(e -> this.onEditClicked(publicId, commentText)));
+            }
+            actions.add(new DeleteButton(e -> this.onDeleteClicked(publicId)));
+        }
+        return actions;
     }
 
     @SuppressFBWarnings(value = "NP_NULL_ON_SOME_PATH",

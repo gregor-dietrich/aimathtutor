@@ -32,9 +32,11 @@ import com.vaadin.flow.router.BeforeEnterObserver;
 import com.vaadin.flow.router.Route;
 
 import de.vptr.aimathtutor.component.layout.AiChatPanel;
+import de.vptr.aimathtutor.dto.AiFeedbackDto;
 import de.vptr.aimathtutor.dto.ChatMessageDto;
 import de.vptr.aimathtutor.dto.ConversationContextDto;
 import de.vptr.aimathtutor.dto.ExerciseDto.DifficultyLevel;
+import de.vptr.aimathtutor.dto.GraspableEventDto;
 import de.vptr.aimathtutor.dto.GraspableProblemDto;
 import de.vptr.aimathtutor.service.GraspableMathService;
 import de.vptr.aimathtutor.service.ai.AiTutorService;
@@ -268,7 +270,6 @@ public class MathWorkspaceView extends HorizontalLayout implements BeforeEnterOb
      * Called from JavaScript when a math action occurs. This is the bridge between Graspable Math events and our
      * backend.
      */
-    @SuppressWarnings("PMD.CognitiveComplexity")
     @ClientCallable
     public void onMathAction(final String eventType, final String expressionBefore, final String expressionAfter) {
         LOG.debugf("Math action: type=%s, before=%s, after=%s", LogUtil.safe(eventType), LogUtil.safe(expressionBefore),
@@ -290,26 +291,8 @@ public class MathWorkspaceView extends HorizontalLayout implements BeforeEnterOb
 
         final boolean wasAlreadySolved = this.problemSolved;
 
-        // Check if problem is completed (if target is set)
-        if (!wasAlreadySolved && this.targetExpression != null && !this.targetExpression.isBlank()) {
-            final boolean isComplete =
-                    this.graspableMathService.checkCompletion(expressionAfter, this.targetExpression);
-
-            if (isComplete) {
-                event.isComplete = true;
-                this.problemSolved = true;
-
-                // Show success notification
-                final var notifyUi = this.getUI().orElse(null);
-                if (notifyUi != null) {
-                    final var _ = notifyUi.access(() -> {
-                        NotificationUtil.showSuccess(AppConstants.EXERCISE_SOLVED_MESSAGE);
-                    });
-                }
-
-                // Clear target so we don't keep checking
-                this.targetExpression = null;
-            }
+        if (!wasAlreadySolved) {
+            this.completeIfSolved(event, expressionAfter);
         }
 
         // Skip action analysis if problem was already solved before this action
@@ -317,41 +300,59 @@ public class MathWorkspaceView extends HorizontalLayout implements BeforeEnterOb
             return;
         }
 
-        // Get AI feedback asynchronously (may return null if action is insignificant)
-        // Don't show typing indicator for math actions - only show it when we get
-        // actual feedback
+        this.requestAiFeedback(event, userId);
+    }
+
+    /**
+     * Checks the action against the target expression (if one is set) and, on completion, marks the event complete,
+     * shows the success notification and clears the target so it is not checked again.
+     */
+    private void completeIfSolved(final GraspableEventDto event, final String expressionAfter) {
+        if (this.targetExpression == null || this.targetExpression.isBlank()
+                || !this.graspableMathService.checkCompletion(expressionAfter, this.targetExpression)) {
+            return;
+        }
+        event.isComplete = true;
+        this.problemSolved = true;
+
+        // Show success notification
+        final var notifyUi = this.getUI().orElse(null);
+        if (notifyUi != null) {
+            final var _ = notifyUi.access(() -> {
+                NotificationUtil.showSuccess(AppConstants.EXERCISE_SOLVED_MESSAGE);
+            });
+        }
+
+        // Clear target so we don't keep checking
+        this.targetExpression = null;
+    }
+
+    /**
+     * Gets AI feedback asynchronously (may be null if the action is insignificant). No typing indicator is shown for
+     * math actions, only once there is actual feedback.
+     */
+    private void requestAiFeedback(final GraspableEventDto event, final Long userId) {
         final var ui = this.getUI().orElse(null);
         if (ui == null) {
             return;
         }
         final var userIdForRateLimit = String.valueOf(userId);
 
-        final var _ = this.aiTutorService.analyzeMathActionAsync(event, this.conversationContext, userIdForRateLimit)
-                .thenAccept(feedback -> {
-                    final var _ = ui.access(() -> {
-                        // Only log and display if we got feedback
-                        if (feedback != null) {
-                            // Log interaction (optional - for analytics)
-                            this.aiTutorService.logInteraction(event, feedback);
+        final var _ = AiChatUtil.handleAsyncFeedback(ui,
+                this.aiTutorService.analyzeMathActionAsync(event, this.conversationContext, userIdForRateLimit),
+                feedback -> {
+                    // Log interaction (optional - for analytics)
+                    this.aiTutorService.logInteraction(event, feedback);
+                    this.showFeedback(feedback);
+                }, LOG);
+    }
 
-                            // Display feedback to user
-                            final var feedbackMessage = ChatMessageDto.aiFeedback(feedback.message);
-                            feedbackMessage.sessionId = this.sessionId;
-
-                            // Add AI message to context
-                            this.conversationContext.addAiMessage(feedbackMessage);
-
-                            // Display in chat
-                            this.chatPanel.addMessage(feedbackMessage);
-                        }
-                    });
-                }).exceptionally(ex -> {
-                    final Throwable cause = ex instanceof CompletionException ? ex.getCause() : ex;
-                    if (!(cause instanceof CancellationException)) {
-                        final var _ = ui.access(() -> LOG.error("Error getting AI feedback", ex));
-                    }
-                    return null;
-                });
+    /** Adds the feedback to the conversation and the chat. */
+    private void showFeedback(final AiFeedbackDto feedback) {
+        final var feedbackMessage = ChatMessageDto.aiFeedback(feedback.message);
+        feedbackMessage.sessionId = this.sessionId;
+        this.conversationContext.addAiMessage(feedbackMessage);
+        this.chatPanel.addMessage(feedbackMessage);
     }
 
     /**

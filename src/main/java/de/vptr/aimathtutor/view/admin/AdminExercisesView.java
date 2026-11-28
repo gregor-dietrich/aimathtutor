@@ -3,6 +3,7 @@ package de.vptr.aimathtutor.view.admin;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Predicate;
 
 import jakarta.annotation.Nullable;
 import jakarta.inject.Inject;
@@ -10,6 +11,7 @@ import jakarta.inject.Inject;
 import org.jboss.logging.Logger;
 
 import com.vaadin.flow.component.AttachEvent;
+import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
@@ -31,6 +33,7 @@ import com.vaadin.flow.component.textfield.TextField;
 import com.vaadin.flow.data.binder.Binder;
 import com.vaadin.flow.data.binder.ValidationException;
 import com.vaadin.flow.data.binder.ValidationResult;
+import com.vaadin.flow.data.binder.Validator;
 import com.vaadin.flow.router.QueryParameters;
 import com.vaadin.flow.router.Route;
 
@@ -271,7 +274,6 @@ public class AdminExercisesView extends AbstractAdminView {
      * @param exercise
      *            the exercise to edit or null to create a new one
      */
-    @SuppressWarnings("PMD.CognitiveComplexity")
     private void openExerciseDialog(@Nullable final ExerciseViewDto exercise) {
         this.exerciseDialog.removeAll();
         this.currentExercise = exercise != null ? exercise.toExerciseDto() : new ExerciseDto();
@@ -318,44 +320,16 @@ public class AdminExercisesView extends AbstractAdminView {
         this.binder.bind(commentableField, exercise1 -> exercise1.commentable,
                 (exercise1, value) -> exercise1.commentable = value);
 
-        // Lesson binding - convert between LessonViewDto and lessonPublicId
-        this.binder.bind(lessonField, exercise1 -> {
-            if (exercise1.lessonPublicId != null && this.availableLessons != null) {
-                return this.availableLessons.stream()
-                        .filter(cat -> Objects.equals(cat.getPublicId(), exercise1.lessonPublicId)).findFirst()
-                        .orElse(null);
-            }
-            return null;
-        }, (exercise1, value) -> {
-            if (value != null) {
-                exercise1.lessonPublicId = value.getPublicId();
-                // Also update the lesson object for consistency
-                if (exercise1.lesson == null) {
-                    exercise1.lesson = new ExerciseDto.LessonField();
-                }
-                exercise1.lesson.publicId = value.getPublicId();
-                exercise1.lesson.name = value.getName();
-            } else {
-                exercise1.lessonPublicId = null;
-                exercise1.lesson = null;
-            }
-        });
+        this.bindLessonField(lessonField);
 
         // Graspable Math fields
         final var graspableEnabledField = new Checkbox("Enable Graspable Math");
         graspableEnabledField.setTooltipText("Enable interactive math workspace for this exercise");
 
-        final var graspableInitialExpressionField = new TextArea("Initial Expression");
-        graspableInitialExpressionField.setPlaceholder("e.g., 2x + 5 = 15");
-        graspableInitialExpressionField.setWidthFull();
-        graspableInitialExpressionField.setHeight("80px");
-        graspableInitialExpressionField.setTooltipText("Starting math expression for the student");
-
-        final var graspableTargetExpressionField = new TextArea("Target Expression");
-        graspableTargetExpressionField.setPlaceholder("e.g., x = 5");
-        graspableTargetExpressionField.setWidthFull();
-        graspableTargetExpressionField.setHeight("80px");
-        graspableTargetExpressionField.setTooltipText("Expected solution to validate against");
+        final var graspableInitialExpressionField = createGraspableTextArea("Initial Expression", "e.g., 2x + 5 = 15",
+                "80px", "Starting math expression for the student");
+        final var graspableTargetExpressionField = createGraspableTextArea("Target Expression", "e.g., x = 5", "80px",
+                "Expected solution to validate against");
 
         final var graspableDifficultyField = new ComboBox<DifficultyLevel>("Difficulty");
         graspableDifficultyField.setItems(DifficultyLevel.values());
@@ -363,59 +337,40 @@ public class AdminExercisesView extends AbstractAdminView {
         graspableDifficultyField.setClearButtonVisible(true);
         graspableDifficultyField.setTooltipText("Problem difficulty level for AI adaptation");
 
-        final var graspableHintsField = new TextArea("Hints (optional)");
-        graspableHintsField.setPlaceholder("Enter hints, one per line");
-        graspableHintsField.setWidthFull();
-        graspableHintsField.setHeight("100px");
-        graspableHintsField.setTooltipText("Hints to display when student requests help");
+        final var graspableHintsField = createGraspableTextArea("Hints (optional)", "Enter hints, one per line",
+                "100px", "Hints to display when student requests help");
 
         // Bind Graspable Math fields
         this.binder.bind(graspableEnabledField,
                 exercise1 -> exercise1.graspableEnabled != null ? exercise1.graspableEnabled : false,
                 (exercise1, value) -> exercise1.graspableEnabled = value);
-        this.binder.forField(graspableInitialExpressionField).withValidator((value, ignored) -> {
-            // Only validate if Graspable Math is enabled
-            if (graspableEnabledField.getValue() && (value == null || value.isBlank())) {
-                return ValidationResult.error("Initial Expression is required when Graspable Math is enabled");
-            }
-            return ValidationResult.ok();
-        }).bind(exercise1 -> exercise1.graspableInitialExpression,
-                (exercise1, value) -> exercise1.graspableInitialExpression = value);
-        this.binder.forField(graspableTargetExpressionField).withValidator((value, ignored) -> {
-            // Only validate if Graspable Math is enabled
-            if (graspableEnabledField.getValue() && (value == null || value.isBlank())) {
-                return ValidationResult.error("Target Expression is required when Graspable Math is enabled");
-            }
-            return ValidationResult.ok();
-        }).bind(exercise1 -> exercise1.graspableTargetExpression,
-                (exercise1, value) -> exercise1.graspableTargetExpression = value);
-        this.binder.forField(graspableDifficultyField).withValidator((value, ignored) -> {
-            // Only validate if Graspable Math is enabled
-            if (graspableEnabledField.getValue() && value == null) {
-                return ValidationResult.error("Difficulty is required when Graspable Math is enabled");
-            }
-            return ValidationResult.ok();
-        }).bind(exercise1 -> exercise1.graspableDifficulty,
-                (exercise1, value) -> exercise1.graspableDifficulty = value);
+        this.binder.forField(graspableInitialExpressionField)
+                .withValidator(requiredWhenEnabled(graspableEnabledField, AdminExercisesView::isBlank,
+                        "Initial Expression is required when Graspable Math is enabled"))
+                .bind(exercise1 -> exercise1.graspableInitialExpression,
+                        (exercise1, value) -> exercise1.graspableInitialExpression = value);
+        this.binder.forField(graspableTargetExpressionField)
+                .withValidator(requiredWhenEnabled(graspableEnabledField, AdminExercisesView::isBlank,
+                        "Target Expression is required when Graspable Math is enabled"))
+                .bind(exercise1 -> exercise1.graspableTargetExpression,
+                        (exercise1, value) -> exercise1.graspableTargetExpression = value);
+        this.binder.forField(graspableDifficultyField)
+                .withValidator(requiredWhenEnabled(graspableEnabledField, Objects::isNull,
+                        "Difficulty is required when Graspable Math is enabled"))
+                .bind(exercise1 -> exercise1.graspableDifficulty,
+                        (exercise1, value) -> exercise1.graspableDifficulty = value);
         this.binder.bind(graspableHintsField, exercise1 -> exercise1.graspableHints,
                 (exercise1, value) -> exercise1.graspableHints = value);
 
+        final Component[] graspableDetailFields = { graspableInitialExpressionField, graspableTargetExpressionField,
+                graspableDifficultyField, graspableHintsField };
+
         // Show/hide Graspable Math fields based on checkbox
-        graspableEnabledField.addValueChangeListener(event -> {
-            final boolean enabled = event.getValue();
-            graspableInitialExpressionField.setVisible(enabled);
-            graspableTargetExpressionField.setVisible(enabled);
-            graspableDifficultyField.setVisible(enabled);
-            graspableHintsField.setVisible(enabled);
-        });
+        graspableEnabledField.addValueChangeListener(event -> setAllVisible(event.getValue(), graspableDetailFields));
 
         // Initially hide Graspable Math fields if not enabled
-        final boolean initiallyEnabled =
-                this.currentExercise.graspableEnabled != null && this.currentExercise.graspableEnabled;
-        graspableInitialExpressionField.setVisible(initiallyEnabled);
-        graspableTargetExpressionField.setVisible(initiallyEnabled);
-        graspableDifficultyField.setVisible(initiallyEnabled);
-        graspableHintsField.setVisible(initiallyEnabled);
+        setAllVisible(this.currentExercise.graspableEnabled != null && this.currentExercise.graspableEnabled,
+                graspableDetailFields);
 
         form.add(titleField, contentField, lessonField, publishedField, commentableField, graspableEnabledField,
                 graspableInitialExpressionField, graspableTargetExpressionField, graspableDifficultyField,
@@ -444,6 +399,62 @@ public class AdminExercisesView extends AbstractAdminView {
         this.binder.readBean(this.currentExercise);
 
         this.exerciseDialog.open();
+    }
+
+    private void bindLessonField(final ComboBox<LessonViewDto> lessonField) {
+        // Convert between LessonViewDto and lessonPublicId
+        this.binder.bind(lessonField, this::lessonOf, AdminExercisesView::applyLesson);
+    }
+
+    @Nullable
+    private LessonViewDto lessonOf(final ExerciseDto exercise) {
+        if (exercise.lessonPublicId != null && this.availableLessons != null) {
+            return this.availableLessons.stream()
+                    .filter(cat -> Objects.equals(cat.getPublicId(), exercise.lessonPublicId)).findFirst().orElse(null);
+        }
+        return null;
+    }
+
+    private static void applyLesson(final ExerciseDto exercise, @Nullable final LessonViewDto value) {
+        if (value != null) {
+            exercise.lessonPublicId = value.getPublicId();
+            // Also update the lesson object for consistency
+            if (exercise.lesson == null) {
+                exercise.lesson = new ExerciseDto.LessonField();
+            }
+            exercise.lesson.publicId = value.getPublicId();
+            exercise.lesson.name = value.getName();
+        } else {
+            exercise.lessonPublicId = null;
+            exercise.lesson = null;
+        }
+    }
+
+    private static TextArea createGraspableTextArea(final String label, final String placeholder, final String height,
+            final String tooltip) {
+        final var field = new TextArea(label);
+        field.setPlaceholder(placeholder);
+        field.setWidthFull();
+        field.setHeight(height);
+        field.setTooltipText(tooltip);
+        return field;
+    }
+
+    private static boolean isBlank(@Nullable final String value) {
+        return value == null || value.isBlank();
+    }
+
+    /** Validator that reports {@code message} when the Graspable Math checkbox is on and the value is missing. */
+    private static <T> Validator<T> requiredWhenEnabled(final Checkbox enabledField, final Predicate<T> missing,
+            final String message) {
+        return (value, ignored) -> enabledField.getValue() && missing.test(value) ? ValidationResult.error(message)
+                : ValidationResult.ok();
+    }
+
+    private static void setAllVisible(final boolean visible, final Component... components) {
+        for (final var component : components) {
+            component.setVisible(visible);
+        }
     }
 
     /**
