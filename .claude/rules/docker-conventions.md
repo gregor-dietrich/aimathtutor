@@ -38,7 +38,13 @@ paths:
   them, and the `Base images` workflow runs it. Another check, by hand: the
   eMudhra test hosts at `emudhra.we-have-a-problem.com` still fail certificate
   path validation from the image while a control host such as `api.openai.com`
-  succeeds.
+  succeeds. These gates vouch for the `FROM` base only (an accepted risk): a
+  later instruction that replaces the JRE or its trust store (`COPY --from=`
+  another image, `ADD <url>`, a `cacerts` from the build context) and a
+  `BUILDKIT_SYNTAX` build argument in the build scripts or Compose, which swaps
+  the frontend without touching the Dockerfile, pass every gate. Review catches
+  them; reopen it if a build ever takes arguments or instructions it does not
+  show in the diff.
 - **Dependabot proposes Temurin changes:** its `/src/main/docker` entry
   matches the dependency by name (`eclipse-temurin`; a pattern never sees the
   tag) and ignores Java 26 and later.
