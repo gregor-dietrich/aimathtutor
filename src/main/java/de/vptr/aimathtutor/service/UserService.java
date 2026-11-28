@@ -315,8 +315,8 @@ public class UserService {
 
     /**
      * Completely replaces an existing user account (PUT semantics). Updates username, email, banned/activated status,
-     * rank, and password if provided. Validates duplicate username/email (skipping current values) and hashes new
-     * passwords. Fields the caller's rank does not entitle them to change are ignored and keep their stored value:
+     * rank, and password if provided. Validates duplicate username/email (the user's own is not a conflict) and hashes
+     * new passwords. Fields the caller's rank does not entitle them to change are ignored and keep their stored value:
      * {@code activated} and {@code banned} without the admin view permission, the rank (so {@code rankPublicId} may
      * then be absent) without the user rank edit permission. A non-null {@code userDto.version} must equal the stored
      * version, or the update is refused as stale; the check runs after the target is loaded and the privilege ceiling
@@ -374,10 +374,11 @@ public class UserService {
 
     /**
      * Partially updates an existing user account (PATCH semantics). Only updates user properties that are explicitly
-     * provided in the DTO; null values are ignored. Validates duplicate username/email if being changed, and hashes new
-     * passwords if provided. Fields the caller's rank does not entitle them to change are ignored as well:
-     * {@code activated} and {@code banned} without the admin view permission, {@code rankPublicId} without the user
-     * rank edit permission. A non-null {@code userDto.version} is checked like a full update's; null skips the check.
+     * provided in the DTO; null values are ignored. Validates duplicate username/email (the user's own is not a
+     * conflict), and hashes new passwords if provided. Fields the caller's rank does not entitle them to change are
+     * ignored as well: {@code activated} and {@code banned} without the admin view permission, {@code rankPublicId}
+     * without the user rank edit permission. A non-null {@code userDto.version} is checked like a full update's; null
+     * skips the check.
      *
      * @param publicId
      *            the user public ID to update

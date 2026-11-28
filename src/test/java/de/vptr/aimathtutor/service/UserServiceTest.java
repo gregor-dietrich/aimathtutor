@@ -1390,6 +1390,21 @@ class UserServiceTest {
 
     @SuppressWarnings("NullAway")
     @Test
+    @DisplayName("patchUser throws ValidationException for another user's email in other letter case")
+    @TestTransaction
+    void testPatchUser_otherUsersEmailInOtherCase_throwsValidationException() {
+        final UserDto first = this.buildValidDto();
+        this.userService.createUser(first);
+        final UserViewDto created = this.userService.createUser(this.buildValidDto());
+
+        final UserDto patch = new UserDto();
+        patch.email = first.email.toUpperCase(Locale.ROOT);
+
+        assertThrows(ValidationException.class, () -> this.userService.patchUser(created.publicId, patch));
+    }
+
+    @SuppressWarnings("NullAway")
+    @Test
     @DisplayName("updateUser accepts a change of only the letter case of the user's own email")
     @TestTransaction
     void testUpdateUser_ownEmailCaseChange_isAccepted() {
