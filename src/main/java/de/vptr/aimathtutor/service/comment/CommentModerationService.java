@@ -42,7 +42,6 @@ public class CommentModerationService {
      * @param reason
      *            the reason for moderation
      */
-    @SuppressWarnings("PMD.CyclomaticComplexity")
     @Transactional
     void moderateComment(final String commentPublicId, final String action, final UserEntity moderator,
             final String reason) {
@@ -66,39 +65,27 @@ public class CommentModerationService {
             throw new ValidationException("Moderation action is required");
         }
 
-        final String normalizedAction = action.toUpperCase(Locale.ROOT);
+        this.applyAction(comment, commentPublicId, action, action.toUpperCase(Locale.ROOT), moderator, reason);
+        this.commentRepository.persist(comment);
+    }
+
+    private void applyAction(final CommentEntity comment, final String commentPublicId, final String action,
+            final String normalizedAction, final UserEntity moderator, final String reason) {
+        final Long moderatorId = moderator.id;
         switch (normalizedAction) {
             case "HIDE" -> {
                 comment.status = CommentStatus.HIDDEN;
-                comment.moderationReason = reason;
-                comment.moderator = moderator;
-                comment.moderationAction = normalizedAction;
-                comment.moderatedAt = LocalDateTime.now(ZoneId.systemDefault());
                 LOG.infof("Comment hidden by moderator: commentPublicId=%s, moderatorId=%s",
                         LogUtil.safe(commentPublicId), moderatorId);
             }
             case "SHOW" -> {
-                comment.status = CommentStatus.VISIBLE;
-                comment.flagsCount = 0;
-                comment.deletedBy = null;
-                comment.deletedAt = null;
-                comment.moderationReason = reason;
-                comment.moderator = moderator;
-                comment.moderationAction = normalizedAction;
-                comment.moderatedAt = LocalDateTime.now(ZoneId.systemDefault());
+                restoreVisible(comment);
                 LOG.infof("Comment shown by moderator: commentPublicId=%s, moderatorId=%s",
                         LogUtil.safe(commentPublicId), moderatorId);
             }
             case "RESTORE" -> {
                 // Restore a deleted comment (same as SHOW) and clear flags
-                comment.status = CommentStatus.VISIBLE;
-                comment.flagsCount = 0;
-                comment.deletedBy = null;
-                comment.deletedAt = null;
-                comment.moderationReason = reason;
-                comment.moderator = moderator;
-                comment.moderationAction = normalizedAction;
-                comment.moderatedAt = LocalDateTime.now(ZoneId.systemDefault());
+                restoreVisible(comment);
                 LOG.infof("Comment restored by moderator: commentPublicId=%s, moderatorId=%s",
                         LogUtil.safe(commentPublicId), moderatorId);
             }
@@ -106,10 +93,6 @@ public class CommentModerationService {
                 comment.status = CommentStatus.DELETED;
                 comment.deletedBy = moderator;
                 comment.deletedAt = LocalDateTime.now(ZoneId.systemDefault());
-                comment.moderationReason = reason;
-                comment.moderator = moderator;
-                comment.moderationAction = normalizedAction;
-                comment.moderatedAt = LocalDateTime.now(ZoneId.systemDefault());
                 LOG.infof("Comment deleted by moderator: commentPublicId=%s, moderatorId=%s",
                         LogUtil.safe(commentPublicId), moderatorId);
             }
@@ -119,7 +102,16 @@ public class CommentModerationService {
                 throw new ValidationException("Invalid moderation action: " + action);
             }
         }
+        comment.moderationReason = reason;
+        comment.moderator = moderator;
+        comment.moderationAction = normalizedAction;
+        comment.moderatedAt = LocalDateTime.now(ZoneId.systemDefault());
+    }
 
-        this.commentRepository.persist(comment);
+    private static void restoreVisible(final CommentEntity comment) {
+        comment.status = CommentStatus.VISIBLE;
+        comment.flagsCount = 0;
+        comment.deletedBy = null;
+        comment.deletedAt = null;
     }
 }
