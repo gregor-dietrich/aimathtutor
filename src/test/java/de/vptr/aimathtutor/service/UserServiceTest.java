@@ -1390,6 +1390,33 @@ class UserServiceTest {
 
     @SuppressWarnings("NullAway")
     @Test
+    @DisplayName("updateUser accepts a change of only the letter case of the user's own email")
+    @TestTransaction
+    void testUpdateUser_ownEmailCaseChange_isAccepted() {
+        final UserDto dto = this.buildValidDto();
+        final UserViewDto created = this.userService.createUser(dto);
+
+        dto.email = dto.email.toUpperCase(Locale.ROOT);
+
+        assertEquals(dto.email, this.userService.updateUser(created.publicId, dto).email);
+    }
+
+    @SuppressWarnings("NullAway")
+    @Test
+    @DisplayName("patchUser accepts a change of only the letter case of the user's own email")
+    @TestTransaction
+    void testPatchUser_ownEmailCaseChange_isAccepted() {
+        final UserDto dto = this.buildValidDto();
+        final UserViewDto created = this.userService.createUser(dto);
+
+        final UserDto patch = new UserDto();
+        patch.email = dto.email.toUpperCase(Locale.ROOT);
+
+        assertEquals(patch.email, this.userService.patchUser(created.publicId, patch).email);
+    }
+
+    @SuppressWarnings("NullAway")
+    @Test
     @DisplayName("patchUser with blank email normalizes to null and clears the stored email")
     @TestTransaction
     void testPatchUser_blankEmail_normalizesToNull() {
