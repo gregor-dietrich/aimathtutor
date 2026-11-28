@@ -10,7 +10,7 @@ import jakarta.validation.ValidationException;
 import de.vptr.aimathtutor.util.AppConstants;
 
 /**
- * The input rules {@link UserService}'s writes share: password strength, the canonical form of usernames and email
+ * The input rules {@link UserService}'s writes apply: password strength, the canonical form of usernames and email
  * addresses, and avatar emoji limits. They are pure functions and need no injected bean.
  */
 final class UserInputRules {
@@ -25,7 +25,8 @@ final class UserInputRules {
     /**
      * Validates a password: present, between {@link AppConstants#PASSWORD_MIN_LENGTH} and
      * {@link AppConstants#PASSWORD_MAX_LENGTH} characters and at most {@link AppConstants#PASSWORD_MAX_LENGTH} bytes in
-     * UTF-8 (bcrypt reads no more), with an uppercase letter, a lowercase letter, a digit and a symbol.
+     * UTF-8 (bcrypt reads no more), with an ASCII uppercase and lowercase letter, a digit and one of the symbols its
+     * pattern lists.
      */
     static void validatePassword(final String password) {
         if (password == null || password.isBlank()) {
@@ -52,7 +53,7 @@ final class UserInputRules {
 
     /**
      * Normalizes an email address: trims it, and turns a blank one into null, so that several users without an address
-     * never collide on the unique column. Whether the address is valid is the DTO's {@code @Email} check.
+     * never collide on the unique column. It does not check that the address is valid.
      */
     @Nullable
     static String normalizeEmail(@Nullable final String email) {

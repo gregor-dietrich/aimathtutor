@@ -58,8 +58,6 @@ class AuthServiceFailurePathsTest {
 
     private static final String PASSWORD = "P@ssw0rd1";
     private static final String UNAVAILABLE = "Authentication service temporarily unavailable. Please try again later.";
-    private static final String AUTHENTICATED_KEY = "authenticated.status";
-    private static final String LAST_DB_CHECK_KEY = "authenticated.lastDbCheck";
 
     /** The kinds of user that must never get a real password check. */
     enum Ineligible {
@@ -89,7 +87,6 @@ class AuthServiceFailurePathsTest {
         final var storedHash = user.password;
         user.banned = kind == Ineligible.BANNED;
         user.activated = kind != Ineligible.NOT_ACTIVATED;
-        this.userRepository.persist(user);
         final var username = kind == Ineligible.UNKNOWN ? "unknown_" + UUID.randomUUID() : user.username;
         final var client = AuthServiceLoginThrottleTest.randomDocumentationIpv6();
         final var clientKey = ClientIpUtil.loginClientKey(client);
@@ -142,7 +139,7 @@ class AuthServiceFailurePathsTest {
             assertFalse(result.isSuccess());
             assertEquals("Backend service unavailable: " + UNAVAILABLE, result.getMessage());
         }
-        verify(session, never()).setAttribute(AUTHENTICATED_KEY, true);
+        verify(session, never()).setAttribute(AuthServiceTest.AUTHENTICATED_KEY, true);
         verify(session, never()).setAttribute(eq(AppConstants.SESSION_KEY_USER_PUBLIC_ID), any());
     }
 
@@ -152,17 +149,19 @@ class AuthServiceFailurePathsTest {
     @TestTransaction
     void expiredCacheWindowChecksDatabaseAgain() {
         try (MockedStatic<VaadinSession> mockedSession = mockStatic(VaadinSession.class)) {
-            final var session = AuthServiceTest.sessionFor(this.userRepository.findByUsername("admin"));
+            // A fresh user, so that no eviction another test recorded for a seeded account cuts the window short
+            final var session = AuthServiceTest.sessionFor(this.persistUser());
             final long expired = System.currentTimeMillis() - 31_000L;
-            when(session.getAttribute(AUTHENTICATED_KEY)).thenReturn(true);
-            when(session.getAttribute(LAST_DB_CHECK_KEY)).thenReturn(expired);
+            when(session.getAttribute(AuthServiceTest.AUTHENTICATED_KEY)).thenReturn(true);
+            when(session.getAttribute(AuthServiceTest.LAST_DB_CHECK_KEY)).thenReturn(expired);
             mockedSession.when(VaadinSession::getCurrent).thenReturn(session);
 
+            final long before = System.currentTimeMillis();
             assertTrue(this.authService.isAuthenticated());
 
             final var stored = ArgumentCaptor.forClass(Long.class);
-            verify(session).setAttribute(eq(LAST_DB_CHECK_KEY), stored.capture());
-            assertTrue(stored.getValue() > expired + 30_000L, "the check time is renewed");
+            verify(session).setAttribute(eq(AuthServiceTest.LAST_DB_CHECK_KEY), stored.capture());
+            assertTrue(stored.getValue() >= before, "the check time is renewed");
         }
     }
 }

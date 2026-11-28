@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import jakarta.annotation.Nullable;
 import jakarta.validation.ValidationException;
 
 import org.junit.jupiter.api.DisplayName;
@@ -18,6 +19,7 @@ class UserInputRulesTest {
     @ParameterizedTest(name = "{0}")
     @DisplayName("Avatar emojis are checked for presence, both of them, before either is checked for length")
     @CsvSource(delimiter = '|', textBlock = """
+            missing user emoji          | NULL   | OK       | User avatar emoji cannot be empty
             blank user emoji            | ' '    | OK       | User avatar emoji cannot be empty
             blank tutor emoji           | OK     | ' '      | Tutor avatar emoji cannot be empty
             long user, blank tutor      | LONG   | ' '      | Tutor avatar emoji cannot be empty
@@ -39,8 +41,10 @@ class UserInputRulesTest {
         assertDoesNotThrow(() -> UserInputRules.requireAvatarEmojis(user, tutor));
     }
 
+    @Nullable
     private static String emoji(final String token) {
         return switch (token) {
+            case "NULL" -> null;
             case "OK" -> OK;
             case "LONG" -> TOO_LONG;
             default -> token;

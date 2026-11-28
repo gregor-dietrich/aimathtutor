@@ -55,8 +55,8 @@ class AuthServiceTest {
     private static final String PASSWORD = "P@ssw0rd1";
     private static final String USER_PUBLIC_ID_KEY = AppConstants.SESSION_KEY_USER_PUBLIC_ID;
     private static final String CREDENTIAL_STAMP_KEY = AppConstants.SESSION_KEY_CREDENTIAL_STAMP;
-    private static final String AUTHENTICATED_KEY = "authenticated.status";
-    private static final String LAST_DB_CHECK_KEY = "authenticated.lastDbCheck";
+    static final String AUTHENTICATED_KEY = "authenticated.status";
+    static final String LAST_DB_CHECK_KEY = "authenticated.lastDbCheck";
     private static final String APPEARANCE_KEY = "authenticated.appearance";
 
     @SuppressWarnings("NullAway")
