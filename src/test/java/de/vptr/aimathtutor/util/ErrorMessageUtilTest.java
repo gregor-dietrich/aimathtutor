@@ -25,13 +25,13 @@ class ErrorMessageUtilTest {
     @DisplayName("Should extract error message from structured JSON response")
     void shouldExtractErrorMessageFromStructuredResponse() {
         // Given
-        String jsonResponse = "{\"message\":\"User not found\",\"status\":404}";
+        final String jsonResponse = "{\"message\":\"User not found\",\"status\":404}";
         when(response.hasEntity()).thenReturn(true);
         when(response.getStatus()).thenReturn(404);
         when(response.readEntity(String.class)).thenReturn(jsonResponse);
 
         // When
-        String result = ErrorMessageUtil.extractErrorMessage(response);
+        final String result = ErrorMessageUtil.extractErrorMessage(response);
 
         // Then
         assertEquals("User not found", result);
@@ -41,13 +41,13 @@ class ErrorMessageUtilTest {
     @DisplayName("Should extract error message from JSON with nested message")
     void shouldExtractErrorMessageFromNestedJson() {
         // Given
-        String jsonResponse = "{\"error\":{\"message\":\"Invalid credentials\"},\"code\":401}";
+        final String jsonResponse = "{\"error\":{\"message\":\"Invalid credentials\"},\"code\":401}";
         when(response.hasEntity()).thenReturn(true);
         when(response.getStatus()).thenReturn(401);
         when(response.readEntity(String.class)).thenReturn(jsonResponse);
 
         // When
-        String result = ErrorMessageUtil.extractErrorMessage(response);
+        final String result = ErrorMessageUtil.extractErrorMessage(response);
 
         // Then
         assertEquals("Invalid credentials", result);
@@ -57,13 +57,13 @@ class ErrorMessageUtilTest {
     @DisplayName("Should return plain text response when no JSON structure found")
     void shouldReturnPlainTextResponse() {
         // Given
-        String plainTextResponse = "Internal Server Error";
+        final String plainTextResponse = "Internal Server Error";
         when(response.hasEntity()).thenReturn(true);
         when(response.getStatus()).thenReturn(500);
         when(response.readEntity(String.class)).thenReturn(plainTextResponse);
 
         // When
-        String result = ErrorMessageUtil.extractErrorMessage(response);
+        final String result = ErrorMessageUtil.extractErrorMessage(response);
 
         // Then
         assertEquals("Internal Server Error", result);
@@ -77,7 +77,7 @@ class ErrorMessageUtilTest {
         when(response.getStatus()).thenReturn(404);
 
         // When
-        String result = ErrorMessageUtil.extractErrorMessage(response);
+        final String result = ErrorMessageUtil.extractErrorMessage(response);
 
         // Then
         assertEquals("HTTP 404", result);
@@ -92,7 +92,7 @@ class ErrorMessageUtilTest {
         when(response.readEntity(String.class)).thenReturn("");
 
         // When
-        String result = ErrorMessageUtil.extractErrorMessage(response);
+        final String result = ErrorMessageUtil.extractErrorMessage(response);
 
         // Then
         assertEquals("HTTP 400", result);
@@ -107,7 +107,7 @@ class ErrorMessageUtilTest {
         when(response.readEntity(String.class)).thenReturn("   \n\t   ");
 
         // When
-        String result = ErrorMessageUtil.extractErrorMessage(response);
+        final String result = ErrorMessageUtil.extractErrorMessage(response);
 
         // Then
         assertEquals("HTTP 400", result);
@@ -117,13 +117,13 @@ class ErrorMessageUtilTest {
     @DisplayName("Should handle JSON with message containing quotes")
     void shouldHandleMessageWithQuotes() {
         // Given
-        String jsonResponse = "{\"message\":\"Error: \\\"field\\\" is required\"}";
+        final String jsonResponse = "{\"message\":\"Error: \\\"field\\\" is required\"}";
         when(response.hasEntity()).thenReturn(true);
         when(response.getStatus()).thenReturn(400);
         when(response.readEntity(String.class)).thenReturn(jsonResponse);
 
         // When
-        String result = ErrorMessageUtil.extractErrorMessage(response);
+        final String result = ErrorMessageUtil.extractErrorMessage(response);
 
         // Then
         assertEquals("Error: \"field\" is required", result);
@@ -138,7 +138,7 @@ class ErrorMessageUtilTest {
         when(response.readEntity(String.class)).thenThrow(new RuntimeException("Parse error"));
 
         // When
-        String result = ErrorMessageUtil.extractErrorMessage(response);
+        final String result = ErrorMessageUtil.extractErrorMessage(response);
 
         // Then
         assertEquals("HTTP 500", result);
@@ -152,7 +152,7 @@ class ErrorMessageUtilTest {
         when(response.getStatus()).thenReturn(200);
 
         // When
-        String result = ErrorMessageUtil.extractErrorMessage(response);
+        final String result = ErrorMessageUtil.extractErrorMessage(response);
 
         // Then
         assertEquals("HTTP 200", result);
@@ -162,13 +162,13 @@ class ErrorMessageUtilTest {
     @DisplayName("Should handle malformed JSON")
     void shouldHandleMalformedJson() {
         // Given
-        String malformedJson = "{\"message\":\"Error message\" invalid json";
+        final String malformedJson = "{\"message\":\"Error message\" invalid json";
         when(response.hasEntity()).thenReturn(true);
         when(response.getStatus()).thenReturn(400);
         when(response.readEntity(String.class)).thenReturn(malformedJson);
 
         // When
-        String result = ErrorMessageUtil.extractErrorMessage(response);
+        final String result = ErrorMessageUtil.extractErrorMessage(response);
 
         // Then
         assertEquals("Error message", result); // The parser extracts the message despite malformed JSON
@@ -178,13 +178,13 @@ class ErrorMessageUtilTest {
     @DisplayName("Should extract first message when multiple message fields exist")
     void shouldExtractFirstMessageWhenMultipleExist() {
         // Given
-        String jsonResponse = "{\"message\":\"First error\",\"details\":{\"message\":\"Second error\"}}";
+        final String jsonResponse = "{\"message\":\"First error\",\"details\":{\"message\":\"Second error\"}}";
         when(response.hasEntity()).thenReturn(true);
         when(response.getStatus()).thenReturn(400);
         when(response.readEntity(String.class)).thenReturn(jsonResponse);
 
         // When
-        String result = ErrorMessageUtil.extractErrorMessage(response);
+        final String result = ErrorMessageUtil.extractErrorMessage(response);
 
         // Then
         assertEquals("First error", result);
@@ -194,13 +194,13 @@ class ErrorMessageUtilTest {
     @DisplayName("Should handle JSON with message field but no value")
     void shouldHandleMessageFieldWithNoValue() {
         // Given
-        String jsonResponse = "{\"message\":\"\",\"status\":400}";
+        final String jsonResponse = "{\"message\":\"\",\"status\":400}";
         when(response.hasEntity()).thenReturn(true);
         when(response.getStatus()).thenReturn(400);
         when(response.readEntity(String.class)).thenReturn(jsonResponse);
 
         // When
-        String result = ErrorMessageUtil.extractErrorMessage(response);
+        final String result = ErrorMessageUtil.extractErrorMessage(response);
 
         // Then
         assertEquals("{\"message\":\"\",\"status\":400}", result);
@@ -210,13 +210,13 @@ class ErrorMessageUtilTest {
     @DisplayName("Should trim whitespace from extracted message")
     void shouldTrimWhitespaceFromMessage() {
         // Given
-        String jsonResponse = "{\"message\":\"  Error with spaces  \"}";
+        final String jsonResponse = "{\"message\":\"  Error with spaces  \"}";
         when(response.hasEntity()).thenReturn(true);
         when(response.getStatus()).thenReturn(400);
         when(response.readEntity(String.class)).thenReturn(jsonResponse);
 
         // When
-        String result = ErrorMessageUtil.extractErrorMessage(response);
+        final String result = ErrorMessageUtil.extractErrorMessage(response);
 
         // Then
         assertEquals("Error with spaces", result);
@@ -232,12 +232,12 @@ class ErrorMessageUtilTest {
     @Test
     @DisplayName("Should return trimmed body when JSON has no message field")
     void shouldReturnTrimmedBodyWhenJsonHasNoMessageField() {
-        String jsonResponse = "{\"error\":\"bad request\",\"code\":400}";
+        final String jsonResponse = "{\"error\":\"bad request\",\"code\":400}";
         when(response.hasEntity()).thenReturn(true);
         when(response.getStatus()).thenReturn(400);
         when(response.readEntity(String.class)).thenReturn(jsonResponse);
 
-        String result = ErrorMessageUtil.extractErrorMessage(response);
+        final String result = ErrorMessageUtil.extractErrorMessage(response);
 
         assertEquals(jsonResponse, result);
     }
@@ -245,12 +245,12 @@ class ErrorMessageUtilTest {
     @Test
     @DisplayName("Should return body when nested error object has no message sub-field")
     void shouldReturnBodyWhenNestedErrorHasNoMessageSubField() {
-        String jsonResponse = "{\"error\":{\"code\":404},\"status\":404}";
+        final String jsonResponse = "{\"error\":{\"code\":404},\"status\":404}";
         when(response.hasEntity()).thenReturn(true);
         when(response.getStatus()).thenReturn(404);
         when(response.readEntity(String.class)).thenReturn(jsonResponse);
 
-        String result = ErrorMessageUtil.extractErrorMessage(response);
+        final String result = ErrorMessageUtil.extractErrorMessage(response);
 
         assertEquals(jsonResponse, result);
     }
@@ -258,12 +258,12 @@ class ErrorMessageUtilTest {
     @Test
     @DisplayName("Should return body when nested error.message is non-textual value")
     void shouldReturnBodyWhenNestedErrorMessageIsNonTextual() {
-        String jsonResponse = "{\"error\":{\"message\":123}}";
+        final String jsonResponse = "{\"error\":{\"message\":123}}";
         when(response.hasEntity()).thenReturn(true);
         when(response.getStatus()).thenReturn(500);
         when(response.readEntity(String.class)).thenReturn(jsonResponse);
 
-        String result = ErrorMessageUtil.extractErrorMessage(response);
+        final String result = ErrorMessageUtil.extractErrorMessage(response);
 
         assertEquals(jsonResponse, result);
     }
@@ -271,12 +271,12 @@ class ErrorMessageUtilTest {
     @Test
     @DisplayName("Should return body when JSON parse fails and string is unterminated")
     void shouldReturnBodyWhenStringIsUnterminated() {
-        String malformedJson = "{\"message\": \"unterminated";
+        final String malformedJson = "{\"message\": \"unterminated";
         when(response.hasEntity()).thenReturn(true);
         when(response.getStatus()).thenReturn(400);
         when(response.readEntity(String.class)).thenReturn(malformedJson);
 
-        String result = ErrorMessageUtil.extractErrorMessage(response);
+        final String result = ErrorMessageUtil.extractErrorMessage(response);
 
         assertEquals(malformedJson, result);
     }
@@ -284,12 +284,12 @@ class ErrorMessageUtilTest {
     @Test
     @DisplayName("Should return body when message value is a non-string JSON literal")
     void shouldReturnBodyWhenMessageValueIsNonStringLiteral() {
-        String jsonResponse = "{\"message\":null}";
+        final String jsonResponse = "{\"message\":null}";
         when(response.hasEntity()).thenReturn(true);
         when(response.getStatus()).thenReturn(500);
         when(response.readEntity(String.class)).thenReturn(jsonResponse);
 
-        String result = ErrorMessageUtil.extractErrorMessage(response);
+        final String result = ErrorMessageUtil.extractErrorMessage(response);
 
         assertEquals(jsonResponse, result);
     }

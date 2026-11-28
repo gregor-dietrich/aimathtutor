@@ -295,7 +295,7 @@ public class AdminCommentsView extends AbstractAdminView {
         final var editButton = new EditButton(ignored -> this.openCommentDialog(comment.toCommentDto()));
 
         // Hide/Show button (toggle moderation)
-        Button moderateButton;
+        final Button moderateButton;
         if (CommentStatus.VISIBLE.equals(comment.status)) {
             moderateButton = new HideButton(ignored -> this.hideComment(comment));
         } else if (CommentStatus.HIDDEN.equals(comment.status)) {

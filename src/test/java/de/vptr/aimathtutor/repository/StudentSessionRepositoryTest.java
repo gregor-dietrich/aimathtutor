@@ -111,7 +111,7 @@ class StudentSessionRepositoryTest {
         assertTrue(results.stream().anyMatch(s -> s.user != null && "student1".equals(s.user.username)));
     }
 
-    private StudentSessionEntity createAndPersistSession(UserEntity user, ExerciseEntity exercise) {
+    private StudentSessionEntity createAndPersistSession(final UserEntity user, final ExerciseEntity exercise) {
         final var session = new StudentSessionEntity();
         session.sessionId = UlidUtil.generate();
         session.user = user;

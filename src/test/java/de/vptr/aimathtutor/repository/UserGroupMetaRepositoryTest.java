@@ -77,7 +77,7 @@ class UserGroupMetaRepositoryTest {
         assertTrue(results.stream().anyMatch(m -> "student1".equals(m.user.username)));
     }
 
-    private UserGroupMetaEntity createAndPersistMeta(UserEntity user, UserGroupEntity group) {
+    private UserGroupMetaEntity createAndPersistMeta(final UserEntity user, final UserGroupEntity group) {
         final var meta = new UserGroupMetaEntity();
         meta.user = user;
         meta.group = group;

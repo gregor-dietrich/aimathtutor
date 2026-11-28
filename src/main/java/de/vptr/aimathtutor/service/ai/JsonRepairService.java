@@ -193,7 +193,7 @@ public class JsonRepairService {
                     Pattern.compile("\"type\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"", Pattern.CASE_INSENSITIVE);
             final var typeMatcher = typePattern.matcher(response);
 
-            AiFeedbackDto feedback;
+            final AiFeedbackDto feedback;
             if (typeMatcher.find()) {
                 final String type = typeMatcher.group(1).toUpperCase(Locale.ROOT);
                 feedback = switch (type) {

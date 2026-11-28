@@ -478,7 +478,7 @@ public class CommentService {
     public List<CommentViewDto> listCommentsByExercise(final Long exerciseId, final int page, final int pageSize,
             @Nullable final String parentPublicId) {
 
-        List<CommentEntity> comments;
+        final List<CommentEntity> comments;
         if (parentPublicId == null) {
             // Top-level comments (these methods already fetch relations)
             comments = this.commentRepository.findTopLevelByExercise(exerciseId, page, pageSize);
