@@ -91,14 +91,14 @@ public class ProblemGeneratorService {
     // No default: the compiler refuses this switch when a category lacks a generator
     private static Generator generatorFor(final GraspableProblemDto.ProblemCategory category) {
         return switch (category) {
-            case LINEAR_EQUATIONS -> ProblemGeneratorService::fillLinearEquation;
-            case QUADRATIC_EQUATIONS -> ProblemGeneratorService::fillQuadraticEquation;
+            case LINEAR_EQUATIONS -> ProblemGeneratorService::fillLinearEquations;
+            case QUADRATIC_EQUATIONS -> ProblemGeneratorService::fillQuadraticEquations;
             case POLYNOMIAL_SIMPLIFICATION -> ProblemGeneratorService::fillPolynomialSimplification;
             case FACTORING -> ProblemGeneratorService::fillFactoring;
             case FRACTIONS -> ProblemGeneratorService::fillFractions;
             case EXPONENTS -> ProblemGeneratorService::fillExponents;
-            case SYSTEMS_OF_EQUATIONS -> ProblemGeneratorService::fillSystemOfEquations;
-            case INEQUALITIES -> ProblemGeneratorService::fillInequality;
+            case SYSTEMS_OF_EQUATIONS -> ProblemGeneratorService::fillSystemsOfEquations;
+            case INEQUALITIES -> ProblemGeneratorService::fillInequalities;
         };
     }
 
@@ -121,7 +121,7 @@ public class ProblemGeneratorService {
         return byDifficulty(difficulty, 6, 10, 20, 30);
     }
 
-    private static void fillLinearEquation(final GraspableProblemDto problem, final Random random,
+    private static void fillLinearEquations(final GraspableProblemDto problem, final Random random,
             final DifficultyLevel difficulty) {
         final int coefMax = coefMax(difficulty);
         final int constMax = constMax(difficulty);
@@ -140,7 +140,7 @@ public class ProblemGeneratorService {
         problem.hints.add("Remember to do the same operation on both sides");
     }
 
-    private static void fillQuadraticEquation(final GraspableProblemDto problem, final Random random,
+    private static void fillQuadraticEquations(final GraspableProblemDto problem, final Random random,
             final DifficultyLevel difficulty) {
         // Generate simple quadratic: x^2 = n (perfect square)
         final int sqrtMax = byDifficulty(difficulty, 5, 10, 15, 20);
@@ -213,7 +213,7 @@ public class ProblemGeneratorService {
         problem.hints.add(String.format("x^%d * x^%d = x^(%d+%d)", exp1, exp2, exp1, exp2));
     }
 
-    private static void fillSystemOfEquations(final GraspableProblemDto problem, final Random random,
+    private static void fillSystemsOfEquations(final GraspableProblemDto problem, final Random random,
             final DifficultyLevel difficulty) {
         // Generate simple system (substitution method)
         final int sysMax = byDifficulty(difficulty, 5, 10, 20, 30);
@@ -228,7 +228,7 @@ public class ProblemGeneratorService {
         problem.hints.add("Solve for x, then verify with y");
     }
 
-    private static void fillInequality(final GraspableProblemDto problem, final Random random,
+    private static void fillInequalities(final GraspableProblemDto problem, final Random random,
             final DifficultyLevel difficulty) {
         final int constMax = constMax(difficulty);
         // Generate simple inequality: ax + b < c

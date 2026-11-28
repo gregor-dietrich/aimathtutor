@@ -86,7 +86,7 @@ class ProblemGeneratorServiceTest {
         assertTrue(expressions.size() > 1, "Expected randomized expressions, got " + expressions.size());
     }
 
-    // The four tests below pin every branch that generateProblem takes on a *random* value:
+    // The four tests below pin every branch the generators take on a *random* value:
     // the "a == 1" and "b >= 0" ternaries in LINEAR_EQUATIONS, and the "bIneq >= 0" ternary
     // plus the "reducedDen == 1" if/else in INEQUALITIES. Without them those arms are only
     // reached when the dice happen to land there, which leaves the rendering unverified and

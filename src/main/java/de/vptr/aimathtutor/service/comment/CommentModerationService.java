@@ -65,11 +65,11 @@ public class CommentModerationService {
             throw new ValidationException("Moderation action is required");
         }
 
-        this.applyAction(comment, commentPublicId, action, action.toUpperCase(Locale.ROOT), moderator, reason);
+        applyAction(comment, commentPublicId, action, action.toUpperCase(Locale.ROOT), moderator, reason);
         this.commentRepository.persist(comment);
     }
 
-    private void applyAction(final CommentEntity comment, final String commentPublicId, final String action,
+    private static void applyAction(final CommentEntity comment, final String commentPublicId, final String action,
             final String normalizedAction, final UserEntity moderator, final String reason) {
         final Long moderatorId = moderator.id;
         switch (normalizedAction) {

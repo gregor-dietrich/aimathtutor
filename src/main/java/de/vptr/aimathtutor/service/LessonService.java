@@ -95,8 +95,8 @@ public class LessonService {
     }
 
     /**
-     * Creates a new lesson with provided information. Validates name is provided, verifies parent exists if specified,
-     * and prevents circular references.
+     * Creates a new lesson with provided information. Validates name is provided and verifies parent exists if
+     * specified.
      *
      * @param lesson
      *            the lesson entity with creation details
@@ -104,7 +104,7 @@ public class LessonService {
      * @throws ValidationException
      *             if name is missing or empty, or the session has ended
      * @throws WebApplicationException
-     *             if parent lesson not found or circular reference detected (BAD_REQUEST)
+     *             if parent lesson not found (BAD_REQUEST)
      * @throws PermissionDeniedException
      *             if the caller may not add lessons
      */
@@ -137,7 +137,7 @@ public class LessonService {
      * exists, and prevents circular references.
      *
      * @param lesson
-     *            the lesson entity with replacement details (must have id set)
+     *            the lesson entity with replacement details (must have its public ID set)
      * @return the updated {@link LessonViewDto}
      * @throws WebApplicationException
      *             if lesson/parent not found or circular reference (NOT_FOUND/BAD_REQUEST)
@@ -178,7 +178,7 @@ public class LessonService {
      * provided; null values are ignored. Validates parent if being changed and prevents circular references.
      *
      * @param lesson
-     *            the lesson entity with partial update details (must have id set)
+     *            the lesson entity with partial update details (must have its public ID set)
      * @return the updated {@link LessonViewDto}
      * @throws WebApplicationException
      *             if lesson/parent not found or circular reference (NOT_FOUND/BAD_REQUEST)

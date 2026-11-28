@@ -180,9 +180,8 @@ public class ExerciseService {
     }
 
     /**
-     * Creates a new exercise with provided information. Validates required fields (title, content, userId) and
-     * Graspable Math configuration if enabled. Sets creation/last edit timestamps and associates with user and optional
-     * lesson.
+     * Creates a new exercise with provided information. Validates required fields (title, content) and Graspable Math
+     * configuration if enabled, and associates it with the signed-in user and an optional lesson.
      *
      * @param exerciseDto
      *            the exercise data transfer object with creation details
@@ -196,7 +195,8 @@ public class ExerciseService {
     public ExerciseViewDto createExercise(final @Valid ExerciseDto exerciseDto) {
         this.permissionService.requireExerciseAdd();
 
-        requireTitleAndContent(exerciseDto, "creating");
+        requireTitleAndContent(exerciseDto, "Title is required for creating an exercise",
+                "Content is required for creating an exercise");
 
         requireGraspableTarget(exerciseDto);
 
@@ -225,8 +225,7 @@ public class ExerciseService {
 
     /**
      * Completely replaces an existing exercise (PUT semantics). Validates required fields and updates all exercise
-     * properties including Graspable Math configuration. Updates last edit timestamp. Preserves existing user if userId
-     * not provided.
+     * properties including Graspable Math configuration. The exercise keeps its owner.
      *
      * @param publicId
      *            the exercise ID to update
@@ -245,7 +244,8 @@ public class ExerciseService {
         this.permissionService.requireExerciseEdit();
 
         // Validate required fields for PUT
-        requireTitleAndContent(exerciseDto, "updating");
+        requireTitleAndContent(exerciseDto, "Title is required for updating an exercise",
+                "Content is required for updating an exercise");
 
         final ExerciseEntity existingExercise = this.requireExerciseFound(publicId);
 
@@ -266,8 +266,7 @@ public class ExerciseService {
 
     /**
      * Partially updates an existing exercise (PATCH semantics). Only updates exercise properties that are explicitly
-     * provided in the DTO; null values are ignored. Updates last edit timestamp. Validates user and lesson references
-     * if provided.
+     * provided in the DTO; null values are ignored. Validates the lesson reference if provided.
      *
      * @param publicId
      *            the public ID of the exercise to update
@@ -374,12 +373,13 @@ public class ExerciseService {
         }
     }
 
-    private static void requireTitleAndContent(final ExerciseDto exerciseDto, final String action) {
+    private static void requireTitleAndContent(final ExerciseDto exerciseDto, final String titleMessage,
+            final String contentMessage) {
         if (exerciseDto.title == null || exerciseDto.title.isBlank()) {
-            throw new ValidationException("Title is required for " + action + " an exercise");
+            throw new ValidationException(titleMessage);
         }
         if (exerciseDto.content == null || exerciseDto.content.isBlank()) {
-            throw new ValidationException("Content is required for " + action + " an exercise");
+            throw new ValidationException(contentMessage);
         }
     }
 
@@ -392,7 +392,7 @@ public class ExerciseService {
         }
     }
 
-    /** Overwrites every exercise field from the DTO, defaulting missing flags to false (create and PUT). */
+    /** Overwrites the content, flag and Graspable Math fields from the DTO, defaulting missing flags to false. */
     private static void replaceFields(final ExerciseEntity exercise, final ExerciseDto exerciseDto) {
         exercise.title = exerciseDto.title;
         exercise.content = STRICT_HTML_POLICY.sanitize(exerciseDto.content);

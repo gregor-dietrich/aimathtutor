@@ -203,8 +203,8 @@ public class CommentService {
         this.permissionService.requireCommentAdd();
 
         // 1. Validate input
-        final String rawContent = this.requireContent(dto, authorId);
-        final String exercisePublicId = this.requireExercisePublicId(dto, authorId);
+        final String rawContent = requireContent(dto, authorId);
+        final String exercisePublicId = requireExercisePublicId(dto, authorId);
 
         // 2. Check rate limiting
         this.commentRateLimitService.checkRateLimit(authorId);
@@ -232,11 +232,11 @@ public class CommentService {
         this.fireCommentCreated(comment, exercise, author);
 
         LOG.infof("Comment created successfully: commentId=%s, exercisePublicId=%s, authorId=%s",
-                LogUtil.safe(comment.id), LogUtil.safe(dto.exercisePublicId), LogUtil.safe(authorId));
+                LogUtil.safe(comment.id), LogUtil.safe(exercisePublicId), LogUtil.safe(authorId));
         return new CommentViewDto(comment);
     }
 
-    private String requireContent(final CommentDto dto, final Long authorId) {
+    private static String requireContent(final CommentDto dto, final Long authorId) {
         final String content = dto.content;
         if (content == null || content.isBlank()) {
             LOG.warnf("Comment creation failed: empty content for exercisePublicId=%s, authorId=%s",
@@ -246,7 +246,7 @@ public class CommentService {
         return content;
     }
 
-    private String requireExercisePublicId(final CommentDto dto, final Long authorId) {
+    private static String requireExercisePublicId(final CommentDto dto, final Long authorId) {
         final String exercisePublicId = dto.exercisePublicId;
         if (exercisePublicId == null) {
             LOG.warnf("Comment creation failed: missing exercisePublicId for authorId=%s", LogUtil.safe(authorId));
@@ -293,7 +293,7 @@ public class CommentService {
         if (parentComment.exercise == null || !Objects.equals(parentComment.exercise.publicId, exercisePublicId)) {
             LOG.warnf(
                     "Comment creation failed: parent comment belongs to different exercise. "
-                            + "parentPublicId=%s, parentExercisePublicId=%s, exercisePublicId=%s, authorId=%s",
+                            + "parentPublicId=%s, parentExercisePublicId=%s, dto.exercisePublicId=%s, authorId=%s",
                     LogUtil.safe(parentPublicId),
                     LogUtil.safe(parentComment.exercise != null ? parentComment.exercise.publicId : null),
                     LogUtil.safe(exercisePublicId), LogUtil.safe(authorId));
