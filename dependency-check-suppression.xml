@@ -20,8 +20,9 @@
     <suppress>
         <notes>False positive: cpe:/a:postgresql:postgresql is the PostgreSQL server, not the
         io.quarkus:quarkus-flyway-postgresql extension (matched only on the name and the Quarkus
-        version). Its cpe:/a:quarkus:quarkus match stays active.</notes>
-        <packageUrl>pkg:maven/io.quarkus/quarkus-flyway-postgresql@3.40.1.1</packageUrl>
+        version). Its cpe:/a:quarkus:quarkus match stays active. The match is on the name, so the
+        entry holds for every Quarkus version devkit's parent pins.</notes>
+        <packageUrl regex="true">^pkg:maven/io\.quarkus/quarkus\-flyway\-postgresql@.*$</packageUrl>
         <cpe>cpe:/a:postgresql:postgresql</cpe>
     </suppress>
 </suppressions>

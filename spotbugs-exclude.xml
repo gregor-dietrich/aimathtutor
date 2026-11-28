@@ -170,6 +170,10 @@
   <Match>
     <Bug pattern="POTENTIAL_XML_INJECTION" />
     <Class name="de.vptr.aimathtutor.service.ai.PromptBuilderService" />
+    <Or>
+      <Method name="buildMathTutoringPrompt" />
+      <Method name="buildQuestionAnsweringPrompt" />
+    </Or>
   </Match>
 
   <!--
@@ -209,12 +213,14 @@
     The case conversions here already pass Locale.ROOT; the detector reports any
     conversion or equalsIgnoreCase on a value it cannot trace to a constant. Each
     one compares a value with ASCII-only tokens (enum wire values, "true", "https", AI
-    provider names, event types, moderation actions, math expressions). A non-ASCII
+    provider names, event types, moderation actions). A non-ASCII
     letter that folds to an ASCII one (U+0131, U+212A) only widens an accepted spelling
     of such a token and decides nothing about authorisation. The URL checks in
     AiConfigService are safe for a stricter reason: java.net.URI rejects a non-ASCII
     scheme and returns a null host for a non-ASCII host name, and both are refused
-    before the comparison.
+    before the comparison. GraspableMathService.normalizeExpression lowercases two
+    expressions to compare them with each other; the client sends the current one itself,
+    so a folded letter grants nothing it could not send.
   -->
   <Match>
     <Bug pattern="IMPROPER_UNICODE" />

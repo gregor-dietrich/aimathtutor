@@ -145,9 +145,12 @@ however.
   (the latter runs Vaadin's frontend build), and Vaadin's opt-outs
   (`-Xlint:-serial`, `-Xlint:-this-escape`, a SpotBugs filter and a PMD
   ruleset). Dependabot therefore proposes no Quarkus or Vaadin
-  versions. `./devkitw` fetches that pin into a read-only per-user cache,
-  after verifying the release tag's SSH signature and that the commit is on
-  devkit's `main`, and links it as `.devkit`. Any `make` target
+  versions. A Quarkus fix arrives with a devkit release; ahead of one, only
+  through the command-line override `.devkit/docs/contract.md` describes
+  (`-Dquarkus.platform.version=…`, also through `MAVEN_ARGS`), which is
+  unrecorded and unchecked. `./devkitw` fetches that pin into a read-only
+  per-user cache, after verifying the release tag's SSH signature and that the
+  commit is on devkit's `main`, and links it as `.devkit`. Any `make` target
   creates the link; a bare `./mvnw` or an IDE import fails on a fresh clone
   because Maven cannot resolve the parent POM without the link. The pom
   therefore declares no repository besides Central: any other repository would
@@ -158,7 +161,8 @@ however.
   without the `v`), and copy the new `devkitw` when the release changed it
   (`lint-devkitw` fails until it is copied), then re-run `make hooks`. Follow
   the upgrade notes in `.devkit/README.md` for every release the bump crosses.
-  Dependabot cannot bump the pin, so bumps are by hand.
+  A bump that moves Vaadin's minor version runs ADR-2's guard
+  (`docs/decisions.md`). Dependabot cannot bump the pin, so bumps are by hand.
 - **Project values stay here:** `pom.xml` keeps overrides of the parent's
   properties (`jacoco.check.*`, `nullaway.annotated.packages`), `jvm.args`, the
   project's own plugin configuration (e.g. JaCoCo excludes) and any spelling
@@ -203,11 +207,12 @@ however.
 - **Logging:** Use `org.jboss.logging.Logger` (not SLF4J). Use `*f` methods
   (`infof`, `debugf`) with `%s` placeholders, not `*v` MessageFormat methods.
   Both enforced by Checkstyle.
-- **Log arguments that are not constants go through `LogUtil.safe()`**, which
-  escapes CR, LF, NEL and the Unicode line separators. find-sec-bugs reads it as
-  CR/LF encoding through `findsecbugs-taint.txt` (`CRLF_INJECTION_LOGS`). Leave
-  the `Throwable` argument and primitives bare; wrap a boxed or enum value only
-  where find-sec-bugs reports it.
+- **Log arguments that can hold outside text go through `LogUtil.safe()`**,
+  which escapes line breaks and other control characters. find-sec-bugs reads it
+  as CR/LF encoding through `findsecbugs-taint.txt` (`CRLF_INJECTION_LOGS`). A
+  `Throwable`'s message is logged unescaped, so outside text going into an
+  exception message is escaped there (`ProviderException` does). Wrap a class
+  name, number or enum value only where find-sec-bugs reports it.
 - **ULIDs:** Use `UlidUtil`, never import `com.github.f4b6a3.ulid.UlidCreator`
   directly. Enforced by Checkstyle `IllegalImport`.
 - **Vaadin UI threading:** Never block the UI thread. Load view data through
@@ -506,7 +511,7 @@ CompletableFuture.supplyAsync(blockingCall::get, this.managedExecutor).thenAccep
 | Spotless          | `./mvnw spotless:check`                          | Enforces code formatting (runs at `verify` phase); use `make format` to fix                                                                                        |
 | Tests             | `make test`                                      | CI runs `make test` with `MAVEN_ARGS=-DskipITs=false` (unit + ITs); `make test` alone runs unit tests only                                                         |
 | Coverage          | `make coverage`                                  | Runs all tests (including ITs) and generates report                                                                                                                |
-| SpotBugs          | `./mvnw spotbugs:check`                          | Exclusions in `spotbugs-exclude.xml`, read after devkit's `spotbugs-baseline.xml`                                                                                  |
+| SpotBugs          | `./mvnw spotbugs:check`                          | Exclusions in `spotbugs-exclude.xml`, read after devkit's `spotbugs-baseline.xml` and `spotbugs-vaadin.xml`; find-sec-bugs runs as a SpotBugs plugin               |
 | Checkstyle        | `make lint`                                      | Google Java Style; shared config from devkit, project rules in `checkstyle-project.xml`; alone: `./mvnw checkstyle:check checkstyle:check@project`                 |
 | PMD               | `./mvnw initialize pmd:check`                    | Unused code, complexity, style rules                                                                                                                               |
 | CPD               | `./mvnw pmd:cpd-check`                           | Code duplication detection (DRY). Property `pmd-cpd.minTokens` (devkit parent default 65). CLI override: `-Dpmd-cpd.minTokens=60`. Tokens ≈ lines × 6.             |

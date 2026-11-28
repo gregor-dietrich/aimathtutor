@@ -24,8 +24,6 @@ import jakarta.inject.Inject;
 
 import org.jboss.logging.Logger;
 
-import de.vptr.aimathtutor.util.LogUtil;
-
 /**
  * Provides AES-256-GCM authenticated encryption and HMAC-SHA256 blind-index generation for PII fields. Both the
  * encryption key and blind-index key are derived from the master key managed by {@link EncryptionKeyManager}.
@@ -94,8 +92,7 @@ public class EncryptionService {
         try {
             final String[] parts = envelope.split("\\|", 3);
             if (parts.length != 3 || !ENVELOPE_VERSION.equals(parts[0])) {
-                LOG.debugf("Unrecognized ciphertext envelope version: %s",
-                        LogUtil.safe(parts.length > 0 ? parts[0] : "none"));
+                LOG.debugf("Unrecognized ciphertext envelope (%s parts)", parts.length);
                 throw new IllegalArgumentException("Unrecognized ciphertext envelope");
             }
             final Base64.Decoder dec = Base64.getDecoder();

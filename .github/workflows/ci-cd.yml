@@ -43,18 +43,18 @@ jobs:
           key: ${{ runner.os }}-m2-${{ hashFiles('**/pom.xml', 'devkit.toml') }}
           restore-keys: ${{ runner.os }}-m2-
       # The Node.js version lives in devkit's Vaadin parent, which is readable once .devkit is
-      # linked.
+      # linked. devkit.toml's url is on a private network; devkitw falls back to its GitHub
+      # mirror.
       - name: Link devkit
         run: ./devkitw path
       - name: Read pinned Node.js version
         id: node
-        run: echo "version=$(sed -nE 's:.*<vaadin.node.version>(v[0-9.]+)</vaadin.node.version>.*:\1:p' .devkit/java/vaadin/pom.xml)" >> "$GITHUB_OUTPUT"
+        run: v=$(sed -nE 's:.*<vaadin.node.version>(v[0-9.]+)</vaadin.node.version>.*:\1:p' .devkit/java/vaadin/pom.xml); [ -n "$v" ] || { echo "::error::no vaadin.node.version in devkit's Vaadin parent"; exit 1; }; echo "version=$v" >> "$GITHUB_OUTPUT"
       - name: Cache Vaadin's Node.js
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.vaadin/node-${{ steps.node.outputs.version }}
           key: ${{ runner.os }}-vaadin-node-${{ steps.node.outputs.version }}
-      # devkit.toml's url is on a private network; devkitw falls back to its GitHub mirror.
       # -k runs every repository gate and reports each failure; the tests still run after a failed
       # gate (the job stays red), so one push shows every problem.
       - name: Repository gates (devkitw, pins, decisions, secrets, Markdown)
@@ -129,7 +129,7 @@ jobs:
         run: ./devkitw path
       - name: Read pinned Node.js version
         id: node
-        run: echo "version=$(sed -nE 's:.*<vaadin.node.version>(v[0-9.]+)</vaadin.node.version>.*:\1:p' .devkit/java/vaadin/pom.xml)" >> "$GITHUB_OUTPUT"
+        run: v=$(sed -nE 's:.*<vaadin.node.version>(v[0-9.]+)</vaadin.node.version>.*:\1:p' .devkit/java/vaadin/pom.xml); [ -n "$v" ] || { echo "::error::no vaadin.node.version in devkit's Vaadin parent"; exit 1; }; echo "version=$v" >> "$GITHUB_OUTPUT"
       - name: Cache Vaadin's Node.js
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -180,7 +180,7 @@ jobs:
         run: ./devkitw path
       - name: Read pinned Node.js version
         id: node
-        run: echo "version=$(sed -nE 's:.*<vaadin.node.version>(v[0-9.]+)</vaadin.node.version>.*:\1:p' .devkit/java/vaadin/pom.xml)" >> "$GITHUB_OUTPUT"
+        run: v=$(sed -nE 's:.*<vaadin.node.version>(v[0-9.]+)</vaadin.node.version>.*:\1:p' .devkit/java/vaadin/pom.xml); [ -n "$v" ] || { echo "::error::no vaadin.node.version in devkit's Vaadin parent"; exit 1; }; echo "version=$v" >> "$GITHUB_OUTPUT"
       - name: Cache Vaadin's Node.js
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:

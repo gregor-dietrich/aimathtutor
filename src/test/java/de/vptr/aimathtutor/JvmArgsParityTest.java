@@ -18,7 +18,8 @@ import org.junit.jupiter.api.Test;
 
 /**
  * The {@code make dev} JVM is the {@code <jvmArgs>} of devkit's Quarkus parent POM with the {@code <jvm.args>} property
- * of this project's {@code pom.xml} substituted for {@code ${jvm.args}}.
+ * of this project's {@code pom.xml} substituted for {@code ${jvm.args}} (a {@code -Djvm.args} on the command line
+ * replaces that property).
  */
 @DisplayName("Runtime JVM arguments stay aligned across the images and the dev JVMs")
 class JvmArgsParityTest {
@@ -113,7 +114,11 @@ class JvmArgsParityTest {
             assertTrue(arguments.contains(JVM_ARGS_PROPERTY), file + " must append " + JVM_ARGS_PROPERTY);
             final var own = POM_JVM_ARGS_PROPERTY.matcher(Files.readString(POM));
             assertTrue(own.find(), POM + " must declare the jvm.args property");
-            return new TreeSet<>(fold(split(arguments.replace(JVM_ARGS_PROPERTY, own.group(1)))));
+            final var ownArguments = own.group(1);
+            assertFalse(own.find(), POM + " must declare the jvm.args property exactly once");
+            assertFalse(POM_JVM_ARGS.matcher(Files.readString(POM)).find(),
+                    POM + " must not declare its own jvmArgs: it would replace the parent's list unseen");
+            return new TreeSet<>(fold(split(arguments.replace(JVM_ARGS_PROPERTY, ownArguments))));
         }
         return new TreeSet<>(fold(split(content)));
     }
