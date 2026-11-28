@@ -16,6 +16,7 @@ import de.vptr.aimathtutor.dto.OpenAiResponseDto;
 import de.vptr.aimathtutor.exception.NonRetryableProviderException;
 import de.vptr.aimathtutor.exception.ProviderException;
 import de.vptr.aimathtutor.util.AppConstants;
+import de.vptr.aimathtutor.util.LogUtil;
 
 /**
  * Service for interacting with OpenAI Chat Completions API Supports GPT-4o, gpt-5-nano, GPT-3.5-turbo, etc.
@@ -103,7 +104,7 @@ public class OpenAiService extends AbstractProviderService {
                 final int status = response.getStatus();
                 if (status != 200) {
                     final String errorBody = response.readEntity(String.class);
-                    LOG.errorf("OpenAI API error (status %s): %s", status, errorBody);
+                    LOG.errorf("OpenAI API error (status %s): %s", status, LogUtil.safe(errorBody));
                     throw ProviderException.httpFailure(this.getProviderName(), status, errorBody);
                 }
 

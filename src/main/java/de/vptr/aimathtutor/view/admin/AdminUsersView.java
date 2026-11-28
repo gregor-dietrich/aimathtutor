@@ -49,6 +49,7 @@ import de.vptr.aimathtutor.util.AppConstants;
 import de.vptr.aimathtutor.util.AppStyles;
 import de.vptr.aimathtutor.util.AsyncDataLoader;
 import de.vptr.aimathtutor.util.DateTimeFormatterUtil;
+import de.vptr.aimathtutor.util.LogUtil;
 import de.vptr.aimathtutor.util.NotificationUtil;
 import de.vptr.aimathtutor.util.ServiceRejectionUtil;
 import de.vptr.aimathtutor.view.UserSettingsView;
@@ -441,7 +442,8 @@ public class AdminUsersView extends AbstractAdminView {
                 this.passwordDialog.close();
             }
         } catch (final PermissionDeniedException e) {
-            LOG.warnf("Permission denied changing password: %s", e.getMessage() != null ? e.getMessage() : "");
+            LOG.warnf("Permission denied changing password: %s",
+                    LogUtil.safe(e.getMessage() != null ? e.getMessage() : ""));
             NotificationUtil.showError(e.getMessage() != null ? e.getMessage() : "Permission denied");
         } catch (final Exception e) {
             LOG.error("Unexpected error changing password", e);

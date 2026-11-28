@@ -11,6 +11,7 @@ import jakarta.ws.rs.client.ClientBuilder;
 import org.jboss.logging.Logger;
 
 import de.vptr.aimathtutor.exception.NonRetryableProviderException;
+import de.vptr.aimathtutor.util.LogUtil;
 
 /**
  * Base class for AI provider services (OpenAI, Google, Ollama). Provides shared logic for config-driven model lookup,
@@ -38,8 +39,9 @@ public abstract class AbstractProviderService {
                     this.client = localClient =
                             ClientBuilder.newBuilder().connectTimeout(this.getConnectTimeoutSeconds(), TimeUnit.SECONDS)
                                     .readTimeout(this.getReadTimeoutSeconds(), TimeUnit.SECONDS).build();
-                    LOG.debugf("Created %s JAX-RS Client (connectTimeout=%ss, readTimeout=%ss)", this.getProviderName(),
-                            this.getConnectTimeoutSeconds(), this.getReadTimeoutSeconds());
+                    LOG.debugf("Created %s JAX-RS Client (connectTimeout=%ss, readTimeout=%ss)",
+                            LogUtil.safe(this.getProviderName()), this.getConnectTimeoutSeconds(),
+                            this.getReadTimeoutSeconds());
                 }
             }
         }
@@ -56,7 +58,7 @@ public abstract class AbstractProviderService {
                 try {
                     previous.close();
                 } catch (final Exception e) {
-                    LOG.debugf(e, "Error closing previous %s JAX-RS Client", this.getProviderName());
+                    LOG.debugf(e, "Error closing previous %s JAX-RS Client", LogUtil.safe(this.getProviderName()));
                 }
             }
             this.client = client;
@@ -89,7 +91,7 @@ public abstract class AbstractProviderService {
         }
         if (localClient != null) {
             localClient.close();
-            LOG.debugf("Closed %s JAX-RS Client", this.getProviderName());
+            LOG.debugf("Closed %s JAX-RS Client", LogUtil.safe(this.getProviderName()));
         }
     }
 
@@ -173,7 +175,7 @@ public abstract class AbstractProviderService {
             this.aiConfigService.validateProviderApiUrl(url, providerType);
         } catch (final IllegalArgumentException e) {
             throw new NonRetryableProviderException(this.getProviderName(),
-                    providerType + " API URL rejected by SSRF guard: " + e.getMessage());
+                    providerType + " API URL rejected by SSRF guard: " + e.getMessage(), e);
         }
     }
 }

@@ -109,11 +109,11 @@ public final class AsyncDataLoader {
             LOG.debug("Service denied a permission");
             NotificationUtil.showError(denied.getMessage() != null ? denied.getMessage() : errorMessage);
         } else if (cause instanceof TimeoutException) {
-            LOG.warnf("Async call timed out after %s: %s", timeout, errorMessage);
+            LOG.warnf("Async call timed out after %s: %s", LogUtil.safe(timeout), LogUtil.safe(errorMessage));
             NotificationUtil.showError(errorMessage + (errorMessage.endsWith(".") ? "" : ".")
                     + " The server did not respond in time; reload the page to see the current state.");
         } else {
-            LOG.errorf(cause, "Async load failed: %s", errorMessage);
+            LOG.errorf(cause, "Async load failed: %s", LogUtil.safe(errorMessage));
             NotificationUtil.showError(errorMessage);
         }
         if (onError == null) {

@@ -9,6 +9,8 @@ import jakarta.enterprise.event.Observes;
 
 import org.jboss.logging.Logger;
 
+import de.vptr.aimathtutor.util.LogUtil;
+
 /**
  * Bridge bean that forwards CDI {@link CommentCreatedEvent}s to programmatically registered listeners. Allows non-CDI
  * components (e.g. Vaadin layouts created with {@code new}) to observe comment creation events without becoming beans.
@@ -45,7 +47,8 @@ public class CommentCreatedEventBridge {
             try {
                 listener.accept(event);
             } catch (final Exception t) {
-                LOG.errorf(t, "Listener %s failed handling event %s", listener.getClass().getName(), event);
+                LOG.errorf(t, "Listener %s failed handling event %s", LogUtil.safe(listener.getClass().getName()),
+                        LogUtil.safe(event));
             }
         }
     }

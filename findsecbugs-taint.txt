@@ -1,0 +1,1 @@
+de/vptr/aimathtutor/util/LogUtil.safe(Ljava/lang/Object;)Ljava/lang/String;:0|+CR_ENCODED,+LF_ENCODED

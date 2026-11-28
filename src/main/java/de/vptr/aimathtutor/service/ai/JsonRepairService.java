@@ -15,6 +15,7 @@ import org.jboss.logging.Logger;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import de.vptr.aimathtutor.dto.AiFeedbackDto;
+import de.vptr.aimathtutor.util.LogUtil;
 
 /**
  * Service for parsing, repairing, and sanitizing AI provider JSON responses.
@@ -184,7 +185,7 @@ public class JsonRepairService {
 
         if (matcher.find()) {
             final String extractedMessage = this.unescapeJsonString(matcher.group(1));
-            LOG.debugf("Extracted message from truncated response: %s", extractedMessage);
+            LOG.debugf("Extracted message from truncated response: %s", LogUtil.safe(extractedMessage));
 
             // Try to determine the type
             // Pattern handles escaped quotes within the value: matches

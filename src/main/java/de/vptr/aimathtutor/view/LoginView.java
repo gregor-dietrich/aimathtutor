@@ -21,6 +21,7 @@ import com.vaadin.flow.router.RouteConfiguration;
 import de.vptr.aimathtutor.component.GlassAccentBar;
 import de.vptr.aimathtutor.service.security.AuthService;
 import de.vptr.aimathtutor.util.AppStyles;
+import de.vptr.aimathtutor.util.LogUtil;
 import de.vptr.aimathtutor.util.NotificationUtil;
 
 /**
@@ -88,7 +89,8 @@ public class LoginView extends VerticalLayout {
 
                 final var result = this.authService.authenticate(username, password);
 
-                LOG.tracef("Authentication result - Status: %s, Message: %s", result.getStatus(), result.getMessage());
+                LOG.tracef("Authentication result - Status: %s, Message: %s", LogUtil.safe(result.getStatus()),
+                        LogUtil.safe(result.getMessage()));
 
                 switch (result.getStatus()) {
                     case SUCCESS -> {
@@ -111,7 +113,7 @@ public class LoginView extends VerticalLayout {
                         NotificationUtil.showWarning(result.getMessage());
                     }
                     default -> {
-                        LOG.errorf("Unknown authentication result status: %s", result.getStatus());
+                        LOG.errorf("Unknown authentication result status: %s", LogUtil.safe(result.getStatus()));
                         NotificationUtil.showError("Unknown error occurred");
                     }
                 }

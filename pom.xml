@@ -168,6 +168,17 @@
   <build>
     <plugins>
       <plugin>
+        <groupId>com.github.spotbugs</groupId>
+        <artifactId>spotbugs-maven-plugin</artifactId>
+        <configuration>
+          <!-- find-sec-bugs reads LogUtil.safe as escaping CR and LF, so a sanitized value is not
+          a CRLF_INJECTION_LOGS finding. Merged with the parent's systemPropertyVariables. -->
+          <systemPropertyVariables>
+            <findsecbugs.taint.customconfigfile>${project.basedir}/findsecbugs-taint.txt</findsecbugs.taint.customconfigfile>
+          </systemPropertyVariables>
+        </configuration>
+      </plugin>
+      <plugin>
         <groupId>org.jacoco</groupId>
         <artifactId>jacoco-maven-plugin</artifactId>
         <configuration>

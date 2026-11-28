@@ -10,6 +10,7 @@ import org.jboss.logging.Logger;
 import com.fasterxml.jackson.annotation.JsonValue;
 
 import de.vptr.aimathtutor.util.AppConstants;
+import de.vptr.aimathtutor.util.LogUtil;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 
 /**
@@ -169,8 +170,10 @@ public class ExerciseDto {
     public void syncNestedFields() {
         if (this.lesson != null && this.lesson.publicId != null) {
             if (this.lessonPublicId != null && !this.lesson.publicId.equals(this.lessonPublicId)) {
-                LOG.warnf("Conflict in syncNestedFields: lesson.publicId (%s) differs from lessonPublicId (%s). "
-                        + "Using nested value.", this.lesson.publicId, this.lessonPublicId);
+                LOG.warnf(
+                        "Conflict in syncNestedFields: lesson.publicId (%s) differs from lessonPublicId (%s). "
+                                + "Using nested value.",
+                        LogUtil.safe(this.lesson.publicId), LogUtil.safe(this.lessonPublicId));
             }
             this.lessonPublicId = this.lesson.publicId;
         } else if (this.lessonPublicId != null && this.lesson == null) {

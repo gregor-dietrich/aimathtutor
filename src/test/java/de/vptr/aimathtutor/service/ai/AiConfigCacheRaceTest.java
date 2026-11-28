@@ -110,7 +110,7 @@ class AiConfigCacheRaceTest {
         final var reader = new Thread[1];
         doAnswer(invocation -> {
             final var result = invocation.callRealMethod();
-            if (Thread.currentThread() == reader[0]) {
+            if (Thread.currentThread().equals(reader[0])) {
                 readDone.countDown();
                 assertTrue(committed.await(TIMEOUT_SECONDS, TimeUnit.SECONDS), "The write never committed");
             }

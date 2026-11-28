@@ -12,6 +12,7 @@ import jakarta.inject.Inject;
 
 import org.jboss.logging.Logger;
 
+import de.vptr.aimathtutor.util.LogUtil;
 import io.quarkus.runtime.LaunchMode;
 import io.smallrye.config.SmallRyeConfig;
 
@@ -54,7 +55,7 @@ public class ProductionProfileGuard {
                     "A production build is running with the profile(s) %s, which would drop and recreate the "
                             + "database tables. Nothing was changed. Remove quarkus.profile (QUARKUS_PROFILE) and "
                             + "quarkus.config.profile.parent (QUARKUS_CONFIG_PROFILE_PARENT) from the configuration.",
-                    this.profiles);
+                    LogUtil.safe(this.profiles));
             throw new IllegalStateException("Production build started with profile(s) " + this.profiles);
         }
     }

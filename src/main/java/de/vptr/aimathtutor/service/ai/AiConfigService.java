@@ -40,6 +40,7 @@ import de.vptr.aimathtutor.exception.PermissionDeniedException;
 import de.vptr.aimathtutor.repository.AiConfigRepository;
 import de.vptr.aimathtutor.service.security.PermissionService;
 import de.vptr.aimathtutor.util.AppConstants;
+import de.vptr.aimathtutor.util.LogUtil;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 
 /**
@@ -213,7 +214,7 @@ public class AiConfigService {
         try {
             return Integer.parseInt(value);
         } catch (final NumberFormatException e) {
-            LOG.warnf(e, "Failed to parse integer config '%s' with value '%s'", key, value);
+            LOG.warnf(e, "Failed to parse integer config '%s' with value '%s'", LogUtil.safe(key), LogUtil.safe(value));
             return defaultValue;
         }
     }
@@ -236,12 +237,12 @@ public class AiConfigService {
         try {
             final double parsed = Double.parseDouble(value);
             if (!Double.isFinite(parsed)) {
-                LOG.warnf("Ignoring non-finite double config '%s'", key);
+                LOG.warnf("Ignoring non-finite double config '%s'", LogUtil.safe(key));
                 return defaultValue;
             }
             return parsed;
         } catch (final NumberFormatException e) {
-            LOG.warnf(e, "Failed to parse double config '%s' with value '%s'", key, value);
+            LOG.warnf(e, "Failed to parse double config '%s' with value '%s'", LogUtil.safe(key), LogUtil.safe(value));
             return defaultValue;
         }
     }
@@ -268,7 +269,8 @@ public class AiConfigService {
         if ("false".equals(lower) || "0".equals(lower)) {
             return false;
         }
-        LOG.warnf("Failed to parse boolean config '%s' with value '%s', using default", key, value);
+        LOG.warnf("Failed to parse boolean config '%s' with value '%s', using default", LogUtil.safe(key),
+                LogUtil.safe(value));
         return defaultValue;
     }
 
@@ -405,7 +407,8 @@ public class AiConfigService {
         // Invalidate cache
         this.cache.evict(List.of(configKey));
 
-        LOG.infof("Configuration updated: key='%s', updatedBy='%s'", configKey, user.username);
+        LOG.infof("Configuration updated: key='%s', updatedBy='%s'", LogUtil.safe(configKey),
+                LogUtil.safe(user.username));
     }
 
     /**
@@ -480,7 +483,8 @@ public class AiConfigService {
             this.cache.evict(List.of(update.configKey));
         }
 
-        LOG.infof("Multiple configurations updated: count=%s, updatedBy='%s'", updates.size(), user.username);
+        LOG.infof("Multiple configurations updated: count=%s, updatedBy='%s'", updates.size(),
+                LogUtil.safe(user.username));
     }
 
     /**
@@ -556,7 +560,7 @@ public class AiConfigService {
                     }
                 } catch (final NumberFormatException e) {
                     throw new IllegalArgumentException(
-                            "Value must be a valid integer for key '" + configKey + "', got: " + configValue);
+                            "Value must be a valid integer for key '" + configKey + "', got: " + configValue, e);
                 }
             }
             case DOUBLE -> {
@@ -569,7 +573,7 @@ public class AiConfigService {
                     }
                 } catch (final NumberFormatException e) {
                     throw new IllegalArgumentException(
-                            "Value must be a valid decimal for key '" + configKey + "', got: " + configValue);
+                            "Value must be a valid decimal for key '" + configKey + "', got: " + configValue, e);
                 }
             }
             case BOOLEAN -> {
@@ -759,7 +763,7 @@ public class AiConfigService {
                 }
             }
         } catch (final UnknownHostException e) {
-            LOG.debugf(e, "Hostname resolution failed for %s", host);
+            LOG.debugf(e, "Hostname resolution failed for %s", LogUtil.safe(host));
             throw new IllegalArgumentException(providerType + " API host '" + host + "' could not be resolved", e);
         }
     }
@@ -822,8 +826,9 @@ public class AiConfigService {
                 }
             }
         } catch (final UnknownHostException e) {
-            LOG.debugf(e, "Hostname resolution failed for %s", host);
-            throw new IllegalArgumentException("URL host must resolve to a public address for key '" + configKey + "'");
+            LOG.debugf(e, "Hostname resolution failed for %s", LogUtil.safe(host));
+            throw new IllegalArgumentException("URL host must resolve to a public address for key '" + configKey + "'",
+                    e);
         }
     }
 

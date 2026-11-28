@@ -49,7 +49,7 @@ public final class PasswordUtil {
         switch (cmd) {
             case "generate" -> handleGenerate();
             default -> {
-                LOG.errorf("Unknown command: %s", cmd);
+                LOG.errorf("Unknown command: %s", LogUtil.safe(cmd));
                 printUsage();
                 System.exit(2);
             }
@@ -89,7 +89,7 @@ public final class PasswordUtil {
             System.out.println("INSERT INTO users (username, password, rank_id, activated) VALUES ('newuser', '" + hash
                     + "', 3, TRUE);");
         } catch (final IllegalArgumentException e) {
-            LOG.error(e.getMessage());
+            LOG.error(LogUtil.safe(e.getMessage()));
             printUsage();
             System.exit(1);
         } catch (final Exception e) {

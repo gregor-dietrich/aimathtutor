@@ -17,6 +17,7 @@ import de.vptr.aimathtutor.dto.CommentDto.CommentStatus;
 import de.vptr.aimathtutor.entity.CommentEntity;
 import de.vptr.aimathtutor.entity.UserEntity;
 import de.vptr.aimathtutor.repository.CommentRepository;
+import de.vptr.aimathtutor.util.LogUtil;
 
 /**
  * Service for moderating comments (hide, show, restore, delete).
@@ -48,18 +49,19 @@ public class CommentModerationService {
         if (reason != null && reason.length() > 500) {
             throw new ValidationException("Moderation reason must be <= 500 characters");
         }
-        LOG.infof("Moderating comment: commentPublicId=%s, action=%s, moderatorId=%s, reasonLength=%s", commentPublicId,
-                action, moderatorId, reason != null ? reason.length() : 0);
+        LOG.infof("Moderating comment: commentPublicId=%s, action=%s, moderatorId=%s, reasonLength=%s",
+                LogUtil.safe(commentPublicId), LogUtil.safe(action), moderatorId, reason != null ? reason.length() : 0);
 
         final CommentEntity comment = this.commentRepository.findByPublicId(commentPublicId).orElse(null);
         if (comment == null) {
-            LOG.warnf("Moderate comment failed: comment not found commentPublicId=%s, moderatorId=%s", commentPublicId,
-                    moderatorId);
+            LOG.warnf("Moderate comment failed: comment not found commentPublicId=%s, moderatorId=%s",
+                    LogUtil.safe(commentPublicId), moderatorId);
             throw new WebApplicationException("Comment not found", Response.Status.NOT_FOUND);
         }
 
         if (action == null) {
-            LOG.warnf("Null moderation action: commentPublicId=%s, moderatorId=%s", commentPublicId, moderatorId);
+            LOG.warnf("Null moderation action: commentPublicId=%s, moderatorId=%s", LogUtil.safe(commentPublicId),
+                    moderatorId);
             throw new ValidationException("Moderation action is required");
         }
 
@@ -71,8 +73,8 @@ public class CommentModerationService {
                 comment.moderator = moderator;
                 comment.moderationAction = normalizedAction;
                 comment.moderatedAt = LocalDateTime.now(ZoneId.systemDefault());
-                LOG.infof("Comment hidden by moderator: commentPublicId=%s, moderatorId=%s", commentPublicId,
-                        moderatorId);
+                LOG.infof("Comment hidden by moderator: commentPublicId=%s, moderatorId=%s",
+                        LogUtil.safe(commentPublicId), moderatorId);
             }
             case "SHOW" -> {
                 comment.status = CommentStatus.VISIBLE;
@@ -83,8 +85,8 @@ public class CommentModerationService {
                 comment.moderator = moderator;
                 comment.moderationAction = normalizedAction;
                 comment.moderatedAt = LocalDateTime.now(ZoneId.systemDefault());
-                LOG.infof("Comment shown by moderator: commentPublicId=%s, moderatorId=%s", commentPublicId,
-                        moderatorId);
+                LOG.infof("Comment shown by moderator: commentPublicId=%s, moderatorId=%s",
+                        LogUtil.safe(commentPublicId), moderatorId);
             }
             case "RESTORE" -> {
                 // Restore a deleted comment (same as SHOW) and clear flags
@@ -96,8 +98,8 @@ public class CommentModerationService {
                 comment.moderator = moderator;
                 comment.moderationAction = normalizedAction;
                 comment.moderatedAt = LocalDateTime.now(ZoneId.systemDefault());
-                LOG.infof("Comment restored by moderator: commentPublicId=%s, moderatorId=%s", commentPublicId,
-                        moderatorId);
+                LOG.infof("Comment restored by moderator: commentPublicId=%s, moderatorId=%s",
+                        LogUtil.safe(commentPublicId), moderatorId);
             }
             case "DELETE" -> {
                 comment.status = CommentStatus.DELETED;
@@ -107,12 +109,12 @@ public class CommentModerationService {
                 comment.moderator = moderator;
                 comment.moderationAction = normalizedAction;
                 comment.moderatedAt = LocalDateTime.now(ZoneId.systemDefault());
-                LOG.infof("Comment deleted by moderator: commentPublicId=%s, moderatorId=%s", commentPublicId,
-                        moderatorId);
+                LOG.infof("Comment deleted by moderator: commentPublicId=%s, moderatorId=%s",
+                        LogUtil.safe(commentPublicId), moderatorId);
             }
             default -> {
-                LOG.warnf("Invalid moderation action: action=%s, commentPublicId=%s, moderatorId=%s", action,
-                        commentPublicId, moderatorId);
+                LOG.warnf("Invalid moderation action: action=%s, commentPublicId=%s, moderatorId=%s",
+                        LogUtil.safe(action), LogUtil.safe(commentPublicId), moderatorId);
                 throw new ValidationException("Invalid moderation action: " + action);
             }
         }

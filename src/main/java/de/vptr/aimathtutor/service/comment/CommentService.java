@@ -37,6 +37,7 @@ import de.vptr.aimathtutor.repository.CommentRepository;
 import de.vptr.aimathtutor.repository.ExerciseRepository;
 import de.vptr.aimathtutor.service.security.AuthService;
 import de.vptr.aimathtutor.service.security.PermissionService;
+import de.vptr.aimathtutor.util.LogUtil;
 import de.vptr.aimathtutor.util.SearchPatternUtil;
 
 /**
@@ -196,18 +197,19 @@ public class CommentService {
     public CommentViewDto createComment(final @Valid CommentDto dto) {
         final UserEntity author = this.authService.requireCurrentUser();
         final Long authorId = Objects.requireNonNull(author.id);
-        LOG.infof("Creating comment for exercisePublicId=%s, authorId=%s", dto.exercisePublicId, authorId);
+        LOG.infof("Creating comment for exercisePublicId=%s, authorId=%s", LogUtil.safe(dto.exercisePublicId),
+                authorId);
 
         this.permissionService.requireCommentAdd();
 
         // 1. Validate input
         if (dto.content == null || dto.content.isBlank()) {
             LOG.warnf("Comment creation failed: empty content for exercisePublicId=%s, authorId=%s",
-                    dto.exercisePublicId, authorId);
+                    LogUtil.safe(dto.exercisePublicId), LogUtil.safe(authorId));
             throw new ValidationException("Content is required");
         }
         if (dto.exercisePublicId == null) {
-            LOG.warnf("Comment creation failed: missing exercisePublicId for authorId=%s", authorId);
+            LOG.warnf("Comment creation failed: missing exercisePublicId for authorId=%s", LogUtil.safe(authorId));
             throw new ValidationException("Exercise ID is required");
         }
 
@@ -218,17 +220,17 @@ public class CommentService {
         final ExerciseEntity exercise = this.exerciseRepository.findByPublicId(dto.exercisePublicId).orElse(null);
         if (exercise == null) {
             LOG.warnf("Comment creation failed: exercise not found for exercisePublicId=%s, authorId=%s",
-                    dto.exercisePublicId, authorId);
+                    LogUtil.safe(dto.exercisePublicId), LogUtil.safe(authorId));
             throw new WebApplicationException("Exercise not found", Response.Status.NOT_FOUND);
         }
         if (!exercise.published) {
             LOG.warnf("Comment creation failed: exercise not published for exercisePublicId=%s, authorId=%s",
-                    dto.exercisePublicId, authorId);
+                    LogUtil.safe(dto.exercisePublicId), LogUtil.safe(authorId));
             throw new WebApplicationException("Cannot comment on unpublished exercise", Response.Status.BAD_REQUEST);
         }
         if (!exercise.commentable) {
             LOG.warnf("Comment creation failed: comments not allowed for exercisePublicId=%s, authorId=%s",
-                    dto.exercisePublicId, authorId);
+                    LogUtil.safe(dto.exercisePublicId), LogUtil.safe(authorId));
             throw new WebApplicationException("Comments not allowed on this exercise", Response.Status.BAD_REQUEST);
         }
 
@@ -236,16 +238,19 @@ public class CommentService {
         CommentEntity parentComment = null;
         if (dto.parentCommentPublicId != null) {
             LOG.debugf("Creating reply comment: parentPublicId=%s for exercisePublicId=%s, authorId=%s",
-                    dto.parentCommentPublicId, dto.exercisePublicId, authorId);
+                    LogUtil.safe(dto.parentCommentPublicId), LogUtil.safe(dto.exercisePublicId),
+                    LogUtil.safe(authorId));
             parentComment = this.commentRepository.findByPublicId(dto.parentCommentPublicId).orElse(null);
             if (parentComment == null) {
                 LOG.warnf("Comment creation failed: parent comment not found for parentPublicId=%s, authorId=%s",
-                        dto.parentCommentPublicId, authorId);
+                        LogUtil.safe(dto.parentCommentPublicId), LogUtil.safe(authorId));
                 throw new WebApplicationException("Parent comment not found", Response.Status.BAD_REQUEST);
             }
             if (parentComment.status != CommentStatus.VISIBLE) {
-                LOG.warnf("Comment creation failed: cannot reply to hidden/deleted comment "
-                        + "parentPublicId=%s, authorId=%s", dto.parentCommentPublicId, authorId);
+                LOG.warnf(
+                        "Comment creation failed: cannot reply to hidden/deleted comment "
+                                + "parentPublicId=%s, authorId=%s",
+                        LogUtil.safe(dto.parentCommentPublicId), LogUtil.safe(authorId));
                 throw new WebApplicationException("Cannot reply to deleted/hidden comment",
                         Response.Status.BAD_REQUEST);
             }
@@ -254,9 +259,9 @@ public class CommentService {
                 LOG.warnf(
                         "Comment creation failed: parent comment belongs to different exercise. "
                                 + "parentPublicId=%s, parentExercisePublicId=%s, dto.exercisePublicId=%s, authorId=%s",
-                        dto.parentCommentPublicId,
-                        parentComment.exercise != null ? parentComment.exercise.publicId : null, dto.exercisePublicId,
-                        authorId);
+                        LogUtil.safe(dto.parentCommentPublicId),
+                        LogUtil.safe(parentComment.exercise != null ? parentComment.exercise.publicId : null),
+                        LogUtil.safe(dto.exercisePublicId), LogUtil.safe(authorId));
                 throw new WebApplicationException("Parent comment belongs to a different exercise",
                         Response.Status.BAD_REQUEST);
             }
@@ -290,8 +295,8 @@ public class CommentService {
                     commentId, exerciseId, userId);
         }
 
-        LOG.infof("Comment created successfully: commentId=%s, exercisePublicId=%s, authorId=%s", comment.id,
-                dto.exercisePublicId, authorId);
+        LOG.infof("Comment created successfully: commentId=%s, exercisePublicId=%s, authorId=%s",
+                LogUtil.safe(comment.id), LogUtil.safe(dto.exercisePublicId), LogUtil.safe(authorId));
         return new CommentViewDto(comment);
     }
 
@@ -396,13 +401,13 @@ public class CommentService {
     public void deleteComment(final String commentPublicId, final boolean softDelete) {
         final UserEntity requester = this.authService.requireCurrentUser();
         final Long requesterId = requester.id;
-        LOG.infof("Attempting to delete comment: commentPublicId=%s, requesterId=%s, softDelete=%s", commentPublicId,
-                requesterId, softDelete);
+        LOG.infof("Attempting to delete comment: commentPublicId=%s, requesterId=%s, softDelete=%s",
+                LogUtil.safe(commentPublicId), requesterId, softDelete);
 
         final CommentEntity comment = this.commentRepository.findByPublicId(commentPublicId).orElse(null);
         if (comment == null) {
-            LOG.warnf("Delete comment failed: comment not found commentPublicId=%s, requesterId=%s", commentPublicId,
-                    requesterId);
+            LOG.warnf("Delete comment failed: comment not found commentPublicId=%s, requesterId=%s",
+                    LogUtil.safe(commentPublicId), LogUtil.safe(requesterId));
             throw new WebApplicationException("Comment not found", Response.Status.NOT_FOUND);
         }
 
@@ -415,11 +420,13 @@ public class CommentService {
             comment.status = CommentStatus.DELETED;
             comment.deletedAt = LocalDateTime.now(ZoneId.systemDefault());
             comment.deletedBy = requester;
-            LOG.infof("Comment soft-deleted: commentPublicId=%s, requesterId=%s", commentPublicId, requesterId);
+            LOG.infof("Comment soft-deleted: commentPublicId=%s, requesterId=%s", LogUtil.safe(commentPublicId),
+                    LogUtil.safe(requesterId));
         } else {
             this.permissionService.requireCommentDelete();
             this.commentRepository.deleteByPublicId(commentPublicId);
-            LOG.infof("Comment hard-deleted: commentPublicId=%s, requesterId=%s", commentPublicId, requesterId);
+            LOG.infof("Comment hard-deleted: commentPublicId=%s, requesterId=%s", LogUtil.safe(commentPublicId),
+                    LogUtil.safe(requesterId));
         }
     }
 
@@ -435,12 +442,13 @@ public class CommentService {
     public CommentViewDto editComment(final String commentPublicId, final @Valid CommentDto dto) {
         final UserEntity editor = this.authService.requireCurrentUser();
         final Long editorId = editor.id;
-        LOG.infof("Attempting to edit comment: commentPublicId=%s, editorId=%s", commentPublicId, editorId);
+        LOG.infof("Attempting to edit comment: commentPublicId=%s, editorId=%s", LogUtil.safe(commentPublicId),
+                editorId);
 
         final CommentEntity comment = this.commentRepository.findByPublicId(commentPublicId).orElse(null);
         if (comment == null) {
-            LOG.warnf("Edit comment failed: comment not found commentPublicId=%s, editorId=%s", commentPublicId,
-                    editorId);
+            LOG.warnf("Edit comment failed: comment not found commentPublicId=%s, editorId=%s",
+                    LogUtil.safe(commentPublicId), LogUtil.safe(editorId));
             throw new WebApplicationException("Comment not found", Response.Status.NOT_FOUND);
         }
 
@@ -453,8 +461,9 @@ public class CommentService {
         if (dto.content != null && !dto.content.isBlank()) {
             comment.content = this.sanitizeCommentContent(dto.content);
             this.commentRepository.persist(comment);
-            LOG.infof("Comment edited successfully: commentPublicId=%s, editorId=%s, isAuthor=%s", commentPublicId,
-                    editorId, Objects.equals(comment.user != null ? comment.user.publicId : null, editor.publicId));
+            LOG.infof("Comment edited successfully: commentPublicId=%s, editorId=%s, isAuthor=%s",
+                    LogUtil.safe(commentPublicId), LogUtil.safe(editorId),
+                    Objects.equals(comment.user != null ? comment.user.publicId : null, editor.publicId));
         }
 
         return new CommentViewDto(comment);
@@ -574,7 +583,8 @@ public class CommentService {
             final List<CommentEntity> comments = this.commentRepository.findByDateRange(startDateTime, endDateTime);
             return comments.stream().map(CommentViewDto::new).collect(Collectors.toList());
         } catch (final DateTimeParseException e) {
-            LOG.warnf(e, "Invalid date range provided: startDate='%s', endDate='%s'", startDate, endDate);
+            LOG.warnf(e, "Invalid date range provided: startDate='%s', endDate='%s'", LogUtil.safe(startDate),
+                    LogUtil.safe(endDate));
             return List.of();
         }
     }

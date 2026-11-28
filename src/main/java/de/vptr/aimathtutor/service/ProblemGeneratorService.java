@@ -14,6 +14,7 @@ import org.jboss.logging.Logger;
 import de.vptr.aimathtutor.dto.ExerciseDto.DifficultyLevel;
 import de.vptr.aimathtutor.dto.GraspableProblemDto;
 import de.vptr.aimathtutor.service.ai.AiTutorService;
+import de.vptr.aimathtutor.util.LogUtil;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 
 /**
@@ -61,7 +62,7 @@ public class ProblemGeneratorService {
      */
     public GraspableProblemDto generateProblem(final DifficultyLevel difficulty,
             final GraspableProblemDto.ProblemCategory category) {
-        LOG.debugf("Generating problem: difficulty=%s, category=%s", difficulty, category);
+        LOG.debugf("Generating problem: difficulty=%s, category=%s", LogUtil.safe(difficulty), LogUtil.safe(category));
 
         final var problem = new GraspableProblemDto();
         problem.difficulty = difficulty;

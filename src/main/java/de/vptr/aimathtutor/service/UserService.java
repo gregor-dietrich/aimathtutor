@@ -41,6 +41,7 @@ import de.vptr.aimathtutor.service.security.LoginAttemptService;
 import de.vptr.aimathtutor.service.security.PasswordHashingService;
 import de.vptr.aimathtutor.service.security.PermissionService;
 import de.vptr.aimathtutor.util.AppConstants;
+import de.vptr.aimathtutor.util.LogUtil;
 
 /**
  * Service for managing user accounts and authentication. Provides CRUD operations with password hashing, email
@@ -642,7 +643,7 @@ public class UserService {
 
         if (!this.loginAttemptService.tryRecordPasswordChangeAttempt(credentials.throttleKey())) {
             LOG.warnf("Refused a password change for user %s: too many wrong current passwords in this session",
-                    user.publicId);
+                    LogUtil.safe(user.publicId));
             throw new ValidationException("Too many failed attempts. Try again later.");
         }
 

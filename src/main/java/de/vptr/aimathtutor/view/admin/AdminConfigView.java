@@ -41,6 +41,7 @@ import de.vptr.aimathtutor.service.ai.AiConfigKeys;
 import de.vptr.aimathtutor.service.ai.AiConfigService;
 import de.vptr.aimathtutor.service.ai.ProviderTestService;
 import de.vptr.aimathtutor.util.AsyncDataLoader;
+import de.vptr.aimathtutor.util.LogUtil;
 import de.vptr.aimathtutor.util.NotificationUtil;
 
 /**
@@ -467,7 +468,7 @@ public class AdminConfigView extends AbstractAdminView {
             } else {
                 NotificationUtil.showError(msg);
             }
-            LOG.infof("%s connection test: %s", providerName, result.message);
+            LOG.infof("%s connection test: %s", LogUtil.safe(providerName), LogUtil.safe(result.message));
         }, onDone, "Connection test failed. Please try again later.");
     }
 

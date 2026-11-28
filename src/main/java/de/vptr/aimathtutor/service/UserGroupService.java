@@ -270,7 +270,7 @@ public class UserGroupService {
             this.userGroupMetaRepository.flush();
         } catch (final PersistenceException e) {
             if (e.getCause() instanceof ConstraintViolationException) {
-                throw new WebApplicationException("User is already in this group", Response.Status.CONFLICT);
+                throw new WebApplicationException("User is already in this group", e, Response.Status.CONFLICT);
             }
             throw e;
         }

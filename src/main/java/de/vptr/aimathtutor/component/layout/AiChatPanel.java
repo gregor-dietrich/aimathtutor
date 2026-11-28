@@ -24,6 +24,7 @@ import com.vaadin.flow.data.value.ValueChangeMode;
 import de.vptr.aimathtutor.dto.ChatMessageDto;
 import de.vptr.aimathtutor.util.AppConstants;
 import de.vptr.aimathtutor.util.AppStyles;
+import de.vptr.aimathtutor.util.LogUtil;
 
 /**
  * Reusable AI chat panel component for displaying chat messages and handling user input. This component is designed to
@@ -309,7 +310,7 @@ public class AiChatPanel extends VerticalLayout {
                     try {
                         this.chatHistoryPanel.remove(indicatorToRemove);
                     } catch (final Exception e) {
-                        LOG.tracef("Typing indicator removal race: %s", indicatorToRemove);
+                        LOG.tracef("Typing indicator removal race: %s", LogUtil.safe(indicatorToRemove));
                     }
                 });
 

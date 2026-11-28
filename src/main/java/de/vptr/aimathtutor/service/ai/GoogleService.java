@@ -15,6 +15,7 @@ import de.vptr.aimathtutor.dto.GoogleResponseDto;
 import de.vptr.aimathtutor.exception.NonRetryableProviderException;
 import de.vptr.aimathtutor.exception.ProviderException;
 import de.vptr.aimathtutor.util.AppConstants;
+import de.vptr.aimathtutor.util.LogUtil;
 
 /**
  * Service for interacting with the Google AI API. Configuration is provided dynamically via {@link AiConfigService}.
@@ -75,7 +76,7 @@ public class GoogleService extends AbstractProviderService {
             // API URL (key moved to header to avoid appearing in logs/proxies)
             final String path = String.format("/v1beta/models/%s:generateContent", model);
 
-            LOG.debugf("Calling Google API at: %s%s", baseUrl, path);
+            LOG.debugf("Calling Google API at: %s%s", LogUtil.safe(baseUrl), LogUtil.safe(path));
 
             try (Response response = this.getClient().target(baseUrl).path(path).request(MediaType.APPLICATION_JSON)
                     .header("x-goog-api-key", this.apiKey).post(Entity.json(requestDto))) {
@@ -83,7 +84,7 @@ public class GoogleService extends AbstractProviderService {
                 final int statusCode = response.getStatus();
                 if (statusCode != 200) {
                     final String errorBody = response.readEntity(String.class);
-                    LOG.errorf("Google API error (status %s): %s", statusCode, errorBody);
+                    LOG.errorf("Google API error (status %s): %s", statusCode, LogUtil.safe(errorBody));
                     throw ProviderException.httpFailure(this.getProviderName(), statusCode, errorBody);
                 }
 
@@ -98,7 +99,7 @@ public class GoogleService extends AbstractProviderService {
 
                 if (googleResponse.isTruncated()) {
                     LOG.warnf("Google response was truncated due to token limit (finishReason=%s)",
-                            googleResponse.getFinishReason());
+                            LogUtil.safe(googleResponse.getFinishReason()));
                 }
 
                 final String content = this.requireNonEmptyContent(googleResponse.getTextContent());

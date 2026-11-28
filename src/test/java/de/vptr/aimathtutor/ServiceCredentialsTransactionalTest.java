@@ -65,7 +65,7 @@ class ServiceCredentialsTransactionalTest {
                     }
                 }
             } catch (final UncheckedIOException e) {
-                throw e.getCause();
+                throw new IOException("Cannot read " + root, e);
             }
         }
         return classes;

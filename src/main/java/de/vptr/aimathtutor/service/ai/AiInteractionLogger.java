@@ -19,6 +19,7 @@ import de.vptr.aimathtutor.entity.UserEntity;
 import de.vptr.aimathtutor.repository.AiInteractionRepository;
 import de.vptr.aimathtutor.repository.ExerciseRepository;
 import de.vptr.aimathtutor.repository.UserRepository;
+import de.vptr.aimathtutor.util.LogUtil;
 
 /**
  * Service for logging AI tutor interactions to the database.
@@ -111,8 +112,8 @@ public class AiInteractionLogger {
             LOG.infof(
                     "Logging question interaction: sessionId=%s, userId=%s, exerciseId=%s, "
                             + "questionLen=%s, answerLen=%s",
-                    sessionId, userId, exerciseId, studentQuestion != null ? studentQuestion.length() : 0,
-                    aiAnswer != null ? aiAnswer.length() : 0);
+                    LogUtil.safe(sessionId), LogUtil.safe(userId), LogUtil.safe(exerciseId),
+                    studentQuestion != null ? studentQuestion.length() : 0, aiAnswer != null ? aiAnswer.length() : 0);
 
             // Create TWO separate records: one for student question, one for AI answer
             // This ensures they appear as separate rows in the SessionDetailView grid
@@ -140,7 +141,7 @@ public class AiInteractionLogger {
             if (userId != null) {
                 user = this.userRepository.findById(userId);
                 if (user == null) {
-                    LOG.warnf("User not found for logging question interaction: userId=%s", userId);
+                    LOG.warnf("User not found for logging question interaction: userId=%s", LogUtil.safe(userId));
                 } else {
                     studentQuestionRecord.user = user;
                 }
@@ -150,7 +151,8 @@ public class AiInteractionLogger {
             if (exerciseId != null) {
                 exercise = this.exerciseRepository.findById(exerciseId);
                 if (exercise == null) {
-                    LOG.warnf("Exercise not found for logging question interaction: exerciseId=%s", exerciseId);
+                    LOG.warnf("Exercise not found for logging question interaction: exerciseId=%s",
+                            LogUtil.safe(exerciseId));
                 } else {
                     studentQuestionRecord.exercise = exercise;
                 }

@@ -90,7 +90,7 @@ public final class ErrorMessageUtil {
                 if (msg != null && !msg.isEmpty()) {
                     return msg;
                 }
-            } catch (final Exception e) {
+            } catch (final Exception ignored) {
                 // Not valid JSON, fall through to regex
             }
         }

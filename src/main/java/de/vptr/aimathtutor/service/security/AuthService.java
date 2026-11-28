@@ -40,6 +40,7 @@ import de.vptr.aimathtutor.event.UserAccountChangedEvent;
 import de.vptr.aimathtutor.repository.UserRepository;
 import de.vptr.aimathtutor.util.AppConstants;
 import de.vptr.aimathtutor.util.ClientIpUtil;
+import de.vptr.aimathtutor.util.LogUtil;
 
 /**
  * Authentication helper service offering login/logout and current user info.
@@ -74,7 +75,8 @@ public class AuthService {
             }
             final var address = ClientIpUtil.parseLiteral(entry);
             if (address == null) {
-                LOG.warnf("Ignoring app.security.trusted-proxy-ips entry that is not an IP address: %s", entry.trim());
+                LOG.warnf("Ignoring app.security.trusted-proxy-ips entry that is not an IP address: %s",
+                        LogUtil.safe(entry.trim()));
             } else {
                 trusted.add(address);
             }
@@ -286,7 +288,7 @@ public class AuthService {
         // Check login attempt throttling by IP
         if (clientKey != null && this.loginAttemptService.isLockedOut(clientKey)) {
             final long remaining = this.loginAttemptService.getRemainingLockoutSeconds(clientKey);
-            LOG.warnf("Authentication throttled by client %s (%ss remaining)", clientKey, remaining);
+            LOG.warnf("Authentication throttled by client %s (%ss remaining)", LogUtil.safe(clientKey), remaining);
             return AuthResultDto.backendUnavailable("Too many failed attempts. Try again later.");
         }
 
@@ -344,7 +346,7 @@ public class AuthService {
                     session.setAttribute(APPEARANCE_KEY, new Appearance(user.design, user.colorMode));
                 }
             } catch (final RuntimeException e) {
-                LOG.errorf(e, "Failed to complete login: %s", e.getMessage());
+                LOG.errorf(e, "Failed to complete login: %s", LogUtil.safe(e.getMessage()));
                 return AuthResultDto
                         .backendUnavailable("Authentication service temporarily unavailable. Please try again later.");
             }

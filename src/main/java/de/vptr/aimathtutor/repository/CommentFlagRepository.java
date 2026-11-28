@@ -65,7 +65,7 @@ public class CommentFlagRepository extends AbstractRepository {
             Throwable cause = e;
             while (cause != null) {
                 if (cause instanceof ConstraintViolationException) {
-                    throw new WebApplicationException("You have already flagged this comment",
+                    throw new WebApplicationException("You have already flagged this comment", e,
                             Response.Status.BAD_REQUEST);
                 }
                 cause = cause.getCause();

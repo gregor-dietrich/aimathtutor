@@ -19,6 +19,7 @@ import org.jboss.logging.Logger;
 import de.vptr.aimathtutor.dto.ProviderTestResultDto;
 import de.vptr.aimathtutor.dto.SessionCredentials;
 import de.vptr.aimathtutor.exception.PermissionDeniedException;
+import de.vptr.aimathtutor.util.LogUtil;
 
 /**
  * Service for testing connectivity to AI providers. Performs lightweight health checks without consuming API quota. The
@@ -72,7 +73,7 @@ public class ProviderTestService {
         try {
             this.aiConfigService.validateProviderApiUrl(baseUrl, AiConfigService.ProviderType.GOOGLE);
         } catch (final IllegalArgumentException e) {
-            LOG.warnf("Google base URL rejected by SSRF guard: %s", e.getMessage());
+            LOG.warnf("Google base URL rejected by SSRF guard: %s", LogUtil.safe(e.getMessage()));
             return ProviderTestResultDto.fail("Google base URL rejected: " + e.getMessage());
         }
         try {
@@ -90,10 +91,10 @@ public class ProviderTestService {
             LOG.warn("Google connection test interrupted", e);
             return ProviderTestResultDto.fail("Connection test interrupted");
         } catch (final IOException e) {
-            LOG.warnf(e, "Google endpoint unreachable: %s", e.getMessage());
+            LOG.warnf(e, "Google endpoint unreachable: %s", LogUtil.safe(e.getMessage()));
             return ProviderTestResultDto.fail("Cannot reach Google endpoint. The server log has the details.");
         } catch (final IllegalArgumentException e) {
-            LOG.warnf(e, "Invalid Google base URL: %s", baseUrl);
+            LOG.warnf(e, "Invalid Google base URL: %s", LogUtil.safe(baseUrl));
             return ProviderTestResultDto.fail("Invalid Google base URL: " + e.getMessage());
         }
     }
@@ -121,7 +122,7 @@ public class ProviderTestService {
         try {
             this.aiConfigService.validateProviderApiUrl(baseUrl, AiConfigService.ProviderType.OPENAI);
         } catch (final IllegalArgumentException e) {
-            LOG.warnf("OpenAI base URL rejected by SSRF guard: %s", e.getMessage());
+            LOG.warnf("OpenAI base URL rejected by SSRF guard: %s", LogUtil.safe(e.getMessage()));
             return ProviderTestResultDto.fail("OpenAI base URL rejected: " + e.getMessage());
         }
         try {
@@ -139,10 +140,10 @@ public class ProviderTestService {
             LOG.warn("OpenAI connection test interrupted", e);
             return ProviderTestResultDto.fail("Connection test interrupted");
         } catch (final IOException e) {
-            LOG.warnf(e, "OpenAI endpoint unreachable: %s", e.getMessage());
+            LOG.warnf(e, "OpenAI endpoint unreachable: %s", LogUtil.safe(e.getMessage()));
             return ProviderTestResultDto.fail("Cannot reach OpenAI endpoint. The server log has the details.");
         } catch (final IllegalArgumentException e) {
-            LOG.warnf(e, "Invalid OpenAI base URL: %s", baseUrl);
+            LOG.warnf(e, "Invalid OpenAI base URL: %s", LogUtil.safe(baseUrl));
             return ProviderTestResultDto.fail("Invalid OpenAI base URL: " + e.getMessage());
         }
     }

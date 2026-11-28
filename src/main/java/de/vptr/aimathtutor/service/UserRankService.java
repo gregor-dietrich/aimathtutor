@@ -312,7 +312,7 @@ public class UserRankService {
             throw new WebApplicationException(
                     "Cannot delete rank because users are assigned to this rank. "
                             + "Please reassign these users to a different rank before deleting.",
-                    Response.Status.CONFLICT);
+                    e, Response.Status.CONFLICT);
         }
     }
 

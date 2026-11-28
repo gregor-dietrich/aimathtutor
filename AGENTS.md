@@ -203,6 +203,11 @@ however.
 - **Logging:** Use `org.jboss.logging.Logger` (not SLF4J). Use `*f` methods
   (`infof`, `debugf`) with `%s` placeholders, not `*v` MessageFormat methods.
   Both enforced by Checkstyle.
+- **Log arguments that are not constants go through `LogUtil.safe()`**, which
+  escapes CR, LF, NEL and the Unicode line separators. find-sec-bugs reads it as
+  CR/LF encoding through `findsecbugs-taint.txt` (`CRLF_INJECTION_LOGS`). Leave
+  the `Throwable` argument and primitives bare; wrap a boxed or enum value only
+  where find-sec-bugs reports it.
 - **ULIDs:** Use `UlidUtil`, never import `com.github.f4b6a3.ulid.UlidCreator`
   directly. Enforced by Checkstyle `IllegalImport`.
 - **Vaadin UI threading:** Never block the UI thread. Load view data through

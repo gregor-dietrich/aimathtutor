@@ -34,6 +34,7 @@ import de.vptr.aimathtutor.event.CommentCreatedEventBridge;
 import de.vptr.aimathtutor.exception.PermissionDeniedException;
 import de.vptr.aimathtutor.service.comment.CommentService;
 import de.vptr.aimathtutor.util.AppStyles;
+import de.vptr.aimathtutor.util.LogUtil;
 import de.vptr.aimathtutor.util.NotificationUtil;
 import de.vptr.aimathtutor.util.ServiceRejectionUtil;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
@@ -225,7 +226,7 @@ public class CommentsPanel extends VerticalLayout {
                     }
 
                 } catch (final Exception e) {
-                    LOG.debugf(e, "Failed to load replies for comment %s", publicId);
+                    LOG.debugf(e, "Failed to load replies for comment %s", LogUtil.safe(publicId));
                 }
             }
         }

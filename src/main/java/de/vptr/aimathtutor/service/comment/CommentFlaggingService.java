@@ -19,6 +19,7 @@ import de.vptr.aimathtutor.entity.UserEntity;
 import de.vptr.aimathtutor.repository.CommentFlagRepository;
 import de.vptr.aimathtutor.repository.CommentRepository;
 import de.vptr.aimathtutor.util.AppConstants;
+import de.vptr.aimathtutor.util.LogUtil;
 
 /**
  * Service for flagging comments and retrieving flagged comments.
@@ -47,19 +48,20 @@ public class CommentFlaggingService {
     @Transactional
     void flagComment(final String commentPublicId, final UserEntity flagger, final String reason) {
         final Long flaggerId = flagger.id;
-        LOG.infof("Flagging comment: commentPublicId=%s, flaggerId=%s, reasonProvided=%s", commentPublicId, flaggerId,
-                reason != null && !reason.isBlank());
+        LOG.infof("Flagging comment: commentPublicId=%s, flaggerId=%s, reasonProvided=%s",
+                LogUtil.safe(commentPublicId), flaggerId, reason != null && !reason.isBlank());
 
         final CommentEntity comment = this.commentRepository.findByPublicId(commentPublicId).orElse(null);
         if (comment == null) {
-            LOG.warnf("Flag comment failed: comment not found commentPublicId=%s, flaggerId=%s", commentPublicId,
-                    flaggerId);
+            LOG.warnf("Flag comment failed: comment not found commentPublicId=%s, flaggerId=%s",
+                    LogUtil.safe(commentPublicId), LogUtil.safe(flaggerId));
             throw new WebApplicationException("Comment not found", Response.Status.NOT_FOUND);
         }
 
         // Prevent self-flagging
         if (comment.user != null && Objects.equals(comment.user.id, flaggerId)) {
-            LOG.warnf("Self-flag attempt: commentPublicId=%s, flaggerId=%s", commentPublicId, flaggerId);
+            LOG.warnf("Self-flag attempt: commentPublicId=%s, flaggerId=%s", LogUtil.safe(commentPublicId),
+                    LogUtil.safe(flaggerId));
             throw new WebApplicationException("Cannot flag your own comment", Response.Status.BAD_REQUEST);
         }
 
@@ -72,13 +74,13 @@ public class CommentFlaggingService {
         // If flagged enough times, auto-hide
         if (comment.flagsCount >= AppConstants.COMMENT_AUTO_HIDE_THRESHOLD) {
             comment.status = CommentStatus.HIDDEN;
-            LOG.warnf("Comment auto-hidden due to flags: commentPublicId=%s, flagCount=%s", commentPublicId,
-                    comment.flagsCount);
+            LOG.warnf("Comment auto-hidden due to flags: commentPublicId=%s, flagCount=%s",
+                    LogUtil.safe(commentPublicId), comment.flagsCount);
         }
 
         this.commentRepository.persist(comment);
-        LOG.infof("Comment flagged: commentPublicId=%s, flaggerId=%s, newFlagCount=%s", commentPublicId, flaggerId,
-                comment.flagsCount);
+        LOG.infof("Comment flagged: commentPublicId=%s, flaggerId=%s, newFlagCount=%s", LogUtil.safe(commentPublicId),
+                LogUtil.safe(flaggerId), comment.flagsCount);
     }
 
     /**
