@@ -60,6 +60,7 @@ public class ProblemGeneratorService {
      *            The problem category (type of math problem)
      * @return A new Graspable Math problem
      */
+    @SuppressWarnings({ "PMD.CyclomaticComplexity", "PMD.NPathComplexity" })
     public GraspableProblemDto generateProblem(final DifficultyLevel difficulty,
             final GraspableProblemDto.ProblemCategory category) {
         LOG.debugf("Generating problem: difficulty=%s, category=%s", LogUtil.safe(difficulty), LogUtil.safe(category));

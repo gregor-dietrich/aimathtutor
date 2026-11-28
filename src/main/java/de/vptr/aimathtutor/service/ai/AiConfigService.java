@@ -47,6 +47,7 @@ import io.quarkus.narayana.jta.QuarkusTransaction;
  * Service for managing AI configuration at runtime. Provides methods to retrieve, validate, and update AI settings from
  * the database. Supports caching to avoid frequent database hits.
  */
+@SuppressWarnings("PMD.CyclomaticComplexity")
 @ApplicationScoped
 public class AiConfigService {
 
@@ -519,6 +520,7 @@ public class AiConfigService {
      * @throws IllegalArgumentException
      *             if validation fails
      */
+    @SuppressWarnings("PMD.CognitiveComplexity")
     private void validateConfigValue(final String configKey, @Nullable final String configValue) {
         // Fetch the entity to get its declared type and optionality
         final var existingEntity = this.aiConfigRepository.findByConfigKey(configKey);

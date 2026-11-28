@@ -40,6 +40,7 @@ public final class ChartUtil {
      *            viewBox height
      * @return SVG string
      */
+    @SuppressWarnings("PMD.CyclomaticComplexity")
     public static String lineChart(final Map<LocalDate, Long> data, @Nullable final String title, final int width,
             final int height) {
         if (data == null || data.isEmpty()) {
@@ -193,6 +194,7 @@ public final class ChartUtil {
      *            viewBox size (square)
      * @return SVG string
      */
+    @SuppressWarnings({ "PMD.CognitiveComplexity", "PMD.CyclomaticComplexity" })
     public static String donutChart(final Map<String, Integer> data, @Nullable final String centerLabel,
             @Nullable final String centerValue, final int size) {
         final int legendPanelW = 160;

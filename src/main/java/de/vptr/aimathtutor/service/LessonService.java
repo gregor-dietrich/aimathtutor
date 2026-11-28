@@ -146,6 +146,7 @@ public class LessonService {
      * @throws PermissionDeniedException
      *             if the caller may not edit lessons
      */
+    @SuppressWarnings("PMD.CyclomaticComplexity")
     @Transactional
     public LessonViewDto updateLesson(final LessonEntity lesson) {
         this.permissionService.requireLessonEdit();

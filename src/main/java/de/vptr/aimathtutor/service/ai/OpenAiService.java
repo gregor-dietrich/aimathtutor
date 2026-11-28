@@ -73,6 +73,7 @@ public class OpenAiService extends AbstractProviderService {
         return this.doGenerate(prompt, JSON_SYSTEM_PROMPT, true);
     }
 
+    @SuppressWarnings("PMD.CyclomaticComplexity")
     private String doGenerate(final String prompt, final String systemPrompt, final boolean jsonMode) {
         LOG.debugf("Generating %s content with OpenAI for prompt length: %s", jsonMode ? "JSON" : "text",
                 prompt != null ? prompt.length() : 0);

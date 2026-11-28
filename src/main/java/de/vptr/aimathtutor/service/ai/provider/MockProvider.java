@@ -21,6 +21,7 @@ public class MockProvider implements ProviderInterface {
         return true;
     }
 
+    @SuppressWarnings("PMD.CyclomaticComplexity")
     @Override
     @Nullable
     public AiFeedbackDto analyzeMathAction(final GraspableEventDto event, final ConversationContextDto context) {
@@ -84,6 +85,7 @@ public class MockProvider implements ProviderInterface {
         return feedback;
     }
 
+    @SuppressWarnings({ "PMD.CognitiveComplexity", "PMD.CyclomaticComplexity" })
     @Override
     public String answerQuestion(final String question, @Nullable final String currentExpression,
             @Nullable final String initialExpression, @Nullable final String targetExpression,

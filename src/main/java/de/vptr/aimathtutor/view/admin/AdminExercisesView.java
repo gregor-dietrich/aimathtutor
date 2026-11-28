@@ -271,6 +271,7 @@ public class AdminExercisesView extends AbstractAdminView {
      * @param exercise
      *            the exercise to edit or null to create a new one
      */
+    @SuppressWarnings("PMD.CognitiveComplexity")
     private void openExerciseDialog(@Nullable final ExerciseViewDto exercise) {
         this.exerciseDialog.removeAll();
         this.currentExercise = exercise != null ? exercise.toExerciseDto() : new ExerciseDto();

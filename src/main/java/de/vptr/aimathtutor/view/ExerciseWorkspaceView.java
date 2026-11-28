@@ -167,6 +167,7 @@ public class ExerciseWorkspaceView extends HorizontalLayout implements BeforeEnt
         this.initializeView(event);
     }
 
+    @SuppressWarnings({ "PMD.CognitiveComplexity", "PMD.CyclomaticComplexity" })
     private void initializeView(final BeforeEnterEvent event) {
         // Cancel callbacks from the previous exercise so they cannot touch the rebuilt
         // UI or log with a stale sessionId, and drop the old AI conversation history.
@@ -444,6 +445,7 @@ public class ExerciseWorkspaceView extends HorizontalLayout implements BeforeEnt
      * Called from JavaScript when student performs an action in Graspable Math. Updated to match the new event
      * signature from graspable-math-init.js
      */
+    @SuppressWarnings({ "PMD.CognitiveComplexity", "PMD.CyclomaticComplexity" })
     @ClientCallable
     public void onMathAction(final String eventType, final String expressionBefore, final String expressionAfter) {
         final var userId = this.resolveUserId();

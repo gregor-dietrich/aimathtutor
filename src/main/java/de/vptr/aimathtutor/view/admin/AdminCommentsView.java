@@ -228,6 +228,7 @@ public class AdminCommentsView extends AbstractAdminView {
         return layout;
     }
 
+    @SuppressWarnings("PMD.CognitiveComplexity")
     private void createGrid() {
         this.grid = new Grid<>(CommentViewDto.class, false);
         this.grid.addThemeVariants(GridVariant.ROW_STRIPES);

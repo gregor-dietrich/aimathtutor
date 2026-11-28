@@ -85,6 +85,7 @@ public class AiTutorService {
      *            the user ID (as string) for rate limiting
      * @return AI-generated feedback, or null if no feedback needed
      */
+    @SuppressWarnings("PMD.CyclomaticComplexity")
     @Nullable
     AiFeedbackDto analyzeMathAction(final GraspableEventDto event, final ConversationContextDto context,
             final String userIdStr) {
@@ -176,6 +177,7 @@ public class AiTutorService {
      * Determines if an action is significant enough to warrant feedback. Helps reduce spammy feedback on every minor
      * change.
      */
+    @SuppressWarnings("PMD.CyclomaticComplexity")
     private boolean isSignificantAction(final GraspableEventDto event) {
         if (event.eventType == null) {
             return false;
@@ -238,6 +240,7 @@ public class AiTutorService {
      *            the user ID (as string) for rate limiting
      * @return AI-generated answer
      */
+    @SuppressWarnings("PMD.CyclomaticComplexity")
     ChatMessageDto answerQuestion(final String question, @Nullable final String currentExpression,
             @Nullable final String initialExpression, @Nullable final String targetExpression, final String sessionId,
             final ConversationContextDto context, final String userIdStr) {

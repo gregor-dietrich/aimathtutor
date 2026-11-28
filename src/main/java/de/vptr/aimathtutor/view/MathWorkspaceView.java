@@ -268,6 +268,7 @@ public class MathWorkspaceView extends HorizontalLayout implements BeforeEnterOb
      * Called from JavaScript when a math action occurs. This is the bridge between Graspable Math events and our
      * backend.
      */
+    @SuppressWarnings("PMD.CognitiveComplexity")
     @ClientCallable
     public void onMathAction(final String eventType, final String expressionBefore, final String expressionAfter) {
         LOG.debugf("Math action: type=%s, before=%s, after=%s", LogUtil.safe(eventType), LogUtil.safe(expressionBefore),

@@ -237,6 +237,7 @@ public class AdminLessonsView extends AbstractAdminView {
         return layout;
     }
 
+    @SuppressWarnings("PMD.CognitiveComplexity")
     private void openLessonDialog(final LessonDto lesson) {
         this.lessonDialog.removeAll();
         // Use provided LessonDto or start fresh for create

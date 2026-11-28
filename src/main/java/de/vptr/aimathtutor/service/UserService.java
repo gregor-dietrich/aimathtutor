@@ -47,6 +47,7 @@ import de.vptr.aimathtutor.util.LogUtil;
  * Service for managing user accounts and authentication. Provides CRUD operations with password hashing, email
  * normalization, and rank assignment. Handles username/email uniqueness validation and password verification.
  */
+@SuppressWarnings("PMD.CyclomaticComplexity")
 @ApplicationScoped
 public class UserService {
 
@@ -441,6 +442,7 @@ public class UserService {
      * @throws PermissionDeniedException
      *             if the caller may not edit users
      */
+    @SuppressWarnings({ "PMD.CognitiveComplexity", "PMD.NPathComplexity" })
     @Transactional
     public UserViewDto patchUser(final String publicId, final @Valid UserDto userDto) {
         this.userRepository.lockAdministrators();

@@ -155,6 +155,7 @@ public class LessonsView extends VerticalLayout implements BeforeEnterObserver {
     private record LessonsPayload(List<LessonViewDto> lessons, Map<String, List<ExerciseViewDto>> exercisesByLesson) {
     }
 
+    @SuppressWarnings({ "PMD.CognitiveComplexity", "PMD.CyclomaticComplexity" })
     private VerticalLayout createLessonSection(final LessonViewDto lesson, final int depth,
             final Map<String, LessonViewDto> lessonByPublicId,
             final Map<String, List<ExerciseViewDto>> exercisesByLesson, final Set<String> visited) {

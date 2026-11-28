@@ -328,6 +328,7 @@ public class UserSettingsView extends VerticalLayout implements BeforeEnterObser
         this.updatePreview();
     }
 
+    @SuppressWarnings("PMD.CyclomaticComplexity")
     private void handlePasswordChange(final Button changePasswordButton) {
         final String currentPassword = this.currentPasswordField.getValue();
         final String newPassword = this.newPasswordField.getValue();

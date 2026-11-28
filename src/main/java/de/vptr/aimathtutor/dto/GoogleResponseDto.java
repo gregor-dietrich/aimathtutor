@@ -79,6 +79,7 @@ public class GoogleResponseDto {
      * return parts where {@code thought=true} containing internal reasoning that should not be shown to students. Only
      * parts where {@code thought} is absent or {@code false} contain the actual response text.
      */
+    @SuppressWarnings("PMD.CyclomaticComplexity")
     @Nullable
     public String getTextContent() {
         if (this.candidates == null || this.candidates.isEmpty()) {

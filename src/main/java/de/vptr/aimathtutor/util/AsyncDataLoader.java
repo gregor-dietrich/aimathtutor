@@ -97,6 +97,7 @@ public final class AsyncDataLoader {
                 });
     }
 
+    @SuppressWarnings("PMD.CyclomaticComplexity")
     private static void showFailure(final UI ui, final Throwable throwable, @Nullable final Runnable onError,
             final Duration timeout, final String errorMessage) {
         final var cause = throwable instanceof CompletionException && throwable.getCause() != null

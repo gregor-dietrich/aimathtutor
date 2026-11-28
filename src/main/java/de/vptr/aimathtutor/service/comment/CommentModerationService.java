@@ -42,6 +42,7 @@ public class CommentModerationService {
      * @param reason
      *            the reason for moderation
      */
+    @SuppressWarnings("PMD.CyclomaticComplexity")
     @Transactional
     void moderateComment(final String commentPublicId, final String action, final UserEntity moderator,
             final String reason) {

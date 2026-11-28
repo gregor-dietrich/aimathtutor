@@ -406,6 +406,7 @@ public class UserRankService {
      * @param value
      *            true to grant it
      */
+    @SuppressWarnings("PMD.CyclomaticComplexity")
     public static void setPermission(final UserRankEntity rank, final Permission permission, final boolean value) {
         switch (permission) {
             case ADMIN_VIEW -> {

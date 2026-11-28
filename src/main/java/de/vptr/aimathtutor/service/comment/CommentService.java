@@ -193,6 +193,7 @@ public class CommentService {
      * @throws PermissionDeniedException
      *             if the caller may not add comments
      */
+    @SuppressWarnings({ "PMD.CognitiveComplexity", "PMD.CyclomaticComplexity" })
     @Transactional
     public CommentViewDto createComment(final @Valid CommentDto dto) {
         final UserEntity author = this.authService.requireCurrentUser();

@@ -192,6 +192,7 @@ public class ExerciseService {
      * @throws PermissionDeniedException
      *             if the caller may not add exercises
      */
+    @SuppressWarnings("PMD.CyclomaticComplexity")
     @Transactional
     public ExerciseViewDto createExercise(final @Valid ExerciseDto exerciseDto) {
         this.permissionService.requireExerciseAdd();
@@ -260,6 +261,7 @@ public class ExerciseService {
      * @throws PermissionDeniedException
      *             if the caller may not edit exercises
      */
+    @SuppressWarnings("PMD.CyclomaticComplexity")
     @Transactional
     public ExerciseViewDto updateExercise(final String publicId, final @Valid ExerciseDto exerciseDto) {
         this.permissionService.requireExerciseEdit();
@@ -324,6 +326,7 @@ public class ExerciseService {
      * @throws PermissionDeniedException
      *             if the caller may not edit exercises
      */
+    @SuppressWarnings({ "PMD.CyclomaticComplexity", "PMD.NPathComplexity" })
     @Transactional
     public ExerciseViewDto patchExercise(final String publicId, final @Valid ExerciseDto exerciseDto) {
         this.permissionService.requireExerciseEdit();

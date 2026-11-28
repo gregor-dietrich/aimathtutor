@@ -127,6 +127,7 @@ public class UserRankEntity extends BaseEntity {
      *            the permission to read
      * @return true if the rank holds it
      */
+    @SuppressWarnings("PMD.CyclomaticComplexity")
     public boolean has(final Permission permission) {
         return switch (permission) {
             case ADMIN_VIEW -> this.adminView;

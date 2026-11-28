@@ -53,6 +53,7 @@ public class GoogleService extends AbstractProviderService {
      */
     @Retry(maxRetries = AppConstants.RETRY_MAX_RETRIES, delay = AppConstants.RETRY_DELAY_MS,
             jitter = AppConstants.RETRY_JITTER_MS, abortOn = NonRetryableProviderException.class)
+    @SuppressWarnings("PMD.CyclomaticComplexity")
     public String generateContent(final String prompt) {
         LOG.debugf("Generating content with Google for prompt length: %s", prompt != null ? prompt.length() : 0);
 

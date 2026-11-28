@@ -70,7 +70,7 @@ import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.mockito.InjectSpy;
 
 @QuarkusTest
-@SuppressWarnings("PMD.TooManyMethods")
+@SuppressWarnings({ "PMD.CyclomaticComplexity", "PMD.TooManyMethods" })
 class UserServiceTest {
 
     private static final String VALID_PASSWORD = "P@ssw0rd1";

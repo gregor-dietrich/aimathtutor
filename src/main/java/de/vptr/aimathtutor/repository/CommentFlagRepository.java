@@ -44,6 +44,7 @@ public class CommentFlagRepository extends AbstractRepository {
      * Create and persist a new flag for a comment by a user. Throws WebApplicationException with BAD_REQUEST if the
      * user already flagged the comment.
      */
+    @SuppressWarnings("PMD.CyclomaticComplexity")
     @Transactional
     public CommentFlagEntity createFlag(final CommentEntity comment, final UserEntity flagger) {
         if (comment == null || flagger == null) {

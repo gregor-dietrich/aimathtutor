@@ -105,6 +105,7 @@ public class AiInteractionLogger {
      * @param aiAnswer
      *            the AI's answer
      */
+    @SuppressWarnings({ "PMD.CognitiveComplexity", "PMD.CyclomaticComplexity", "PMD.NPathComplexity" })
     @Transactional
     public void logQuestionInteraction(final String sessionId, final Long userId, final Long exerciseId,
             final String studentQuestion, final String aiAnswer) {

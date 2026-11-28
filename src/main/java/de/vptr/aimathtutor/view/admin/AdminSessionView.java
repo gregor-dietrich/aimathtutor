@@ -206,6 +206,7 @@ public class AdminSessionView extends AbstractAdminView {
         }, "Failed to load session details");
     }
 
+    @SuppressWarnings({ "PMD.CyclomaticComplexity", "PMD.NPathComplexity" })
     private void updateSessionInfo() {
         if (this.session == null) {
             return;

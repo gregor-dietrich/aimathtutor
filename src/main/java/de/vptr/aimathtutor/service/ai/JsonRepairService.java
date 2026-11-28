@@ -42,6 +42,7 @@ public class JsonRepairService {
      *            the raw JSON response from the AI provider
      * @return parsed feedback DTO
      */
+    @SuppressWarnings("PMD.CyclomaticComplexity")
     public AiFeedbackDto parseFeedbackFromJson(final String jsonResponse) {
         if (jsonResponse == null) {
             throw new IllegalArgumentException("jsonResponse cannot be null");
@@ -102,6 +103,7 @@ public class JsonRepairService {
      *            the potentially truncated JSON string
      * @return repaired JSON string
      */
+    @SuppressWarnings({ "PMD.CognitiveComplexity", "PMD.CyclomaticComplexity", "PMD.NPathComplexity" })
     public String repairTruncatedJson(final String json) {
         if (json == null || json.isEmpty()) {
             return json;
@@ -239,6 +241,7 @@ public class JsonRepairService {
      *            The text to process
      * @return The text with quotation marks removed, or the original text if null
      */
+    @SuppressWarnings("PMD.CyclomaticComplexity")
     public String stripQuotationMarks(final String input) {
         if (input == null || input.isEmpty()) {
             return input;

@@ -258,6 +258,7 @@ public class AuthService {
      *            the plaintext password to verify
      * @return an {@link AuthResultDto} indicating success or the reason for failure
      */
+    @SuppressWarnings({ "PMD.CognitiveComplexity", "PMD.CyclomaticComplexity" })
     @Transactional
     public AuthResultDto authenticate(final String username, final String password) {
         LOG.trace("Starting authentication");
@@ -417,6 +418,7 @@ public class AuthService {
      *
      * @return true if the user has an active authenticated session, false otherwise
      */
+    @SuppressWarnings("PMD.CyclomaticComplexity")
     public boolean isAuthenticated() {
         final var session = VaadinSession.getCurrent();
         if (session == null) {

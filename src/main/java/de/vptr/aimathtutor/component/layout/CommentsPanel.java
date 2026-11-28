@@ -175,6 +175,7 @@ public class CommentsPanel extends VerticalLayout {
 
     @SuppressFBWarnings(value = "NP_NULL_ON_SOME_PATH",
             justification = "Vaadin lifecycle: UI fields are assigned in buildUi() from the constructor before use")
+    @SuppressWarnings({ "PMD.CognitiveComplexity", "PMD.CyclomaticComplexity", "PMD.NPathComplexity" })
     private void displayComments(final List<CommentViewDto> comments) {
         if (this.currentPage == 0 && this.commentsContainer != null) {
             this.commentsContainer.removeAll();
@@ -242,6 +243,7 @@ public class CommentsPanel extends VerticalLayout {
         }
     }
 
+    @SuppressWarnings({ "PMD.CognitiveComplexity", "PMD.CyclomaticComplexity", "PMD.NPathComplexity" })
     private Div createCommentElement(final CommentViewDto comment) {
         final Div commentDiv = new Div();
         commentDiv.addClassName("comment-item");

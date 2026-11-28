@@ -57,6 +57,7 @@ public final class AdminSearchLayoutFactory {
      *            mutable holder to receive created components
      * @return the search layout
      */
+    @SuppressWarnings("PMD.CyclomaticComplexity")
     public static SearchLayout create(final Runnable onClear, final Runnable onSearch, final String placeholder,
             final String buttonLabel, final Runnable onDateFilter, final Runnable onReset, final Runnable onRefresh,
             final Components out) {

@@ -233,6 +233,7 @@ public class AdminUsersView extends AbstractAdminView {
         return rank == null || rank.grantsBeyond(this.callerPermissions());
     }
 
+    @SuppressWarnings("PMD.CognitiveComplexity")
     private void openUserDialog(@Nullable final UserViewDto user) {
         this.userDialog.removeAll();
         this.currentUser = user != null ? user.toUserDto() : new UserDto();

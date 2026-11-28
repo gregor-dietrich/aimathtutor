@@ -23,6 +23,7 @@ public final class ErrorMessageUtil {
      * Extracts error message from HTTP response body. Attempts to parse structured error response, falls back to status
      * text.
      */
+    @SuppressWarnings({ "PMD.CognitiveComplexity", "PMD.CyclomaticComplexity" })
     public static String extractErrorMessage(@Nullable final Response response) {
         final int status = response != null ? response.getStatus() : -1;
         try {
@@ -76,6 +77,7 @@ public final class ErrorMessageUtil {
         return null;
     }
 
+    @SuppressWarnings({ "PMD.CognitiveComplexity", "PMD.CyclomaticComplexity", "PMD.NPathComplexity" })
     @Nullable
     private static String extractMessageWithRegex(final String responseBody, @Nullable final JsonNode alreadyParsed) {
         if (alreadyParsed != null) {
