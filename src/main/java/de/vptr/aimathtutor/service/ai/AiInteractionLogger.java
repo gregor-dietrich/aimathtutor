@@ -74,8 +74,8 @@ public class AiInteractionLogger {
             try {
                 final var contextMap = new HashMap<String, Object>();
                 contextMap.put("eventType", event.eventType);
-                contextMap.put("exprBeforeLen", event.expressionBefore != null ? event.expressionBefore.length() : 0);
-                contextMap.put("exprAfterLen", event.expressionAfter != null ? event.expressionAfter.length() : 0);
+                contextMap.put("exprBeforeLen", lengthOf(event.expressionBefore));
+                contextMap.put("exprAfterLen", lengthOf(event.expressionAfter));
                 contextMap.put("actionCorrect", event.correct);
                 interaction.conversationContext = this.objectMapper.writeValueAsString(contextMap);
             } catch (final IOException e) {

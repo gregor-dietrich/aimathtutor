@@ -87,15 +87,6 @@
     <Class name="de.vptr.aimathtutor.component.button.DeleteButton" />
   </Match>
 
-  <!--
-    REC_CATCH_EXCEPTION:
-    Intentional broad exception catching in the error-handling utility.
-  -->
-  <Match>
-    <Bug pattern="REC_CATCH_EXCEPTION" />
-    <Class name="de.vptr.aimathtutor.util.ErrorMessageUtil" />
-  </Match>
-
   <!-- ========================= 3. PROJECT-SPECIFIC ========================== -->
 
   <!--

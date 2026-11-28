@@ -1,6 +1,8 @@
 package de.vptr.aimathtutor.service.ai.provider;
 
+import java.util.List;
 import java.util.Locale;
+import java.util.function.Predicate;
 
 import jakarta.annotation.Nullable;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -18,6 +20,33 @@ public class MockProvider implements ProviderInterface {
 
     private static final String DEFAULT_ANSWER =
             "I'm here to help! Can you be more specific about what you're stuck on?";
+
+    /** The context-aware answers by keyword; the first rule whose keywords the lower-cased question matches wins. */
+    private static final List<KeywordRule> KEYWORD_RULES = List.of(
+            new KeywordRule(q -> q.contains("how") && q.contains("solve"),
+                    expression -> "To solve an equation, try to isolate the variable on one side. "
+                            + "Work step by step, performing the same operation on both sides."),
+            new KeywordRule(q -> q.contains("what") && (q.contains("next") || q.contains("do")),
+                    MockProvider::nextStepAnswer),
+            new KeywordRule(q -> q.contains("why") || q.contains("explain"),
+                    expression -> "That's a great question! In algebra, we maintain balance by doing the same "
+                            + "operation on both sides. This keeps the equation true."),
+            new KeywordRule(q -> q.contains("stuck") || q.contains("help"),
+                    expression -> "No worries! Try breaking it down into smaller steps. "
+                            + "What's the first thing you can simplify or isolate?"),
+            new KeywordRule(q -> q.contains("hint"),
+                    expression -> "💡 Look for terms you can combine, or operations you can undo to isolate the "
+                            + "variable."));
+
+    /** An answer that may depend on the student's current expression. */
+    @FunctionalInterface
+    private interface Answer {
+        String forExpression(@Nullable String currentExpression);
+    }
+
+    /** Answers a question whose lower-cased text the predicate matches. */
+    private record KeywordRule(Predicate<String> matches, Answer answer) {
+    }
 
     @Override
     public boolean isAvailable() {
@@ -96,7 +125,7 @@ public class MockProvider implements ProviderInterface {
         };
     }
 
-    /** Only gives feedback if the expression actually changed. */
+    /** No feedback when both expressions are present and equal. */
     @Nullable
     private static AiFeedbackDto moveFeedback(final GraspableEventDto event) {
         if (event.expressionBefore != null && event.expressionAfter != null
@@ -114,31 +143,11 @@ public class MockProvider implements ProviderInterface {
             return DEFAULT_ANSWER;
         }
         final var lowerQuestion = question.toLowerCase(Locale.ROOT);
-
-        // Provide context-aware answers based on keywords
-        if (containsAll(lowerQuestion, "how", "solve")) {
-            return "To solve an equation, try to isolate the variable on one side. "
-                    + "Work step by step, performing the same operation on both sides.";
+        for (final KeywordRule rule : KEYWORD_RULES) {
+            if (rule.matches().test(lowerQuestion)) {
+                return rule.answer().forExpression(currentExpression);
+            }
         }
-
-        if (lowerQuestion.contains("what") && containsAny(lowerQuestion, "next", "do")) {
-            return nextStepAnswer(currentExpression);
-        }
-
-        if (containsAny(lowerQuestion, "why", "explain")) {
-            return "That's a great question! In algebra, we maintain balance by doing the same "
-                    + "operation on both sides. This keeps the equation true.";
-        }
-
-        if (containsAny(lowerQuestion, "stuck", "help")) {
-            return "No worries! Try breaking it down into smaller steps. "
-                    + "What's the first thing you can simplify or isolate?";
-        }
-
-        if (lowerQuestion.contains("hint")) {
-            return "💡 Look for terms you can combine, or operations you can undo to isolate the variable.";
-        }
-
         return DEFAULT_ANSWER;
     }
 
@@ -148,13 +157,5 @@ public class MockProvider implements ProviderInterface {
         }
         return "Look at what you have now and think about what operation would help "
                 + "simplify or isolate the variable.";
-    }
-
-    private static boolean containsAll(final String text, final String first, final String second) {
-        return text.contains(first) && text.contains(second);
-    }
-
-    private static boolean containsAny(final String text, final String first, final String second) {
-        return text.contains(first) || text.contains(second);
     }
 }

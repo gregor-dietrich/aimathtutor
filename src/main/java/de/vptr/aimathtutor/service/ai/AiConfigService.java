@@ -47,8 +47,8 @@ import io.quarkus.narayana.jta.QuarkusTransaction;
  * Service for managing AI configuration at runtime. Provides methods to retrieve, validate, and update AI settings from
  * the database. Supports caching to avoid frequent database hits.
  */
-// The class total is over PMD's limit without splitting the service; this also hides each method's own cyclomatic
-// finding, so the cognitive and NPath rules are the per-method check.
+// The class total can only get under PMD's class limit by splitting the service. This also hides each method's own
+// cyclomatic finding, so the cognitive and NPath rules are the per-method check here
 @SuppressWarnings("PMD.CyclomaticComplexity")
 @ApplicationScoped
 public class AiConfigService {
@@ -527,7 +527,7 @@ public class AiConfigService {
         final var existingEntity = this.aiConfigRepository.findByConfigKey(configKey);
 
         if (configValue == null || configValue.isBlank()) {
-            // If optional or doesn't exist yet, empty is allowed
+            // Empty is refused only for an existing, non-optional setting
             if (existingEntity.isPresent() && !existingEntity.get().isOptional) {
                 throw new IllegalArgumentException("Configuration '" + configKey + "' does not allow empty values");
             }
@@ -538,24 +538,24 @@ public class AiConfigService {
         if (existingEntity.isEmpty()) {
             return;
         }
-        // The lower-casing stays in this method: spotbugs-exclude.xml's IMPROPER_UNICODE entry is keyed on its name
-        validateTyped(existingEntity.get().configType, configKey, configValue,
-                configValue.toLowerCase(Locale.ROOT).trim());
+        final var configType = existingEntity.get().configType;
+        if (configType == ConfigType.BOOLEAN) {
+            // The lower-casing stays in this method: spotbugs-exclude.xml's IMPROPER_UNICODE entry is keyed on its name
+            validateBoolean(configKey, configValue, configValue.toLowerCase(Locale.ROOT).trim());
+            return;
+        }
+        validateTyped(configType, configKey, configValue);
     }
 
-    /**
-     * Validates a non-empty value against the declared type of its setting; a null type has no constraint.
-     * {@code lowered} is the value lower-cased and trimmed, which only the boolean check reads.
-     */
+    /** Validates a non-empty, non-boolean value against the declared type of its setting; a null type has none. */
     private static void validateTyped(@Nullable final ConfigType configType, final String configKey,
-            final String configValue, final String lowered) {
+            final String configValue) {
         if (configType == null) {
             return;
         }
         switch (configType) {
             case INTEGER -> validateInteger(configKey, configValue);
             case DOUBLE -> validateDouble(configKey, configValue);
-            case BOOLEAN -> validateBoolean(configKey, configValue, lowered);
             // STRING and TEXT types accept anything
             default -> {
                 // No specific validation
@@ -783,7 +783,7 @@ public class AiConfigService {
         }
     }
 
-    /** Resolves the host through {@link HostResolver} and whether any of its addresses is non-public. */
+    /** Whether any address {@link HostResolver} returns for the host is non-public. */
     private boolean resolvesToNonPublicAddress(final String host) throws UnknownHostException {
         return Arrays.stream(this.hostResolver.resolveAll(host)).anyMatch(this::isNonPublicAddress);
     }
@@ -852,12 +852,14 @@ public class AiConfigService {
         return uri;
     }
 
-    /** Whether the lower-cased host names loopback or the unspecified address literally; no name lookup. */
+    /**
+     * Whether the lower-cased host is {@code localhost}, an IPv4 loopback literal or {@code 0.0.0.0}; no name lookup.
+     * {@link URI#getHost()} brackets an IPv6 literal, so IPv6 loopback and unspecified addresses are left to the
+     * resolution check, which refuses them as non-public.
+     */
     private static boolean isBlockedLoopbackHost(final String host) {
         return AppConstants.BLOCKED_HOST_LOCALHOST.equals(host) || AppConstants.BLOCKED_HOST_LOOPBACK_IPV4.equals(host)
-                || host.startsWith("127.") || AppConstants.BLOCKED_HOST_ANY.equals(host)
-                || AppConstants.BLOCKED_HOST_LOOPBACK_IPV6.equals(host)
-                || AppConstants.BLOCKED_HOST_LOOPBACK_IPV6_EXPANDED.equals(host);
+                || host.startsWith("127.") || AppConstants.BLOCKED_HOST_ANY.equals(host);
     }
 
     /**

@@ -78,7 +78,7 @@ public class JsonRepairService {
         }
     }
 
-    /** Removes a leading {@code ```json} or {@code ```} marker and a trailing {@code ```} marker, then trims. */
+    /** Removes a leading {@code ```json} marker, then a leading {@code ```} marker and a trailing one, then trims. */
     private static String stripMarkdownFence(final String trimmedResponse) {
         var json = trimmedResponse;
         if (json.startsWith("```json")) {
@@ -116,13 +116,11 @@ public class JsonRepairService {
         for (int i = 0; i < json.length(); ++i) {
             scan.accept(json.charAt(i));
         }
-        final int openBraces = scan.openBraces;
-        final int openBrackets = scan.openBrackets;
 
         // If unbalanced, try to repair
-        if (openBraces > 0 || openBrackets > 0) {
-            LOG.debugf("Attempting to repair truncated JSON: %s open braces, %s open brackets", openBraces,
-                    openBrackets);
+        if (scan.openBraces > 0 || scan.openBrackets > 0) {
+            LOG.debugf("Attempting to repair truncated JSON: %s open braces, %s open brackets", scan.openBraces,
+                    scan.openBrackets);
 
             final var repaired = new StringBuilder(json);
 
@@ -132,12 +130,12 @@ public class JsonRepairService {
             }
 
             // Close open brackets first (they're usually inside braces)
-            for (int i = 0; i < openBrackets; ++i) {
+            for (int i = 0; i < scan.openBrackets; ++i) {
                 repaired.append(']');
             }
 
             // Then close open braces
-            for (int i = 0; i < openBraces; ++i) {
+            for (int i = 0; i < scan.openBraces; ++i) {
                 repaired.append('}');
             }
 
@@ -147,7 +145,7 @@ public class JsonRepairService {
         return json;
     }
 
-    /** Running count of unclosed braces and brackets outside strings, as {@link #repairTruncatedJson} scans. */
+    /** Unclosed braces and brackets outside strings, and whether the scan ended inside a string. */
     private static final class BracketScan {
         private int openBraces;
         private int openBrackets;

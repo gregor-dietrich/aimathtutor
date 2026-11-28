@@ -129,9 +129,6 @@ public final class AppConstants {
     public static final String BLOCKED_HOST_LOOPBACK_IPV6 = "::1";
 
     @SuppressWarnings("PMD.AvoidUsingHardCodedIP")
-    public static final String BLOCKED_HOST_LOOPBACK_IPV6_EXPANDED = "0:0:0:0:0:0:0:1";
-
-    @SuppressWarnings("PMD.AvoidUsingHardCodedIP")
     public static final String BLOCKED_HOST_ANY = "0.0.0.0";
 
     /** Message shown when an exercise is solved correctly. */
