@@ -48,7 +48,7 @@ import io.quarkus.narayana.jta.QuarkusTransaction;
  * the database. Supports caching to avoid frequent database hits.
  */
 // The class total can only get under PMD's class limit by splitting the service. This also hides each method's own
-// cyclomatic finding, so the cognitive and NPath rules are the per-method check here
+// cyclomatic finding, so the cognitive and NPath rules are the per-method check here.
 @SuppressWarnings("PMD.CyclomaticComplexity")
 @ApplicationScoped
 public class AiConfigService {
@@ -853,9 +853,9 @@ public class AiConfigService {
     }
 
     /**
-     * Whether the lower-cased host is {@code localhost}, an IPv4 loopback literal or {@code 0.0.0.0}; no name lookup.
-     * {@link URI#getHost()} brackets an IPv6 literal, so IPv6 loopback and unspecified addresses are left to the
-     * resolution check, which refuses them as non-public.
+     * Whether the lower-cased host is {@code localhost}, starts with {@code 127.} or is {@code 0.0.0.0}; no name
+     * lookup. {@link URI#getHost()} brackets an IPv6 literal, so IPv6 loopback and unspecified addresses are left to
+     * the resolution check, which refuses them as non-public.
      */
     private static boolean isBlockedLoopbackHost(final String host) {
         return AppConstants.BLOCKED_HOST_LOCALHOST.equals(host) || AppConstants.BLOCKED_HOST_LOOPBACK_IPV4.equals(host)

@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
 import java.util.UUID;
 
 import jakarta.inject.Inject;
@@ -260,11 +261,14 @@ class AiInteractionLoggerTest {
         this.aiInteractionLogger.logQuestionInteraction(sessionId, null, null, "What?", "Because of this.");
 
         final var records = this.aiInteractionRepository.findBySessionId(sessionId);
-        final var question = records.stream().filter(r -> "QUESTION".equals(r.eventType)).findFirst().orElseThrow();
-        assertNotNull(question.conversationContext);
-        final var json = this.objectMapper.readTree(question.conversationContext);
-        assertEquals(2, json.size(), "only the two length keys");
-        assertEquals(5, json.get("questionLength").asInt());
-        assertEquals(16, json.get("answerLength").asInt());
+        assertEquals(2, records.size());
+        for (final var eventType : List.of("QUESTION", "QUESTION_ANSWER")) {
+            final var record = records.stream().filter(r -> eventType.equals(r.eventType)).findFirst().orElseThrow();
+            assertNotNull(record.conversationContext, eventType);
+            final var json = this.objectMapper.readTree(record.conversationContext);
+            assertEquals(2, json.size(), eventType + ": only the two length keys");
+            assertEquals(5, json.get("questionLength").asInt(), eventType);
+            assertEquals(16, json.get("answerLength").asInt(), eventType);
+        }
     }
 }

@@ -236,7 +236,7 @@ class AiTutorServiceConfigTest {
     static Stream<Arguments> actionKeywords() {
         final var significant = Stream.of("addsubinvert", "muldivinvert", "fractioncancel", "distribute", "factor",
                 "collect", "commute", "associate", "simplify", "expand", "solve", "combine", "isolate", "substitute");
-        final var automatic = Stream.of("postinteraction", "addsubnumbers", "autosimp");
+        final var automatic = Stream.of("postinteraction_change", "addsubnumbers_change", "autosimp_change");
         return Stream.concat(significant.map(keyword -> Arguments.of(keyword, true)),
                 automatic.map(keyword -> Arguments.of(keyword, false)));
     }
@@ -254,6 +254,8 @@ class AiTutorServiceConfigTest {
         when(this.googleAiProvider.isAvailable()).thenReturn(true);
         final var event = new GraspableEventDto();
         event.eventType = "Pre" + keyword.toUpperCase(Locale.ROOT) + "Action";
+        event.expressionBefore = "x+1";
+        event.expressionAfter = "x+2";
         final var context = new ConversationContextDto();
 
         this.aiTutorService.analyzeMathAction(event, context, "u1");

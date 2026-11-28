@@ -109,4 +109,23 @@ class GoogleServiceTest extends AbstractJaxRsAiServiceTest {
                 () -> this.googleService.generateContent("Test prompt"));
         assertTrue(Objects.requireNonNull(failure.getMessage()).contains("blocked"), failure.getMessage());
     }
+
+    @Test
+    @DisplayName("generateContent should refuse for good a response whose parts hold no answer text")
+    void testGenerateContentEmptyContent() {
+        when(this.mockResponse.getStatus()).thenReturn(200);
+
+        final var part = new GoogleResponseDto.Part();
+        part.text = "  ";
+        final var content = new GoogleResponseDto.Content();
+        content.parts = List.of(part);
+        final var candidate = new GoogleResponseDto.Candidate();
+        candidate.content = content;
+        final var googleResponse = new GoogleResponseDto();
+        googleResponse.candidates = List.of(candidate);
+        when(this.mockResponse.readEntity(GoogleResponseDto.class)).thenReturn(googleResponse);
+
+        assertThrowsExactly(NonRetryableProviderException.class,
+                () -> this.googleService.generateContent("Test prompt"));
+    }
 }

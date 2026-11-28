@@ -57,9 +57,8 @@ class AiConfigValueTypeTest {
         this.aiConfigService.clearCache();
     }
 
-    @SuppressWarnings("NullAway")
     private void persistTypedConfig(final ConfigType type) {
-        final var entity = new AiConfigEntity(KEY, "1", type, ConfigCategory.GENERAL, null, true);
+        final var entity = new AiConfigEntity(KEY, "1", type, ConfigCategory.GENERAL);
         this.aiConfigRepository.persist(entity);
     }
 
@@ -77,7 +76,7 @@ class AiConfigValueTypeTest {
     @CsvSource(delimiter = '|',
             value = { "INTEGER|not_a_number|Value must be a valid integer for key 'test.typed', got: not_a_number",
                     "DOUBLE|not_a_double|Value must be a valid decimal for key 'test.typed', got: not_a_double",
-                    "BOOLEAN|maybe|Value must be boolean (true/false/1/0) for key 'test.typed', got: maybe" })
+                    "BOOLEAN|Maybe|Value must be boolean (true/false/1/0) for key 'test.typed', got: Maybe" })
     @DisplayName("a refused value names the key and the offending value")
     @TestTransaction
     void testRefusalMessages(final ConfigType type, final String value, final String expectedMessage) {

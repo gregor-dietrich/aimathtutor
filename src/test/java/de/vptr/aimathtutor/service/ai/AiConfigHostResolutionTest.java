@@ -192,9 +192,21 @@ class AiConfigHostResolutionTest {
         assertEquals("https://custom.example/", this.aiConfigService.getConfigValue("custom.url", null));
     }
 
+    @ParameterizedTest(name = "{0} is refused as a non-public address")
+    @ValueSource(strings = { "https://[::1]/", "https://[::]/" })
+    @DisplayName("updateConfig - a generic URL with a bracketed IPv6 literal for a non-public address is refused")
+    @TestTransaction
+    void testUpdateConfigGenericUrlKeyRejectsBracketedIpv6Literal(final String url) {
+        assertGenericUrlRefused(url, "Non-public IP addresses are not allowed for key 'custom.url'");
+    }
+
     private void assertGenericUrlRefused(final String message) {
+        assertGenericUrlRefused("https://custom.example/", message);
+    }
+
+    private void assertGenericUrlRefused(final String url, final String message) {
         final var ex = assertThrows(ValidationException.class,
-                () -> this.aiConfigService.updateConfig("custom.url", "https://custom.example/", this.credentials));
+                () -> this.aiConfigService.updateConfig("custom.url", url, this.credentials));
         assertMessageContains(ex, message);
     }
 

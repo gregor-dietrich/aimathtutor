@@ -280,9 +280,12 @@ class MockProviderTest {
                 // first matching rule wins
                 Arguments.of("how do I solve this and why", "x+1=3", SOLVE_ANSWER),
                 Arguments.of("why do I get stuck", "x+1=3", WHY_ANSWER),
-                Arguments.of("what is stuck, I need help", "x+1=3", STUCK_ANSWER),
+                Arguments.of("What do I do? How do I solve it?", "x+1=3", SOLVE_ANSWER),
+                Arguments.of("What do I do next? I'm stuck", "x+1=3", NEXT_WITH_PLUS_ANSWER),
                 Arguments.of("I am stuck, give me a hint", "x+1=3", STUCK_ANSWER),
                 // a rule needs all of its keywords: "what" alone, or "how" alone, falls through
+                // to the next rule that matches, here the stuck rule
+                Arguments.of("what is stuck, I need help", "x+1=3", STUCK_ANSWER),
                 Arguments.of("what is this", "x+1=3", DEFAULT_ANSWER),
                 Arguments.of("how is this", "x+1=3", DEFAULT_ANSWER));
     }
