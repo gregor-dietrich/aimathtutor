@@ -103,8 +103,8 @@ class LogEscapingFilterTest {
         assertTrue(
                 out.contains("Caused by: " + IllegalArgumentException.class.getName() + ": cause\\nforged\\u001b[2K"));
         assertTrue(out.contains("Suppressed: " + UnsupportedOperationException.class.getName() + ": sup\\nforged"));
-        assertTrue(out.contains("\tat " + frame0(thrown).substring(3)), out);
-        assertTrue(out.contains("\tat " + frame0(cause).substring(3)), out);
+        assertTrue(out.contains("\t" + frame0(thrown)), out);
+        assertTrue(out.contains("\t" + frame0(cause)), out);
         assertTrue(out.contains(frame0(suppressed)), out);
         assertNotSame(thrown, record.getThrown());
         assertEquals(thrown.getStackTrace().length, record.getThrown().getStackTrace().length);
@@ -164,6 +164,7 @@ class LogEscapingFilterTest {
         final var out = filtered(record);
         assertTrue(out.contains(brokenCause.toString()), out);
         assertNotSame(brokenCause, record.getThrown());
+        assertNull(record.getThrown().getCause());
     }
 
     @Test
@@ -182,10 +183,33 @@ class LogEscapingFilterTest {
         final var out = filtered(record);
         assertTrue(out.contains(brokenFrames.toString()), out);
         assertNotSame(brokenFrames, record.getThrown());
+        assertEquals(0, record.getThrown().getStackTrace().length);
     }
 
     @Test
-    @Timeout(10)
+    @DisplayName("a null stack trace or a null frame is replaced by a copy without frames")
+    @SuppressWarnings("NullAway")
+    void testNullFrames() {
+        for (final StackTraceElement[] frames : new StackTraceElement[][] { null, { null } }) {
+            final var broken = new RuntimeException("broken\nframes") {
+
+                private static final long serialVersionUID = 1L;
+
+                @Override
+                public StackTraceElement[] getStackTrace() {
+                    return frames;
+                }
+            };
+            final var record = withThrown(broken);
+            final var out = filtered(record);
+            assertTrue(out.contains("broken\\nframes"), out);
+            assertNotSame(broken, record.getThrown());
+            assertEquals(0, record.getThrown().getStackTrace().length);
+        }
+    }
+
+    @Test
+    @Timeout(value = 10, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
     @DisplayName("a cause cycle terminates and is reproduced")
     void testCauseCycle() {
         final var a = new RuntimeException("a\nforged");
@@ -200,7 +224,7 @@ class LogEscapingFilterTest {
     }
 
     @Test
-    @Timeout(10)
+    @Timeout(value = 10, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
     @DisplayName("a throwable that is its own cause terminates")
     void testSelfCause() {
         final var self = new RuntimeException("self\nforged") {
@@ -220,9 +244,9 @@ class LogEscapingFilterTest {
     @Test
     @DisplayName("a pattern that does not match its parameters is logged as its escaped pattern")
     void testUnmatchedPattern() {
-        final var record = printf("%d", "text");
+        final var record = printf("%d\n", "text");
         assertTrue(this.filter.isLoggable(record));
-        assertEquals("[unformattable message] %d", record.getMessage());
+        assertEquals("[unformattable message] %d\\n", record.getMessage());
     }
 
     @Test
@@ -235,9 +259,9 @@ class LogEscapingFilterTest {
                 throw new IllegalStateException("boom");
             }
         };
-        final var record = printf("v %s", parameter);
+        final var record = printf("v\n%s", parameter);
         assertTrue(this.filter.isLoggable(record));
-        assertEquals("[unformattable message] v %s", record.getMessage());
+        assertEquals("[unformattable message] v\\n%s", record.getMessage());
     }
 
     @Test

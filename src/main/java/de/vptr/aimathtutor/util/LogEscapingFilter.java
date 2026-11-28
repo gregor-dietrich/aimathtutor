@@ -31,8 +31,8 @@ import io.quarkus.logging.LoggingFilter;
  * cannot be formatted prints its escaped pattern. It is idempotent, because the handlers share one record.
  * <p>
  * Accepted risk: a record found clean keeps its parameters and throwable, which the handler renders again, so the
- * filter assumes a logged value renders the same text both times. The app's own arguments are immutable strings; a
- * value whose {@code toString()} changed in between would print as it then reads.
+ * filter assumes a logged value renders the same text both times. The app's own arguments are immutable values; a value
+ * whose {@code toString()} changed in between would print as it then reads.
  * <p>
  * The per-call {@code LogUtil.safe()} wraps stay: find-sec-bugs' {@code CRLF_INJECTION_LOGS} is a static check of each
  * call, and on a handler without this filter the wraps still cover the app's own arguments.
@@ -136,7 +136,8 @@ public final class LogEscapingFilter implements Filter {
             }
             final var escaped = LogUtil.safe(text);
             this.changed |= !escaped.equals(text);
-            final var copy = new EscapedThrowable(escaped, framesOf(original));
+            final var copy = new EscapedThrowable(escaped);
+            copyFrames(original, copy);
             this.copies.put(original, copy);
             this.pending.add(original);
             return copy;
@@ -152,13 +153,13 @@ public final class LogEscapingFilter implements Filter {
             }
         }
 
-        private StackTraceElement[] framesOf(final Throwable original) {
+        private void copyFrames(final Throwable original, final EscapedThrowable copy) {
             try {
-                // A subclass may return null, which the NullPointerException turns into a failure.
-                return Objects.requireNonNull(original.getStackTrace());
+                // setStackTrace refuses a null array or a null frame a subclass may return.
+                copy.setStackTrace(original.getStackTrace());
             } catch (final RuntimeException e) {
+                copy.setStackTrace(NO_FRAMES);
                 this.changed = true;
-                return NO_FRAMES;
             }
         }
     }
@@ -168,9 +169,8 @@ public final class LogEscapingFilter implements Filter {
 
         private static final long serialVersionUID = 1L;
 
-        EscapedThrowable(final String text, final StackTraceElement[] frames) {
+        EscapedThrowable(final String text) {
             super(text);
-            setStackTrace(frames);
         }
 
         /** Building a copy walks no stack: the original's frames are set instead. */
@@ -179,7 +179,8 @@ public final class LogEscapingFilter implements Filter {
             return this;
         }
 
-        // The copy must print the original's class name and text, which getMessage() alone cannot.
+        // Throwable.toString() would prefix the copy's own class name; the message already is the original's escaped
+        // toString().
         @SuppressWarnings("OverrideThrowableToString")
         @Override
         public String toString() {

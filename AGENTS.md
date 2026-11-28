@@ -218,7 +218,8 @@ however.
     handlers print: the formatted message, other libraries' records included,
     and the `toString()` of a logged `Throwable`, its causes and its suppressed
     exceptions. Each is replaced only when it needs escaping, the throwable by
-    an escaped copy; stack frames are not escaped.
+    an escaped copy (also when one of its parts cannot be read); stack frames
+    are not escaped.
   - A message's own line breaks print as `\n`, so log multi-line text as one
     record per line.
   - The filter never drops a record or throws a `RuntimeException`; its javadoc
