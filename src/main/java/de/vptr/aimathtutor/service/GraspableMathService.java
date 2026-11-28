@@ -7,6 +7,12 @@ import java.util.Objects;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
+import jakarta.annotation.Nullable;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+import jakarta.transaction.Transactional;
+import jakarta.validation.ValidationException;
+
 import org.jboss.logging.Logger;
 
 import de.vptr.aimathtutor.dto.GraspableEventDto;
@@ -17,11 +23,7 @@ import de.vptr.aimathtutor.repository.ExerciseRepository;
 import de.vptr.aimathtutor.repository.StudentSessionRepository;
 import de.vptr.aimathtutor.service.security.AuthService;
 import de.vptr.aimathtutor.util.AppConstants;
-import jakarta.annotation.Nullable;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
-import jakarta.transaction.Transactional;
-import jakarta.validation.ValidationException;
+import de.vptr.aimathtutor.util.LogUtil;
 
 /**
  * Service for managing Graspable Math workspace sessions and events. Handles session creation, event processing, and
@@ -59,7 +61,7 @@ public class GraspableMathService {
 
         final ExerciseEntity exercise = this.exerciseRepository.findById(exerciseId);
         if (exercise == null) {
-            LOG.errorf("Exercise not found: %s", exerciseId);
+            LOG.errorf("Exercise not found: %s", LogUtil.safe(exerciseId));
             throw new IllegalArgumentException("Exercise not found: " + exerciseId);
         }
 
@@ -74,7 +76,8 @@ public class GraspableMathService {
         session.hintsUsed = 0;
 
         this.studentSessionRepository.persist(session);
-        LOG.infof("Created new session: %s for user %s on exercise %s", sessionId, user.id, exerciseId);
+        LOG.infof("Created new session: %s for user %s on exercise %s", LogUtil.safe(sessionId), LogUtil.safe(user.id),
+                LogUtil.safe(exerciseId));
 
         return sessionId;
     }
@@ -101,11 +104,11 @@ public class GraspableMathService {
      */
     @Transactional
     public void processEvent(final GraspableEventDto event) {
-        LOG.debugf("Processing Graspable Math event: %s", event);
+        LOG.debugf("Processing Graspable Math event: %s", LogUtil.safe(event));
 
         final var session = this.findOwnSession(event.sessionId);
         if (session == null) {
-            LOG.warnf("Session not found: %s", event.sessionId);
+            LOG.warnf("Session not found: %s", LogUtil.safe(event.sessionId));
             return;
         }
 
@@ -121,7 +124,7 @@ public class GraspableMathService {
         }
 
         this.studentSessionRepository.persist(session);
-        LOG.debugf("Updated session %s: %s actions, %s correct", event.sessionId, session.actionsCount,
+        LOG.debugf("Updated session %s: %s actions, %s correct", LogUtil.safe(event.sessionId), session.actionsCount,
                 session.correctActions);
     }
 
@@ -136,7 +139,7 @@ public class GraspableMathService {
     @Transactional
     public void completeSession(final String sessionId) {
         if (this.doCompleteSession(sessionId)) {
-            LOG.infof("Completed session: %s", sessionId);
+            LOG.infof("Completed session: %s", LogUtil.safe(sessionId));
         }
     }
 
@@ -154,7 +157,7 @@ public class GraspableMathService {
         if (session != null) {
             session.hintsUsed++;
             this.studentSessionRepository.persist(session);
-            LOG.debugf("Hint used in session: %s", sessionId);
+            LOG.debugf("Hint used in session: %s", LogUtil.safe(sessionId));
         }
     }
 
@@ -194,7 +197,8 @@ public class GraspableMathService {
         final String normalizedCurrent = this.normalizeExpression(currentExpression);
         final String normalizedTarget = this.normalizeExpression(targetExpression);
 
-        LOG.debugf("Checking completion: '%s' vs '%s'", normalizedCurrent, normalizedTarget);
+        LOG.debugf("Checking completion: '%s' vs '%s'", LogUtil.safe(normalizedCurrent),
+                LogUtil.safe(normalizedTarget));
 
         // Direct string comparison after normalization
         return normalizedCurrent.equals(normalizedTarget);
@@ -250,9 +254,9 @@ public class GraspableMathService {
     @Transactional
     public void markSessionComplete(final String sessionId) {
         if (!this.doCompleteSession(sessionId)) {
-            LOG.debugf("Session not marked complete (not found or already completed): %s", sessionId);
+            LOG.debugf("Session not marked complete (not found or already completed): %s", LogUtil.safe(sessionId));
         } else {
-            LOG.debugf("Session marked complete: %s", sessionId);
+            LOG.debugf("Session marked complete: %s", LogUtil.safe(sessionId));
         }
     }
 

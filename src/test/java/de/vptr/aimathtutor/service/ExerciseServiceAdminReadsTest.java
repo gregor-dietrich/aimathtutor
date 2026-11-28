@@ -8,6 +8,9 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 
+import jakarta.inject.Inject;
+import jakarta.validation.ValidationException;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Named;
 import org.junit.jupiter.api.Test;
@@ -23,8 +26,6 @@ import io.quarkus.test.InjectMock;
 import io.quarkus.test.TestTransaction;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.mockito.InjectSpy;
-import jakarta.inject.Inject;
-import jakarta.validation.ValidationException;
 
 @QuarkusTest
 class ExerciseServiceAdminReadsTest {

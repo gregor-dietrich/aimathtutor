@@ -3,6 +3,8 @@ package de.vptr.aimathtutor.util;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletionException;
 
+import jakarta.annotation.Nullable;
+
 import org.jboss.logging.Logger;
 
 import com.vaadin.flow.component.UI;
@@ -12,7 +14,6 @@ import de.vptr.aimathtutor.dto.ChatMessageDto;
 import de.vptr.aimathtutor.dto.ConversationContextDto;
 import de.vptr.aimathtutor.entity.UserEntity;
 import de.vptr.aimathtutor.exception.NonRetryableProviderException;
-import jakarta.annotation.Nullable;
 
 /**
  * Utility for common AI chat panel operations.

@@ -17,6 +17,10 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
+import jakarta.annotation.Nullable;
+import jakarta.inject.Inject;
+import jakarta.persistence.EntityManager;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -33,9 +37,6 @@ import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.TestTransaction;
 import io.quarkus.test.junit.QuarkusTest;
-import jakarta.annotation.Nullable;
-import jakarta.inject.Inject;
-import jakarta.persistence.EntityManager;
 
 /**
  * "Reset to Defaults" writes the built-in defaults without validating them, so it needs no DNS lookup, and a test

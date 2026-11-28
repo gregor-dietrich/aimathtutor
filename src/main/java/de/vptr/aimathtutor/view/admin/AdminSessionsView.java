@@ -2,6 +2,8 @@ package de.vptr.aimathtutor.view.admin;
 
 import java.time.LocalTime;
 
+import jakarta.inject.Inject;
+
 import com.vaadin.flow.component.AttachEvent;
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.datepicker.DatePicker;
@@ -21,7 +23,6 @@ import de.vptr.aimathtutor.util.AppStyles;
 import de.vptr.aimathtutor.util.AsyncDataLoader;
 import de.vptr.aimathtutor.util.DateTimeFormatterUtil;
 import de.vptr.aimathtutor.util.NotificationUtil;
-import jakarta.inject.Inject;
 
 /**
  * Admin view for displaying all student sessions with filtering and detail options. Shows session information including

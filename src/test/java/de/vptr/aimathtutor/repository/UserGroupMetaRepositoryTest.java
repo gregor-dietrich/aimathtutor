@@ -6,6 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import jakarta.inject.Inject;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -15,7 +17,6 @@ import de.vptr.aimathtutor.entity.UserGroupMetaEntity;
 import de.vptr.aimathtutor.util.UlidUtil;
 import io.quarkus.test.TestTransaction;
 import io.quarkus.test.junit.QuarkusTest;
-import jakarta.inject.Inject;
 
 @QuarkusTest
 class UserGroupMetaRepositoryTest {
@@ -76,7 +77,7 @@ class UserGroupMetaRepositoryTest {
         assertTrue(results.stream().anyMatch(m -> "student1".equals(m.user.username)));
     }
 
-    private UserGroupMetaEntity createAndPersistMeta(UserEntity user, UserGroupEntity group) {
+    private UserGroupMetaEntity createAndPersistMeta(final UserEntity user, final UserGroupEntity group) {
         final var meta = new UserGroupMetaEntity();
         meta.user = user;
         meta.group = group;

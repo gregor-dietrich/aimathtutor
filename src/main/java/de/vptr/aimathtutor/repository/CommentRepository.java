@@ -4,11 +4,12 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
-import de.vptr.aimathtutor.dto.CommentDto.CommentStatus;
-import de.vptr.aimathtutor.entity.CommentEntity;
 import jakarta.annotation.Nullable;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
+
+import de.vptr.aimathtutor.dto.CommentDto.CommentStatus;
+import de.vptr.aimathtutor.entity.CommentEntity;
 
 /**
  * Repository for managing comment entities. Provides database access and query operations for comments including find

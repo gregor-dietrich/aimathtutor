@@ -49,6 +49,16 @@ class ProviderExceptionTest {
     }
 
     @Test
+    @DisplayName("httpFailure and transportFailure escape line breaks in the message")
+    void testMessageLineBreaksEscaped() {
+        final var http = ProviderException.httpFailure("TestProvider", 500, "bad\r\nINFO forged");
+        final var transport =
+                ProviderException.transportFailure("TestProvider", "bad\r\nINFO forged", new RuntimeException());
+        assertEquals("TestProvider API error (HTTP 500): bad\\r\\nINFO forged", http.getMessage());
+        assertEquals("TestProvider: bad\\r\\nINFO forged", transport.getMessage());
+    }
+
+    @Test
     @DisplayName("NonRetryableProviderException two-arg constructor sets fields correctly")
     void testNonRetryable_twoArgs() {
         final var ex = new NonRetryableProviderException("MyProvider", "Key missing");

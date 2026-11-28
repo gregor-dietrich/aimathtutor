@@ -19,6 +19,10 @@ import java.io.IOException;
 import java.net.http.HttpClient;
 import java.net.http.HttpResponse;
 
+import jakarta.annotation.Nullable;
+import jakarta.inject.Inject;
+import jakarta.validation.ValidationException;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -31,9 +35,6 @@ import de.vptr.aimathtutor.exception.PermissionDeniedException;
 import de.vptr.aimathtutor.util.AppConstants;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.junit.QuarkusTest;
-import jakarta.annotation.Nullable;
-import jakarta.inject.Inject;
-import jakarta.validation.ValidationException;
 
 @QuarkusTest
 class ProviderTestServiceTest {

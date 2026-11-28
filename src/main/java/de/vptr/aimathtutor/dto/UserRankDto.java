@@ -1,8 +1,9 @@
 package de.vptr.aimathtutor.dto;
 
-import de.vptr.aimathtutor.util.AppConstants;
 import jakarta.annotation.Nullable;
 import jakarta.validation.constraints.Size;
+
+import de.vptr.aimathtutor.util.AppConstants;
 
 /**
  * Data transfer object for user ranks. Contains role information and permission flags for different operations on

@@ -6,14 +6,16 @@ import java.util.Objects;
 import java.util.Random;
 import java.util.concurrent.ThreadLocalRandom;
 
+import jakarta.annotation.Nullable;
+import jakarta.enterprise.context.ApplicationScoped;
+
 import org.jboss.logging.Logger;
 
 import de.vptr.aimathtutor.dto.ExerciseDto.DifficultyLevel;
 import de.vptr.aimathtutor.dto.GraspableProblemDto;
 import de.vptr.aimathtutor.service.ai.AiTutorService;
+import de.vptr.aimathtutor.util.LogUtil;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
-import jakarta.annotation.Nullable;
-import jakarta.enterprise.context.ApplicationScoped;
 
 /**
  * Service for generating random math problems for the Graspable Math workspace.
@@ -58,9 +60,10 @@ public class ProblemGeneratorService {
      *            The problem category (type of math problem)
      * @return A new Graspable Math problem
      */
+    @SuppressWarnings({ "PMD.CyclomaticComplexity", "PMD.NPathComplexity" })
     public GraspableProblemDto generateProblem(final DifficultyLevel difficulty,
             final GraspableProblemDto.ProblemCategory category) {
-        LOG.debugf("Generating problem: difficulty=%s, category=%s", difficulty, category);
+        LOG.debugf("Generating problem: difficulty=%s, category=%s", LogUtil.safe(difficulty), LogUtil.safe(category));
 
         final var problem = new GraspableProblemDto();
         problem.difficulty = difficulty;

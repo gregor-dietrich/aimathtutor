@@ -6,6 +6,16 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
 
+import jakarta.annotation.Nullable;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+import jakarta.persistence.PersistenceException;
+import jakarta.transaction.Transactional;
+import jakarta.validation.Valid;
+import jakarta.validation.ValidationException;
+import jakarta.ws.rs.WebApplicationException;
+import jakarta.ws.rs.core.Response;
+
 import de.vptr.aimathtutor.dto.Permission;
 import de.vptr.aimathtutor.dto.UserRankDto;
 import de.vptr.aimathtutor.dto.UserRankViewDto;
@@ -19,15 +29,6 @@ import de.vptr.aimathtutor.util.AppConstants;
 import de.vptr.aimathtutor.util.SearchPatternUtil;
 import io.quarkus.cache.CacheInvalidateAll;
 import io.quarkus.cache.CacheResult;
-import jakarta.annotation.Nullable;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
-import jakarta.persistence.PersistenceException;
-import jakarta.transaction.Transactional;
-import jakarta.validation.Valid;
-import jakarta.validation.ValidationException;
-import jakarta.ws.rs.WebApplicationException;
-import jakarta.ws.rs.core.Response;
 
 /**
  * Service for managing user ranks and their associated permissions. Provides operations for querying, creating,
@@ -311,7 +312,7 @@ public class UserRankService {
             throw new WebApplicationException(
                     "Cannot delete rank because users are assigned to this rank. "
                             + "Please reassign these users to a different rank before deleting.",
-                    Response.Status.CONFLICT);
+                    e, Response.Status.CONFLICT);
         }
     }
 
@@ -405,6 +406,7 @@ public class UserRankService {
      * @param value
      *            true to grant it
      */
+    @SuppressWarnings("PMD.CyclomaticComplexity")
     public static void setPermission(final UserRankEntity rank, final Permission permission, final boolean value) {
         switch (permission) {
             case ADMIN_VIEW -> {

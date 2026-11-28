@@ -9,6 +9,10 @@ import java.util.Base64;
 import java.util.Optional;
 import java.util.function.BooleanSupplier;
 
+import jakarta.annotation.Priority;
+import jakarta.enterprise.event.Observes;
+import jakarta.enterprise.inject.spi.ObserverMethod;
+
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
@@ -17,9 +21,6 @@ import org.junit.jupiter.api.io.TempDir;
 import de.vptr.aimathtutor.AppLifecycleBean;
 import io.quarkus.runtime.LaunchMode;
 import io.quarkus.runtime.StartupEvent;
-import jakarta.annotation.Priority;
-import jakarta.enterprise.event.Observes;
-import jakarta.enterprise.inject.spi.ObserverMethod;
 
 /**
  * Unit tests for {@link EncryptionKeyManager} using temp directories: its private static methods by reflection, and

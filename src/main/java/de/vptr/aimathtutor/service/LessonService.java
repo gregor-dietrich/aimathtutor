@@ -4,6 +4,14 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
+import jakarta.annotation.Nullable;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+import jakarta.transaction.Transactional;
+import jakarta.validation.ValidationException;
+import jakarta.ws.rs.WebApplicationException;
+import jakarta.ws.rs.core.Response;
+
 import org.owasp.html.HtmlPolicyBuilder;
 import org.owasp.html.PolicyFactory;
 
@@ -12,13 +20,6 @@ import de.vptr.aimathtutor.entity.LessonEntity;
 import de.vptr.aimathtutor.exception.PermissionDeniedException;
 import de.vptr.aimathtutor.repository.LessonRepository;
 import de.vptr.aimathtutor.service.security.PermissionService;
-import jakarta.annotation.Nullable;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
-import jakarta.transaction.Transactional;
-import jakarta.validation.ValidationException;
-import jakarta.ws.rs.WebApplicationException;
-import jakarta.ws.rs.core.Response;
 
 /**
  * Service for managing hierarchical lesson structures. Provides CRUD operations and parent-child relationship
@@ -145,6 +146,7 @@ public class LessonService {
      * @throws PermissionDeniedException
      *             if the caller may not edit lessons
      */
+    @SuppressWarnings("PMD.CyclomaticComplexity")
     @Transactional
     public LessonViewDto updateLesson(final LessonEntity lesson) {
         this.permissionService.requireLessonEdit();

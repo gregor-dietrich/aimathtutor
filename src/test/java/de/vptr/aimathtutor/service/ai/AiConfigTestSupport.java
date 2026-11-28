@@ -3,9 +3,10 @@ package de.vptr.aimathtutor.service.ai;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+import jakarta.persistence.EntityManager;
+
 import de.vptr.aimathtutor.repository.AiConfigRepository;
 import io.quarkus.narayana.jta.QuarkusTransaction;
-import jakarta.persistence.EntityManager;
 
 /** Shared helpers of the AI-config tests. */
 final class AiConfigTestSupport {

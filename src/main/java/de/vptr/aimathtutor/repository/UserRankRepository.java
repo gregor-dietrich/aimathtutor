@@ -3,10 +3,11 @@ package de.vptr.aimathtutor.repository;
 import java.util.List;
 import java.util.Optional;
 
-import de.vptr.aimathtutor.entity.UserRankEntity;
 import jakarta.annotation.Nullable;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
+
+import de.vptr.aimathtutor.entity.UserRankEntity;
 
 /**
  * Repository for managing user rank entities. Provides database access and query operations for user ranks including

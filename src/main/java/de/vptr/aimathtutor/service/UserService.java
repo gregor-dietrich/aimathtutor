@@ -10,6 +10,18 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
+import jakarta.annotation.Nullable;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Event;
+import jakarta.inject.Inject;
+import jakarta.transaction.Transactional;
+import jakarta.validation.ConstraintViolationException;
+import jakarta.validation.Valid;
+import jakarta.validation.ValidationException;
+import jakarta.validation.Validator;
+import jakarta.ws.rs.WebApplicationException;
+import jakarta.ws.rs.core.Response;
+
 import org.jboss.logging.Logger;
 
 import de.vptr.aimathtutor.dto.Appearance;
@@ -29,22 +41,13 @@ import de.vptr.aimathtutor.service.security.LoginAttemptService;
 import de.vptr.aimathtutor.service.security.PasswordHashingService;
 import de.vptr.aimathtutor.service.security.PermissionService;
 import de.vptr.aimathtutor.util.AppConstants;
-import jakarta.annotation.Nullable;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.enterprise.event.Event;
-import jakarta.inject.Inject;
-import jakarta.transaction.Transactional;
-import jakarta.validation.ConstraintViolationException;
-import jakarta.validation.Valid;
-import jakarta.validation.ValidationException;
-import jakarta.validation.Validator;
-import jakarta.ws.rs.WebApplicationException;
-import jakarta.ws.rs.core.Response;
+import de.vptr.aimathtutor.util.LogUtil;
 
 /**
  * Service for managing user accounts and authentication. Provides CRUD operations with password hashing, email
  * normalization, and rank assignment. Handles username/email uniqueness validation and password verification.
  */
+@SuppressWarnings("PMD.CyclomaticComplexity")
 @ApplicationScoped
 public class UserService {
 
@@ -439,6 +442,7 @@ public class UserService {
      * @throws PermissionDeniedException
      *             if the caller may not edit users
      */
+    @SuppressWarnings({ "PMD.CognitiveComplexity", "PMD.NPathComplexity" })
     @Transactional
     public UserViewDto patchUser(final String publicId, final @Valid UserDto userDto) {
         this.userRepository.lockAdministrators();
@@ -641,7 +645,7 @@ public class UserService {
 
         if (!this.loginAttemptService.tryRecordPasswordChangeAttempt(credentials.throttleKey())) {
             LOG.warnf("Refused a password change for user %s: too many wrong current passwords in this session",
-                    user.publicId);
+                    LogUtil.safe(user.publicId));
             throw new ValidationException("Too many failed attempts. Try again later.");
         }
 

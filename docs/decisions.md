@@ -35,7 +35,8 @@ onto it. Also check that every bridged Lumo and Aura colour is still a
 `light-dark()` on `:root` and that their explicit-dark values in Lumo still
 match the dark branches; if either no longer holds, measure each `--app-*`
 token against the token it bridges in Light, Dark and System mode before
-upgrading. The `vaadin.version` property in `pom.xml` points here.
+upgrading. `vaadin.version` is set in devkit's Vaadin parent, so a devkit bump
+that moves its minor version is such an upgrade.
 
 ## ADR-3: Who shares a login throttle bucket
 

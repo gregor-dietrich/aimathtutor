@@ -10,6 +10,8 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
 
+import jakarta.inject.Inject;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -19,7 +21,6 @@ import de.vptr.aimathtutor.entity.UserEntity;
 import de.vptr.aimathtutor.util.UlidUtil;
 import io.quarkus.test.TestTransaction;
 import io.quarkus.test.junit.QuarkusTest;
-import jakarta.inject.Inject;
 
 @QuarkusTest
 class StudentSessionRepositoryTest {
@@ -110,7 +111,7 @@ class StudentSessionRepositoryTest {
         assertTrue(results.stream().anyMatch(s -> s.user != null && "student1".equals(s.user.username)));
     }
 
-    private StudentSessionEntity createAndPersistSession(UserEntity user, ExerciseEntity exercise) {
+    private StudentSessionEntity createAndPersistSession(final UserEntity user, final ExerciseEntity exercise) {
         final var session = new StudentSessionEntity();
         session.sessionId = UlidUtil.generate();
         session.user = user;

@@ -2,10 +2,11 @@ package de.vptr.aimathtutor.service.security;
 
 import java.nio.charset.StandardCharsets;
 
-import de.vptr.aimathtutor.util.AppConstants;
-import io.quarkus.elytron.security.common.BcryptUtil;
 import jakarta.annotation.Nullable;
 import jakarta.enterprise.context.ApplicationScoped;
+
+import de.vptr.aimathtutor.util.AppConstants;
+import io.quarkus.elytron.security.common.BcryptUtil;
 
 /**
  * Service for secure password hashing and verification using bcrypt. Delegates to the official Quarkus

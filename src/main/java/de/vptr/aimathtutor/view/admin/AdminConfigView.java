@@ -7,6 +7,9 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Supplier;
 
+import jakarta.annotation.Nullable;
+import jakarta.inject.Inject;
+
 import org.jboss.logging.Logger;
 
 import com.vaadin.flow.component.AttachEvent;
@@ -38,9 +41,8 @@ import de.vptr.aimathtutor.service.ai.AiConfigKeys;
 import de.vptr.aimathtutor.service.ai.AiConfigService;
 import de.vptr.aimathtutor.service.ai.ProviderTestService;
 import de.vptr.aimathtutor.util.AsyncDataLoader;
+import de.vptr.aimathtutor.util.LogUtil;
 import de.vptr.aimathtutor.util.NotificationUtil;
-import jakarta.annotation.Nullable;
-import jakarta.inject.Inject;
 
 /**
  * Admin view for managing AI tutor configuration at runtime. Allows admins to change AI provider, model, temperature,
@@ -466,7 +468,7 @@ public class AdminConfigView extends AbstractAdminView {
             } else {
                 NotificationUtil.showError(msg);
             }
-            LOG.infof("%s connection test: %s", providerName, result.message);
+            LOG.infof("%s connection test: %s", LogUtil.safe(providerName), LogUtil.safe(result.message));
         }, onDone, "Connection test failed. Please try again later.");
     }
 

@@ -2,8 +2,9 @@ package de.vptr.aimathtutor.dto;
 
 import java.util.List;
 
-import de.vptr.aimathtutor.entity.LessonEntity;
 import jakarta.annotation.Nullable;
+
+import de.vptr.aimathtutor.entity.LessonEntity;
 
 /**
  * Response DTO for lesson operations. Contains computed fields and safe data for client responses.

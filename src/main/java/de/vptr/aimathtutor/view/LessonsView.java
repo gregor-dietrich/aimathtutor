@@ -6,6 +6,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import jakarta.inject.Inject;
+
 import com.vaadin.flow.component.AttachEvent;
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.badge.Badge;
@@ -35,7 +37,6 @@ import de.vptr.aimathtutor.service.security.AuthService;
 import de.vptr.aimathtutor.util.AppStyles;
 import de.vptr.aimathtutor.util.AsyncDataLoader;
 import de.vptr.aimathtutor.util.NotificationUtil;
-import jakarta.inject.Inject;
 
 /**
  * Public lessons view listing available lessons and their exercises.
@@ -154,6 +155,7 @@ public class LessonsView extends VerticalLayout implements BeforeEnterObserver {
     private record LessonsPayload(List<LessonViewDto> lessons, Map<String, List<ExerciseViewDto>> exercisesByLesson) {
     }
 
+    @SuppressWarnings({ "PMD.CognitiveComplexity", "PMD.CyclomaticComplexity" })
     private VerticalLayout createLessonSection(final LessonViewDto lesson, final int depth,
             final Map<String, LessonViewDto> lessonByPublicId,
             final Map<String, List<ExerciseViewDto>> exercisesByLesson, final Set<String> visited) {

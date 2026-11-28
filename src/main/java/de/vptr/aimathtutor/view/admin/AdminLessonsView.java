@@ -5,6 +5,8 @@ import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
+import jakarta.inject.Inject;
+
 import org.jboss.logging.Logger;
 
 import com.vaadin.flow.component.AttachEvent;
@@ -43,7 +45,6 @@ import de.vptr.aimathtutor.util.AppConstants;
 import de.vptr.aimathtutor.util.AsyncDataLoader;
 import de.vptr.aimathtutor.util.NotificationUtil;
 import de.vptr.aimathtutor.util.ServiceRejectionUtil;
-import jakarta.inject.Inject;
 
 /**
  * Admin view for managing lessons and their hierarchy.
@@ -236,6 +237,7 @@ public class AdminLessonsView extends AbstractAdminView {
         return layout;
     }
 
+    @SuppressWarnings("PMD.CognitiveComplexity")
     private void openLessonDialog(final LessonDto lesson) {
         this.lessonDialog.removeAll();
         // Use provided LessonDto or start fresh for create

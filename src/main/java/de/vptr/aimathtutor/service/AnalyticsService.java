@@ -11,6 +11,13 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
+import jakarta.annotation.Nullable;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+import jakarta.persistence.EntityManager;
+import jakarta.transaction.Transactional;
+import jakarta.validation.ValidationException;
+
 import org.jboss.logging.Logger;
 
 import de.vptr.aimathtutor.dto.AiInteractionViewDto;
@@ -27,13 +34,8 @@ import de.vptr.aimathtutor.repository.ExerciseRepository;
 import de.vptr.aimathtutor.repository.StudentSessionRepository;
 import de.vptr.aimathtutor.repository.UserRepository;
 import de.vptr.aimathtutor.service.security.PermissionService;
+import de.vptr.aimathtutor.util.LogUtil;
 import de.vptr.aimathtutor.util.SearchPatternUtil;
-import jakarta.annotation.Nullable;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
-import jakarta.persistence.EntityManager;
-import jakarta.transaction.Transactional;
-import jakarta.validation.ValidationException;
 
 /**
  * Service for retrieving analytics and progress tracking data. Used by admin views to display student sessions, AI
@@ -90,7 +92,7 @@ public class AnalyticsService {
     @Transactional
     public List<StudentSessionViewDto> getSessionsByUserAndExercise(final Long userId,
             @Nullable final Long exerciseId) {
-        LOG.tracef("Getting sessions for user: %s on exercise: %s", userId, exerciseId);
+        LOG.tracef("Getting sessions for user: %s on exercise: %s", LogUtil.safe(userId), LogUtil.safe(exerciseId));
         // Use repository single-query filter
         final List<StudentSessionEntity> sessions =
                 this.studentSessionRepository.findByUserIdAndExerciseId(userId, exerciseId);
@@ -115,7 +117,7 @@ public class AnalyticsService {
     public List<StudentSessionViewDto> getSessionsByDateRange(@Nullable final SessionCredentials credentials,
             final LocalDateTime startDate, final LocalDateTime endDate) {
         this.permissionService.requireAdminView(credentials);
-        LOG.tracef("Getting sessions between %s and %s", startDate, endDate);
+        LOG.tracef("Getting sessions between %s and %s", LogUtil.safe(startDate), LogUtil.safe(endDate));
         final List<StudentSessionEntity> sessions;
         if (startDate != null && endDate != null) {
             sessions = this.studentSessionRepository.findByStartTimeBetween(startDate, endDate);
@@ -146,7 +148,7 @@ public class AnalyticsService {
     public StudentSessionViewDto getSessionBySessionId(@Nullable final SessionCredentials credentials,
             final String sessionId) {
         this.permissionService.requireAdminView(credentials);
-        LOG.tracef("Getting session by session ID: %s", sessionId);
+        LOG.tracef("Getting session by session ID: %s", LogUtil.safe(sessionId));
         final StudentSessionEntity session = this.studentSessionRepository.findBySessionIdWithRelations(sessionId);
         return session != null ? new StudentSessionViewDto(session) : null;
     }
@@ -167,7 +169,7 @@ public class AnalyticsService {
     public List<AiInteractionViewDto> getAiInteractionsBySession(@Nullable final SessionCredentials credentials,
             final String sessionId) {
         this.permissionService.requireAdminView(credentials);
-        LOG.tracef("Getting AI interactions for session: %s", sessionId);
+        LOG.tracef("Getting AI interactions for session: %s", LogUtil.safe(sessionId));
         final List<AiInteractionEntity> interactions = this.aiInteractionRepository.findBySessionId(sessionId);
         return interactions.stream().map(AiInteractionViewDto::new).toList();
     }
@@ -311,7 +313,7 @@ public class AnalyticsService {
     public List<StudentSessionViewDto> searchSessions(@Nullable final SessionCredentials credentials,
             final String searchTerm) {
         this.permissionService.requireAdminView(credentials);
-        LOG.tracef("Searching sessions for term: %s", searchTerm);
+        LOG.tracef("Searching sessions for term: %s", LogUtil.safe(searchTerm));
         if (searchTerm == null || searchTerm.isBlank()) {
             return List.of();
         }
@@ -325,7 +327,7 @@ public class AnalyticsService {
      */
     @Transactional
     public Map<String, List<StudentSessionViewDto>> getSessionsByUserGroupedByExercise(final Long userId) {
-        LOG.tracef("Getting sessions grouped by exercise for user: %s", userId);
+        LOG.tracef("Getting sessions grouped by exercise for user: %s", LogUtil.safe(userId));
         if (userId == null) {
             return Map.of();
         }
@@ -354,7 +356,7 @@ public class AnalyticsService {
             @Nullable final SessionCredentials credentials, final LocalDateTime startDate,
             final LocalDateTime endDate) {
         this.permissionService.requireAdminView(credentials);
-        LOG.tracef("Getting progress summaries between %s and %s", startDate, endDate);
+        LOG.tracef("Getting progress summaries between %s and %s", LogUtil.safe(startDate), LogUtil.safe(endDate));
 
         final List<StudentSessionEntity> rangeSessions =
                 this.studentSessionRepository.findByStartTimeBetween(startDate, endDate);

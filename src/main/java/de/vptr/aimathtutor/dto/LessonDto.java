@@ -1,9 +1,10 @@
 package de.vptr.aimathtutor.dto;
 
-import de.vptr.aimathtutor.util.AppConstants;
-import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import jakarta.annotation.Nullable;
 import jakarta.validation.constraints.Size;
+
+import de.vptr.aimathtutor.util.AppConstants;
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 
 /**
  * DTO for lesson operations (POST, PUT, PATCH).

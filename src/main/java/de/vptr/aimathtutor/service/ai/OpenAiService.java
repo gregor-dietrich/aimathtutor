@@ -1,5 +1,12 @@
 package de.vptr.aimathtutor.service.ai;
 
+import jakarta.annotation.Nullable;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.ws.rs.client.Entity;
+import jakarta.ws.rs.client.Invocation;
+import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.Response;
+
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.eclipse.microprofile.faulttolerance.Retry;
 import org.jboss.logging.Logger;
@@ -9,12 +16,7 @@ import de.vptr.aimathtutor.dto.OpenAiResponseDto;
 import de.vptr.aimathtutor.exception.NonRetryableProviderException;
 import de.vptr.aimathtutor.exception.ProviderException;
 import de.vptr.aimathtutor.util.AppConstants;
-import jakarta.annotation.Nullable;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.ws.rs.client.Entity;
-import jakarta.ws.rs.client.Invocation;
-import jakarta.ws.rs.core.MediaType;
-import jakarta.ws.rs.core.Response;
+import de.vptr.aimathtutor.util.LogUtil;
 
 /**
  * Service for interacting with OpenAI Chat Completions API Supports GPT-4o, gpt-5-nano, GPT-3.5-turbo, etc.
@@ -71,6 +73,7 @@ public class OpenAiService extends AbstractProviderService {
         return this.doGenerate(prompt, JSON_SYSTEM_PROMPT, true);
     }
 
+    @SuppressWarnings("PMD.CyclomaticComplexity")
     private String doGenerate(final String prompt, final String systemPrompt, final boolean jsonMode) {
         LOG.debugf("Generating %s content with OpenAI for prompt length: %s", jsonMode ? "JSON" : "text",
                 prompt != null ? prompt.length() : 0);
@@ -102,7 +105,7 @@ public class OpenAiService extends AbstractProviderService {
                 final int status = response.getStatus();
                 if (status != 200) {
                     final String errorBody = response.readEntity(String.class);
-                    LOG.errorf("OpenAI API error (status %s): %s", status, errorBody);
+                    LOG.errorf("OpenAI API error (status %s): %s", status, LogUtil.safe(errorBody));
                     throw ProviderException.httpFailure(this.getProviderName(), status, errorBody);
                 }
 

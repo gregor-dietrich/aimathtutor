@@ -2,9 +2,9 @@ package de.vptr.aimathtutor.dto;
 
 import java.util.List;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
-
 import jakarta.annotation.Nullable;
+
+import com.fasterxml.jackson.annotation.JsonProperty;
 
 /**
  * Response DTO for Google AI API Based on Google REST API specification
@@ -79,6 +79,7 @@ public class GoogleResponseDto {
      * return parts where {@code thought=true} containing internal reasoning that should not be shown to students. Only
      * parts where {@code thought} is absent or {@code false} contain the actual response text.
      */
+    @SuppressWarnings("PMD.CyclomaticComplexity")
     @Nullable
     public String getTextContent() {
         if (this.candidates == null || this.candidates.isEmpty()) {

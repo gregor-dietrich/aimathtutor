@@ -6,10 +6,11 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 
+import jakarta.enterprise.inject.spi.CDI;
+
 import org.jboss.logging.Logger;
 
 import de.vptr.aimathtutor.service.security.PasswordHashingService;
-import jakarta.enterprise.inject.spi.CDI;
 
 /**
  * Small CLI utility to generate a bcrypt hash for a password using the project's PasswordHashingService. Intended for
@@ -48,7 +49,7 @@ public final class PasswordUtil {
         switch (cmd) {
             case "generate" -> handleGenerate();
             default -> {
-                LOG.errorf("Unknown command: %s", cmd);
+                LOG.errorf("Unknown command: %s", LogUtil.safe(cmd));
                 printUsage();
                 System.exit(2);
             }
@@ -88,7 +89,7 @@ public final class PasswordUtil {
             System.out.println("INSERT INTO users (username, password, rank_id, activated) VALUES ('newuser', '" + hash
                     + "', 3, TRUE);");
         } catch (final IllegalArgumentException e) {
-            LOG.error(e.getMessage());
+            LOG.error(LogUtil.safe(e.getMessage()));
             printUsage();
             System.exit(1);
         } catch (final Exception e) {

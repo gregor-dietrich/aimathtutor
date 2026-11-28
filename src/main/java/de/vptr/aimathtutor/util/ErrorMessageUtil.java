@@ -1,12 +1,12 @@
 package de.vptr.aimathtutor.util;
 
+import jakarta.annotation.Nullable;
+import jakarta.ws.rs.core.Response;
+
 import org.jboss.logging.Logger;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-
-import jakarta.annotation.Nullable;
-import jakarta.ws.rs.core.Response;
 
 /**
  * Utility class for extracting error messages from HTTP responses.
@@ -23,6 +23,7 @@ public final class ErrorMessageUtil {
      * Extracts error message from HTTP response body. Attempts to parse structured error response, falls back to status
      * text.
      */
+    @SuppressWarnings({ "PMD.CognitiveComplexity", "PMD.CyclomaticComplexity" })
     public static String extractErrorMessage(@Nullable final Response response) {
         final int status = response != null ? response.getStatus() : -1;
         try {
@@ -76,6 +77,7 @@ public final class ErrorMessageUtil {
         return null;
     }
 
+    @SuppressWarnings({ "PMD.CognitiveComplexity", "PMD.CyclomaticComplexity", "PMD.NPathComplexity" })
     @Nullable
     private static String extractMessageWithRegex(final String responseBody, @Nullable final JsonNode alreadyParsed) {
         if (alreadyParsed != null) {
@@ -90,7 +92,7 @@ public final class ErrorMessageUtil {
                 if (msg != null && !msg.isEmpty()) {
                     return msg;
                 }
-            } catch (final Exception e) {
+            } catch (final Exception ignored) {
                 // Not valid JSON, fall through to regex
             }
         }

@@ -17,12 +17,14 @@ import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 
-import org.jboss.logging.Logger;
-
 import jakarta.annotation.Nullable;
 import jakarta.annotation.PostConstruct;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+
+import org.jboss.logging.Logger;
+
+import de.vptr.aimathtutor.util.LogUtil;
 
 /**
  * Provides AES-256-GCM authenticated encryption and HMAC-SHA256 blind-index generation for PII fields. Both the
@@ -92,7 +94,8 @@ public class EncryptionService {
         try {
             final String[] parts = envelope.split("\\|", 3);
             if (parts.length != 3 || !ENVELOPE_VERSION.equals(parts[0])) {
-                LOG.debugf("Unrecognized ciphertext envelope version: %s", parts.length > 0 ? parts[0] : "none");
+                LOG.debugf("Unrecognized ciphertext envelope (%s)",
+                        LogUtil.safe(parts.length == 3 ? "unknown version" : parts.length + " parts"));
                 throw new IllegalArgumentException("Unrecognized ciphertext envelope");
             }
             final Base64.Decoder dec = Base64.getDecoder();

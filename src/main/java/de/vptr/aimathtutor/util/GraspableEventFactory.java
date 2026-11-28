@@ -1,7 +1,8 @@
 package de.vptr.aimathtutor.util;
 
-import de.vptr.aimathtutor.dto.GraspableEventDto;
 import jakarta.annotation.Nullable;
+
+import de.vptr.aimathtutor.dto.GraspableEventDto;
 
 /**
  * Factory for creating GraspableEventDto instances.

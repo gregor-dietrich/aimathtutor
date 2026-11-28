@@ -6,14 +6,16 @@ import java.time.ZoneId;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
+import jakarta.annotation.Nullable;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
 import org.jboss.logging.Logger;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import de.vptr.aimathtutor.dto.AiFeedbackDto;
-import jakarta.annotation.Nullable;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
+import de.vptr.aimathtutor.util.LogUtil;
 
 /**
  * Service for parsing, repairing, and sanitizing AI provider JSON responses.
@@ -40,6 +42,7 @@ public class JsonRepairService {
      *            the raw JSON response from the AI provider
      * @return parsed feedback DTO
      */
+    @SuppressWarnings("PMD.CyclomaticComplexity")
     public AiFeedbackDto parseFeedbackFromJson(final String jsonResponse) {
         if (jsonResponse == null) {
             throw new IllegalArgumentException("jsonResponse cannot be null");
@@ -100,6 +103,7 @@ public class JsonRepairService {
      *            the potentially truncated JSON string
      * @return repaired JSON string
      */
+    @SuppressWarnings({ "PMD.CognitiveComplexity", "PMD.CyclomaticComplexity", "PMD.NPathComplexity" })
     public String repairTruncatedJson(final String json) {
         if (json == null || json.isEmpty()) {
             return json;
@@ -183,7 +187,7 @@ public class JsonRepairService {
 
         if (matcher.find()) {
             final String extractedMessage = this.unescapeJsonString(matcher.group(1));
-            LOG.debugf("Extracted message from truncated response: %s", extractedMessage);
+            LOG.debugf("Extracted message from truncated response: %s", LogUtil.safe(extractedMessage));
 
             // Try to determine the type
             // Pattern handles escaped quotes within the value: matches
@@ -192,7 +196,7 @@ public class JsonRepairService {
                     Pattern.compile("\"type\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"", Pattern.CASE_INSENSITIVE);
             final var typeMatcher = typePattern.matcher(response);
 
-            AiFeedbackDto feedback;
+            final AiFeedbackDto feedback;
             if (typeMatcher.find()) {
                 final String type = typeMatcher.group(1).toUpperCase(Locale.ROOT);
                 feedback = switch (type) {
@@ -233,16 +237,17 @@ public class JsonRepairService {
      * Strips matching leading and trailing quotation marks from a string. Only removes quotes if they wrap the entire
      * string (both start and end match). Handles both double quotes (") and smart quotes.
      *
-     * @param text
+     * @param input
      *            The text to process
      * @return The text with quotation marks removed, or the original text if null
      */
-    public String stripQuotationMarks(String text) {
-        if (text == null || text.isEmpty()) {
-            return text;
+    @SuppressWarnings("PMD.CyclomaticComplexity")
+    public String stripQuotationMarks(final String input) {
+        if (input == null || input.isEmpty()) {
+            return input;
         }
 
-        text = text.trim();
+        var text = input.trim();
 
         // Remove matching quotation marks (only if both start and end match)
         // Handles: "text", "text" (smart double), 'text' (smart single)

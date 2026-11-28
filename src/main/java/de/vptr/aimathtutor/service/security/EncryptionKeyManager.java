@@ -23,11 +23,6 @@ import java.util.function.BooleanSupplier;
 
 import javax.sql.DataSource;
 
-import org.eclipse.microprofile.config.inject.ConfigProperty;
-import org.jboss.logging.Logger;
-
-import io.quarkus.runtime.LaunchMode;
-import io.quarkus.runtime.StartupEvent;
 import jakarta.annotation.Nullable;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.Priority;
@@ -35,6 +30,13 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
 import jakarta.inject.Inject;
 import jakarta.interceptor.Interceptor;
+
+import org.eclipse.microprofile.config.inject.ConfigProperty;
+import org.jboss.logging.Logger;
+
+import de.vptr.aimathtutor.util.LogUtil;
+import io.quarkus.runtime.LaunchMode;
+import io.quarkus.runtime.StartupEvent;
 
 /**
  * Loads or generates the master encryption key used for AES-256-GCM field encryption. The key is persisted to a file so
@@ -98,7 +100,7 @@ public class EncryptionKeyManager {
     @PostConstruct
     void init() {
         final Path keyPath = resolveKeyPath();
-        LOG.infof("Encryption key file: %s", keyPath);
+        LOG.infof("Encryption key file: %s", LogUtil.safe(keyPath));
         this.masterKey = Files.notExists(keyPath) ? createKey(keyPath) : loadKey(keyPath);
     }
 
@@ -121,7 +123,7 @@ public class EncryptionKeyManager {
                     + "addresses, which only that key can read. Nothing was changed. Restore the key file to that "
                     + "path from your backup (the aimathtutor_keys volume, which Docker Compose prefixes with its "
                     + "project name; docker volume ls lists older ones), or set app.security.encryption-key-file to "
-                    + "where it is. Without a backup, see \"Lost encryption key\" in the README.", shown);
+                    + "where it is. Without a backup, see \"Lost encryption key\" in the README.", LogUtil.safe(shown));
             throw new IllegalStateException("Encryption key file missing at " + shown
                     + " while the database holds encrypted data; restore the key file");
         }
@@ -200,7 +202,7 @@ public class EncryptionKeyManager {
                 Files.deleteIfExists(tmp);
             }
 
-            LOG.infof("Generated new encryption key at: %s", resolved);
+            LOG.infof("Generated new encryption key at: %s", LogUtil.safe(resolved));
             return key;
         } catch (final IOException e) {
             throw new IllegalStateException("Failed to generate and save encryption key at: " + path, e);
@@ -219,7 +221,7 @@ public class EncryptionKeyManager {
                     Set.of(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE));
             return;
         } catch (final UnsupportedOperationException posixUnsupported) {
-            LOG.debugf("POSIX permissions unsupported for %s; trying ACL fallback", file);
+            LOG.debugf("POSIX permissions unsupported for %s; trying ACL fallback", LogUtil.safe(file));
         }
         final AclFileAttributeView aclView = Files.getFileAttributeView(file, AclFileAttributeView.class);
         if (aclView == null) {
@@ -235,6 +237,6 @@ public class EncryptionKeyManager {
                         AclEntryPermission.SYNCHRONIZE, AclEntryPermission.DELETE))
                 .build();
         aclView.setAcl(List.of(entry));
-        LOG.infof("Applied owner-only ACL to encryption key file %s (POSIX unavailable)", file);
+        LOG.infof("Applied owner-only ACL to encryption key file %s (POSIX unavailable)", LogUtil.safe(file));
     }
 }

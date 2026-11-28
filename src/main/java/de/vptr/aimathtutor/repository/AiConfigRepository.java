@@ -3,11 +3,12 @@ package de.vptr.aimathtutor.repository;
 import java.util.List;
 import java.util.Optional;
 
-import de.vptr.aimathtutor.dto.AiConfigDto.ConfigCategory;
-import de.vptr.aimathtutor.entity.AiConfigEntity;
 import jakarta.annotation.Nullable;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
+
+import de.vptr.aimathtutor.dto.AiConfigDto.ConfigCategory;
+import de.vptr.aimathtutor.entity.AiConfigEntity;
 
 /**
  * Repository for managing AI configuration entities. Provides database access and query operations for AI configuration

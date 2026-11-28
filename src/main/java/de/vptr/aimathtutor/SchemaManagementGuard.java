@@ -10,16 +10,18 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-import org.hibernate.cfg.AvailableSettings;
-import org.jboss.logging.Logger;
-
-import io.quarkus.runtime.LaunchMode;
-import io.smallrye.config.SmallRyeConfig;
 import jakarta.annotation.Priority;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.context.Initialized;
 import jakarta.enterprise.event.Observes;
 import jakarta.inject.Inject;
+
+import org.hibernate.cfg.AvailableSettings;
+import org.jboss.logging.Logger;
+
+import de.vptr.aimathtutor.util.LogUtil;
+import io.quarkus.runtime.LaunchMode;
+import io.smallrye.config.SmallRyeConfig;
 
 /**
  * Refuses a production launch whose Hibernate schema management is set to anything but {@code none} or
@@ -88,7 +90,7 @@ public class SchemaManagementGuard {
             LOG.fatalf("A production build is running with Hibernate schema management %s; only none or validate is "
                     + "allowed, anything else can change or drop the database tables. Nothing was changed. Remove "
                     + "these settings (or their QUARKUS_HIBERNATE_ORM_... environment variables) from the "
-                    + "configuration.", refused);
+                    + "configuration.", LogUtil.safe(refused));
             throw new IllegalStateException("Production build started with schema management " + refused);
         }
     }

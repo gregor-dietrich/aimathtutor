@@ -2,9 +2,9 @@ package de.vptr.aimathtutor.dto;
 
 import java.time.LocalDateTime;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
-
 import jakarta.annotation.Nullable;
+
+import com.fasterxml.jackson.annotation.JsonProperty;
 
 /**
  * Represents a message in the chat interface between student and AI tutor. Can be either a user question or an AI

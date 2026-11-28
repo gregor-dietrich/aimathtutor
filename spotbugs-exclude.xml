@@ -7,6 +7,9 @@
     1. SHARED BASELINE  - framework idioms (Panache, Jackson) that hold in every
                           module. Not tied to any one class.
     2. VAADIN UI        - idioms that only hold where Vaadin Flow is on the classpath.
+                          The generic Vaadin patterns (serialization, overridable calls
+                          in constructors) are silenced by devkit's Vaadin parent, so
+                          only class-scoped entries remain.
     3. PROJECT-SPECIFIC - narrowly class-scoped entries, each with its own reason.
 
   Every entry must carry a reason. A pattern that is merely inconvenient does not
@@ -74,33 +77,6 @@
   <!-- ============================== 2. VAADIN UI =============================== -->
 
   <!--
-    SE_NO_SERIALVERSIONID / SE_TRANSIENT_FIELD_NOT_RESTORED / SE_BAD_FIELD:
-    Vaadin Flow components are Serializable by inheritance but are never actually
-    serialized here - they are ephemeral and created per request/session. Adding
-    serialVersionUID would be boilerplate that implies a serialization contract the
-    application does not have. Same decision as -Xlint:-serial in the compiler args.
-  -->
-  <Match>
-    <Bug pattern="SE_NO_SERIALVERSIONID" />
-  </Match>
-  <Match>
-    <Bug pattern="SE_TRANSIENT_FIELD_NOT_RESTORED" />
-  </Match>
-  <Match>
-    <Bug pattern="SE_BAD_FIELD" />
-  </Match>
-
-  <!--
-    MC_OVERRIDABLE_METHOD_CALL_IN_CONSTRUCTOR:
-    Vaadin components routinely call setSizeFull(), setWidthFull(), getElement() etc.
-    in constructors. This is the standard Vaadin pattern, and these classes are not
-    designed for subclassing. Same decision as -Xlint:-this-escape.
-  -->
-  <Match>
-    <Bug pattern="MC_OVERRIDABLE_METHOD_CALL_IN_CONSTRUCTOR" />
-  </Match>
-
-  <!--
     CT_CONSTRUCTOR_THROW:
     Vaadin components can throw from constructors during initialization (setIcon,
     addThemeVariants). The object is fully initialized before any throwing call and
@@ -165,6 +141,150 @@
   <Match>
     <Bug pattern="DLS_DEAD_LOCAL_STORE" />
     <Class name="de.vptr.aimathtutor.view.MathWorkspaceView" />
+  </Match>
+
+  <!--
+    POTENTIAL_XML_INJECTION:
+    ChartUtil assembles inline SVG. Every non-constant value appended is a number, a
+    date formatted as MM/dd, a colour constant, or text (the title, the labels, the
+    centre texts) that goes through escapeXml() on its way into element content; no
+    caller-controlled text reaches an attribute. find-sec-bugs does not know escapeXml()
+    as an encoder, so it reports each of those appends.
+  -->
+  <Match>
+    <Bug pattern="POTENTIAL_XML_INJECTION" />
+    <Class name="de.vptr.aimathtutor.component.dashboard.ChartUtil" />
+    <Or>
+      <Method name="lineChart" />
+      <Method name="horizontalBarChart" />
+      <Method name="donutChart" />
+    </Or>
+  </Match>
+
+  <!--
+    POTENTIAL_XML_INJECTION:
+    PromptBuilderService builds plain-text AI prompts (angle-bracket section markers
+    such as <student_question> are prompt structure for the model). The text is never parsed as
+    XML or rendered as markup, so there is nothing to inject into.
+  -->
+  <Match>
+    <Bug pattern="POTENTIAL_XML_INJECTION" />
+    <Class name="de.vptr.aimathtutor.service.ai.PromptBuilderService" />
+    <Or>
+      <Method name="buildMathTutoringPrompt" />
+      <Method name="buildQuestionAnsweringPrompt" />
+    </Or>
+  </Match>
+
+  <!--
+    PREDICTABLE_RANDOM:
+    Problem generation and the choice of a congratulatory message are not security
+    relevant: nothing here is a token, key, identifier or secret, and a seeded Random
+    must stay reproducible for tests.
+  -->
+  <Match>
+    <Bug pattern="PREDICTABLE_RANDOM" />
+    <Class name="de.vptr.aimathtutor.service.ProblemGeneratorService" />
+    <Or>
+      <Method name="&lt;init&gt;" />
+      <Method name="random" />
+    </Or>
+  </Match>
+  <Match>
+    <Bug pattern="PREDICTABLE_RANDOM" />
+    <Class name="de.vptr.aimathtutor.service.ai.AiTutorService" />
+    <Method name="generateCompletionFeedback" />
+  </Match>
+
+  <!--
+    PATH_TRAVERSAL_IN:
+    The key file path comes from operator configuration (app.security.encryption-key-file)
+    or from the XDG and home directory locations. It is never built from a request or any
+    other user input.
+  -->
+  <Match>
+    <Bug pattern="PATH_TRAVERSAL_IN" />
+    <Class name="de.vptr.aimathtutor.service.security.EncryptionKeyManager" />
+    <Method name="resolveKeyPath" />
+  </Match>
+
+  <!--
+    IMPROPER_UNICODE:
+    The case conversions here already pass Locale.ROOT; the detector reports any
+    conversion or equalsIgnoreCase on a value it cannot trace to a constant. Each
+    one but GraspableMathService.normalizeExpression (below) compares a value with ASCII-only tokens (enum wire values, "true", "https", AI
+    provider names, event types, moderation actions). A non-ASCII
+    letter that folds to an ASCII one (U+0131, U+212A) only widens an accepted spelling
+    of such a token and decides nothing about authorisation. The URL checks in
+    AiConfigService are safe for a stricter reason: java.net.URI rejects a non-ASCII
+    scheme and returns a null host for a non-ASCII host name, and both are refused
+    before the comparison. GraspableMathService.normalizeExpression lowercases two
+    expressions to compare them with each other; the client sends the current one itself,
+    so a folded letter grants nothing it could not send.
+  -->
+  <Match>
+    <Bug pattern="IMPROPER_UNICODE" />
+    <Class name="de.vptr.aimathtutor.dto.AiConfigDto$ConfigCategory" />
+    <Method name="fromString" />
+  </Match>
+  <Match>
+    <Bug pattern="IMPROPER_UNICODE" />
+    <Class name="de.vptr.aimathtutor.dto.AiConfigDto$ConfigType" />
+    <Method name="fromString" />
+  </Match>
+  <Match>
+    <Bug pattern="IMPROPER_UNICODE" />
+    <Class name="de.vptr.aimathtutor.dto.CommentDto$CommentStatus" />
+    <Method name="fromString" />
+  </Match>
+  <Match>
+    <Bug pattern="IMPROPER_UNICODE" />
+    <Class name="de.vptr.aimathtutor.dto.OllamaResponseDto" />
+    <Method name="isTruncated" />
+  </Match>
+  <Match>
+    <Bug pattern="IMPROPER_UNICODE" />
+    <Class name="de.vptr.aimathtutor.service.GraspableMathService" />
+    <Method name="normalizeExpression" />
+  </Match>
+  <Match>
+    <Bug pattern="IMPROPER_UNICODE" />
+    <Class name="de.vptr.aimathtutor.service.ai.AiConfigService" />
+    <Or>
+      <Method name="getConfigValueAsBoolean" />
+      <Method name="validateConfigValue" />
+      <Method name="validateGenericUrlSafe" />
+      <Method name="validateProviderApiUrl" />
+    </Or>
+  </Match>
+  <Match>
+    <Bug pattern="IMPROPER_UNICODE" />
+    <Class name="de.vptr.aimathtutor.service.ai.AiTutorService" />
+    <Or>
+      <Method name="analyzeMathAction" />
+      <Method name="answerQuestion" />
+      <Method name="isSignificantAction" />
+    </Or>
+  </Match>
+  <Match>
+    <Bug pattern="IMPROPER_UNICODE" />
+    <Class name="de.vptr.aimathtutor.service.ai.JsonRepairService" />
+    <Method name="extractFeedbackFromTruncatedResponse" />
+  </Match>
+  <Match>
+    <Bug pattern="IMPROPER_UNICODE" />
+    <Class name="de.vptr.aimathtutor.service.ai.provider.MockProvider" />
+    <Method name="analyzeMathAction" />
+  </Match>
+  <Match>
+    <Bug pattern="IMPROPER_UNICODE" />
+    <Class name="de.vptr.aimathtutor.service.comment.CommentModerationService" />
+    <Method name="moderateComment" />
+  </Match>
+  <Match>
+    <Bug pattern="IMPROPER_UNICODE" />
+    <Class name="de.vptr.aimathtutor.view.admin.AdminConfigView" />
+    <Method name="buildProviderPanel" />
   </Match>
 
 </FindBugsFilter>

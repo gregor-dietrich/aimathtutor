@@ -9,6 +9,9 @@ import static org.mockito.Mockito.when;
 import java.util.List;
 import java.util.Objects;
 
+import jakarta.inject.Inject;
+import jakarta.transaction.Transactional;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -21,8 +24,6 @@ import de.vptr.aimathtutor.util.TestExerciseFactory;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.TestTransaction;
 import io.quarkus.test.junit.QuarkusTest;
-import jakarta.inject.Inject;
-import jakarta.transaction.Transactional;
 
 @QuarkusTest
 class ExerciseCompletionServiceTest {

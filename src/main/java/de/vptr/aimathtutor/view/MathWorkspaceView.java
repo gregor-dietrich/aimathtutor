@@ -6,6 +6,9 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.function.BiConsumer;
 
+import jakarta.annotation.Nullable;
+import jakarta.inject.Inject;
+
 import org.eclipse.microprofile.context.ManagedExecutor;
 import org.jboss.logging.Logger;
 
@@ -40,11 +43,10 @@ import de.vptr.aimathtutor.util.AiChatUtil;
 import de.vptr.aimathtutor.util.AppConstants;
 import de.vptr.aimathtutor.util.GraspableEventFactory;
 import de.vptr.aimathtutor.util.GraspableMathConnector;
+import de.vptr.aimathtutor.util.LogUtil;
 import de.vptr.aimathtutor.util.NotificationUtil;
 import de.vptr.aimathtutor.util.ServiceRejectionUtil;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
-import jakarta.annotation.Nullable;
-import jakarta.inject.Inject;
 
 /**
  * Vaadin view that embeds Graspable Math workspace with AI tutor integration. Students can work on math problems and
@@ -266,9 +268,11 @@ public class MathWorkspaceView extends HorizontalLayout implements BeforeEnterOb
      * Called from JavaScript when a math action occurs. This is the bridge between Graspable Math events and our
      * backend.
      */
+    @SuppressWarnings("PMD.CognitiveComplexity")
     @ClientCallable
     public void onMathAction(final String eventType, final String expressionBefore, final String expressionAfter) {
-        LOG.debugf("Math action: type=%s, before=%s, after=%s", eventType, expressionBefore, expressionAfter);
+        LOG.debugf("Math action: type=%s, before=%s, after=%s", LogUtil.safe(eventType), LogUtil.safe(expressionBefore),
+                LogUtil.safe(expressionAfter));
 
         final var userId = this.resolveUserId();
         if (userId == null) {

@@ -3,10 +3,11 @@ package de.vptr.aimathtutor.repository;
 import java.time.LocalDateTime;
 import java.util.List;
 
-import de.vptr.aimathtutor.entity.StudentSessionEntity;
 import jakarta.annotation.Nullable;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
+
+import de.vptr.aimathtutor.entity.StudentSessionEntity;
 
 /**
  * Repository for StudentSessionEntity access. Provides common queries used by the admin and analytics services.

@@ -2,9 +2,9 @@ package de.vptr.aimathtutor.dto;
 
 import java.time.LocalDateTime;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
-
 import jakarta.annotation.Nullable;
+
+import com.fasterxml.jackson.annotation.JsonProperty;
 
 /**
  * Represents a student action in the Graspable Math workspace. This DTO captures events like simplify, expand, factor,

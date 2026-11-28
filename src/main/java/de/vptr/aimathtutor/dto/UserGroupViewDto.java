@@ -1,7 +1,8 @@
 package de.vptr.aimathtutor.dto;
 
-import de.vptr.aimathtutor.entity.UserGroupEntity;
 import jakarta.annotation.Nullable;
+
+import de.vptr.aimathtutor.entity.UserGroupEntity;
 
 /**
  * DTO for presenting a user group in listings. Contains computed user count and conversion helper to the editable

@@ -14,15 +14,16 @@ import static org.mockito.Mockito.when;
 
 import java.util.Objects;
 
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.function.Executable;
-
-import de.vptr.aimathtutor.exception.NonRetryableProviderException;
 import jakarta.ws.rs.client.Client;
 import jakarta.ws.rs.client.Entity;
 import jakarta.ws.rs.client.Invocation;
 import jakarta.ws.rs.client.WebTarget;
 import jakarta.ws.rs.core.Response;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.function.Executable;
+
+import de.vptr.aimathtutor.exception.NonRetryableProviderException;
 
 /**
  * Base class for JAX-RS based AI service tests.

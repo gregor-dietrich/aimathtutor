@@ -3,6 +3,10 @@ package de.vptr.aimathtutor.service.ai;
 import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
 
+import jakarta.annotation.Nullable;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
 import org.eclipse.microprofile.context.ManagedExecutor;
 import org.jboss.logging.Logger;
 
@@ -20,9 +24,7 @@ import de.vptr.aimathtutor.service.ai.provider.OllamaProvider;
 import de.vptr.aimathtutor.service.ai.provider.OpenAiProvider;
 import de.vptr.aimathtutor.service.ai.provider.ProviderInterface;
 import de.vptr.aimathtutor.service.security.RateLimitService;
-import jakarta.annotation.Nullable;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
+import de.vptr.aimathtutor.util.LogUtil;
 
 /**
  * AI Tutor Service - Analyzes student math actions and provides feedback.
@@ -83,6 +85,7 @@ public class AiTutorService {
      *            the user ID (as string) for rate limiting
      * @return AI-generated feedback, or null if no feedback needed
      */
+    @SuppressWarnings("PMD.CyclomaticComplexity")
     @Nullable
     AiFeedbackDto analyzeMathAction(final GraspableEventDto event, final ConversationContextDto context,
             final String userIdStr) {
@@ -90,7 +93,7 @@ public class AiTutorService {
             throw new IllegalArgumentException("event cannot be null");
         }
         LOG.infof("Analyzing math action: eventType='%s', beforeLen=%s, afterLen=%s, contextActions=%s",
-                event.eventType, event.expressionBefore != null ? event.expressionBefore.length() : 0,
+                LogUtil.safe(event.eventType), event.expressionBefore != null ? event.expressionBefore.length() : 0,
                 event.expressionAfter != null ? event.expressionAfter.length() : 0,
                 context != null ? context.getRecentActions().size() : 0);
 
@@ -108,13 +111,13 @@ public class AiTutorService {
 
         // Filter out insignificant actions to reduce spam
         if (!this.isSignificantAction(event)) {
-            LOG.infof("Skipping feedback for insignificant action: eventType='%s'", event.eventType);
+            LOG.infof("Skipping feedback for insignificant action: eventType='%s'", LogUtil.safe(event.eventType));
             return null;
         }
 
         // Load dynamic provider configuration
         final var aiProvider = this.aiConfigService.getConfigValue(AiConfigKeys.AI_TUTOR_PROVIDER);
-        LOG.infof("Action is significant, generating feedback with provider: %s", aiProvider);
+        LOG.infof("Action is significant, generating feedback with provider: %s", LogUtil.safe(aiProvider));
 
         // Use different AI provider based on configuration
         final var provider = aiProvider.toLowerCase(Locale.ROOT);
@@ -164,7 +167,7 @@ public class AiTutorService {
      */
     private boolean checkAiRateLimit(final String userIdStr) {
         if (!this.rateLimitService.tryConsume(userIdStr)) {
-            LOG.warnf("AI tutor rate limit exceeded for user: %s", userIdStr);
+            LOG.warnf("AI tutor rate limit exceeded for user: %s", LogUtil.safe(userIdStr));
             return false;
         }
         return true;
@@ -174,6 +177,7 @@ public class AiTutorService {
      * Determines if an action is significant enough to warrant feedback. Helps reduce spammy feedback on every minor
      * change.
      */
+    @SuppressWarnings("PMD.CyclomaticComplexity")
     private boolean isSignificantAction(final GraspableEventDto event) {
         if (event.eventType == null) {
             return false;
@@ -202,7 +206,7 @@ public class AiTutorService {
         // Skip automatic simplification actions to reduce noise
         if (type.contains("postinteraction") || type.contains("addsubnumbers") // Automatic number combining
                 || type.contains("autosimp")) {
-            LOG.debugf("Skipping automatic simplification: %s", type);
+            LOG.debugf("Skipping automatic simplification: %s", LogUtil.safe(type));
             return false;
         }
 
@@ -236,13 +240,14 @@ public class AiTutorService {
      *            the user ID (as string) for rate limiting
      * @return AI-generated answer
      */
+    @SuppressWarnings("PMD.CyclomaticComplexity")
     ChatMessageDto answerQuestion(final String question, @Nullable final String currentExpression,
             @Nullable final String initialExpression, @Nullable final String targetExpression, final String sessionId,
             final ConversationContextDto context, final String userIdStr) {
         if (question == null) {
             throw new IllegalArgumentException("question cannot be null");
         }
-        LOG.debugf("Answering question (session: %s, questionLen: %s, contextActions: %s)", sessionId,
+        LOG.debugf("Answering question (session: %s, questionLen: %s, contextActions: %s)", LogUtil.safe(sessionId),
                 question.length(), context != null ? context.getRecentActions().size() : 0);
 
         // Load dynamic configuration

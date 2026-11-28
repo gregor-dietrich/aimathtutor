@@ -3,6 +3,8 @@ package de.vptr.aimathtutor.view.admin;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 
+import jakarta.inject.Inject;
+
 import com.vaadin.flow.component.AttachEvent;
 import com.vaadin.flow.component.datepicker.DatePicker;
 import com.vaadin.flow.component.grid.Grid;
@@ -19,7 +21,6 @@ import de.vptr.aimathtutor.service.AnalyticsService;
 import de.vptr.aimathtutor.util.AdminSearchLayoutFactory;
 import de.vptr.aimathtutor.util.AsyncDataLoader;
 import de.vptr.aimathtutor.util.DateTimeFormatterUtil;
-import jakarta.inject.Inject;
 
 /**
  * Admin view for displaying student progress summaries. Shows aggregate statistics for all students including

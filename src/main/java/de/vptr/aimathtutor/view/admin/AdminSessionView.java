@@ -2,6 +2,8 @@ package de.vptr.aimathtutor.view.admin;
 
 import java.util.List;
 
+import jakarta.inject.Inject;
+
 import com.vaadin.flow.component.AttachEvent;
 import com.vaadin.flow.component.badge.Badge;
 import com.vaadin.flow.component.badge.BadgeVariant;
@@ -25,7 +27,6 @@ import de.vptr.aimathtutor.util.AppStyles;
 import de.vptr.aimathtutor.util.AsyncDataLoader;
 import de.vptr.aimathtutor.util.DateTimeFormatterUtil;
 import de.vptr.aimathtutor.util.NotificationUtil;
-import jakarta.inject.Inject;
 
 /**
  * Admin view for displaying detailed information about a specific student session.
@@ -205,6 +206,7 @@ public class AdminSessionView extends AbstractAdminView {
         }, "Failed to load session details");
     }
 
+    @SuppressWarnings({ "PMD.CyclomaticComplexity", "PMD.NPathComplexity" })
     private void updateSessionInfo() {
         if (this.session == null) {
             return;

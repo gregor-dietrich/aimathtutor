@@ -7,8 +7,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-import de.vptr.aimathtutor.util.AppStyles;
 import jakarta.annotation.Nullable;
+
+import de.vptr.aimathtutor.util.AppStyles;
 
 /**
  * Utility for generating SVG chart strings for the admin dashboard. Produces line, horizontal bar, and donut charts
@@ -39,6 +40,7 @@ public final class ChartUtil {
      *            viewBox height
      * @return SVG string
      */
+    @SuppressWarnings("PMD.CyclomaticComplexity")
     public static String lineChart(final Map<LocalDate, Long> data, @Nullable final String title, final int width,
             final int height) {
         if (data == null || data.isEmpty()) {
@@ -192,6 +194,7 @@ public final class ChartUtil {
      *            viewBox size (square)
      * @return SVG string
      */
+    @SuppressWarnings({ "PMD.CognitiveComplexity", "PMD.CyclomaticComplexity" })
     public static String donutChart(final Map<String, Integer> data, @Nullable final String centerLabel,
             @Nullable final String centerValue, final int size) {
         final int legendPanelW = 160;

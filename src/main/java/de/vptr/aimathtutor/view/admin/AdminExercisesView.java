@@ -4,6 +4,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
+import jakarta.annotation.Nullable;
+import jakarta.inject.Inject;
+
 import org.jboss.logging.Logger;
 
 import com.vaadin.flow.component.AttachEvent;
@@ -54,8 +57,6 @@ import de.vptr.aimathtutor.util.AsyncDataLoader;
 import de.vptr.aimathtutor.util.DateTimeFormatterUtil;
 import de.vptr.aimathtutor.util.NotificationUtil;
 import de.vptr.aimathtutor.util.ServiceRejectionUtil;
-import jakarta.annotation.Nullable;
-import jakarta.inject.Inject;
 
 /**
  * Admin view for managing exercises: listing, editing, and publishing.
@@ -270,6 +271,7 @@ public class AdminExercisesView extends AbstractAdminView {
      * @param exercise
      *            the exercise to edit or null to create a new one
      */
+    @SuppressWarnings("PMD.CognitiveComplexity")
     private void openExerciseDialog(@Nullable final ExerciseViewDto exercise) {
         this.exerciseDialog.removeAll();
         this.currentExercise = exercise != null ? exercise.toExerciseDto() : new ExerciseDto();

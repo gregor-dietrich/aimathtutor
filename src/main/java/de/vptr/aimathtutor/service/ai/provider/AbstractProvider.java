@@ -1,10 +1,11 @@
 package de.vptr.aimathtutor.service.ai.provider;
 
+import jakarta.annotation.Nullable;
+import jakarta.inject.Inject;
+
 import de.vptr.aimathtutor.dto.ConversationContextDto;
 import de.vptr.aimathtutor.service.ai.JsonRepairService;
 import de.vptr.aimathtutor.service.ai.PromptBuilderService;
-import jakarta.annotation.Nullable;
-import jakarta.inject.Inject;
 
 /**
  * Base class for AI providers sharing common prompt-building and question-answering logic.

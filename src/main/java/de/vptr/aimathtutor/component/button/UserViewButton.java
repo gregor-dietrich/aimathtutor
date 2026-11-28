@@ -1,12 +1,12 @@
 package de.vptr.aimathtutor.component.button;
 
+import jakarta.annotation.Nullable;
+
 import org.vaadin.lineawesome.LineAwesomeIcon;
 
 import com.vaadin.flow.component.ClickEvent;
 import com.vaadin.flow.component.ComponentEventListener;
 import com.vaadin.flow.component.button.Button;
-
-import jakarta.annotation.Nullable;
 
 /**
  * Button that navigates the user to the main user/home view. Displays a home icon and forwards click events to the

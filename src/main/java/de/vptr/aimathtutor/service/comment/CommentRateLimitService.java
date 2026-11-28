@@ -1,12 +1,14 @@
 package de.vptr.aimathtutor.service.comment;
 
-import org.jboss.logging.Logger;
-
-import de.vptr.aimathtutor.repository.CommentRepository;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Response;
+
+import org.jboss.logging.Logger;
+
+import de.vptr.aimathtutor.repository.CommentRepository;
+import de.vptr.aimathtutor.util.LogUtil;
 
 /**
  * Service for enforcing comment rate limits.
@@ -39,7 +41,7 @@ public class CommentRateLimitService {
                 this.commentRepository.countByUserInLastSeconds(userId, (int) RATE_LIMIT_WINDOW_SECONDS);
 
         if (recentCount > 0) {
-            LOG.debugf("Rate limit exceeded (5-second window): userId=%s, recentCount=%s", userId,
+            LOG.debugf("Rate limit exceeded (5-second window): userId=%s, recentCount=%s", LogUtil.safe(userId),
                     (Object) recentCount);
             throw new WebApplicationException("Please wait before posting another comment",
                     Response.Status.TOO_MANY_REQUESTS);
@@ -49,8 +51,8 @@ public class CommentRateLimitService {
         final long dailyCount = this.commentRepository.countByUserInLastDays(userId, 1);
 
         if (dailyCount >= RATE_LIMIT_DAILY) {
-            LOG.warnf("Daily comment limit exceeded: userId=%s, dailyCount=%s, limit=%s", userId, dailyCount,
-                    RATE_LIMIT_DAILY);
+            LOG.warnf("Daily comment limit exceeded: userId=%s, dailyCount=%s, limit=%s", LogUtil.safe(userId),
+                    LogUtil.safe(dailyCount), RATE_LIMIT_DAILY);
             throw new WebApplicationException("Daily comment limit exceeded", Response.Status.TOO_MANY_REQUESTS);
         }
     }

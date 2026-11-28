@@ -1,9 +1,10 @@
 package de.vptr.aimathtutor.service.ai.provider;
 
+import jakarta.annotation.Nullable;
+
 import de.vptr.aimathtutor.dto.AiFeedbackDto;
 import de.vptr.aimathtutor.dto.ConversationContextDto;
 import de.vptr.aimathtutor.dto.GraspableEventDto;
-import jakarta.annotation.Nullable;
 
 /**
  * Strategy interface for AI providers that analyze math actions and answer student questions.

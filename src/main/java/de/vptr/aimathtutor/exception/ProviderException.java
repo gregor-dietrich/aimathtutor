@@ -4,6 +4,8 @@ import java.io.IOException;
 
 import jakarta.annotation.Nullable;
 
+import de.vptr.aimathtutor.util.LogUtil;
+
 /**
  * Unified runtime exception thrown by AI provider services (OpenAI, Google, Ollama). Carries the provider name and an
  * optional HTTP status code so callers can react uniformly without depending on provider-specific exception
@@ -53,9 +55,9 @@ public class ProviderException extends RuntimeException {
 
     private static String formatMessage(final String providerName, final String message, final int httpStatus) {
         if (httpStatus > 0) {
-            return providerName + " API error (HTTP " + httpStatus + "): " + message;
+            return providerName + " API error (HTTP " + httpStatus + "): " + LogUtil.safe(message);
         }
-        return providerName + ": " + message;
+        return providerName + ": " + LogUtil.safe(message);
     }
 
     public String getProviderName() {

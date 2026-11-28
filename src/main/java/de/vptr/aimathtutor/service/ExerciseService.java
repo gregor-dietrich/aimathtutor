@@ -9,6 +9,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import jakarta.annotation.Nullable;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+import jakarta.transaction.Transactional;
+import jakarta.validation.Valid;
+import jakarta.validation.ValidationException;
+import jakarta.ws.rs.WebApplicationException;
+import jakarta.ws.rs.core.Response;
+
 import org.owasp.html.HtmlPolicyBuilder;
 import org.owasp.html.PolicyFactory;
 
@@ -24,14 +33,6 @@ import de.vptr.aimathtutor.repository.LessonRepository;
 import de.vptr.aimathtutor.repository.UserRepository;
 import de.vptr.aimathtutor.service.security.AuthService;
 import de.vptr.aimathtutor.service.security.PermissionService;
-import jakarta.annotation.Nullable;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
-import jakarta.transaction.Transactional;
-import jakarta.validation.Valid;
-import jakarta.validation.ValidationException;
-import jakarta.ws.rs.WebApplicationException;
-import jakarta.ws.rs.core.Response;
 
 /**
  * Service for managing exercises and their Graspable Math integration. Provides CRUD operations, search, and filtering
@@ -191,6 +192,7 @@ public class ExerciseService {
      * @throws PermissionDeniedException
      *             if the caller may not add exercises
      */
+    @SuppressWarnings("PMD.CyclomaticComplexity")
     @Transactional
     public ExerciseViewDto createExercise(final @Valid ExerciseDto exerciseDto) {
         this.permissionService.requireExerciseAdd();
@@ -259,6 +261,7 @@ public class ExerciseService {
      * @throws PermissionDeniedException
      *             if the caller may not edit exercises
      */
+    @SuppressWarnings("PMD.CyclomaticComplexity")
     @Transactional
     public ExerciseViewDto updateExercise(final String publicId, final @Valid ExerciseDto exerciseDto) {
         this.permissionService.requireExerciseEdit();
@@ -323,6 +326,7 @@ public class ExerciseService {
      * @throws PermissionDeniedException
      *             if the caller may not edit exercises
      */
+    @SuppressWarnings({ "PMD.CyclomaticComplexity", "PMD.NPathComplexity" })
     @Transactional
     public ExerciseViewDto patchExercise(final String publicId, final @Valid ExerciseDto exerciseDto) {
         this.permissionService.requireExerciseEdit();

@@ -27,6 +27,7 @@ public final class LayoutNavigationUtil {
      * @param hideButtons
      *            action to hide buttons
      */
+    @SuppressWarnings("PMD.CognitiveComplexity")
     public static void updateButtonVisibility(final Optional<UI> ui, final boolean authenticated,
             final Predicate<String> shouldShowButtons, final Runnable showButtons, final Runnable hideButtons) {
         if (authenticated) {

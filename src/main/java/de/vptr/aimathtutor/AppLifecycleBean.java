@@ -2,17 +2,19 @@ package de.vptr.aimathtutor;
 
 import java.util.Optional;
 
-import org.eclipse.microprofile.config.inject.ConfigProperty;
-import org.jboss.logging.Logger;
-
-import de.vptr.aimathtutor.service.UserService;
-import io.quarkus.runtime.LaunchMode;
-import io.quarkus.runtime.ShutdownEvent;
-import io.quarkus.runtime.StartupEvent;
 import jakarta.annotation.Nullable;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
 import jakarta.inject.Inject;
+
+import org.eclipse.microprofile.config.inject.ConfigProperty;
+import org.jboss.logging.Logger;
+
+import de.vptr.aimathtutor.service.UserService;
+import de.vptr.aimathtutor.util.LogUtil;
+import io.quarkus.runtime.LaunchMode;
+import io.quarkus.runtime.ShutdownEvent;
+import io.quarkus.runtime.StartupEvent;
 
 /**
  * Application lifecycle bean used for startup/shutdown hooks and initialization tasks.
@@ -97,7 +99,8 @@ public class AppLifecycleBean {
                 failBootstrap("The seeded 'admin' account still accepts its published password 'admin'.");
             }
         } else if (userService.createInitialAdmin(bootstrapAdminUsername, password)) {
-            LOG.infof("Created the initial admin account '%s'. %s", bootstrapAdminUsername, BOOTSTRAP_DONE_HINT);
+            LOG.infof("Created the initial admin account '%s'. %s", LogUtil.safe(bootstrapAdminUsername),
+                    BOOTSTRAP_DONE_HINT);
         } else if (userService.replaceSeededAdminPassword(password)) {
             LOG.warnf("Replaced the published password of the seeded 'admin' account. %s", BOOTSTRAP_DONE_HINT);
         }
@@ -126,7 +129,7 @@ public class AppLifecycleBean {
     }
 
     private static void failBootstrap(final String reason) {
-        LOG.errorf("FATAL: %s", reason);
+        LOG.errorf("FATAL: %s", LogUtil.safe(reason));
         LOG.error("Please set the APP_BOOTSTRAP_ADMIN_PASSWORD environment variable to a strong password.");
         throw new IllegalStateException(reason);
     }

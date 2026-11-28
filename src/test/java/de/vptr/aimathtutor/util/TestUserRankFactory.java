@@ -2,9 +2,10 @@ package de.vptr.aimathtutor.util;
 
 import java.util.UUID;
 
+import jakarta.annotation.Nullable;
+
 import de.vptr.aimathtutor.dto.Permission;
 import de.vptr.aimathtutor.dto.UserRankDto;
-import jakarta.annotation.Nullable;
 
 /**
  * Factory for creating test rank DTOs by permission, for tests that cover every permission.

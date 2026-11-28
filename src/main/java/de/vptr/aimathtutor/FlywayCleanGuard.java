@@ -1,11 +1,12 @@
 package de.vptr.aimathtutor;
 
+import jakarta.inject.Inject;
+import jakarta.inject.Singleton;
+
 import org.flywaydb.core.api.configuration.FluentConfiguration;
 
 import io.quarkus.flyway.FlywayConfigurationCustomizer;
 import io.quarkus.runtime.LaunchMode;
-import jakarta.inject.Inject;
-import jakarta.inject.Singleton;
 
 /**
  * Disables Flyway's clean on a production launch. The {@code %dev,test} profile enables clean-at-start, and profiles

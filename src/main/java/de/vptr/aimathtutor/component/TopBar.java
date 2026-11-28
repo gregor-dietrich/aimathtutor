@@ -2,6 +2,8 @@ package de.vptr.aimathtutor.component;
 
 import java.util.Objects;
 
+import jakarta.annotation.Nullable;
+
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 
@@ -10,7 +12,6 @@ import de.vptr.aimathtutor.service.ThemeService;
 import de.vptr.aimathtutor.service.security.AuthService;
 import de.vptr.aimathtutor.util.AppStyles;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
-import jakarta.annotation.Nullable;
 
 /**
  * Shared top bar layout: a width-full horizontal bar that always carries a right-side group ending with a

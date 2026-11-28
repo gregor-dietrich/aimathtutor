@@ -10,6 +10,9 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentHashMap;
 
+import jakarta.annotation.Nullable;
+import jakarta.inject.Inject;
+
 import org.jboss.logging.Logger;
 
 import com.vaadin.flow.component.AttachEvent;
@@ -45,11 +48,10 @@ import de.vptr.aimathtutor.util.AppStyles;
 import de.vptr.aimathtutor.util.ExerciseHintUtil;
 import de.vptr.aimathtutor.util.GraspableEventFactory;
 import de.vptr.aimathtutor.util.GraspableMathConnector;
+import de.vptr.aimathtutor.util.LogUtil;
 import de.vptr.aimathtutor.util.NotificationUtil;
 import de.vptr.aimathtutor.util.ServiceRejectionUtil;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
-import jakarta.annotation.Nullable;
-import jakarta.inject.Inject;
 
 /**
  * ExerciseWorkspaceView - Student-facing view for working on specific exercises with integrated Graspable Math
@@ -165,6 +167,7 @@ public class ExerciseWorkspaceView extends HorizontalLayout implements BeforeEnt
         this.initializeView(event);
     }
 
+    @SuppressWarnings({ "PMD.CognitiveComplexity", "PMD.CyclomaticComplexity" })
     private void initializeView(final BeforeEnterEvent event) {
         // Cancel callbacks from the previous exercise so they cannot touch the rebuilt
         // UI or log with a stale sessionId, and drop the old AI conversation history.
@@ -442,6 +445,7 @@ public class ExerciseWorkspaceView extends HorizontalLayout implements BeforeEnt
      * Called from JavaScript when student performs an action in Graspable Math. Updated to match the new event
      * signature from graspable-math-init.js
      */
+    @SuppressWarnings({ "PMD.CognitiveComplexity", "PMD.CyclomaticComplexity" })
     @ClientCallable
     public void onMathAction(final String eventType, final String expressionBefore, final String expressionAfter) {
         final var userId = this.resolveUserId();
@@ -449,7 +453,8 @@ public class ExerciseWorkspaceView extends HorizontalLayout implements BeforeEnt
             return;
         }
 
-        LOG.debugf("Math action: type=%s, before=%s, after=%s", eventType, expressionBefore, expressionAfter);
+        LOG.debugf("Math action: type=%s, before=%s, after=%s", LogUtil.safe(eventType), LogUtil.safe(expressionBefore),
+                LogUtil.safe(expressionAfter));
 
         this.currentExpression = expressionAfter;
 

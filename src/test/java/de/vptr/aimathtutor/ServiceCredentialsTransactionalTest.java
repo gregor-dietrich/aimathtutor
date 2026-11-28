@@ -15,12 +15,13 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Stream;
 
+import jakarta.transaction.Transactional;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import de.vptr.aimathtutor.dto.SessionCredentials;
 import de.vptr.aimathtutor.service.AnalyticsService;
-import jakarta.transaction.Transactional;
 
 @DisplayName("Service methods that take session credentials declare their transaction contract")
 class ServiceCredentialsTransactionalTest {
@@ -64,7 +65,7 @@ class ServiceCredentialsTransactionalTest {
                     }
                 }
             } catch (final UncheckedIOException e) {
-                throw e.getCause();
+                throw new IOException("Cannot read " + root, e);
             }
         }
         return classes;

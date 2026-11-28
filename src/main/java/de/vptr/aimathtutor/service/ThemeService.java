@@ -1,5 +1,12 @@
 package de.vptr.aimathtutor.service;
 
+import jakarta.annotation.Nullable;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Observes;
+import jakarta.inject.Inject;
+import jakarta.transaction.Transactional;
+import jakarta.transaction.Transactional.TxType;
+
 import org.jboss.logging.Logger;
 import org.jsoup.nodes.Document;
 
@@ -13,12 +20,7 @@ import de.vptr.aimathtutor.dto.Appearance;
 import de.vptr.aimathtutor.dto.Appearance.Base;
 import de.vptr.aimathtutor.dto.SessionCredentials;
 import de.vptr.aimathtutor.service.security.AuthService;
-import jakarta.annotation.Nullable;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.enterprise.event.Observes;
-import jakarta.inject.Inject;
-import jakarta.transaction.Transactional;
-import jakarta.transaction.Transactional.TxType;
+import de.vptr.aimathtutor.util.LogUtil;
 
 /**
  * Facade for the signed-in user's appearance (design and colour mode): reads it from the session, saves a change, and
@@ -91,7 +93,7 @@ public class ThemeService {
     static void render(final Document page, final Appearance appearance) {
         final var html = page.selectFirst("html");
         if (html == null) {
-            LOG.warnf("Bootstrap page has no <html> element, appearance %s not rendered", appearance);
+            LOG.warnf("Bootstrap page has no <html> element, appearance %s not rendered", LogUtil.safe(appearance));
         } else {
             html.attr("data-design", appearance.design().getValue());
             html.attr("data-base", appearance.design().getBase().getValue());
@@ -103,7 +105,7 @@ public class ThemeService {
         final var used = active == Base.AURA ? Aura.STYLESHEET : Lumo.STYLESHEET;
         page.select("link[href*=\"" + unused + "\"]").remove();
         if (page.select("link[href*=\"" + used + "\"]").isEmpty()) {
-            LOG.warnf("Bootstrap page has no stylesheet link for the %s base", active.getValue());
+            LOG.warnf("Bootstrap page has no stylesheet link for the %s base", LogUtil.safe(active.getValue()));
         }
     }
 }

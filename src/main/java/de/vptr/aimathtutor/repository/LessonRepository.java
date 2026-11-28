@@ -4,12 +4,13 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 
-import de.vptr.aimathtutor.entity.LessonEntity;
-import de.vptr.aimathtutor.util.SearchPatternUtil;
 import jakarta.annotation.Nullable;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.persistence.TypedQuery;
 import jakarta.transaction.Transactional;
+
+import de.vptr.aimathtutor.entity.LessonEntity;
+import de.vptr.aimathtutor.util.SearchPatternUtil;
 
 /**
  * Repository for managing lesson entities. Provides database access and query operations for lessons including find by

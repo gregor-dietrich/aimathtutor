@@ -15,11 +15,12 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Predicate;
 
-import de.vptr.aimathtutor.util.ExecutorShutdownUtil;
 import jakarta.annotation.Nullable;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import jakarta.enterprise.context.ApplicationScoped;
+
+import de.vptr.aimathtutor.util.ExecutorShutdownUtil;
 
 /**
  * In-memory service for tracking and throttling login attempts. The username+IP and client keys (an IPv4 address or an

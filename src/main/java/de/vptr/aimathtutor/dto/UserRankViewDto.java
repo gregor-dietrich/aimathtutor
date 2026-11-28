@@ -2,8 +2,9 @@ package de.vptr.aimathtutor.dto;
 
 import java.util.Set;
 
-import de.vptr.aimathtutor.entity.UserRankEntity;
 import jakarta.annotation.Nullable;
+
+import de.vptr.aimathtutor.entity.UserRankEntity;
 
 /**
  * DTO representing a user rank/permission set for UI display.

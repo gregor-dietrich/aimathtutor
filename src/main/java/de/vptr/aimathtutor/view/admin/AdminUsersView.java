@@ -6,6 +6,9 @@ import java.util.Objects;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import jakarta.annotation.Nullable;
+import jakarta.inject.Inject;
+
 import org.jboss.logging.Logger;
 import org.vaadin.lineawesome.LineAwesomeIcon;
 
@@ -46,11 +49,10 @@ import de.vptr.aimathtutor.util.AppConstants;
 import de.vptr.aimathtutor.util.AppStyles;
 import de.vptr.aimathtutor.util.AsyncDataLoader;
 import de.vptr.aimathtutor.util.DateTimeFormatterUtil;
+import de.vptr.aimathtutor.util.LogUtil;
 import de.vptr.aimathtutor.util.NotificationUtil;
 import de.vptr.aimathtutor.util.ServiceRejectionUtil;
 import de.vptr.aimathtutor.view.UserSettingsView;
-import jakarta.annotation.Nullable;
-import jakarta.inject.Inject;
 
 /**
  * Admin view for managing users: list, edit, create and remove user accounts.
@@ -231,6 +233,7 @@ public class AdminUsersView extends AbstractAdminView {
         return rank == null || rank.grantsBeyond(this.callerPermissions());
     }
 
+    @SuppressWarnings("PMD.CognitiveComplexity")
     private void openUserDialog(@Nullable final UserViewDto user) {
         this.userDialog.removeAll();
         this.currentUser = user != null ? user.toUserDto() : new UserDto();
@@ -440,7 +443,8 @@ public class AdminUsersView extends AbstractAdminView {
                 this.passwordDialog.close();
             }
         } catch (final PermissionDeniedException e) {
-            LOG.warnf("Permission denied changing password: %s", e.getMessage() != null ? e.getMessage() : "");
+            LOG.warnf("Permission denied changing password: %s",
+                    LogUtil.safe(e.getMessage() != null ? e.getMessage() : ""));
             NotificationUtil.showError(e.getMessage() != null ? e.getMessage() : "Permission denied");
         } catch (final Exception e) {
             LOG.error("Unexpected error changing password", e);

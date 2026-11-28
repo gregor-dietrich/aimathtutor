@@ -6,6 +6,9 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.function.Consumer;
 
+import jakarta.annotation.Nullable;
+import jakarta.enterprise.inject.spi.CDI;
+
 import org.jboss.logging.Logger;
 
 import com.vaadin.flow.component.DetachEvent;
@@ -31,11 +34,10 @@ import de.vptr.aimathtutor.event.CommentCreatedEventBridge;
 import de.vptr.aimathtutor.exception.PermissionDeniedException;
 import de.vptr.aimathtutor.service.comment.CommentService;
 import de.vptr.aimathtutor.util.AppStyles;
+import de.vptr.aimathtutor.util.LogUtil;
 import de.vptr.aimathtutor.util.NotificationUtil;
 import de.vptr.aimathtutor.util.ServiceRejectionUtil;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
-import jakarta.annotation.Nullable;
-import jakarta.enterprise.inject.spi.CDI;
 
 /**
  * CommentsPanel: Reusable Vaadin component for displaying and creating comments on exercises. Supports threading,
@@ -173,6 +175,7 @@ public class CommentsPanel extends VerticalLayout {
 
     @SuppressFBWarnings(value = "NP_NULL_ON_SOME_PATH",
             justification = "Vaadin lifecycle: UI fields are assigned in buildUi() from the constructor before use")
+    @SuppressWarnings({ "PMD.CognitiveComplexity", "PMD.CyclomaticComplexity", "PMD.NPathComplexity" })
     private void displayComments(final List<CommentViewDto> comments) {
         if (this.currentPage == 0 && this.commentsContainer != null) {
             this.commentsContainer.removeAll();
@@ -224,7 +227,7 @@ public class CommentsPanel extends VerticalLayout {
                     }
 
                 } catch (final Exception e) {
-                    LOG.debugf(e, "Failed to load replies for comment %s", publicId);
+                    LOG.debugf(e, "Failed to load replies for comment %s", LogUtil.safe(publicId));
                 }
             }
         }
@@ -240,6 +243,7 @@ public class CommentsPanel extends VerticalLayout {
         }
     }
 
+    @SuppressWarnings({ "PMD.CognitiveComplexity", "PMD.CyclomaticComplexity", "PMD.NPathComplexity" })
     private Div createCommentElement(final CommentViewDto comment) {
         final Div commentDiv = new Div();
         commentDiv.addClassName("comment-item");

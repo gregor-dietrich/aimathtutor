@@ -14,6 +14,17 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
+import jakarta.annotation.Nullable;
+import jakarta.annotation.PostConstruct;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Observes;
+import jakarta.enterprise.event.TransactionPhase;
+import jakarta.inject.Inject;
+import jakarta.persistence.PersistenceException;
+import jakarta.transaction.Transactional;
+import jakarta.transaction.Transactional.TxType;
+import jakarta.validation.ValidationException;
+
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.jboss.logging.Logger;
 
@@ -29,16 +40,7 @@ import de.vptr.aimathtutor.event.UserAccountChangedEvent;
 import de.vptr.aimathtutor.repository.UserRepository;
 import de.vptr.aimathtutor.util.AppConstants;
 import de.vptr.aimathtutor.util.ClientIpUtil;
-import jakarta.annotation.Nullable;
-import jakarta.annotation.PostConstruct;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.enterprise.event.Observes;
-import jakarta.enterprise.event.TransactionPhase;
-import jakarta.inject.Inject;
-import jakarta.persistence.PersistenceException;
-import jakarta.transaction.Transactional;
-import jakarta.transaction.Transactional.TxType;
-import jakarta.validation.ValidationException;
+import de.vptr.aimathtutor.util.LogUtil;
 
 /**
  * Authentication helper service offering login/logout and current user info.
@@ -73,7 +75,8 @@ public class AuthService {
             }
             final var address = ClientIpUtil.parseLiteral(entry);
             if (address == null) {
-                LOG.warnf("Ignoring app.security.trusted-proxy-ips entry that is not an IP address: %s", entry.trim());
+                LOG.warnf("Ignoring app.security.trusted-proxy-ips entry that is not an IP address: %s",
+                        LogUtil.safe(entry.trim()));
             } else {
                 trusted.add(address);
             }
@@ -255,6 +258,7 @@ public class AuthService {
      *            the plaintext password to verify
      * @return an {@link AuthResultDto} indicating success or the reason for failure
      */
+    @SuppressWarnings({ "PMD.CognitiveComplexity", "PMD.CyclomaticComplexity" })
     @Transactional
     public AuthResultDto authenticate(final String username, final String password) {
         LOG.trace("Starting authentication");
@@ -285,7 +289,7 @@ public class AuthService {
         // Check login attempt throttling by IP
         if (clientKey != null && this.loginAttemptService.isLockedOut(clientKey)) {
             final long remaining = this.loginAttemptService.getRemainingLockoutSeconds(clientKey);
-            LOG.warnf("Authentication throttled by client %s (%ss remaining)", clientKey, remaining);
+            LOG.warnf("Authentication throttled by client %s (%ss remaining)", LogUtil.safe(clientKey), remaining);
             return AuthResultDto.backendUnavailable("Too many failed attempts. Try again later.");
         }
 
@@ -343,7 +347,7 @@ public class AuthService {
                     session.setAttribute(APPEARANCE_KEY, new Appearance(user.design, user.colorMode));
                 }
             } catch (final RuntimeException e) {
-                LOG.errorf(e, "Failed to complete login: %s", e.getMessage());
+                LOG.errorf(e, "Failed to complete login: %s", LogUtil.safe(e.getMessage()));
                 return AuthResultDto
                         .backendUnavailable("Authentication service temporarily unavailable. Please try again later.");
             }
@@ -414,6 +418,7 @@ public class AuthService {
      *
      * @return true if the user has an active authenticated session, false otherwise
      */
+    @SuppressWarnings("PMD.CyclomaticComplexity")
     public boolean isAuthenticated() {
         final var session = VaadinSession.getCurrent();
         if (session == null) {

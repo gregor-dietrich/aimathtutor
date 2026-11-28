@@ -329,7 +329,8 @@ If you want to learn more about building Docker images, please consult
 
 Java compilation runs with a fail-on-warning policy: any javac lint or Error
 Prone warning aborts the build (a small allowlist of non-actionable lint
-categories is documented in devkit's parent POM, `.devkit/java/parent/pom.xml`).
+categories is documented in devkit's parent POMs, `.devkit/java/parent/pom.xml`
+and `.devkit/java/vaadin/pom.xml`).
 If your build fails with `warnings found and -Werror specified`, fix the
 reported warning — do not suppress it or exclude the lint category. See the Code
 Quality Gates section in [AGENTS.md](../AGENTS.md) for details.

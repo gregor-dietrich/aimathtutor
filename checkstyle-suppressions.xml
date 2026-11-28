@@ -5,6 +5,10 @@
     <suppress id="IllegalImport.UlidCreator" files="UlidUtil\.java$" />
     <!-- REST Assured may only be imported by TestUtil itself -->
     <suppress id="IllegalImport.RestAssured" files="TestUtil\.java$" />
+    <!-- PasswordUtil is the make password CLI: its output is the console -->
+    <suppress id="RegexpSinglelineJava.ConsoleOutput" files="[/\\]util[/\\]PasswordUtil\.java$" />
+    <!-- TestLogCapture captures log records through java.util.logging's LogManager -->
+    <suppress id="IllegalImport.LogManager" files="[/\\]src[/\\]test[/\\].*[/\\]TestLogCapture\.java$" />
     <!-- EXISTING DEBT, not an exemption on the merits: 18 class- and method-level
          @SuppressWarnings("NullAway") remain across 16 Vaadin view/component classes.
          The way to close the hole is to annotate the lazily-built UI fields

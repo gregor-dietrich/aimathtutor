@@ -3,6 +3,10 @@ package de.vptr.aimathtutor.service.ai;
 import java.io.IOException;
 import java.util.HashMap;
 
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+import jakarta.transaction.Transactional;
+
 import org.jboss.logging.Logger;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -15,9 +19,7 @@ import de.vptr.aimathtutor.entity.UserEntity;
 import de.vptr.aimathtutor.repository.AiInteractionRepository;
 import de.vptr.aimathtutor.repository.ExerciseRepository;
 import de.vptr.aimathtutor.repository.UserRepository;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
-import jakarta.transaction.Transactional;
+import de.vptr.aimathtutor.util.LogUtil;
 
 /**
  * Service for logging AI tutor interactions to the database.
@@ -103,6 +105,7 @@ public class AiInteractionLogger {
      * @param aiAnswer
      *            the AI's answer
      */
+    @SuppressWarnings({ "PMD.CognitiveComplexity", "PMD.CyclomaticComplexity", "PMD.NPathComplexity" })
     @Transactional
     public void logQuestionInteraction(final String sessionId, final Long userId, final Long exerciseId,
             final String studentQuestion, final String aiAnswer) {
@@ -110,8 +113,8 @@ public class AiInteractionLogger {
             LOG.infof(
                     "Logging question interaction: sessionId=%s, userId=%s, exerciseId=%s, "
                             + "questionLen=%s, answerLen=%s",
-                    sessionId, userId, exerciseId, studentQuestion != null ? studentQuestion.length() : 0,
-                    aiAnswer != null ? aiAnswer.length() : 0);
+                    LogUtil.safe(sessionId), LogUtil.safe(userId), LogUtil.safe(exerciseId),
+                    studentQuestion != null ? studentQuestion.length() : 0, aiAnswer != null ? aiAnswer.length() : 0);
 
             // Create TWO separate records: one for student question, one for AI answer
             // This ensures they appear as separate rows in the SessionDetailView grid
@@ -139,7 +142,7 @@ public class AiInteractionLogger {
             if (userId != null) {
                 user = this.userRepository.findById(userId);
                 if (user == null) {
-                    LOG.warnf("User not found for logging question interaction: userId=%s", userId);
+                    LOG.warnf("User not found for logging question interaction: userId=%s", LogUtil.safe(userId));
                 } else {
                     studentQuestionRecord.user = user;
                 }
@@ -149,7 +152,8 @@ public class AiInteractionLogger {
             if (exerciseId != null) {
                 exercise = this.exerciseRepository.findById(exerciseId);
                 if (exercise == null) {
-                    LOG.warnf("Exercise not found for logging question interaction: exerciseId=%s", exerciseId);
+                    LOG.warnf("Exercise not found for logging question interaction: exerciseId=%s",
+                            LogUtil.safe(exerciseId));
                 } else {
                     studentQuestionRecord.exercise = exercise;
                 }

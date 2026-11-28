@@ -2,11 +2,12 @@ package de.vptr.aimathtutor.service.security;
 
 import java.util.Base64;
 
+import jakarta.inject.Inject;
+
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import io.quarkus.test.junit.QuarkusTest;
-import jakarta.inject.Inject;
 
 /**
  * Tests for {@link EncryptionService}: encrypt/decrypt roundtrip, IV uniqueness, and blind index behaviour.

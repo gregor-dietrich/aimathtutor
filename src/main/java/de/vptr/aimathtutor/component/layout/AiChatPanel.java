@@ -3,6 +3,8 @@ package de.vptr.aimathtutor.component.layout;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import jakarta.annotation.Nullable;
+
 import org.jboss.logging.Logger;
 
 import com.vaadin.flow.component.Key;
@@ -22,7 +24,7 @@ import com.vaadin.flow.data.value.ValueChangeMode;
 import de.vptr.aimathtutor.dto.ChatMessageDto;
 import de.vptr.aimathtutor.util.AppConstants;
 import de.vptr.aimathtutor.util.AppStyles;
-import jakarta.annotation.Nullable;
+import de.vptr.aimathtutor.util.LogUtil;
 
 /**
  * Reusable AI chat panel component for displaying chat messages and handling user input. This component is designed to
@@ -308,7 +310,7 @@ public class AiChatPanel extends VerticalLayout {
                     try {
                         this.chatHistoryPanel.remove(indicatorToRemove);
                     } catch (final Exception e) {
-                        LOG.tracef("Typing indicator removal race: %s", indicatorToRemove);
+                        LOG.tracef("Typing indicator removal race: %s", LogUtil.safe(indicatorToRemove));
                     }
                 });
 

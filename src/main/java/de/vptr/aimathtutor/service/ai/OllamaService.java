@@ -1,5 +1,12 @@
 package de.vptr.aimathtutor.service.ai;
 
+import jakarta.annotation.Nullable;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+import jakarta.ws.rs.client.Entity;
+import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.Response;
+
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.eclipse.microprofile.faulttolerance.Retry;
 import org.jboss.logging.Logger;
@@ -10,12 +17,7 @@ import de.vptr.aimathtutor.dto.OllamaTagsResponseDto;
 import de.vptr.aimathtutor.exception.NonRetryableProviderException;
 import de.vptr.aimathtutor.exception.ProviderException;
 import de.vptr.aimathtutor.util.AppConstants;
-import jakarta.annotation.Nullable;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
-import jakarta.ws.rs.client.Entity;
-import jakarta.ws.rs.core.MediaType;
-import jakarta.ws.rs.core.Response;
+import de.vptr.aimathtutor.util.LogUtil;
 
 /**
  * Service for interacting with Ollama local LLM API Supports phi4, qwen3, deepseek, and other Ollama models
@@ -71,6 +73,7 @@ public class OllamaService extends AbstractProviderService {
      */
     @Retry(maxRetries = AppConstants.RETRY_MAX_RETRIES, delay = AppConstants.RETRY_DELAY_MS,
             jitter = AppConstants.RETRY_JITTER_MS, abortOn = NonRetryableProviderException.class)
+    @SuppressWarnings("PMD.CyclomaticComplexity")
     public String generateContent(final String prompt) {
         LOG.debugf("Generating content with Ollama for prompt length: %s", prompt != null ? prompt.length() : 0);
 
@@ -101,7 +104,7 @@ public class OllamaService extends AbstractProviderService {
 
                 if (response.getStatus() != Response.Status.OK.getStatusCode()) {
                     final String errorBody = response.readEntity(String.class);
-                    LOG.errorf("Ollama API error (status %s): %s", response.getStatus(), errorBody);
+                    LOG.errorf("Ollama API error (status %s): %s", response.getStatus(), LogUtil.safe(errorBody));
                     throw ProviderException.httpFailure(this.getProviderName(), response.getStatus(), errorBody);
                 }
 
@@ -114,7 +117,7 @@ public class OllamaService extends AbstractProviderService {
 
                 if (ollamaResponse.isTruncated()) {
                     LOG.warnf("Ollama response was truncated due to max-tokens limit (done_reason=%s)",
-                            ollamaResponse.doneReason);
+                            LogUtil.safe(ollamaResponse.doneReason));
                 }
 
                 final String content = this.requireNonEmptyContent(ollamaResponse.getTextContent());
@@ -156,7 +159,7 @@ public class OllamaService extends AbstractProviderService {
             this.aiConfigService.validateProviderApiUrl(apiUrl, AiConfigService.ProviderType.OLLAMA);
             return apiUrl;
         } catch (final IllegalArgumentException e) {
-            LOG.debugf("Ollama URL rejected by SSRF guard: %s", e.getMessage());
+            LOG.debugf("Ollama URL rejected by SSRF guard: %s", LogUtil.safe(e.getMessage()));
             return null;
         }
     }
@@ -177,16 +180,17 @@ public class OllamaService extends AbstractProviderService {
                 final boolean available = response.getStatus() == Response.Status.OK.getStatusCode();
 
                 if (available) {
-                    LOG.debugf("Ollama server is available at %s", apiUrl);
+                    LOG.debugf("Ollama server is available at %s", LogUtil.safe(apiUrl));
                 } else {
-                    LOG.debugf("Ollama server not available at %s (status: %s)", apiUrl, response.getStatus());
+                    LOG.debugf("Ollama server not available at %s (status: %s)", LogUtil.safe(apiUrl),
+                            response.getStatus());
                 }
 
                 return available;
             }
 
         } catch (final RuntimeException e) {
-            LOG.debugf(e, "Ollama server not available at %s: %s", apiUrl, e.getMessage());
+            LOG.debugf(e, "Ollama server not available at %s: %s", LogUtil.safe(apiUrl), LogUtil.safe(e.getMessage()));
             return false;
         }
     }
@@ -213,7 +217,8 @@ public class OllamaService extends AbstractProviderService {
             }
 
         } catch (final RuntimeException e) {
-            LOG.debugf("Error checking if model %s is installed: %s", modelName, e.getMessage());
+            LOG.debugf("Error checking if model %s is installed: %s", LogUtil.safe(modelName),
+                    LogUtil.safe(e.getMessage()));
             return false;
         }
     }
