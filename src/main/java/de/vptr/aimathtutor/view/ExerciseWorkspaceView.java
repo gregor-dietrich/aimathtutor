@@ -506,8 +506,11 @@ public class ExerciseWorkspaceView extends HorizontalLayout implements BeforeEnt
 
         final boolean wasAlreadySolved = this.problemSolved;
 
-        if (!wasAlreadySolved && this.completionRefused(event, expressionAfter)) {
-            return;
+        if (!wasAlreadySolved) {
+            final boolean completionRefused = this.completeIfSolved(event, expressionAfter);
+            if (completionRefused) {
+                return;
+            }
         }
 
         // Process event through GraspableMathService (for session tracking)
@@ -529,7 +532,7 @@ public class ExerciseWorkspaceView extends HorizontalLayout implements BeforeEnt
      *
      * @return true only if marking the session complete was refused, so the action must not be processed further
      */
-    private boolean completionRefused(final GraspableEventDto event, final String expressionAfter) {
+    private boolean completeIfSolved(final GraspableEventDto event, final String expressionAfter) {
         if (this.exercise.graspableTargetExpression == null || this.exercise.graspableTargetExpression.isBlank()
                 || !this.graspableMathService.checkCompletion(expressionAfter,
                         this.exercise.graspableTargetExpression)) {

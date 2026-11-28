@@ -130,7 +130,8 @@ public final class AiChatUtil {
     /**
      * Shows the result of an async AI feedback request on the Vaadin UI thread. A null feedback (an insignificant
      * action) is not shown; an error is logged, unless the request was cancelled. Unlike {@link #handleAsyncAnswer}, it
-     * does not check that the UI is still attached: a detached UI makes {@code access} throw, which ends the chain.
+     * does not check that the UI is still attached: a detached UI makes {@code access} throw, so nothing is shown or
+     * logged and the returned future completes exceptionally.
      *
      * @param ui
      *            the UI

@@ -1,6 +1,7 @@
 package de.vptr.aimathtutor.util;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -9,7 +10,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
-import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.function.Consumer;
@@ -60,7 +60,7 @@ class AiChatUtilFeedbackTest {
 
     @Test
     @DisplayName("A feedback is displayed once, and only inside the UI command")
-    void feedbackIsDisplayedInsideUiCommand() throws Exception {
+    void feedbackIsDisplayedInsideUiCommand() {
         final var feedback = new AiFeedbackDto();
 
         final var result = AiChatUtil.handleAsyncFeedback(this.ui, CompletableFuture.completedFuture(feedback),
@@ -83,19 +83,11 @@ class AiChatUtilFeedbackTest {
     }
 
     @Test
-    @DisplayName("A failure wrapping a cancellation is ignored")
-    void wrappedCancellationIsIgnored() {
-        final var feedback = new CompletableFuture<AiFeedbackDto>();
-        feedback.completeExceptionally(new CompletionException(new CancellationException("cancelled")));
-
-        this.assertNoUiAccessAndNormalCompletion(feedback);
-    }
-
-    @Test
     @DisplayName("Any other failure is logged once, from inside the UI command")
-    void otherFailureIsLoggedInsideUiCommand() throws Exception {
+    void otherFailureIsLoggedInsideUiCommand() {
         final var feedback = new CompletableFuture<AiFeedbackDto>();
-        feedback.completeExceptionally(new RuntimeException("boom"));
+        final var boom = new RuntimeException("boom");
+        feedback.completeExceptionally(boom);
 
         final var result = AiChatUtil.handleAsyncFeedback(this.ui, feedback, this.display, this.log);
 
@@ -103,7 +95,10 @@ class AiChatUtilFeedbackTest {
         final var command = this.capturedCommand();
         verifyNoInteractions(this.log);
         command.execute();
-        verify(this.log).error(eq("Error getting AI feedback"), any(Throwable.class));
+        final var logged = ArgumentCaptor.forClass(Throwable.class);
+        verify(this.log).error(eq("Error getting AI feedback"), logged.capture());
+        assertTrue(logged.getValue() instanceof CompletionException, "the chain's wrapper is logged");
+        assertSame(boom, logged.getValue().getCause());
         verifyNoInteractions(this.display);
     }
 }

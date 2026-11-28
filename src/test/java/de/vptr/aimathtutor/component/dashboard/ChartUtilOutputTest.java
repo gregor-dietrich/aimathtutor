@@ -27,11 +27,11 @@ class ChartUtilOutputTest {
     }
 
     @Test
-    @DisplayName("lineChart renders nine days, stepping the date labels, exactly as before the refactor")
+    @DisplayName("lineChart renders fourteen days, labelling every second one, exactly as before the refactor")
     void lineChartOutput() throws IOException {
         final var data = new LinkedHashMap<LocalDate, Long>();
         final LocalDate day = LocalDate.of(2026, 1, 5);
-        final long[] values = { 3, 7, 2, 9, 4, 4, 11, 6, 8 };
+        final long[] values = { 3, 7, 2, 9, 4, 4, 11, 6, 8, 5, 12, 1, 7, 10 };
         for (int i = 0; i < values.length; i++) {
             data.put(day.plusDays(i), values[i]);
         }
@@ -51,12 +51,12 @@ class ChartUtilOutputTest {
     }
 
     @Test
-    @DisplayName("donutChart renders three slice paths and the legend exactly as before the refactor")
+    @DisplayName("donutChart renders a large-arc slice, two small ones and the legend exactly as before the refactor")
     void donutChartOutput() throws IOException {
         final var data = new LinkedHashMap<String, Integer>();
-        data.put("Visible", 50);
-        data.put("Hidden", 30);
-        data.put("Deleted", 20);
+        data.put("Visible", 62);
+        data.put("Hidden", 25);
+        data.put("Deleted", 13);
 
         assertEquals(expected("donut-chart.svg"), ChartUtil.donutChart(data, "Comments", "100", 180));
     }
