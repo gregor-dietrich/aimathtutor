@@ -70,7 +70,8 @@ import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.mockito.InjectSpy;
 
 @QuarkusTest
-// The class total counts the tests, not their complexity: no test reaches PMD's per-method threshold
+// Both rules measure the number of tests here, not their complexity. The class-level cyclomatic suppression also
+// hides each method's own cyclomatic finding
 @SuppressWarnings({ "PMD.CyclomaticComplexity", "PMD.TooManyMethods" })
 class UserServiceTest {
 

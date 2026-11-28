@@ -44,8 +44,9 @@ import de.vptr.aimathtutor.util.LogUtil;
  * Service for managing user accounts and authentication. Provides CRUD operations with password hashing, email
  * normalization, and rank assignment. Handles username/email uniqueness validation and password verification.
  */
-// The class total stays over PMD's limit without splitting the account writes across beans; no method is over its
-// own limit, and the cognitive and NPath rules still check every method
+// The class total is over PMD's limit unless the account writes are split across beans. This also hides each
+// method's own cyclomatic finding, as the build allows no narrower suppression, so the cognitive and NPath rules are
+// the per-method check here
 @SuppressWarnings("PMD.CyclomaticComplexity")
 @ApplicationScoped
 public class UserService {
@@ -280,8 +281,8 @@ public class UserService {
 
         this.applyRankToUser(user, userDto.rankPublicId, caller == null ? null : caller.granted());
         // Ensure avatar emoji defaults are set so Hibernate doesn't insert NULL
-        user.userAvatarEmoji = Objects.requireNonNullElse(user.userAvatarEmoji, AppConstants.AVATAR_DEFAULT_USER);
-        user.tutorAvatarEmoji = Objects.requireNonNullElse(user.tutorAvatarEmoji, AppConstants.AVATAR_DEFAULT_TUTOR);
+        user.userAvatarEmoji = AppConstants.AVATAR_DEFAULT_USER;
+        user.tutorAvatarEmoji = AppConstants.AVATAR_DEFAULT_TUTOR;
 
         this.userRepository.persist(user);
         return new UserViewDto(user);

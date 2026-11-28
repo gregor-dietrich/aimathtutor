@@ -338,8 +338,8 @@ public class AuthService {
     }
 
     /**
-     * Refuses a sign-in for an unknown, banned or deactivated user. A dummy bcrypt check evens out the timing, so the
-     * real password is never checked for these users.
+     * Refuses a sign-in for an unknown, banned or deactivated user. Their real password is never checked; a dummy
+     * bcrypt check evens out the timing instead.
      *
      * @return the refusal, or null if the user may sign in
      */

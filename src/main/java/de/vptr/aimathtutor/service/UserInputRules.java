@@ -10,7 +10,7 @@ import jakarta.validation.ValidationException;
 import de.vptr.aimathtutor.util.AppConstants;
 
 /**
- * The user-input rules every user write applies: password strength, the canonical form of usernames and email
+ * The input rules {@link UserService}'s writes share: password strength, the canonical form of usernames and email
  * addresses, and avatar emoji limits. They are pure functions and need no injected bean.
  */
 final class UserInputRules {
@@ -23,9 +23,11 @@ final class UserInputRules {
     }
 
     /**
-     * Validates password strength: minimum length, and complexity (uppercase, lowercase, digit, symbol).
+     * Validates a password: present, between {@link AppConstants#PASSWORD_MIN_LENGTH} and
+     * {@link AppConstants#PASSWORD_MAX_LENGTH} characters and at most {@link AppConstants#PASSWORD_MAX_LENGTH} bytes in
+     * UTF-8 (bcrypt reads no more), with an uppercase letter, a lowercase letter, a digit and a symbol.
      */
-    static void validatePassword(@Nullable final String password) {
+    static void validatePassword(final String password) {
         if (password == null || password.isBlank()) {
             throw new ValidationException("Password is required");
         }
@@ -49,8 +51,8 @@ final class UserInputRules {
     }
 
     /**
-     * Normalizes email field by converting empty/blank strings to null. This ensures that only null or valid email
-     * addresses are stored in the database, preventing unique constraint violations from multiple empty strings.
+     * Normalizes an email address: trims it, and turns a blank one into null, so that several users without an address
+     * never collide on the unique column. Whether the address is valid is the DTO's {@code @Email} check.
      */
     @Nullable
     static String normalizeEmail(@Nullable final String email) {
@@ -88,23 +90,24 @@ final class UserInputRules {
      * the user's emoji is reported first within each check.
      *
      * @throws ValidationException
-     *             if an emoji is blank or longer than 10 characters
+     *             if an emoji is blank or longer than {@value #AVATAR_EMOJI_MAX_LENGTH} characters
      */
     static void requireAvatarEmojis(@Nullable final String userEmoji, @Nullable final String tutorEmoji) {
-        requireAvatarEmojiPresent(userEmoji, "User");
-        requireAvatarEmojiPresent(tutorEmoji, "Tutor");
-        requireAvatarEmojiShort(userEmoji, "User");
-        requireAvatarEmojiShort(tutorEmoji, "Tutor");
+        final String user = requireAvatarEmojiPresent(userEmoji, "User");
+        final String tutor = requireAvatarEmojiPresent(tutorEmoji, "Tutor");
+        requireAvatarEmojiShort(user, "User");
+        requireAvatarEmojiShort(tutor, "Tutor");
     }
 
-    private static void requireAvatarEmojiPresent(@Nullable final String emoji, final String label) {
+    private static String requireAvatarEmojiPresent(@Nullable final String emoji, final String label) {
         if (emoji == null || emoji.isBlank()) {
             throw new ValidationException(label + " avatar emoji cannot be empty");
         }
+        return emoji;
     }
 
-    private static void requireAvatarEmojiShort(@Nullable final String emoji, final String label) {
-        if (emoji != null && emoji.length() > AVATAR_EMOJI_MAX_LENGTH) {
+    private static void requireAvatarEmojiShort(final String emoji, final String label) {
+        if (emoji.length() > AVATAR_EMOJI_MAX_LENGTH) {
             throw new ValidationException(label + " avatar emoji is too long");
         }
     }
