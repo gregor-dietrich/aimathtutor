@@ -1,14 +1,11 @@
 package de.vptr.aimathtutor.service;
 
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import java.util.regex.Pattern;
 
 import jakarta.annotation.Nullable;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -47,6 +44,9 @@ import de.vptr.aimathtutor.util.LogUtil;
  * Service for managing user accounts and authentication. Provides CRUD operations with password hashing, email
  * normalization, and rank assignment. Handles username/email uniqueness validation and password verification.
  */
+// The class total is over PMD's limit unless the account writes are split across beans. This also hides each
+// method's own cyclomatic finding, as the build allows no narrower suppression, so the cognitive and NPath rules are
+// the per-method check here
 @SuppressWarnings("PMD.CyclomaticComplexity")
 @ApplicationScoped
 public class UserService {
@@ -61,8 +61,6 @@ public class UserService {
 
     /** The demo accounts seeded by releases before 5.0.0. */
     private static final List<String> SEEDED_DEMO_USERNAMES = List.of("teacher", "student1", "student2");
-
-    private static final Pattern USERNAME_PATTERN = Pattern.compile(AppConstants.USERNAME_PATTERN);
 
     @Inject
     PasswordHashingService passwordHashingService;
@@ -128,53 +126,6 @@ public class UserService {
      */
     private Optional<UserViewDto> findByEmail(final String email) {
         return this.userRepository.findByEmailOptional(email).map(UserViewDto::new);
-    }
-
-    /**
-     * Validates password strength: minimum length, and complexity (uppercase, lowercase, digit, symbol).
-     */
-    private void validatePassword(final String password) {
-        if (password == null || password.isBlank()) {
-            throw new ValidationException("Password is required");
-        }
-        if (password.length() < AppConstants.PASSWORD_MIN_LENGTH
-                || password.length() > AppConstants.PASSWORD_MAX_LENGTH) {
-            throw new ValidationException("Password must be between " + AppConstants.PASSWORD_MIN_LENGTH + " and "
-                    + AppConstants.PASSWORD_MAX_LENGTH + " characters");
-        }
-        if (password.getBytes(StandardCharsets.UTF_8).length > AppConstants.PASSWORD_MAX_LENGTH) {
-            throw new ValidationException("Password must not exceed " + AppConstants.PASSWORD_MAX_LENGTH
-                    + " bytes when encoded as UTF-8 (some Unicode characters use multiple bytes)");
-        }
-        if (!password.matches("^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[!@#$%^&*()_+\\-=\\[\\]{};':\"\\\\|,.<>/?]).+$")) {
-            throw new ValidationException("Password must contain at least one uppercase letter, one lowercase letter, "
-                    + "one digit, and one special character");
-        }
-    }
-
-    /**
-     * Normalizes email field by converting empty/blank strings to null. This ensures that only null or valid email
-     * addresses are stored in the database, preventing unique constraint violations from multiple empty strings.
-     */
-    @Nullable
-    private String normalizeEmail(@Nullable final String email) {
-        if (email == null || email.isBlank()) {
-            return null;
-        }
-        return email.trim();
-    }
-
-    /**
-     * Normalizes a username to the canonical form stored in the database: lower-cased. A name
-     * {@link AppConstants#USERNAME_PATTERN} refuses is rejected here as well as in the DTO.
-     * {@code AuthService.authenticate} lower-cases the login name before its exact-match lookup, so usernames must be
-     * persisted in lower case or the account can never authenticate.
-     */
-    private String normalizeUsername(final String username) {
-        if (!USERNAME_PATTERN.matcher(username).matches()) {
-            throw new ValidationException(AppConstants.USERNAME_PATTERN_MESSAGE);
-        }
-        return username.toLowerCase(Locale.ROOT);
     }
 
     /**
@@ -272,7 +223,7 @@ public class UserService {
     public boolean replaceSeededAdminPassword(final String password) {
         final var admin = this.findWithPublishedPassword(SEEDED_ADMIN_USERNAME);
         admin.ifPresent(user -> {
-            this.validatePassword(password);
+            UserInputRules.validatePassword(password);
             user.password = this.passwordHashingService.hashPassword(password);
         });
         return admin.isPresent();
@@ -310,19 +261,12 @@ public class UserService {
         if (password == null) {
             throw new ValidationException("Password is required");
         }
-        this.validatePassword(password);
+        UserInputRules.validatePassword(password);
 
-        // Check for duplicate username
-        final String normalizedUsername = this.normalizeUsername(userDto.username);
-        if (this.findByUsername(normalizedUsername).isPresent()) {
-            throw new ValidationException("Username '" + normalizedUsername + "' is already taken");
-        }
-
-        // Normalize email and check for duplicate email only if email is provided
-        final String normalizedEmail = this.normalizeEmail(userDto.email);
-        if (normalizedEmail != null && this.findByEmail(normalizedEmail).isPresent()) {
-            throw new ValidationException("Email '" + normalizedEmail + "' is already in use");
-        }
+        final String normalizedUsername = UserInputRules.normalizeUsername(userDto.username);
+        this.requireUsernameFree(normalizedUsername, null);
+        final String normalizedEmail = UserInputRules.normalizeEmail(userDto.email);
+        this.requireEmailFree(normalizedEmail, null);
 
         final UserEntity user = new UserEntity();
         user.username = normalizedUsername;
@@ -333,21 +277,48 @@ public class UserService {
         user.activationKey = UUID.randomUUID().toString();
 
         // Hash password with bcrypt
-        final var hashedPassword = this.passwordHashingService.hashPassword(password);
-        user.password = hashedPassword;
+        user.password = this.passwordHashingService.hashPassword(password);
 
         this.applyRankToUser(user, userDto.rankPublicId, caller == null ? null : caller.granted());
-
         // Ensure avatar emoji defaults are set so Hibernate doesn't insert NULL
-        if (user.userAvatarEmoji == null) {
-            user.userAvatarEmoji = AppConstants.AVATAR_DEFAULT_USER;
-        }
-        if (user.tutorAvatarEmoji == null) {
-            user.tutorAvatarEmoji = AppConstants.AVATAR_DEFAULT_TUTOR;
-        }
+        user.userAvatarEmoji = AppConstants.AVATAR_DEFAULT_USER;
+        user.tutorAvatarEmoji = AppConstants.AVATAR_DEFAULT_TUTOR;
 
         this.userRepository.persist(user);
         return new UserViewDto(user);
+    }
+
+    /**
+     * Refuses a username another user holds.
+     *
+     * @param normalized
+     *            the normalized username
+     * @param current
+     *            the username the user being changed holds, which needs no check; null for a new user
+     */
+    private void requireUsernameFree(final String normalized, @Nullable final String current) {
+        if (!normalized.equals(current) && this.findByUsername(normalized).isPresent()) {
+            throw new ValidationException("Username '" + normalized + "' is already taken");
+        }
+    }
+
+    /**
+     * Refuses an email address another user holds.
+     *
+     * @param normalized
+     *            the normalized email address, or null if none is given, which needs no check
+     * @param current
+     *            the address the user being changed holds, which needs no check; null for a new user
+     */
+    private void requireEmailFree(@Nullable final String normalized, @Nullable final String current) {
+        if (normalized != null && !Objects.equals(normalized, current) && this.findByEmail(normalized).isPresent()) {
+            throw new ValidationException("Email '" + normalized + "' is already in use");
+        }
+    }
+
+    private UserEntity loadUser(final String publicId) {
+        return this.userRepository.findByPublicId(publicId)
+                .orElseThrow(() -> new WebApplicationException("User not found", Response.Status.NOT_FOUND));
     }
 
     /**
@@ -383,26 +354,14 @@ public class UserService {
             throw new ValidationException("Username is required for updating a user");
         }
 
-        final UserEntity existingUser = this.userRepository.findByPublicId(publicId).orElse(null);
-        if (existingUser == null) {
-            throw new WebApplicationException("User not found", Response.Status.NOT_FOUND);
-        }
+        final UserEntity existingUser = this.loadUser(publicId);
         final UserRankEntity caller = this.requireWithinCaller(existingUser);
         existingUser.requireVersion(userDto.version);
 
-        // Check for duplicate username (only if username is different from current)
-        final String normalizedUsername = this.normalizeUsername(userDto.username);
-        if (!normalizedUsername.equals(existingUser.username) && this.findByUsername(normalizedUsername).isPresent()) {
-            throw new ValidationException("Username '" + normalizedUsername + "' is already taken");
-        }
-
-        // Normalize email and check for duplicate email (only if email is different
-        // from current)
-        final String normalizedEmail = this.normalizeEmail(userDto.email);
-        if (normalizedEmail != null && !Objects.equals(normalizedEmail, existingUser.email)
-                && this.findByEmail(normalizedEmail).isPresent()) {
-            throw new ValidationException("Email '" + normalizedEmail + "' is already in use");
-        }
+        final String normalizedUsername = UserInputRules.normalizeUsername(userDto.username);
+        this.requireUsernameFree(normalizedUsername, existingUser.username);
+        final String normalizedEmail = UserInputRules.normalizeEmail(userDto.email);
+        this.requireEmailFree(normalizedEmail, existingUser.email);
 
         final boolean wasAdministrator = UserRepository.isActiveAdministrator(existingUser);
         // Complete replacement (PUT semantics)
@@ -442,35 +401,22 @@ public class UserService {
      * @throws PermissionDeniedException
      *             if the caller may not edit users
      */
-    @SuppressWarnings({ "PMD.CognitiveComplexity", "PMD.NPathComplexity" })
     @Transactional
     public UserViewDto patchUser(final String publicId, final @Valid UserDto userDto) {
         this.userRepository.lockAdministrators();
         this.permissionService.requireUserEdit();
 
-        final UserEntity existingUser = this.userRepository.findByPublicId(publicId).orElse(null);
-        if (existingUser == null) {
-            throw new WebApplicationException("User not found", Response.Status.NOT_FOUND);
-        }
+        final UserEntity existingUser = this.loadUser(publicId);
         final UserRankEntity caller = this.requireWithinCaller(existingUser);
         existingUser.requireVersion(userDto.version);
 
-        // Check for duplicate username if username is being updated
-        final String normalizedUsername = userDto.username != null && !userDto.username.isBlank()
-                ? this.normalizeUsername(userDto.username) : null;
-        if (normalizedUsername != null && !normalizedUsername.equals(existingUser.username)
-                && this.findByUsername(normalizedUsername).isPresent()) {
-            throw new ValidationException("Username '" + normalizedUsername + "' is already taken");
+        // Only a provided, non-blank username is changed
+        final String normalizedUsername = UserInputRules.normalizeProvidedUsername(userDto.username);
+        if (normalizedUsername != null) {
+            this.requireUsernameFree(normalizedUsername, existingUser.username);
         }
-
-        // Check for duplicate email if email is being updated
-        if (userDto.email != null) {
-            final String normalizedEmail = this.normalizeEmail(userDto.email);
-            if (normalizedEmail != null && !Objects.equals(normalizedEmail, existingUser.email)
-                    && this.findByEmail(normalizedEmail).isPresent()) {
-                throw new ValidationException("Email '" + normalizedEmail + "' is already in use");
-            }
-        }
+        final String normalizedEmail = UserInputRules.normalizeEmail(userDto.email);
+        this.requireEmailFree(normalizedEmail, existingUser.email);
 
         final boolean wasAdministrator = UserRepository.isActiveAdministrator(existingUser);
         // Partial update (PATCH semantics) - only update provided fields
@@ -478,13 +424,10 @@ public class UserService {
             existingUser.username = normalizedUsername;
         }
         if (userDto.email != null) {
-            existingUser.email = this.normalizeEmail(userDto.email);
+            existingUser.email = normalizedEmail;
         }
-        if (caller.has(Permission.ADMIN_VIEW) && userDto.banned != null) {
-            existingUser.banned = userDto.banned;
-        }
-        if (caller.has(Permission.ADMIN_VIEW) && userDto.activated != null) {
-            existingUser.activated = userDto.activated;
+        if (caller.has(Permission.ADMIN_VIEW)) {
+            patchStatus(existingUser, userDto);
         }
 
         // Handle password and rank updates (PATCH: only if provided)
@@ -493,6 +436,15 @@ public class UserService {
             this.applyRankToUser(existingUser, userDto.rankPublicId, caller.granted());
         }
         return this.saveUpdatedUser(existingUser, wasAdministrator);
+    }
+
+    private static void patchStatus(final UserEntity user, final UserDto userDto) {
+        if (userDto.banned != null) {
+            user.banned = userDto.banned;
+        }
+        if (userDto.activated != null) {
+            user.activated = userDto.activated;
+        }
     }
 
     /**
@@ -641,7 +593,7 @@ public class UserService {
         final UserEntity user = this.authService.requireSessionUser(credentials);
         // Validated before the current password is checked: otherwise the new password's rejection would confirm a
         // correct guess without changing anything.
-        this.validatePassword(newPassword);
+        UserInputRules.validatePassword(newPassword);
 
         if (!this.loginAttemptService.tryRecordPasswordChangeAttempt(credentials.throttleKey())) {
             LOG.warnf("Refused a password change for user %s: too many wrong current passwords in this session",
@@ -713,19 +665,7 @@ public class UserService {
             final String tutorEmoji) {
         final UserEntity user = this.authService.requireSessionUser(credentials);
 
-        // Validate emojis
-        if (userEmoji == null || userEmoji.isBlank()) {
-            throw new ValidationException("User avatar emoji cannot be empty");
-        }
-        if (tutorEmoji == null || tutorEmoji.isBlank()) {
-            throw new ValidationException("Tutor avatar emoji cannot be empty");
-        }
-        if (userEmoji.length() > 10) {
-            throw new ValidationException("User avatar emoji is too long");
-        }
-        if (tutorEmoji.length() > 10) {
-            throw new ValidationException("Tutor avatar emoji is too long");
-        }
+        UserInputRules.requireAvatarEmojis(userEmoji, tutorEmoji);
 
         user.userAvatarEmoji = userEmoji;
         user.tutorAvatarEmoji = tutorEmoji;
@@ -767,7 +707,7 @@ public class UserService {
             if (Objects.equals(user.id, this.authService.getUserId())) {
                 throw new ValidationException(AppConstants.OWN_PASSWORD_MESSAGE);
             }
-            this.validatePassword(password);
+            UserInputRules.validatePassword(password);
             user.password = this.passwordHashingService.hashPassword(password);
         }
     }

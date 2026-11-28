@@ -1,0 +1,167 @@
+package de.vptr.aimathtutor.service.security;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import java.util.UUID;
+
+import jakarta.inject.Inject;
+import jakarta.persistence.PersistenceException;
+
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.mockito.ArgumentCaptor;
+import org.mockito.MockedStatic;
+
+import com.vaadin.flow.server.VaadinRequest;
+import com.vaadin.flow.server.VaadinService;
+import com.vaadin.flow.server.VaadinSession;
+
+import de.vptr.aimathtutor.entity.UserEntity;
+import de.vptr.aimathtutor.repository.UserRepository;
+import de.vptr.aimathtutor.util.AppConstants;
+import de.vptr.aimathtutor.util.ClientIpUtil;
+import de.vptr.aimathtutor.util.UlidUtil;
+import io.quarkus.test.TestTransaction;
+import io.quarkus.test.junit.QuarkusMock;
+import io.quarkus.test.junit.QuarkusTest;
+import io.quarkus.test.junit.mockito.InjectSpy;
+
+/** Tests of the sign-in paths that refuse or fail: ineligible users, backend errors and the auth cache window. */
+@QuarkusTest
+class AuthServiceFailurePathsTest {
+
+    @Inject
+    private AuthService authService;
+
+    @Inject
+    private UserRepository userRepository;
+
+    @InjectSpy
+    private LoginAttemptService loginAttemptService;
+
+    @InjectSpy
+    private PasswordHashingService passwordHashingService;
+
+    private static final String PASSWORD = "P@ssw0rd1";
+    private static final String UNAVAILABLE = "Authentication service temporarily unavailable. Please try again later.";
+
+    /** The kinds of user that must never get a real password check. */
+    enum Ineligible {
+        UNKNOWN, BANNED, NOT_ACTIVATED
+    }
+
+    /** Persists an active user with a unique username and the {@link #PASSWORD}. */
+    @SuppressWarnings("NullAway")
+    private UserEntity persistUser() {
+        final var user = new UserEntity();
+        user.username = "failpath_" + UUID.randomUUID();
+        user.password = this.passwordHashingService.hashPassword(PASSWORD);
+        user.rank = this.userRepository.findByUsername("student1").rank;
+        user.publicId = UlidUtil.generate();
+        user.activated = true;
+        this.userRepository.persist(user);
+        return user;
+    }
+
+    @SuppressWarnings("NullAway")
+    @ParameterizedTest
+    @EnumSource(Ineligible.class)
+    @DisplayName("an unknown, banned or not activated user gets a dummy hash check and a recorded failure")
+    @TestTransaction
+    void ineligibleUserGetsDummyCheckAndFailureRecord(final Ineligible kind) {
+        final var user = this.persistUser();
+        final var storedHash = user.password;
+        user.banned = kind == Ineligible.BANNED;
+        user.activated = kind != Ineligible.NOT_ACTIVATED;
+        final var username = kind == Ineligible.UNKNOWN ? "unknown_" + UUID.randomUUID() : user.username;
+        final var client = AuthServiceLoginThrottleTest.randomDocumentationIpv6();
+        final var clientKey = ClientIpUtil.loginClientKey(client);
+
+        final var result = AuthServiceLoginThrottleTest.authenticateFrom(this.authService, mock(VaadinSession.class),
+                username, PASSWORD, client);
+
+        assertEquals("Invalid username or password", result.getMessage());
+        final var hash = ArgumentCaptor.forClass(String.class);
+        verify(this.passwordHashingService, times(1)).verifyPassword(eq(PASSWORD), hash.capture());
+        assertNotEquals(storedHash, hash.getValue(), "the stored hash is never checked, only the dummy one");
+        assertTrue(hash.getValue().startsWith("$2"), "the dummy is a bcrypt hash");
+        verify(this.loginAttemptService).recordFailedAccountAttempt(username);
+        verify(this.loginAttemptService).recordFailedAttempt(username + ":" + clientKey);
+        verify(this.loginAttemptService).recordFailedAttempt(clientKey);
+    }
+
+    @Test
+    @DisplayName("a database error during the user lookup answers that the service is unavailable")
+    void persistenceExceptionOnLookupReportsUnavailable() {
+        final var repository = mock(UserRepository.class);
+        when(repository.findByUsername(anyString())).thenThrow(new PersistenceException("database is down"));
+        QuarkusMock.installMockForType(repository, UserRepository.class);
+
+        final var result = this.authService.authenticate("db_down_" + UUID.randomUUID(), PASSWORD);
+
+        assertFalse(result.isSuccess());
+        assertEquals("Backend service unavailable: " + UNAVAILABLE, result.getMessage());
+    }
+
+    @SuppressWarnings("NullAway")
+    @Test
+    @DisplayName("a failure while completing the login answers that the service is unavailable and signs nobody in")
+    @TestTransaction
+    void failureWhileCompletingLoginReportsUnavailable() {
+        final var user = this.persistUser();
+        final var session = mock(VaadinSession.class);
+        try (MockedStatic<VaadinRequest> mockedRequest = mockStatic(VaadinRequest.class);
+                MockedStatic<VaadinSession> mockedSession = mockStatic(VaadinSession.class);
+                MockedStatic<VaadinService> mockedService = mockStatic(VaadinService.class)) {
+            final var request = mock(VaadinRequest.class);
+            when(request.getRemoteAddr()).thenReturn(AuthServiceLoginThrottleTest.randomDocumentationIpv6());
+            mockedRequest.when(VaadinRequest::getCurrent).thenReturn(request);
+            mockedSession.when(VaadinSession::getCurrent).thenReturn(session);
+            mockedService.when(() -> VaadinService.reinitializeSession(any()))
+                    .thenThrow(new IllegalStateException("session store is down"));
+
+            final var result = this.authService.authenticate(user.username, PASSWORD);
+
+            assertFalse(result.isSuccess());
+            assertEquals("Backend service unavailable: " + UNAVAILABLE, result.getMessage());
+        }
+        verify(session, never()).setAttribute(AuthServiceTest.AUTHENTICATED_KEY, true);
+        verify(session, never()).setAttribute(eq(AppConstants.SESSION_KEY_USER_PUBLIC_ID), any());
+    }
+
+    @SuppressWarnings("NullAway")
+    @Test
+    @DisplayName("isAuthenticated checks the database again once the last check is older than the cache window")
+    @TestTransaction
+    void expiredCacheWindowChecksDatabaseAgain() {
+        try (MockedStatic<VaadinSession> mockedSession = mockStatic(VaadinSession.class)) {
+            // A fresh user, so that no eviction another test recorded for a seeded account cuts the window short
+            final var session = AuthServiceTest.sessionFor(this.persistUser());
+            final long expired = System.currentTimeMillis() - 31_000L;
+            when(session.getAttribute(AuthServiceTest.AUTHENTICATED_KEY)).thenReturn(true);
+            when(session.getAttribute(AuthServiceTest.LAST_DB_CHECK_KEY)).thenReturn(expired);
+            mockedSession.when(VaadinSession::getCurrent).thenReturn(session);
+
+            final long before = System.currentTimeMillis();
+            assertTrue(this.authService.isAuthenticated());
+
+            final var stored = ArgumentCaptor.forClass(Long.class);
+            verify(session).setAttribute(eq(AuthServiceTest.LAST_DB_CHECK_KEY), stored.capture());
+            assertTrue(stored.getValue() >= before, "the check time is renewed");
+        }
+    }
+}
