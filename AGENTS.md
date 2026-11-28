@@ -480,7 +480,7 @@ CompletableFuture.supplyAsync(blockingCall::get, this.managedExecutor).thenAccep
 - **Usernames** match `AppConstants.USERNAME_PATTERN`, an ASCII allowlist
   (letters, digits, `.`, `_`, `-`), because Unicode files blank characters as
   letters and has lookalike letters. `UserDto` checks it, and
-  `UserService.normalizeUsername` checks it again for every write.
+  `UserInputRules.normalizeUsername` checks it again for every write.
 - **User and rank writes are version-checked.** `UserService` and
   `UserRankService` refuse a DTO whose non-null `version` differs from the
   stored one (`BaseEntity.requireVersion`, `AppConstants.STALE_EDIT_MESSAGE`),

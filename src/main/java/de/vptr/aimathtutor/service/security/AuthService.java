@@ -10,6 +10,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -66,8 +68,8 @@ public class AuthService {
 
     @PostConstruct
     void init() {
-        final var config = this.trustedProxyIpsConfig != null ? this.trustedProxyIpsConfig
-                : String.join(",", AppConstants.BLOCKED_HOST_LOOPBACK_IPV4, AppConstants.BLOCKED_HOST_LOOPBACK_IPV6);
+        final var config = Objects.requireNonNullElseGet(this.trustedProxyIpsConfig, () -> String.join(",",
+                AppConstants.BLOCKED_HOST_LOOPBACK_IPV4, AppConstants.BLOCKED_HOST_LOOPBACK_IPV6));
         final Set<InetAddress> trusted = new HashSet<>();
         for (final var entry : config.split(",", -1)) {
             if (entry.isBlank()) {
@@ -258,7 +260,6 @@ public class AuthService {
      *            the plaintext password to verify
      * @return an {@link AuthResultDto} indicating success or the reason for failure
      */
-    @SuppressWarnings({ "PMD.CognitiveComplexity", "PMD.CyclomaticComplexity" })
     @Transactional
     public AuthResultDto authenticate(final String username, final String password) {
         LOG.trace("Starting authentication");
@@ -270,8 +271,48 @@ public class AuthService {
 
         final String usernameKey = username.toLowerCase(Locale.ROOT).trim();
         final String clientKey = ClientIpUtil.loginClientKey(this.extractClientIp());
-        final String usernameIpKey = usernameKey + ":" + (clientKey != null ? clientKey : "unknown");
+        final String usernameIpKey = usernameKey + ":" + Objects.requireNonNullElse(clientKey, "unknown");
 
+        final var throttled = this.checkThrottles(usernameKey, usernameIpKey, clientKey);
+        if (throttled != null) {
+            return throttled;
+        }
+
+        try {
+            // Find user by normalized username using repository
+            final var user = this.userRepository.findByUsername(usernameKey);
+
+            final var rejection = this.rejectIneligibleUser(user, password, usernameKey, usernameIpKey, clientKey);
+            if (rejection != null) {
+                return rejection;
+            }
+            // No rejection means the user exists
+            Objects.requireNonNull(user);
+
+            // Verify password using password hashing service
+            if (!this.passwordHashingService.verifyPassword(password, user.password)) {
+                LOG.trace("Authentication failed - invalid password");
+                this.recordFailure(usernameKey, usernameIpKey, clientKey);
+                return AuthResultDto.invalidCredentials();
+            }
+
+            return this.completeLogin(user, usernameKey, usernameIpKey, clientKey);
+
+        } catch (final PersistenceException e) {
+            LOG.errorf(e, "Database error during authentication");
+            return AuthResultDto
+                    .backendUnavailable("Authentication service temporarily unavailable. Please try again later.");
+        }
+    }
+
+    /**
+     * Applies the three login throttles in order: account, username and client, client.
+     *
+     * @return the refusal if one of them is locked, or null if none is
+     */
+    @Nullable
+    private AuthResultDto checkThrottles(final String usernameKey, final String usernameIpKey,
+            @Nullable final String clientKey) {
         // Check login attempt throttling by account (username only)
         if (this.loginAttemptService.isAccountLockedOut(usernameKey)) {
             final long remaining = this.loginAttemptService.getRemainingAccountLockoutSeconds(usernameKey);
@@ -293,73 +334,61 @@ public class AuthService {
             return AuthResultDto.backendUnavailable("Too many failed attempts. Try again later.");
         }
 
+        return null;
+    }
+
+    /**
+     * Refuses a sign-in for an unknown, banned or deactivated user. A dummy bcrypt check evens out the timing, so the
+     * real password is never checked for these users.
+     *
+     * @return the refusal, or null if the user may sign in
+     */
+    @Nullable
+    private AuthResultDto rejectIneligibleUser(@Nullable final UserEntity user, final String password,
+            final String usernameKey, final String usernameIpKey, @Nullable final String clientKey) {
+        if (user == null) {
+            LOG.trace("Authentication failed - user not found");
+        } else if (user.banned) {
+            LOG.trace("Authentication failed - user is banned");
+        } else if (!user.activated) {
+            LOG.trace("Authentication failed - user is not activated");
+        } else {
+            return null;
+        }
+        // Dummy bcrypt call to normalise timing and prevent username enumeration
+        this.passwordHashingService.verifyPassword(password, DUMMY_BCRYPT_HASH);
+        this.recordFailure(usernameKey, usernameIpKey, clientKey);
+        return AuthResultDto.invalidCredentials();
+    }
+
+    private AuthResultDto completeLogin(final UserEntity user, final String usernameKey, final String usernameIpKey,
+            @Nullable final String clientKey) {
         try {
-            // Find user by normalized username using repository
-            final var user = this.userRepository.findByUsername(usernameKey);
-
-            if (user == null) {
-                LOG.trace("Authentication failed - user not found");
-                // Dummy bcrypt call to normalise timing and prevent username enumeration
-                this.passwordHashingService.verifyPassword(password, DUMMY_BCRYPT_HASH);
-                this.recordFailure(usernameKey, usernameIpKey, clientKey);
-                return AuthResultDto.invalidCredentials();
+            this.loginAttemptService.recordSuccessfulAccountLogin(usernameKey);
+            this.loginAttemptService.recordSuccessfulLogin(usernameIpKey, clientKey);
+            // Regenerate session ID to defeat session-fixation attacks where an
+            // attacker pre-sets the victim's session ID before login.
+            final VaadinRequest request = VaadinRequest.getCurrent();
+            if (request != null) {
+                VaadinService.reinitializeSession(request);
             }
-
-            // Check if user is banned
-            if (user.banned) {
-                LOG.trace("Authentication failed - user is banned");
-                this.passwordHashingService.verifyPassword(password, DUMMY_BCRYPT_HASH);
-                this.recordFailure(usernameKey, usernameIpKey, clientKey);
-                return AuthResultDto.invalidCredentials();
+            final var session = VaadinSession.getCurrent();
+            if (session != null) {
+                session.setAttribute(USER_PUBLIC_ID_KEY, user.publicId);
+                session.setAttribute(CREDENTIAL_STAMP_KEY, credentialStamp(user.password));
+                session.setAttribute(SESSION_TOKEN_KEY, UUID.randomUUID().toString());
+                session.setAttribute(AUTHENTICATED_KEY, true);
+                session.setAttribute(LAST_DB_CHECK_KEY, System.currentTimeMillis());
+                session.setAttribute(APPEARANCE_KEY, new Appearance(user.design, user.colorMode));
             }
-
-            // Check if user is activated
-            if (!user.activated) {
-                LOG.trace("Authentication failed - user is not activated");
-                this.passwordHashingService.verifyPassword(password, DUMMY_BCRYPT_HASH);
-                this.recordFailure(usernameKey, usernameIpKey, clientKey);
-                return AuthResultDto.invalidCredentials();
-            }
-
-            // Verify password using password hashing service
-            if (!this.passwordHashingService.verifyPassword(password, user.password)) {
-                LOG.trace("Authentication failed - invalid password");
-                this.recordFailure(usernameKey, usernameIpKey, clientKey);
-                return AuthResultDto.invalidCredentials();
-            }
-
-            try {
-                this.loginAttemptService.recordSuccessfulAccountLogin(usernameKey);
-                this.loginAttemptService.recordSuccessfulLogin(usernameIpKey, clientKey);
-                // Regenerate session ID to defeat session-fixation attacks where an
-                // attacker pre-sets the victim's session ID before login.
-                final VaadinRequest request = VaadinRequest.getCurrent();
-                if (request != null) {
-                    VaadinService.reinitializeSession(request);
-                }
-                final var session = VaadinSession.getCurrent();
-                if (session != null) {
-                    session.setAttribute(USER_PUBLIC_ID_KEY, user.publicId);
-                    session.setAttribute(CREDENTIAL_STAMP_KEY, credentialStamp(user.password));
-                    session.setAttribute(SESSION_TOKEN_KEY, UUID.randomUUID().toString());
-                    session.setAttribute(AUTHENTICATED_KEY, true);
-                    session.setAttribute(LAST_DB_CHECK_KEY, System.currentTimeMillis());
-                    session.setAttribute(APPEARANCE_KEY, new Appearance(user.design, user.colorMode));
-                }
-            } catch (final RuntimeException e) {
-                LOG.errorf(e, "Failed to complete login: %s", LogUtil.safe(e.getMessage()));
-                return AuthResultDto
-                        .backendUnavailable("Authentication service temporarily unavailable. Please try again later.");
-            }
-
-            LOG.trace("User authenticated successfully");
-            return AuthResultDto.success();
-
-        } catch (final PersistenceException e) {
-            LOG.errorf(e, "Database error during authentication");
+        } catch (final RuntimeException e) {
+            LOG.errorf(e, "Failed to complete login: %s", LogUtil.safe(e.getMessage()));
             return AuthResultDto
                     .backendUnavailable("Authentication service temporarily unavailable. Please try again later.");
         }
+
+        LOG.trace("User authenticated successfully");
+        return AuthResultDto.success();
     }
 
     private void recordFailure(final String usernameKey, final String usernameIpKey, @Nullable final String clientKey) {
@@ -418,7 +447,6 @@ public class AuthService {
      *
      * @return true if the user has an active authenticated session, false otherwise
      */
-    @SuppressWarnings("PMD.CyclomaticComplexity")
     public boolean isAuthenticated() {
         final var session = VaadinSession.getCurrent();
         if (session == null) {
@@ -444,8 +472,7 @@ public class AuthService {
         this.globalEvictionTimestamps.entrySet().removeIf(e -> e.getValue() < now - AUTH_CACHE_TTL_MILLIS);
         final var globalEviction = this.globalEvictionTimestamps.get(publicId);
 
-        if (lastCheck != null && (now - lastCheck < AUTH_CACHE_TTL_MILLIS)
-                && (globalEviction == null || lastCheck > globalEviction)) {
+        if (isWithinCacheWindow(lastCheck, now, globalEviction)) {
             return true;
         }
 
@@ -461,6 +488,15 @@ public class AuthService {
         }
         LOG.tracef("Checking authentication status (DB hit): %s", result);
         return result;
+    }
+
+    /**
+     * Tells whether a session's last database check is recent enough to skip another, and no eviction came after it.
+     */
+    private static boolean isWithinCacheWindow(@Nullable final Long lastCheck, final long now,
+            @Nullable final Long globalEviction) {
+        return lastCheck != null && (now - lastCheck < AUTH_CACHE_TTL_MILLIS)
+                && (globalEviction == null || lastCheck > globalEviction);
     }
 
     /**
@@ -489,8 +525,7 @@ public class AuthService {
      */
     @Nullable
     public String getUsername() {
-        final var user = this.getCurrentUserEntity();
-        return user != null ? user.username : null;
+        return Optional.ofNullable(this.getCurrentUserEntity()).map(user -> user.username).orElse(null);
     }
 
     /**
@@ -500,8 +535,7 @@ public class AuthService {
      */
     @Nullable
     public Long getUserId() {
-        final var user = this.getCurrentUserEntity();
-        return user != null ? user.id : null;
+        return Optional.ofNullable(this.getCurrentUserEntity()).map(user -> user.id).orElse(null);
     }
 
     /**
