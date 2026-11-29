@@ -1,10 +1,16 @@
 #!/usr/bin/env python3
 """Check the Temurin base image each Dockerfile pins.
 
-For every Dockerfile: the pinned digest's JAVA_VERSION matches the tag's
-version, and the base's cacerts holds none of the roots the compromised eMudhra
-intermediates chain to. JSSE reads `javax.net.ssl.trustStore`, else `jssecacerts`, else `cacerts`, so the
-base must also have no `lib/security/jssecacerts` and no JVM options variable in its image config.
+For every Dockerfile, the pinned digest's index, manifests and config blobs are fetched from the registry
+over HTTP and each is verified against the digest it was requested by. JAVA_VERSION must match the tag's
+version on every platform in the index. For each release platform (linux/amd64, linux/arm64), `lib/security`
+is copied out of the base and the check refuses: a `cacerts` that is not a regular file or holds one of the
+forbidden eMudhra roots, any `jssecacerts` (JSSE prefers it to `cacerts`), a symbolic link or missing
+file where the JVM's `bin/java` and `lib/server/libjvm.so` or the directories above `lib/security` should
+be, any file under `/deployments`, an Env name outside ALLOWED_ENV (which keeps out the JVM options variables,
+`QUARKUS_*` settings and `LD_PRELOAD`), a PATH whose first entry is not `$JAVA_HOME/bin`, and ONBUILD triggers.
+The check rests on one assumption: a JRE laid out as Temurin builds it and run as `$JAVA_HOME/bin/java`. A
+crafted JRE (patched modules, an edited `lib/jvm.cfg`) is beyond what it reads.
 Each Dockerfile must also read the same to BuildKit and to this script: tab, LF and printable ASCII
 after an optional byte order mark, no `#!` line or parser directive first, and one FROM that is the
 first instruction.
@@ -14,12 +20,16 @@ to this script. Only devkit's `lint-pins` refuses it.
 Needs Docker with buildx, keytool and network access.
 """
 
+import hashlib
+import http.client
 import json
 import os
 import re
 import subprocess
 import sys
 import tempfile
+import urllib.parse
+import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -35,8 +45,23 @@ FORBIDDEN_ROOTS = (
 )
 # Keep in step with PLATFORMS in scripts/lib/images.sh.
 RELEASE_PLATFORMS = ("linux/amd64", "linux/arm64")
-# Keep in step with OPTIONS_VARIABLE in JvmArgsParityTest; the script tests compare the two.
-OPTIONS_VARIABLES = ("JDK_JAVA_OPTIONS", "JAVA_TOOL_OPTIONS", "_JAVA_OPTIONS")
+# The Env names both bases set (measured on amd64 and arm64). Anything else, a JVM options variable
+# (the script tests keep JvmArgsParityTest's three out), a `QUARKUS_*` setting or `LD_PRELOAD`, can change
+# what the app image's JVM trusts or reads.
+ALLOWED_ENV = ("PATH", "JAVA_HOME", "JAVA_VERSION", "LANG", "LANGUAGE", "LC_ALL")
+# Every reference is `eclipse-temurin:...`, so Docker Hub's library/eclipse-temurin. The environment
+# variables exist only for the script tests, which point them at a local HTTP server.
+REGISTRY = "https://registry-1.docker.io"
+TOKEN_URL = "https://auth.docker.io/token?service=registry.docker.io&scope=repository:library/eclipse-temurin:pull"
+REPOSITORY_PATH = "/v2/library/eclipse-temurin"
+MANIFEST_TYPES = (
+    "application/vnd.oci.image.index.v1+json",
+    "application/vnd.docker.distribution.manifest.list.v2+json",
+    "application/vnd.oci.image.manifest.v1+json",
+    "application/vnd.docker.distribution.manifest.v2+json",
+)
+MAX_DOCUMENT_BYTES = 8 * 1024 * 1024
+DIGEST_FORM = re.compile(r"sha256:[0-9a-f]{64}")
 # Well under the workflow's `timeout-minutes: 10`, so a single hung command fails here with its message.
 COMMAND_TIMEOUT_SECONDS = 180
 
@@ -115,30 +140,121 @@ def parse_reference(dockerfile: Path) -> tuple[str, str]:
     return reference, f"jdk-{match['version']}+{match['build']}"
 
 
-def platform_configs(reference: str) -> dict[str, dict]:
-    output = run(
-        ["docker", "buildx", "imagetools", "inspect", reference, "--format", "{{json .Image}}"]
-    )
+class DropAuthorizationOnRedirect(urllib.request.HTTPRedirectHandler):
+    """The registry redirects blob requests to a CDN, which must not see the token."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        redirected = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if redirected is not None and urllib.parse.urlsplit(newurl).netloc != urllib.parse.urlsplit(req.full_url).netloc:
+            redirected.remove_header("Authorization")
+        return redirected
+
+
+OPENER = urllib.request.build_opener(DropAuthorizationOnRedirect)
+
+
+def fetch(url: str, what: str, headers: dict[str, str], digest: str | None = None) -> bytes:
+    """Return the response body; a failed request, an oversized body or one whose sha256 is not `digest`
+    fails the check."""
     try:
-        image = json.loads(output)
+        with OPENER.open(urllib.request.Request(url, headers=headers), timeout=COMMAND_TIMEOUT_SECONDS) as response:
+            data = response.read(MAX_DOCUMENT_BYTES + 1)
+    except (OSError, http.client.HTTPException, ValueError) as error:  # URLError and HTTPError are OSErrors
+        raise CheckError(f"{what} could not be fetched from {url}: {error}") from error
+    if len(data) > MAX_DOCUMENT_BYTES:
+        raise CheckError(f"{what} at {url} is larger than {MAX_DOCUMENT_BYTES} bytes")
+    actual = f"sha256:{hashlib.sha256(data).hexdigest()}"
+    if digest is not None and actual != digest:
+        raise CheckError(f"{what} at {url} hashes to {actual}, not the {digest} it was requested by")
+    return data
+
+
+def parse_json(data: bytes, what: str) -> object:
+    try:
+        return json.loads(data)
     except (ValueError, RecursionError) as error:  # bad JSON, an integer past the digit limit, or nesting past the recursion limit
-        raise CheckError(f"image inspect output is not JSON: {error}") from error
-    if not isinstance(image, dict):
-        raise CheckError("image inspect output is not a JSON object")
-    configs = (
-        {f"{image.get('os', '?')}/{image.get('architecture', '?')}": image}
-        if "config" in image or "architecture" in image
-        else image
-    )
+        raise CheckError(f"{what} is not JSON: {error}") from error
+
+
+def fetch_object(path: str, digest: str, what: str, headers: dict[str, str]) -> dict:
+    """Fetch the repository's manifest or blob `digest` as a JSON object, verified against it."""
+    if DIGEST_FORM.fullmatch(digest) is None:
+        raise CheckError(f"{what} is named by {digest!r}, not a sha256 digest")
+    url = f"{os.environ.get('CHECK_BASE_IMAGES_REGISTRY', REGISTRY).rstrip('/')}{REPOSITORY_PATH}/{path}/{digest}"
+    document = parse_json(fetch(url, what, headers, digest), what)
+    if not isinstance(document, dict):
+        raise CheckError(f"{what} is not a JSON object")
+    return document
+
+
+def fetch_token() -> str:
+    url = os.environ.get("CHECK_BASE_IMAGES_TOKEN_URL", TOKEN_URL)
+    document = parse_json(fetch(url, "the registry token", {}), "the registry token response")
+    token = document.get("token") or document.get("access_token") if isinstance(document, dict) else None
+    if not isinstance(token, str) or not token:
+        raise CheckError("the registry token response holds no token")
+    return token
+
+
+def index_platforms(index: dict) -> dict[str, str]:
+    """Return each image's manifest digest by `os/architecture`, attestations left out."""
+    entries = index["manifests"]
+    if not isinstance(entries, list) or not all(isinstance(entry, dict) for entry in entries):
+        raise CheckError("the image index has an unexpected shape")
+    found: dict[str, list[str]] = {}
+    for entry in entries:
+        platform, annotations = entry.get("platform"), entry.get("annotations") or {}
+        if not isinstance(platform, dict) or not isinstance(annotations, dict) or not isinstance(entry.get("digest"), str):
+            raise CheckError("the image index has an unexpected shape")
+        if (platform.get("os"), platform.get("architecture")) == ("unknown", "unknown") or (
+            annotations.get("vnd.docker.reference.type") == "attestation-manifest"
+        ):
+            continue
+        found.setdefault(f"{platform.get('os', '?')}/{platform.get('architecture', '?')}", []).append(entry["digest"])
+    duplicated = [platform for platform in RELEASE_PLATFORMS if len(found.get(platform, ())) > 1]
+    if duplicated:
+        raise CheckError(
+            f"the image index lists {duplicated[0]} more than once, so the check cannot know which one BuildKit builds"
+        )
+    return {
+        (platform if len(digests) == 1 else f"{platform}[{position}]"): digest
+        for platform, digests in found.items()
+        for position, digest in enumerate(digests)
+    }
+
+
+def platform_configs(reference: str) -> dict[str, dict]:
+    """Return each platform's raw image config, read from the registry and verified by digest."""
+    headers = {"Authorization": f"Bearer {fetch_token()}"}
+    digest = reference.rpartition("@")[2]
+    document = fetch_object("manifests", digest, "the image index", {**headers, "Accept": ", ".join(MANIFEST_TYPES)})
+
+    def config_of(manifest: dict, what: str) -> dict:
+        descriptor = manifest.get("config")
+        if not isinstance(descriptor, dict) or not isinstance(descriptor.get("digest"), str):
+            raise CheckError(f"{what} is not an image manifest")
+        return fetch_object("blobs", descriptor["digest"], f"the config of {what}", headers)
+
+    if "manifests" in document:
+        configs = {
+            platform: config_of(
+                fetch_object("manifests", manifest, f"the manifest of {platform}", {**headers, "Accept": ", ".join(MANIFEST_TYPES)}),
+                f"the manifest of {platform}",
+            )
+            for platform, manifest in index_platforms(document).items()
+        }
+    else:
+        config = config_of(document, "the image manifest")
+        configs = {f"{config.get('os', '?')}/{config.get('architecture', '?')}": config}
     for platform, config in configs.items():
         if not has_expected_shape(config):
-            raise CheckError(f"image inspect output has an unexpected shape for {platform}")
+            raise CheckError(f"the image config has an unexpected shape for {platform}")
     return configs
 
 
 def has_expected_shape(config: object) -> bool:
-    """Whether the platform value is an object whose `config` and its `Env`, where present, are an
-    object and a list of strings."""
+    """Whether the config is an object whose `config`, where present, is an object whose `Env` is a list of
+    strings and `OnBuild` null or a list."""
     if not isinstance(config, dict):
         return False
     inner = config.get("config")
@@ -146,9 +262,9 @@ def has_expected_shape(config: object) -> bool:
         return True
     if not isinstance(inner, dict):
         return False
-    environment = inner.get("Env")
-    return environment is None or (
-        isinstance(environment, list) and all(isinstance(entry, str) for entry in environment)
+    environment, on_build = inner.get("Env"), inner.get("OnBuild")
+    return (environment is None or (isinstance(environment, list) and all(isinstance(entry, str) for entry in environment))) and (
+        on_build is None or isinstance(on_build, list)
     )
 
 
@@ -179,21 +295,58 @@ def check_versions(configs: dict[str, dict], expected: str) -> tuple[dict[str, s
     return matched, failures
 
 
-def extract_security_directory(reference: str, platform: str, java_home: str, directory: Path) -> Path:
-    """Copy the platform's lib/security directory out of the image without emulation or a container."""
+def check_base_config(config: dict) -> list[str]:
+    """Return the failures of a release platform's Env, PATH and ONBUILD triggers."""
+    inner = config.get("config") or {}
+    names = [entry.partition("=")[0] for entry in inner.get("Env") or []]
+    failures = [
+        f"the base sets {name}, which is not one of the Env names the check allows"
+        if name not in ALLOWED_ENV
+        else f"the base sets {name} more than once"
+        for name in dict.fromkeys(names)
+        if name not in ALLOWED_ENV or names.count(name) > 1
+    ]
+    if inner.get("OnBuild"):
+        failures.append("the base has ONBUILD triggers, which run in the app image's build")
+    path, java_home = env_value(config, "PATH"), env_value(config, "JAVA_HOME")
+    if path is None:
+        failures.append("PATH is missing from the image config, and the app images run `java` from PATH")
+    elif java_home is not None and path.split(":")[0] != f"{java_home}/bin":
+        failures.append(f"the app images run `java` from PATH, whose first entry must be {java_home}/bin, not {path.split(':')[0]!r}")
+    return failures
+
+
+def extract_java_home(reference: str, platform: str, java_home: str, directory: Path) -> Path:
+    """Copy the platform's JAVA_HOME and /deployments out of the image without emulation or a container.
+
+    A directory copy keeps the links inside it as links; a copy of a single path, wildcard or not, follows
+    one (measured), so `bin/java` and `lib/security` come from the whole of JAVA_HOME. A wildcard that
+    matches nothing copies nothing, so a base without /deployments leaves no `deployments` directory.
+    """
     context = directory / "context"
     context.mkdir()
     dockerfile = (
         f"FROM {reference} AS base\n"
         "FROM scratch\n"
-        f"COPY --from=base {java_home}/lib/security/ /security/\n"
+        f"COPY --from=base {java_home}/ /jre/\n"
+        "COPY --from=base /deployment[s] /deployments/\n"
     )
     output = directory / "out"
     run(
         ["docker", "buildx", "build", "--platform", platform, "--output", f"type=local,dest={output}", "-f", "-", str(context)],
         stdin=dockerfile,
     )
-    return output / "security"
+    return output
+
+
+def require_entry(path: Path, relative: str, directory: bool) -> None:
+    """Refuse an entry of the copied JAVA_HOME that is missing, a symbolic link or the wrong kind."""
+    if path.is_symlink():
+        raise CheckError(f"{relative} is a symbolic link")
+    if not os.path.lexists(path):
+        raise CheckError(f"{relative} is missing")
+    if not (path.is_dir() if directory else path.is_file()):
+        raise CheckError(f"{relative} is not a {'directory' if directory else 'regular file'}")
 
 
 def owners(cacerts: Path) -> list[str]:
@@ -213,38 +366,37 @@ def common_names(owner: str) -> set[str]:
     return {match.group(1) for match in re.finditer(r"CN=([^,]*)(?:,|$)", owner)}
 
 
-def check_cacerts(reference: str, platform: str, config: dict) -> int:
-    """Return the number of certificates, or raise CheckError naming the roots found."""
+def check_trust_store(reference: str, platform: str, config: dict) -> int:
+    """Return the number of certificates in the platform's cacerts, or raise CheckError for a forbidden
+    root, a second trust store, a JVM file that is not what the check read, or a file under /deployments."""
     java_home = env_value(config, "JAVA_HOME")
     if java_home is None:
         raise CheckError("JAVA_HOME missing from the image config")
     if JAVA_HOME_PATH.fullmatch(java_home) is None:
         raise CheckError(f"JAVA_HOME is not a plain absolute path: {java_home!r}")
     with tempfile.TemporaryDirectory() as directory:
-        security = extract_security_directory(reference, platform, java_home, Path(directory))
+        output = extract_java_home(reference, platform, java_home, Path(directory))
+        jre = output / "jre"
+        for relative in ("lib", "lib/security", "bin", "lib/server"):
+            require_entry(jre / relative, relative, directory=True)
+        for relative in ("bin/java", "lib/server/libjvm.so"):
+            require_entry(jre / relative, relative, directory=False)
+        security = jre / "lib/security"
         # A directory copy keeps links as links, so lexists also sees a dangling jssecacerts.
         if os.path.lexists(security / "jssecacerts"):
-            raise CheckError("lib/security/jssecacerts exists, and JSSE reads it instead of cacerts")
-        cacerts = security / "cacerts"
-        if cacerts.is_symlink() or not cacerts.is_file():
-            raise CheckError("the check reads only a regular lib/security/cacerts file")
-        subjects = owners(cacerts)
+            raise CheckError("lib/security/jssecacerts exists, and JSSE prefers it to cacerts")
+        require_entry(security / "cacerts", "lib/security/cacerts", directory=False)
+        deployments = output / "deployments"
+        if os.path.lexists(deployments) and (not deployments.is_dir() or any(deployments.iterdir())):
+            raise CheckError(
+                "the base ships files under /deployments, the app's working directory, where Quarkus reads .env and config/"
+            )
+        subjects = owners(security / "cacerts")
     names = {name for subject in subjects for name in common_names(subject)}
     found = sorted(set(FORBIDDEN_ROOTS) & names)
     if found:
         raise CheckError(f"cacerts holds {', '.join(found)}")
     return len(subjects)
-
-
-def check_options_variables(configs: dict[str, dict]) -> list[str]:
-    """Return a failure for each JVM options variable a release platform's config sets, even empty."""
-    return [
-        f"{platform}: the base sets {name}, which can point the JVM at another trust store"
-        for platform in RELEASE_PLATFORMS
-        if platform in configs
-        for name in OPTIONS_VARIABLES
-        if env_value(configs[platform], name) is not None
-    ]
 
 
 def check_dockerfile(relative: str) -> tuple[list[str], list[str]]:
@@ -259,18 +411,21 @@ def check_dockerfile(relative: str) -> tuple[list[str], list[str]]:
         f"{relative}: {platform}: JAVA_VERSION {found} matches the tag"
         for platform, found in matched.items()
     ]
-    failures = [f"{relative}: {failure}" for failure in (*version_failures, *check_options_variables(configs))]
+    failures = [f"{relative}: {failure}" for failure in version_failures]
     for platform in RELEASE_PLATFORMS:
         if platform not in configs:
             continue
+        config_failures = check_base_config(configs[platform])
+        failures.extend(f"{relative}: {platform}: {failure}" for failure in config_failures)
         try:
-            count = check_cacerts(reference, platform, configs[platform])
-        except CheckError as error:
+            count = check_trust_store(reference, platform, configs[platform])
+        except (CheckError, OSError) as error:
             failures.append(f"{relative}: {platform}: {error}")
         else:
+            findings = ["other trust store", "JVM file", *([] if config_failures else ["Env", "PATH", "ONBUILD"]), "/deployments"]
             successes.append(
                 f"{relative}: {platform}: cacerts holds {count} certificates, "
-                f"none of the {len(FORBIDDEN_ROOTS)} forbidden roots; no jssecacerts"
+                f"none of the {len(FORBIDDEN_ROOTS)} forbidden roots; no {', '.join(findings[:-1])} or {findings[-1]} finding"
             )
     return successes, failures
 

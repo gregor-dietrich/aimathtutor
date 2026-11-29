@@ -47,10 +47,17 @@ paths:
   and `AAA Certificate Services`; its `blocked.certs` lists none of them. A
   Temurin bump keeps all four out: `make check-base-images` fails on any of
   them, and the `Base images` workflow and `make release` (before its tests)
-  run it. It also fails on a base whose `lib/security` holds a `jssecacerts`,
-  which JSSE reads instead of `cacerts`, or whose image config sets
-  `JDK_JAVA_OPTIONS`, `JAVA_TOOL_OPTIONS` or `_JAVA_OPTIONS`, any of which can
-  set `javax.net.ssl.trustStore`. Another check, by hand: the eMudhra test
+  run it. On each release platform it also fails on a base that could point
+  the JVM at another trust store: an image config with `ONBUILD` triggers, an
+  Env name beyond the six Temurin sets (the script's `ALLOWED_ENV`; a JVM
+  options variable can set `javax.net.ssl.trustStore`), or a `PATH` that does
+  not start with `$JAVA_HOME/bin`; a `lib/security` holding a `jssecacerts`
+  (JSSE prefers it) or a `cacerts` that is not a regular file; a `bin/java` or
+  `lib/server/libjvm.so` that is a link (the JVM's `java.home` follows them);
+  or files under `/deployments`, where Quarkus reads `.env` and `config/`. It
+  reads the raw image config from Docker Hub, and it assumes a JRE laid out as
+  Temurin builds it: a crafted JRE (patched modules, an edited `lib/jvm.cfg`)
+  is beyond what it reads. Another check, by hand: the eMudhra test
   hosts at `emudhra.we-have-a-problem.com` still fail certificate path
   validation from the image while a control host such as `api.openai.com`
   succeeds. These gates vouch for the `FROM` base only, an accepted risk to

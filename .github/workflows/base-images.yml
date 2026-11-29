@@ -1,5 +1,5 @@
-# Checks the Temurin base each Dockerfile pins: its JAVA_VERSION matches its tag, and its cacerts
-# lacks the roots of the compromised eMudhra chains (.claude/rules/docker-conventions.md).
+# Checks the Temurin base each Dockerfile pins: its JAVA_VERSION matches its tag, and the trust store
+# its JVM reads lacks the roots of the compromised eMudhra chains (.claude/rules/docker-conventions.md).
 name: Base images
 
 on:
