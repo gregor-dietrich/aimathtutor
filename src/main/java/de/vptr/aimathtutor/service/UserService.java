@@ -118,17 +118,6 @@ public class UserService {
     }
 
     /**
-     * Finds a user by email address.
-     *
-     * @param email
-     *            the email address to search for
-     * @return an {@link Optional} containing the {@link UserViewDto}, or empty if not found
-     */
-    private Optional<UserViewDto> findByEmail(final String email) {
-        return this.userRepository.findByEmailOptional(email).map(UserViewDto::new);
-    }
-
-    /**
      * Creates a new user account with provided information. Validates required fields (username, password), checks for
      * duplicate username/email, hashes password with bcrypt, and requires an existing rank. Without the admin view
      * permission the caller cannot activate or ban: {@code activated} and {@code banned} in the DTO are ignored and the
@@ -303,15 +292,18 @@ public class UserService {
     }
 
     /**
-     * Refuses an email address another user holds.
+     * Refuses an email address another user holds. The lookup goes through the blind index, which ignores letter case,
+     * so a match that is the user being changed is not a conflict: changing only the case of one's own address is
+     * allowed.
      *
      * @param normalized
      *            the normalized email address, or null if none is given, which needs no check
-     * @param current
-     *            the address the user being changed holds, which needs no check; null for a new user
+     * @param targetPublicId
+     *            the public ID of the user being changed; null for a new user
      */
-    private void requireEmailFree(@Nullable final String normalized, @Nullable final String current) {
-        if (normalized != null && !Objects.equals(normalized, current) && this.findByEmail(normalized).isPresent()) {
+    private void requireEmailFree(@Nullable final String normalized, @Nullable final String targetPublicId) {
+        if (normalized != null && this.userRepository.findByEmailOptional(normalized)
+                .filter(holder -> !Objects.equals(holder.publicId, targetPublicId)).isPresent()) {
             throw new ValidationException("Email '" + normalized + "' is already in use");
         }
     }
@@ -323,8 +315,8 @@ public class UserService {
 
     /**
      * Completely replaces an existing user account (PUT semantics). Updates username, email, banned/activated status,
-     * rank, and password if provided. Validates duplicate username/email (skipping current values) and hashes new
-     * passwords. Fields the caller's rank does not entitle them to change are ignored and keep their stored value:
+     * rank, and password if provided. Validates duplicate username/email (the user's own is not a conflict) and hashes
+     * new passwords. Fields the caller's rank does not entitle them to change are ignored and keep their stored value:
      * {@code activated} and {@code banned} without the admin view permission, the rank (so {@code rankPublicId} may
      * then be absent) without the user rank edit permission. A non-null {@code userDto.version} must equal the stored
      * version, or the update is refused as stale; the check runs after the target is loaded and the privilege ceiling
@@ -361,7 +353,7 @@ public class UserService {
         final String normalizedUsername = UserInputRules.normalizeUsername(userDto.username);
         this.requireUsernameFree(normalizedUsername, existingUser.username);
         final String normalizedEmail = UserInputRules.normalizeEmail(userDto.email);
-        this.requireEmailFree(normalizedEmail, existingUser.email);
+        this.requireEmailFree(normalizedEmail, existingUser.publicId);
 
         final boolean wasAdministrator = UserRepository.isActiveAdministrator(existingUser);
         // Complete replacement (PUT semantics)
@@ -382,10 +374,11 @@ public class UserService {
 
     /**
      * Partially updates an existing user account (PATCH semantics). Only updates user properties that are explicitly
-     * provided in the DTO; null values are ignored. Validates duplicate username/email if being changed, and hashes new
-     * passwords if provided. Fields the caller's rank does not entitle them to change are ignored as well:
-     * {@code activated} and {@code banned} without the admin view permission, {@code rankPublicId} without the user
-     * rank edit permission. A non-null {@code userDto.version} is checked like a full update's; null skips the check.
+     * provided in the DTO; null values are ignored. Validates duplicate username/email (the user's own is not a
+     * conflict), and hashes new passwords if provided. Fields the caller's rank does not entitle them to change are
+     * ignored as well: {@code activated} and {@code banned} without the admin view permission, {@code rankPublicId}
+     * without the user rank edit permission. A non-null {@code userDto.version} is checked like a full update's; null
+     * skips the check.
      *
      * @param publicId
      *            the user public ID to update
@@ -416,7 +409,7 @@ public class UserService {
             this.requireUsernameFree(normalizedUsername, existingUser.username);
         }
         final String normalizedEmail = UserInputRules.normalizeEmail(userDto.email);
-        this.requireEmailFree(normalizedEmail, existingUser.email);
+        this.requireEmailFree(normalizedEmail, existingUser.publicId);
 
         final boolean wasAdministrator = UserRepository.isActiveAdministrator(existingUser);
         // Partial update (PATCH semantics) - only update provided fields
