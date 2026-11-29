@@ -193,7 +193,6 @@ public class CommentService {
      * @throws PermissionDeniedException
      *             if the caller may not add comments
      */
-    @SuppressWarnings({ "PMD.CognitiveComplexity", "PMD.CyclomaticComplexity" })
     @Transactional
     public CommentViewDto createComment(final @Valid CommentDto dto) {
         final UserEntity author = this.authService.requireCurrentUser();
@@ -204,73 +203,23 @@ public class CommentService {
         this.permissionService.requireCommentAdd();
 
         // 1. Validate input
-        if (dto.content == null || dto.content.isBlank()) {
-            LOG.warnf("Comment creation failed: empty content for exercisePublicId=%s, authorId=%s",
-                    LogUtil.safe(dto.exercisePublicId), LogUtil.safe(authorId));
-            throw new ValidationException("Content is required");
-        }
-        if (dto.exercisePublicId == null) {
-            LOG.warnf("Comment creation failed: missing exercisePublicId for authorId=%s", LogUtil.safe(authorId));
-            throw new ValidationException("Exercise ID is required");
-        }
+        final String rawContent = requireContent(dto, authorId);
+        final String exercisePublicId = requireExercisePublicId(dto, authorId);
 
         // 2. Check rate limiting
         this.commentRateLimitService.checkRateLimit(authorId);
 
         // 3. Validate exercise exists and allows comments
-        final ExerciseEntity exercise = this.exerciseRepository.findByPublicId(dto.exercisePublicId).orElse(null);
-        if (exercise == null) {
-            LOG.warnf("Comment creation failed: exercise not found for exercisePublicId=%s, authorId=%s",
-                    LogUtil.safe(dto.exercisePublicId), LogUtil.safe(authorId));
-            throw new WebApplicationException("Exercise not found", Response.Status.NOT_FOUND);
-        }
-        if (!exercise.published) {
-            LOG.warnf("Comment creation failed: exercise not published for exercisePublicId=%s, authorId=%s",
-                    LogUtil.safe(dto.exercisePublicId), LogUtil.safe(authorId));
-            throw new WebApplicationException("Cannot comment on unpublished exercise", Response.Status.BAD_REQUEST);
-        }
-        if (!exercise.commentable) {
-            LOG.warnf("Comment creation failed: comments not allowed for exercisePublicId=%s, authorId=%s",
-                    LogUtil.safe(dto.exercisePublicId), LogUtil.safe(authorId));
-            throw new WebApplicationException("Comments not allowed on this exercise", Response.Status.BAD_REQUEST);
-        }
+        final ExerciseEntity exercise = this.requireCommentableExercise(exercisePublicId, authorId);
 
         // 4. Validate parent comment if threading
-        CommentEntity parentComment = null;
-        if (dto.parentCommentPublicId != null) {
-            LOG.debugf("Creating reply comment: parentPublicId=%s for exercisePublicId=%s, authorId=%s",
-                    LogUtil.safe(dto.parentCommentPublicId), LogUtil.safe(dto.exercisePublicId),
-                    LogUtil.safe(authorId));
-            parentComment = this.commentRepository.findByPublicId(dto.parentCommentPublicId).orElse(null);
-            if (parentComment == null) {
-                LOG.warnf("Comment creation failed: parent comment not found for parentPublicId=%s, authorId=%s",
-                        LogUtil.safe(dto.parentCommentPublicId), LogUtil.safe(authorId));
-                throw new WebApplicationException("Parent comment not found", Response.Status.BAD_REQUEST);
-            }
-            if (parentComment.status != CommentStatus.VISIBLE) {
-                LOG.warnf(
-                        "Comment creation failed: cannot reply to hidden/deleted comment "
-                                + "parentPublicId=%s, authorId=%s",
-                        LogUtil.safe(dto.parentCommentPublicId), LogUtil.safe(authorId));
-                throw new WebApplicationException("Cannot reply to deleted/hidden comment",
-                        Response.Status.BAD_REQUEST);
-            }
-            if (parentComment.exercise == null
-                    || !Objects.equals(parentComment.exercise.publicId, dto.exercisePublicId)) {
-                LOG.warnf(
-                        "Comment creation failed: parent comment belongs to different exercise. "
-                                + "parentPublicId=%s, parentExercisePublicId=%s, dto.exercisePublicId=%s, authorId=%s",
-                        LogUtil.safe(dto.parentCommentPublicId),
-                        LogUtil.safe(parentComment.exercise != null ? parentComment.exercise.publicId : null),
-                        LogUtil.safe(dto.exercisePublicId), LogUtil.safe(authorId));
-                throw new WebApplicationException("Parent comment belongs to a different exercise",
-                        Response.Status.BAD_REQUEST);
-            }
-        }
+        final String parentPublicId = dto.parentCommentPublicId;
+        final CommentEntity parentComment =
+                parentPublicId == null ? null : this.requireReplyableParent(parentPublicId, exercisePublicId, authorId);
 
         // 5. Create and persist entity
         final CommentEntity comment = new CommentEntity();
-        comment.content = this.sanitizeCommentContent(dto.content);
+        comment.content = this.sanitizeCommentContent(rawContent);
         comment.exercise = exercise;
         comment.user = author;
         comment.parentComment = parentComment;
@@ -280,10 +229,86 @@ public class CommentService {
         this.commentRepository.persist(comment);
 
         // 6. Fire CDI event for real-time updates
+        this.fireCommentCreated(comment, exercise, author);
+
+        LOG.infof("Comment created successfully: commentId=%s, exercisePublicId=%s, authorId=%s",
+                LogUtil.safe(comment.id), LogUtil.safe(exercisePublicId), LogUtil.safe(authorId));
+        return new CommentViewDto(comment);
+    }
+
+    private static String requireContent(final CommentDto dto, final Long authorId) {
+        final String content = dto.content;
+        if (content == null || content.isBlank()) {
+            LOG.warnf("Comment creation failed: empty content for exercisePublicId=%s, authorId=%s",
+                    LogUtil.safe(dto.exercisePublicId), LogUtil.safe(authorId));
+            throw new ValidationException("Content is required");
+        }
+        return content;
+    }
+
+    private static String requireExercisePublicId(final CommentDto dto, final Long authorId) {
+        final String exercisePublicId = dto.exercisePublicId;
+        if (exercisePublicId == null) {
+            LOG.warnf("Comment creation failed: missing exercisePublicId for authorId=%s", LogUtil.safe(authorId));
+            throw new ValidationException("Exercise ID is required");
+        }
+        return exercisePublicId;
+    }
+
+    private ExerciseEntity requireCommentableExercise(final String exercisePublicId, final Long authorId) {
+        final ExerciseEntity exercise = this.exerciseRepository.findByPublicId(exercisePublicId).orElse(null);
+        if (exercise == null) {
+            LOG.warnf("Comment creation failed: exercise not found for exercisePublicId=%s, authorId=%s",
+                    LogUtil.safe(exercisePublicId), LogUtil.safe(authorId));
+            throw new WebApplicationException("Exercise not found", Response.Status.NOT_FOUND);
+        }
+        if (!exercise.published) {
+            LOG.warnf("Comment creation failed: exercise not published for exercisePublicId=%s, authorId=%s",
+                    LogUtil.safe(exercisePublicId), LogUtil.safe(authorId));
+            throw new WebApplicationException("Cannot comment on unpublished exercise", Response.Status.BAD_REQUEST);
+        }
+        if (!exercise.commentable) {
+            LOG.warnf("Comment creation failed: comments not allowed for exercisePublicId=%s, authorId=%s",
+                    LogUtil.safe(exercisePublicId), LogUtil.safe(authorId));
+            throw new WebApplicationException("Comments not allowed on this exercise", Response.Status.BAD_REQUEST);
+        }
+        return exercise;
+    }
+
+    private CommentEntity requireReplyableParent(final String parentPublicId, final String exercisePublicId,
+            final Long authorId) {
+        LOG.debugf("Creating reply comment: parentPublicId=%s for exercisePublicId=%s, authorId=%s",
+                LogUtil.safe(parentPublicId), LogUtil.safe(exercisePublicId), LogUtil.safe(authorId));
+        final CommentEntity parentComment = this.commentRepository.findByPublicId(parentPublicId).orElse(null);
+        if (parentComment == null) {
+            LOG.warnf("Comment creation failed: parent comment not found for parentPublicId=%s, authorId=%s",
+                    LogUtil.safe(parentPublicId), LogUtil.safe(authorId));
+            throw new WebApplicationException("Parent comment not found", Response.Status.BAD_REQUEST);
+        }
+        if (parentComment.status != CommentStatus.VISIBLE) {
+            LOG.warnf("Comment creation failed: cannot reply to hidden/deleted comment "
+                    + "parentPublicId=%s, authorId=%s", LogUtil.safe(parentPublicId), LogUtil.safe(authorId));
+            throw new WebApplicationException("Cannot reply to deleted/hidden comment", Response.Status.BAD_REQUEST);
+        }
+        if (parentComment.exercise == null || !Objects.equals(parentComment.exercise.publicId, exercisePublicId)) {
+            LOG.warnf(
+                    "Comment creation failed: parent comment belongs to different exercise. "
+                            + "parentPublicId=%s, parentExercisePublicId=%s, dto.exercisePublicId=%s, authorId=%s",
+                    LogUtil.safe(parentPublicId),
+                    LogUtil.safe(parentComment.exercise != null ? parentComment.exercise.publicId : null),
+                    LogUtil.safe(exercisePublicId), LogUtil.safe(authorId));
+            throw new WebApplicationException("Parent comment belongs to a different exercise",
+                    Response.Status.BAD_REQUEST);
+        }
+        return parentComment;
+    }
+
+    private void fireCommentCreated(final CommentEntity comment, final ExerciseEntity exercise,
+            final UserEntity author) {
         final Long commentId = comment.id;
-        final Long exerciseId = comment.exercise != null ? comment.exercise.id : null;
-        final Long userId = comment.user != null ? comment.user.id : null;
-        final String username = comment.user != null ? comment.user.username : null;
+        final Long exerciseId = exercise.id;
+        final Long userId = author.id;
+        final String username = author.username;
         final String content = comment.content;
         final LocalDateTime created = comment.created;
 
@@ -295,10 +320,6 @@ public class CommentService {
             LOG.warnf("Comment created but missing mandatory fields for event: id=%s, exerciseId=%s, userId=%s",
                     commentId, exerciseId, userId);
         }
-
-        LOG.infof("Comment created successfully: commentId=%s, exercisePublicId=%s, authorId=%s",
-                LogUtil.safe(comment.id), LogUtil.safe(dto.exercisePublicId), LogUtil.safe(authorId));
-        return new CommentViewDto(comment);
     }
 
     /**

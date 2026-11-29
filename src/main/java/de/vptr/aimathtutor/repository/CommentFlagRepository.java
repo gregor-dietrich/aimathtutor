@@ -44,7 +44,6 @@ public class CommentFlagRepository extends AbstractRepository {
      * Create and persist a new flag for a comment by a user. Throws WebApplicationException with BAD_REQUEST if the
      * user already flagged the comment.
      */
-    @SuppressWarnings("PMD.CyclomaticComplexity")
     @Transactional
     public CommentFlagEntity createFlag(final CommentEntity comment, final UserEntity flagger) {
         if (comment == null || flagger == null) {
@@ -59,20 +58,29 @@ public class CommentFlagRepository extends AbstractRepository {
         flag.comment = comment;
         flag.flagger = flagger;
 
+        this.persistFlag(flag);
+        return flag;
+    }
+
+    private void persistFlag(final CommentFlagEntity flag) {
         try {
             super.em.persist(flag);
             super.em.flush();
         } catch (final PersistenceException e) {
-            Throwable cause = e;
-            while (cause != null) {
-                if (cause instanceof ConstraintViolationException) {
-                    throw new WebApplicationException("You have already flagged this comment", e,
-                            Response.Status.BAD_REQUEST);
-                }
-                cause = cause.getCause();
+            if (isConstraintViolation(e)) {
+                throw new WebApplicationException("You have already flagged this comment", e,
+                        Response.Status.BAD_REQUEST);
             }
             throw e;
         }
-        return flag;
+    }
+
+    private static boolean isConstraintViolation(final Throwable e) {
+        for (Throwable cause = e; cause != null; cause = cause.getCause()) {
+            if (cause instanceof ConstraintViolationException) {
+                return true;
+            }
+        }
+        return false;
     }
 }

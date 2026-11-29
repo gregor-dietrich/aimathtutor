@@ -95,8 +95,8 @@ public class LessonService {
     }
 
     /**
-     * Creates a new lesson with provided information. Validates name is provided, verifies parent exists if specified,
-     * and prevents circular references.
+     * Creates a new lesson with provided information. Validates name is provided and verifies parent exists if
+     * specified.
      *
      * @param lesson
      *            the lesson entity with creation details
@@ -104,7 +104,7 @@ public class LessonService {
      * @throws ValidationException
      *             if name is missing or empty, or the session has ended
      * @throws WebApplicationException
-     *             if parent lesson not found or circular reference detected (BAD_REQUEST)
+     *             if parent lesson not found (BAD_REQUEST)
      * @throws PermissionDeniedException
      *             if the caller may not add lessons
      */
@@ -137,7 +137,7 @@ public class LessonService {
      * exists, and prevents circular references.
      *
      * @param lesson
-     *            the lesson entity with replacement details (must have id set)
+     *            the lesson entity with replacement details (must have its public ID set)
      * @return the updated {@link LessonViewDto}
      * @throws WebApplicationException
      *             if lesson/parent not found or circular reference (NOT_FOUND/BAD_REQUEST)
@@ -146,7 +146,6 @@ public class LessonService {
      * @throws PermissionDeniedException
      *             if the caller may not edit lessons
      */
-    @SuppressWarnings("PMD.CyclomaticComplexity")
     @Transactional
     public LessonViewDto updateLesson(final LessonEntity lesson) {
         this.permissionService.requireLessonEdit();
@@ -163,16 +162,8 @@ public class LessonService {
 
         // Handle parent change - validate if parent is provided
         if (lesson.parent != null && lesson.parent.publicId != null) {
-            final LessonEntity newParent = this.lessonRepository.findByPublicId(lesson.parent.publicId).orElse(null);
-            if (newParent == null) {
-                throw new WebApplicationException("Parent lesson not found", Response.Status.BAD_REQUEST);
-            }
-            // Prevent circular references
-            if (this.isDescendantOf(newParent, existingLesson)) {
-                throw new WebApplicationException("Cannot set parent to the lesson itself or one of its descendants",
-                        Response.Status.BAD_REQUEST);
-            }
-            existingLesson.parent = newParent;
+            existingLesson.parent = this.requireValidParent(
+                    this.lessonRepository.findByPublicId(lesson.parent.publicId).orElse(null), existingLesson);
         } else if (lesson.parent == null) {
             // Explicitly set to null if parent is null (making it a root lesson)
             existingLesson.parent = null;
@@ -187,7 +178,7 @@ public class LessonService {
      * provided; null values are ignored. Validates parent if being changed and prevents circular references.
      *
      * @param lesson
-     *            the lesson entity with partial update details (must have id set)
+     *            the lesson entity with partial update details (must have its public ID set)
      * @return the updated {@link LessonViewDto}
      * @throws WebApplicationException
      *             if lesson/parent not found or circular reference (NOT_FOUND/BAD_REQUEST)
@@ -210,17 +201,8 @@ public class LessonService {
         // Handle parent change if provided
         if (lesson.parent != null) {
             if (lesson.parent.id != null) {
-                final LessonEntity newParent = this.lessonRepository.findById(lesson.parent.id);
-                if (newParent == null) {
-                    throw new WebApplicationException("Parent lesson not found", Response.Status.BAD_REQUEST);
-                }
-                // Prevent circular references
-                if (this.isDescendantOf(newParent, existingLesson)) {
-                    throw new WebApplicationException(
-                            "Cannot set parent to the lesson itself or one of its descendants",
-                            Response.Status.BAD_REQUEST);
-                }
-                existingLesson.parent = newParent;
+                existingLesson.parent =
+                        this.requireValidParent(this.lessonRepository.findById(lesson.parent.id), existingLesson);
             } else {
                 // Set to null if parent ID is null (making it a root lesson)
                 existingLesson.parent = null;
@@ -229,6 +211,24 @@ public class LessonService {
 
         final LessonEntity persisted = this.lessonRepository.persist(existingLesson);
         return new LessonViewDto(persisted);
+    }
+
+    /**
+     * Returns the given parent if it exists and is neither the lesson itself nor one of its descendants.
+     *
+     * @throws WebApplicationException
+     *             with BAD_REQUEST if the parent is missing or would create a circular reference
+     */
+    private LessonEntity requireValidParent(@Nullable final LessonEntity newParent, final LessonEntity lesson) {
+        if (newParent == null) {
+            throw new WebApplicationException("Parent lesson not found", Response.Status.BAD_REQUEST);
+        }
+        // Prevent circular references
+        if (this.isDescendantOf(newParent, lesson)) {
+            throw new WebApplicationException("Cannot set parent to the lesson itself or one of its descendants",
+                    Response.Status.BAD_REQUEST);
+        }
+        return newParent;
     }
 
     /**

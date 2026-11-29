@@ -180,9 +180,8 @@ public class ExerciseService {
     }
 
     /**
-     * Creates a new exercise with provided information. Validates required fields (title, content, userId) and
-     * Graspable Math configuration if enabled. Sets creation/last edit timestamps and associates with user and optional
-     * lesson.
+     * Creates a new exercise with provided information. Validates required fields (title, content) and Graspable Math
+     * configuration if enabled, and associates it with the signed-in user and an optional lesson.
      *
      * @param exerciseDto
      *            the exercise data transfer object with creation details
@@ -192,37 +191,17 @@ public class ExerciseService {
      * @throws PermissionDeniedException
      *             if the caller may not add exercises
      */
-    @SuppressWarnings("PMD.CyclomaticComplexity")
     @Transactional
     public ExerciseViewDto createExercise(final @Valid ExerciseDto exerciseDto) {
         this.permissionService.requireExerciseAdd();
 
-        if (exerciseDto.title == null || exerciseDto.title.isBlank()) {
-            throw new ValidationException("Title is required for creating an exercise");
-        }
-        if (exerciseDto.content == null || exerciseDto.content.isBlank()) {
-            throw new ValidationException("Content is required for creating an exercise");
-        }
+        requireTitleAndContent(exerciseDto, "Title is required for creating an exercise",
+                "Content is required for creating an exercise");
 
-        // Validate Graspable Math: if enabled, target expression is required
-        if (exerciseDto.graspableEnabled != null && exerciseDto.graspableEnabled
-                && (exerciseDto.graspableTargetExpression == null || exerciseDto.graspableTargetExpression.isBlank())) {
-            throw new ValidationException(
-                    "Graspable Math target expression is required when Graspable Math is enabled");
-        }
+        requireGraspableTarget(exerciseDto);
 
         final ExerciseEntity exercise = new ExerciseEntity();
-        exercise.title = exerciseDto.title;
-        exercise.content = STRICT_HTML_POLICY.sanitize(exerciseDto.content);
-        exercise.published = exerciseDto.published != null ? exerciseDto.published : false;
-        exercise.commentable = exerciseDto.commentable != null ? exerciseDto.commentable : false;
-
-        // Set Graspable Math fields
-        exercise.graspableEnabled = exerciseDto.graspableEnabled != null ? exerciseDto.graspableEnabled : false;
-        exercise.graspableInitialExpression = exerciseDto.graspableInitialExpression;
-        exercise.graspableTargetExpression = exerciseDto.graspableTargetExpression;
-        exercise.graspableDifficulty = exerciseDto.graspableDifficulty;
-        exercise.graspableHints = exerciseDto.graspableHints;
+        replaceFields(exercise, exerciseDto);
 
         // Set user - resolve from session to prevent impersonation
         final UserEntity user = this.authService.getCurrentUserEntity();
@@ -246,8 +225,7 @@ public class ExerciseService {
 
     /**
      * Completely replaces an existing exercise (PUT semantics). Validates required fields and updates all exercise
-     * properties including Graspable Math configuration. Updates last edit timestamp. Preserves existing user if userId
-     * not provided.
+     * properties including Graspable Math configuration. The exercise keeps its owner.
      *
      * @param publicId
      *            the exercise ID to update
@@ -261,46 +239,22 @@ public class ExerciseService {
      * @throws PermissionDeniedException
      *             if the caller may not edit exercises
      */
-    @SuppressWarnings("PMD.CyclomaticComplexity")
     @Transactional
     public ExerciseViewDto updateExercise(final String publicId, final @Valid ExerciseDto exerciseDto) {
         this.permissionService.requireExerciseEdit();
 
         // Validate required fields for PUT
-        if (exerciseDto.title == null || exerciseDto.title.isBlank()) {
-            throw new ValidationException("Title is required for updating an exercise");
-        }
-        if (exerciseDto.content == null || exerciseDto.content.isBlank()) {
-            throw new ValidationException("Content is required for updating an exercise");
-        }
+        requireTitleAndContent(exerciseDto, "Title is required for updating an exercise",
+                "Content is required for updating an exercise");
 
-        final ExerciseEntity existingExercise = this.exerciseRepository.findByPublicId(publicId).orElse(null);
-        if (existingExercise == null) {
-            throw new WebApplicationException("Exercise not found", Response.Status.NOT_FOUND);
-        }
+        final ExerciseEntity existingExercise = this.requireExerciseFound(publicId);
 
-        // Validate Graspable Math: if enabled, target expression is required
-        if (exerciseDto.graspableEnabled != null && exerciseDto.graspableEnabled
-                && (exerciseDto.graspableTargetExpression == null || exerciseDto.graspableTargetExpression.isBlank())) {
-            throw new ValidationException(
-                    "Graspable Math target expression is required when Graspable Math is enabled");
-        }
+        requireGraspableTarget(exerciseDto);
 
         // Complete replacement (PUT semantics)
-        existingExercise.title = exerciseDto.title;
-        existingExercise.content = STRICT_HTML_POLICY.sanitize(exerciseDto.content);
-        existingExercise.published = exerciseDto.published != null ? exerciseDto.published : false;
-        existingExercise.commentable = exerciseDto.commentable != null ? exerciseDto.commentable : false;
+        replaceFields(existingExercise, exerciseDto);
 
-        // Update Graspable Math fields
-        existingExercise.graspableEnabled = exerciseDto.graspableEnabled != null ? exerciseDto.graspableEnabled : false;
-        existingExercise.graspableInitialExpression = exerciseDto.graspableInitialExpression;
-        existingExercise.graspableTargetExpression = exerciseDto.graspableTargetExpression;
-        existingExercise.graspableDifficulty = exerciseDto.graspableDifficulty;
-        existingExercise.graspableHints = exerciseDto.graspableHints;
-
-        // userPublicId changes are not allowed; preserve existing user.
-        // If Admins need to change ownership, it should be done via a dedicated admin method.
+        // The owner is kept; ownership changes would need a dedicated admin method.
 
         // Set lesson if provided
         this.applyLessonToExercise(existingExercise, exerciseDto.lessonPublicId, true);
@@ -311,8 +265,7 @@ public class ExerciseService {
 
     /**
      * Partially updates an existing exercise (PATCH semantics). Only updates exercise properties that are explicitly
-     * provided in the DTO; null values are ignored. Updates last edit timestamp. Validates user and lesson references
-     * if provided.
+     * provided in the DTO; null values are ignored. Validates the lesson reference if provided.
      *
      * @param publicId
      *            the public ID of the exercise to update
@@ -326,46 +279,14 @@ public class ExerciseService {
      * @throws PermissionDeniedException
      *             if the caller may not edit exercises
      */
-    @SuppressWarnings({ "PMD.CyclomaticComplexity", "PMD.NPathComplexity" })
     @Transactional
     public ExerciseViewDto patchExercise(final String publicId, final @Valid ExerciseDto exerciseDto) {
         this.permissionService.requireExerciseEdit();
 
-        final ExerciseEntity existingExercise = this.exerciseRepository.findByPublicId(publicId).orElse(null);
-        if (existingExercise == null) {
-            throw new WebApplicationException("Exercise not found", Response.Status.NOT_FOUND);
-        }
+        final ExerciseEntity existingExercise = this.requireExerciseFound(publicId);
 
         // Partial update (PATCH semantics) - only update provided fields
-        if (exerciseDto.title != null && !exerciseDto.title.isBlank()) {
-            existingExercise.title = exerciseDto.title;
-        }
-        if (exerciseDto.content != null && !exerciseDto.content.isBlank()) {
-            existingExercise.content = STRICT_HTML_POLICY.sanitize(exerciseDto.content);
-        }
-        if (exerciseDto.published != null) {
-            existingExercise.published = exerciseDto.published;
-        }
-        if (exerciseDto.commentable != null) {
-            existingExercise.commentable = exerciseDto.commentable;
-        }
-
-        // Update Graspable Math fields if provided
-        if (exerciseDto.graspableEnabled != null) {
-            existingExercise.graspableEnabled = exerciseDto.graspableEnabled;
-        }
-        if (exerciseDto.graspableInitialExpression != null) {
-            existingExercise.graspableInitialExpression = exerciseDto.graspableInitialExpression;
-        }
-        if (exerciseDto.graspableTargetExpression != null) {
-            existingExercise.graspableTargetExpression = exerciseDto.graspableTargetExpression;
-        }
-        if (exerciseDto.graspableDifficulty != null) {
-            existingExercise.graspableDifficulty = exerciseDto.graspableDifficulty;
-        }
-        if (exerciseDto.graspableHints != null) {
-            existingExercise.graspableHints = exerciseDto.graspableHints;
-        }
+        patchFields(existingExercise, exerciseDto);
 
         // Set lesson if provided (PATCH: null keeps existing)
         if (exerciseDto.lessonPublicId != null) {
@@ -451,21 +372,99 @@ public class ExerciseService {
         }
     }
 
+    private static void requireTitleAndContent(final ExerciseDto exerciseDto, final String titleMessage,
+            final String contentMessage) {
+        if (exerciseDto.title == null || exerciseDto.title.isBlank()) {
+            throw new ValidationException(titleMessage);
+        }
+        if (exerciseDto.content == null || exerciseDto.content.isBlank()) {
+            throw new ValidationException(contentMessage);
+        }
+    }
+
+    /** If Graspable Math is enabled, a target expression is required. */
+    private static void requireGraspableTarget(final ExerciseDto exerciseDto) {
+        if (exerciseDto.graspableEnabled != null && exerciseDto.graspableEnabled
+                && (exerciseDto.graspableTargetExpression == null || exerciseDto.graspableTargetExpression.isBlank())) {
+            throw new ValidationException(
+                    "Graspable Math target expression is required when Graspable Math is enabled");
+        }
+    }
+
+    /**
+     * Overwrites the title, content, flag and Graspable Math fields from the DTO, defaulting missing flags to false.
+     */
+    private static void replaceFields(final ExerciseEntity exercise, final ExerciseDto exerciseDto) {
+        exercise.title = exerciseDto.title;
+        exercise.content = STRICT_HTML_POLICY.sanitize(exerciseDto.content);
+        exercise.published = exerciseDto.published != null ? exerciseDto.published : false;
+        exercise.commentable = exerciseDto.commentable != null ? exerciseDto.commentable : false;
+
+        exercise.graspableEnabled = exerciseDto.graspableEnabled != null ? exerciseDto.graspableEnabled : false;
+        exercise.graspableInitialExpression = exerciseDto.graspableInitialExpression;
+        exercise.graspableTargetExpression = exerciseDto.graspableTargetExpression;
+        exercise.graspableDifficulty = exerciseDto.graspableDifficulty;
+        exercise.graspableHints = exerciseDto.graspableHints;
+    }
+
+    /** Overwrites only the exercise fields the DTO provides (PATCH). */
+    private static void patchFields(final ExerciseEntity exercise, final ExerciseDto exerciseDto) {
+        if (exerciseDto.title != null && !exerciseDto.title.isBlank()) {
+            exercise.title = exerciseDto.title;
+        }
+        if (exerciseDto.content != null && !exerciseDto.content.isBlank()) {
+            exercise.content = STRICT_HTML_POLICY.sanitize(exerciseDto.content);
+        }
+        if (exerciseDto.published != null) {
+            exercise.published = exerciseDto.published;
+        }
+        if (exerciseDto.commentable != null) {
+            exercise.commentable = exerciseDto.commentable;
+        }
+        patchGraspableFields(exercise, exerciseDto);
+    }
+
+    private static void patchGraspableFields(final ExerciseEntity exercise, final ExerciseDto exerciseDto) {
+        if (exerciseDto.graspableEnabled != null) {
+            exercise.graspableEnabled = exerciseDto.graspableEnabled;
+        }
+        if (exerciseDto.graspableInitialExpression != null) {
+            exercise.graspableInitialExpression = exerciseDto.graspableInitialExpression;
+        }
+        if (exerciseDto.graspableTargetExpression != null) {
+            exercise.graspableTargetExpression = exerciseDto.graspableTargetExpression;
+        }
+        if (exerciseDto.graspableDifficulty != null) {
+            exercise.graspableDifficulty = exerciseDto.graspableDifficulty;
+        }
+        if (exerciseDto.graspableHints != null) {
+            exercise.graspableHints = exerciseDto.graspableHints;
+        }
+    }
+
+    private ExerciseEntity requireExerciseFound(final String publicId) {
+        final ExerciseEntity exercise = this.exerciseRepository.findByPublicId(publicId).orElse(null);
+        if (exercise == null) {
+            throw new WebApplicationException("Exercise not found", Response.Status.NOT_FOUND);
+        }
+        return exercise;
+    }
+
     /**
      * Applies a lesson reference to an exercise.
      *
      * <p>
      * When {@code lessonPublicId} is null or blank, the lesson is cleared (set to null) only if {@code clearIfMissing}
      * is true; otherwise the existing lesson is preserved. When {@code lessonPublicId} is non-blank and cannot be
-     * resolved, a {@link ValidationException} is thrown if {@code clearIfMissing} is false.
+     * resolved, a {@link ValidationException} is thrown.
      *
      * @param exercise
      *            the exercise to update
      * @param lessonPublicId
      *            the lesson public ID (null/blank clears the lesson when clearIfMissing is true)
      * @param clearIfMissing
-     *            if true, clears the lesson when lessonPublicId is null/blank; if false, throws for unresolvable
-     *            non-blank IDs and preserves existing for null/blank
+     *            if true, clears the lesson when lessonPublicId is null/blank; if false, preserves the existing lesson
+     *            for null/blank
      */
     private void applyLessonToExercise(final ExerciseEntity exercise, @Nullable final String lessonPublicId,
             final boolean clearIfMissing) {
