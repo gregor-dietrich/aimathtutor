@@ -331,8 +331,8 @@ class CheckBaseImagesTest(unittest.TestCase):
         self.assertEqual(set(DOCKERFILES), set(found))
 
     def test_root_compose_files_build_only_the_checked_dockerfiles(self):
-        # Every root Compose build is the app image, spelled `build:` / `context: .` / `dockerfile: <checked>`,
-        # read by line because there is no YAML parser here. `include:` and `extends:` are refused: they
+        # Every root Compose build is the app image: `build:` with `context: .`, `dockerfile: <checked>` and
+        # optionally `target:` and `args:`, read by line because there is no YAML parser here. `include:` and `extends:` are refused: they
         # would load files this glob never reads. Compose merges an override file, hence every root file.
         files = sorted(REPOSITORY.glob("*compose*.y*ml"))
         self.assertIn(REPOSITORY / "docker-compose.yml", files)
@@ -363,7 +363,11 @@ class CheckBaseImagesTest(unittest.TestCase):
             "unchecked dockerfile": ("    build:\n      context: .\n      dockerfile: src/main/docker/Dockerfile.debian\n", True),
             "stray dockerfile under labels": (
                 f"    build:\n      context: .\n    labels:\n      dockerfile: {ALPINE}\n", True),
-            "extra args": (f"{good}      args:\n        X: 1\n", True),
+            "target and args": (f"{good}      target: app\n      args:\n        X: 1\n        - Y=2\n", False),
+            "extra key": (f"{good}      network: host\n", True),
+            "flow-map args": (f"{good}      args: {{X: 1}}\n", True),
+            "build key under args": (f"{good}      args:\n        dockerfile: {UBUNTU}\n", True),
+            "second target": (f"{good}      target: a\n      target: b\n", True),
             "second dockerfile": (f"{good}      dockerfile: {UBUNTU}\n", True),
             "empty block": ("    build:\n    image: x\n", True),
             "hash inside a quoted value": ('  app: {image: "x #", build: ./x}\n', True),
@@ -630,10 +634,13 @@ COMPOSE_KEY = re.compile(r"""(?<![\w./-])["']?(build|context|dockerfile|include|
 COMPOSE_BUILD = re.compile(r"(?P<indent>[ \t]*)build:")
 COMPOSE_CONTEXT = re.compile(r"[ \t]*context: \.")
 COMPOSE_DOCKERFILE = re.compile(r"[ \t]*dockerfile: (?P<path>\S+)")
+# `target:` picks a stage, and each checked Dockerfile has one; an argument cannot move its digest-pinned FROM.
+COMPOSE_BUILD_CHILD = re.compile(r"(?:context: \.|dockerfile: \S+|target: [\w.-]+|args:)")
 
 
 def compose_build_problems(text: str, name: str = "compose") -> list[str]:
-    """Return what keeps a Compose file's builds from being `build:` / `context: .` / `dockerfile: <checked>`."""
+    """Return what keeps a Compose file's builds from being `build:` / `context: .` / `dockerfile: <checked>`,
+    with an optional `target:` and `args:`."""
     lines = []
     for number, raw in enumerate(text.splitlines(), 1):
         if raw.lstrip().startswith("#"):
@@ -662,12 +669,24 @@ def compose_build_problems(text: str, name: str = "compose") -> list[str]:
             if later_line:
                 block.append((later_number, later_line))
         covered.update(n for n, _ in block)
-        contexts = [n for n, block_line in block if COMPOSE_CONTEXT.fullmatch(block_line)]
-        paths = [m["path"] for _, block_line in block if (m := COMPOSE_DOCKERFILE.fullmatch(block_line))]
-        if len(block) != 2 or len(contexts) != 1 or len(paths) != 1 or not set(paths) <= set(DOCKERFILES):
+        children, child_depth, in_args = [], None, False
+        for block_number, block_line in block:
+            indent = len(block_line) - len(block_line.lstrip())
+            child_depth = indent if child_depth is None else child_depth
+            if in_args and indent > child_depth and not COMPOSE_KEY.search(block_line):
+                continue  # one of the `args:` entries
+            child = block_line.strip()
+            if indent != child_depth or not COMPOSE_BUILD_CHILD.fullmatch(child):
+                problems.append(f"{name}:{block_number}: a build block holds only `context: .`, `dockerfile:`, "
+                                f"`target:` and `args:`, found {block_line!r}")
+            children.append(child)
+            in_args = child == "args:"
+        keys = [child.split(":", 1)[0] for child in children]
+        paths = [m["path"] for child in children if (m := COMPOSE_DOCKERFILE.fullmatch(child))]
+        if "context: ." not in children or len(paths) != 1 or not set(paths) <= set(DOCKERFILES) or len(keys) != len(set(keys)):
             problems.append(
-                f"{name}:{number}: a build block is exactly `context: .` and `dockerfile: <one of {sorted(DOCKERFILES)}>`, "
-                f"found {[line for _, line in block]!r}"
+                f"{name}:{number}: a build block needs `context: .` and one `dockerfile: <one of {sorted(DOCKERFILES)}>`, "
+                f"each key once, found {children!r}"
             )
     for number, line in lines:
         if number not in covered and (COMPOSE_CONTEXT.fullmatch(line) or COMPOSE_DOCKERFILE.fullmatch(line)):

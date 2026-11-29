@@ -56,8 +56,10 @@ paths:
   `BUILDKIT_SYNTAX`, `additional_contexts` and a list-form build argument
   whose name holds a variable; check those refusals too when reviewing a
   devkit bump. The script tests read the root Compose files line by line:
-  every `build` key they can read must be a `build:` with only `context: .`
-  and a `dockerfile:` from the check's `DOCKERFILES`, and they refuse
+  every `build` key they can read must be a `build:` with `context: .`, a
+  `dockerfile:` from the check's `DOCKERFILES` and at most a `target:` and an
+  `args:` block besides (each checked Dockerfile has one digest-pinned `FROM`,
+  which neither can move), and they refuse
   `include:`, `extends:`, escapes, explicit `?` keys, alias keys and a tracked
   `.env` (its `COMPOSE_FILE` would load other files). They tie the
   `"src/main/docker/…"` literals in the Java tests to `DOCKERFILES`. A key only
