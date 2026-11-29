@@ -110,10 +110,11 @@ however.
   this project's `<jvm.args>` in `pom.xml`, so they are in the `make dev` JVM
   only. The `jdk.compiler` arguments never go into the images. Plain JUnit
   `JvmArgsParityTest` substitutes `<jvm.args>` into the parent's list and
-  checks that both entrypoints are identical and set no `-D` property, that
-  neither image sets a JVM options variable, that both dev files contain every
-  runtime argument, and that the `jdk.compiler` set is the same in both dev
-  files and absent from the images.
+  checks that both exec-form entrypoints are identical and set no `-D`
+  property, that no Dockerfile line outside a comment names a JVM options
+  variable (the Docker rule says what gets past these two checks), that both
+  dev files contain every runtime argument, and that the `jdk.compiler` set
+  is the same in both dev files and absent from the images.
 - **Node.js is pinned:** `vaadin.node.version`, set in devkit's Vaadin parent
   (Vaadin's default for the release it pins), is used by every frontend build
   path (production and regen builds, the Quarkus build step, dev mode). Vaadin
