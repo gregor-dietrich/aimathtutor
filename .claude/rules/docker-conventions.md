@@ -1,5 +1,5 @@
 ---
-description: "Use when modifying the Dockerfiles, the base-image check, the scripts that build the images, the Compose files, Dependabot's entry for the Dockerfiles or the devkit pin. Covers keeping the two images in step, the base image's trusted roots and what their gates do not see, Dependabot's Temurin changes and compose defaults. Builds, releases and the key volume are in AGENTS.md, Docker."
+description: "Use when modifying the Dockerfiles, the base-image check, the scripts that build the images, the Compose files or Dependabot's entry for the Dockerfiles. Covers keeping the two images in step, the base image's trusted roots and what their gates do not see, Dependabot's Temurin changes and compose defaults. Builds, releases and the key volume are in AGENTS.md, Docker."
 paths:
   - "src/main/docker/**"
   - "docker-compose.yml"
@@ -11,7 +11,6 @@ paths:
   - "scripts/build.sh"
   - "scripts/release.sh"
   - "scripts/lib/images.sh"
-  - "devkit.toml"
 ---
 
 # Docker Conventions
