@@ -3,6 +3,7 @@ package de.vptr.aimathtutor.service.comment;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -368,7 +369,43 @@ class CommentServiceTest {
 
     @SuppressWarnings("NullAway")
     @Test
-    @DisplayName("listCommentThreads pages the comments and attaches visible replies to their parent, oldest first")
+    @DisplayName("A reply to a reply, also in a legacy deeper chain, is stored under the top-level comment")
+    @TestTransaction
+    void testCreateComment_replyToReplyStoredUnderTopLevel() {
+        final var exercise = this.entityManager.find(ExerciseEntity.class, this.createCommentableExercise().id);
+        final var student = this.userRepository.findByUsername("student1");
+        final var now = LocalDateTime.now(ZoneId.systemDefault());
+        final var root = this.persistComment(exercise, student, null, "root", CommentStatus.VISIBLE, now.minusHours(3));
+        final var reply =
+                this.persistComment(exercise, student, root, "reply", CommentStatus.VISIBLE, now.minusHours(2));
+        final var legacy =
+                this.persistComment(exercise, student, reply, "legacy", CommentStatus.VISIBLE, now.minusHours(1));
+
+        final var toReply = new CommentDto();
+        toReply.content = "answer to the reply";
+        toReply.exercisePublicId = exercise.publicId;
+        toReply.parentCommentPublicId = reply.publicId;
+        final var created = this.as(student).createComment(toReply);
+        assertEquals(root.publicId, created.parentPublicId);
+        assertEquals(root.id, this.commentRepository.findByPublicId(created.publicId).orElseThrow().parentComment.id);
+
+        final var toLegacy = new CommentDto();
+        toLegacy.content = "answer to the legacy depth-2 reply";
+        toLegacy.exercisePublicId = exercise.publicId;
+        toLegacy.parentCommentPublicId = legacy.publicId;
+        // From a fresh persistence context the walk meets lazy proxies, not the entities persisted above
+        this.entityManager.flush();
+        this.entityManager.clear();
+        final var createdLegacy = this.as(student).createComment(toLegacy);
+        assertEquals(root.publicId, createdLegacy.parentPublicId);
+        assertEquals(root.id,
+                this.commentRepository.findByPublicId(createdLegacy.publicId).orElseThrow().parentComment.id);
+    }
+
+    @SuppressWarnings("NullAway")
+    @Test
+    @DisplayName("listCommentThreads pages the comments and attaches visible replies to their parent, oldest first; "
+            + "a deleted head with a visible reply is a placeholder without content")
     @TestTransaction
     void testListCommentThreads_repliesPerParent() {
         final var exercise = this.entityManager.find(ExerciseEntity.class, this.createCommentableExercise().id);
@@ -384,21 +421,36 @@ class CommentServiceTest {
         this.persistComment(exercise, teacher, first, "first older", CommentStatus.VISIBLE, now.minusMinutes(15));
         this.persistComment(exercise, teacher, first, "first hidden", CommentStatus.HIDDEN, now.minusMinutes(8));
         this.persistComment(exercise, teacher, second, "second only", CommentStatus.VISIBLE, now.minusMinutes(2));
+        final var deleted =
+                this.persistComment(exercise, student, null, "secret", CommentStatus.DELETED, now.minusMinutes(40));
+        this.persistComment(exercise, teacher, deleted, "kept", CommentStatus.VISIBLE, now.minusMinutes(39));
+        this.persistComment(exercise, teacher, deleted, "gone", CommentStatus.DELETED, now.minusMinutes(38));
+        final var deletedHiddenReply =
+                this.persistComment(exercise, student, null, "secret two", CommentStatus.DELETED, now.minusMinutes(37));
+        this.persistComment(exercise, teacher, deletedHiddenReply, "hidden reply", CommentStatus.HIDDEN,
+                now.minusMinutes(36));
+        this.persistComment(exercise, student, null, "secret three", CommentStatus.DELETED, now.minusMinutes(35));
 
         final var threads = this.commentService.listCommentThreads(CREDENTIALS, exercise.id, 0, 10);
 
-        assertEquals(2, threads.size(), "the hidden top-level comment and every reply are not threads of their own");
+        assertEquals(3, threads.size(),
+                "the hidden and the deleted top-level comments without a visible reply are not threads");
         assertEquals("second", threads.get(0).comment().content);
         assertEquals(List.of("second only"), threads.get(0).replies().stream().map(r -> r.content).toList());
         assertEquals("first", threads.get(1).comment().content);
         assertEquals(List.of("first older", "first newer"),
                 threads.get(1).replies().stream().map(r -> r.content).toList());
         assertEquals(first.publicId, threads.get(1).replies().get(0).parentPublicId);
+        final var head = threads.get(2).comment();
+        assertEquals(deleted.publicId, head.publicId);
+        assertEquals(CommentStatus.DELETED, head.status);
+        assertNull(head.content, "the text of a deleted comment never leaves the server");
+        assertEquals(List.of("kept"), threads.get(2).replies().stream().map(r -> r.content).toList());
 
         final var page1 = this.commentService.listCommentThreads(CREDENTIALS, exercise.id, 1, 1);
         assertEquals(List.of("first"), page1.stream().map(t -> t.comment().content).toList());
         assertEquals(2, page1.get(0).replies().size());
-        assertTrue(this.commentService.listCommentThreads(CREDENTIALS, exercise.id, 2, 1).isEmpty());
+        assertTrue(this.commentService.listCommentThreads(CREDENTIALS, exercise.id, 3, 1).isEmpty());
     }
 
     @SuppressWarnings("NullAway")

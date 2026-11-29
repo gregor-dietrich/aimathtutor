@@ -188,7 +188,8 @@ public class CommentService {
 
     /**
      * Create a new comment with rate limiting and validation, authored by the signed-in user. Requires the
-     * {@code commentAdd} permission.
+     * {@code commentAdd} permission. Threads are one level deep: a reply to a reply is stored under the top-level
+     * comment of its thread, so the returned {@code parentPublicId} is that comment's.
      *
      * @throws ValidationException
      *             if the session has ended or the input is invalid
@@ -216,8 +217,8 @@ public class CommentService {
 
         // 4. Validate parent comment if threading
         final String parentPublicId = dto.parentCommentPublicId;
-        final CommentEntity parentComment =
-                parentPublicId == null ? null : this.requireReplyableParent(parentPublicId, exercisePublicId, authorId);
+        final CommentEntity parentComment = parentPublicId == null ? null
+                : this.requireReplyableParent(parentPublicId, exercisePublicId, authorId).topLevelAncestor();
 
         // 5. Create and persist entity
         final CommentEntity comment = new CommentEntity();
@@ -277,6 +278,7 @@ public class CommentService {
         return exercise;
     }
 
+    /** Loads the parent of a new reply, which must exist, be visible and belong to the exercise. */
     private CommentEntity requireReplyableParent(final String parentPublicId, final String exercisePublicId,
             final Long authorId) {
         LOG.debugf("Creating reply comment: parentPublicId=%s for exercisePublicId=%s, authorId=%s",
@@ -505,8 +507,10 @@ public class CommentService {
     }
 
     /**
-     * Lists one page of an exercise's top-level comments, newest first, each with its visible replies, oldest first.
-     * Issues a fixed number of queries however many comments, replies and authors the page has.
+     * Lists one page of an exercise's top-level comments, newest first, each with its visible replies, oldest first. A
+     * deleted top-level comment with at least one visible reply is listed as a placeholder: its status is
+     * {@code DELETED} and its content is {@code null}. Issues a fixed number of queries however many comments, replies
+     * and authors the page has.
      *
      * @param credentials
      *            the credentials of the calling session, captured on the UI thread
@@ -516,7 +520,8 @@ public class CommentService {
      *            the page number (0-indexed)
      * @param pageSize
      *            the number of top-level comments per page
-     * @return the threads of the page, in top-level order; a comment without replies has an empty reply list
+     * @return the threads of the page, in top-level order; a comment without replies has an empty reply list; the
+     *         comment of a thread whose head was deleted has no content
      * @throws ValidationException
      *             if the session has ended
      */
@@ -530,8 +535,17 @@ public class CommentService {
                         .collect(Collectors.groupingBy(r -> Objects.requireNonNull(r.parentComment).id,
                                 Collectors.mapping(CommentViewDto::new, Collectors.toList())));
         return topLevel.stream()
-                .map(c -> new CommentThreadDto(new CommentViewDto(c), repliesByParent.getOrDefault(c.id, List.of())))
+                .map(c -> new CommentThreadDto(toThreadHead(c), repliesByParent.getOrDefault(c.id, List.of())))
                 .toList();
+    }
+
+    /** The view of a thread's top-level comment; a deleted one keeps its text on the server. */
+    private static CommentViewDto toThreadHead(final CommentEntity head) {
+        final var view = new CommentViewDto(head);
+        if (head.status == CommentStatus.DELETED) {
+            view.content = null;
+        }
+        return view;
     }
 
     /**

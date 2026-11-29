@@ -6,7 +6,8 @@ import java.util.List;
  * One top-level comment and its visible replies.
  *
  * @param comment
- *            the top-level comment
+ *            the top-level comment; a deleted one (status {@code DELETED}), kept for its visible replies, is a
+ *            placeholder without content
  * @param replies
  *            its visible replies, oldest first, copied on construction; empty when it has none
  */

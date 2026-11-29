@@ -42,7 +42,9 @@ import de.vptr.aimathtutor.dto.CommentDto.CommentStatus;
                         + "WHERE c.parentComment.id IN :p AND c.status = 'VISIBLE' ORDER BY c.created ASC"),
         @NamedQuery(name = "Comment.findTopLevelByExercise",
                 query = "SELECT c FROM CommentEntity c LEFT JOIN FETCH c.user LEFT JOIN FETCH c.exercise "
-                        + "WHERE c.exercise.id = :e AND c.parentComment IS NULL AND c.status = 'VISIBLE' "
+                        + "WHERE c.exercise.id = :e AND c.parentComment IS NULL AND (c.status = 'VISIBLE' "
+                        + "OR (c.status = 'DELETED' AND EXISTS (SELECT 1 FROM CommentEntity r "
+                        + "WHERE r.parentComment = c AND r.status = 'VISIBLE'))) "
                         + "ORDER BY c.created DESC, c.id DESC"),
         @NamedQuery(name = "Comment.searchByTerm",
                 query = "SELECT c FROM CommentEntity c "
@@ -126,4 +128,18 @@ public class CommentEntity extends BaseEntity {
     @Column(name = "moderated_at")
     @Nullable
     public LocalDateTime moderatedAt;
+
+    /**
+     * Walks up the parent chain to the top-level comment of this comment's thread, this comment itself when it is one.
+     * Threads are one level deep, but rows stored before that can be deeper. Status is not checked.
+     *
+     * @return the comment whose parent is null
+     */
+    public CommentEntity topLevelAncestor() {
+        var top = this;
+        while (top.parentComment != null) {
+            top = top.parentComment;
+        }
+        return top;
+    }
 }

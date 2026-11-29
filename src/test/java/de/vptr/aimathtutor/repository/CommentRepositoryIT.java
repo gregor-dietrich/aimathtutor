@@ -291,10 +291,23 @@ public class CommentRepositoryIT extends AbstractRepositoryIT {
         final LocalDateTime now = LocalDateTime.now(ZoneId.systemDefault());
         this.persistComment(exercise, author, null, "hidden top", CommentStatus.HIDDEN, now);
         this.persistComment(exercise, author, visible, "a reply", CommentStatus.VISIBLE, now);
+        final CommentEntity deletedNoReply =
+                this.persistComment(exercise, author, null, "deleted alone", CommentStatus.DELETED, now);
+        final CommentEntity deletedHiddenReply =
+                this.persistComment(exercise, author, null, "deleted, hidden reply", CommentStatus.DELETED, now);
+        this.persistComment(exercise, author, deletedHiddenReply, "hidden reply", CommentStatus.HIDDEN, now);
+        final CommentEntity hiddenWithReply =
+                this.persistComment(exercise, author, null, "hidden with reply", CommentStatus.HIDDEN, now);
+        this.persistComment(exercise, author, hiddenWithReply, "visible reply", CommentStatus.VISIBLE, now);
+        final CommentEntity deletedWithReply = this.persistComment(exercise, author, null, "deleted with reply",
+                CommentStatus.DELETED, now.minusMinutes(1));
+        this.persistComment(exercise, author, deletedWithReply, "visible reply", CommentStatus.VISIBLE, now);
         final Long exId = Objects.requireNonNull(exercise.id);
 
         final List<CommentEntity> result = this.commentRepository.findTopLevelByExercise(exId, 0, 10);
-        Assertions.assertEquals(List.of(visible.publicId), result.stream().map(r -> r.publicId).toList());
+        Assertions.assertEquals(List.of(visible.publicId, deletedWithReply.publicId),
+                result.stream().map(r -> r.publicId).toList(),
+                "visible comments, and deleted ones with a visible reply, but not " + deletedNoReply.publicId);
     }
 
     @Test

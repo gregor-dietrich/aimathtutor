@@ -344,24 +344,20 @@ public class CommentsPanel extends VerticalLayout {
         actions.getStyle().set("display", "flex").set("gap", "0.5rem").set("margin-top", "0.75rem");
 
         final String publicId = comment.publicId;
-        final boolean isAuthor = this.currentUserId.equals(comment.authorId);
-
-        // Reply and report, unless deleted
-        if (!CommentStatus.DELETED.equals(comment.status) && publicId != null) {
-            actions.add(new ReplyButton(e -> this.onReplyClicked(publicId)));
-            if (!isAuthor) {
-                actions.add(new ReportButton(e -> this.onReportClicked(publicId)));
-            }
+        // A deleted comment is only listed as the placeholder above its replies, so it offers no action
+        if (publicId == null || CommentStatus.DELETED.equals(comment.status)) {
+            return actions;
         }
-
-        // Edit/Delete if author
-        if (isAuthor && publicId != null) {
-            final String commentText = comment.content;
-            if (commentText != null) {
-                actions.add(new EditButton(e -> this.onEditClicked(publicId, commentText)));
-            }
-            actions.add(new DeleteButton(e -> this.onDeleteClicked(publicId)));
+        actions.add(new ReplyButton(e -> this.onReplyClicked(publicId)));
+        if (!this.currentUserId.equals(comment.authorId)) {
+            actions.add(new ReportButton(e -> this.onReportClicked(publicId)));
+            return actions;
         }
+        final String commentText = comment.content;
+        if (commentText != null) {
+            actions.add(new EditButton(e -> this.onEditClicked(publicId, commentText)));
+        }
+        actions.add(new DeleteButton(e -> this.onDeleteClicked(publicId)));
         return actions;
     }
 
@@ -385,11 +381,9 @@ public class CommentsPanel extends VerticalLayout {
                 return;
             }
 
-            // Clear form and fully exit reply mode
             this.commentTextArea.clear();
+            this.exitReplyMode();
             this.refresh();
-            this.commentTextArea.setPlaceholder("Write a comment...");
-            this.submitButton.setText("Post Comment");
 
             NotificationUtil.showSuccess("Comment posted!");
         } catch (final PermissionDeniedException e) {
@@ -411,6 +405,13 @@ public class CommentsPanel extends VerticalLayout {
         // when we next refresh the view
     }
 
+    /** Clears the reply target and restores the form for a new top-level comment. */
+    private void exitReplyMode() {
+        this.currentParentPublicId = null;
+        this.commentTextArea.setPlaceholder("Write a comment...");
+        this.submitButton.setText("Post Comment");
+    }
+
     private void onEditClicked(final String commentPublicId, final String currentContent) {
         final Dialog dialog = new Dialog();
         dialog.setHeaderTitle("Edit Comment");
@@ -428,7 +429,7 @@ public class CommentsPanel extends VerticalLayout {
                     return;
                 }
                 dialog.close();
-                this.loadPage(this.currentPage);
+                this.refresh();
                 NotificationUtil.showSuccess("Comment updated!");
             } catch (final PermissionDeniedException ex) {
                 NotificationUtil.showError(ex.getMessage() != null ? ex.getMessage() : "Permission denied");
@@ -452,7 +453,11 @@ public class CommentsPanel extends VerticalLayout {
                     .runOrShowRejection(() -> this.getCommentService().deleteComment(commentPublicId, true))) {
                 return;
             }
-            this.loadPage(this.currentPage);
+            // A deleted comment takes no replies, and the form has no other way out of reply mode
+            if (commentPublicId.equals(this.currentParentPublicId)) {
+                this.exitReplyMode();
+            }
+            this.refresh();
             NotificationUtil.showSuccess("Comment deleted!");
         } catch (final PermissionDeniedException ex) {
             NotificationUtil.showError(ex.getMessage() != null ? ex.getMessage() : "Permission denied");
@@ -543,11 +548,11 @@ public class CommentsPanel extends VerticalLayout {
     }
 
     /**
-     * Refresh the comments list by leaving reply mode and reloading the first page from the service. The reload is
+     * Refresh the comments list by reloading the first page from the service, which drops the pages Load More added, so
+     * every loaded comment is shown once and current. A reply being written stays in reply mode. The reload is
      * asynchronous; call this on the UI thread with the session locked.
      */
     public void refresh() {
-        this.currentParentPublicId = null; // OK since it's @Nullable
         this.loadPage(0);
     }
 

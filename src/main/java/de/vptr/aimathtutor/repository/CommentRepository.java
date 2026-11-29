@@ -171,8 +171,10 @@ public class CommentRepository extends AbstractRepository {
     }
 
     /**
-     * Retrieves the VISIBLE top-level (non-reply) comments of a specific exercise with pagination, newest first (ties:
-     * higher id first), with author and exercise fetched in the same query.
+     * Retrieves the top-level (non-reply) comments of a specific exercise with pagination, newest first (ties: higher
+     * id first), with author and exercise fetched in the same query. Besides the VISIBLE ones it returns a DELETED one
+     * that has at least one VISIBLE reply, so those replies stay reachable; a HIDDEN one, and a DELETED one without a
+     * visible reply, are left out.
      *
      * @param exerciseId
      *            the exercise ID to filter by
