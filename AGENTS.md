@@ -241,17 +241,16 @@ however.
   unknown, and any other error is logged once. Where it doesn't fit, use
   `CompletableFuture.supplyAsync()` on the view's injected `ManagedExecutor` +
   `ui.access()` + `.exceptionally()`.
-  The loader runs each call on a virtual thread of its own, with no request,
-  transaction or servlet context; the services open their own transaction and
-  verify the captured `SessionCredentials`. It is a static utility, also called
-  from components built with `new`, so it takes no `ManagedExecutor`, and its
-  loads stay off Quarkus's shared worker pool. Never run blocking work on
-  the common ForkJoinPool: its parallelism is the CPU count minus one, and
-  under `make dev` its threads lack the app's class loader, so a bean first
-  created there cannot read its config. The virtual thread inherits the
-  caller's context class loader, and the loader re-applies it on the thread
-  that runs its UI callback (a timeout completes on the JDK's delay
-  scheduler), so a load started from a callback inherits it.
+  The loader runs each call, and then its UI callback, on a virtual thread of
+  its own, with no request, transaction or servlet context. It is a static
+  utility, also called from components built with `new`, so it takes no
+  `ManagedExecutor`, and its loads stay off Quarkus's shared worker pool. Never
+  use the common ForkJoinPool directly: its parallelism is the CPU count minus
+  one (at least one), and under `make dev` its threads lack the app's class
+  loader, so a bean first created there cannot read its config. The call's
+  thread inherits the caller's context class loader; the callback's thread may
+  be created by the JDK's delay scheduler (a timeout), so the loader re-applies
+  the caller's loader there, and a load started from a callback inherits it.
 
 ```java
 final var ui = getUI().orElse(null);
@@ -264,6 +263,14 @@ CompletableFuture.supplyAsync(blockingCall::get, this.managedExecutor).thenAccep
 });
 ```
 
+- **Unbounded loads (accepted risk):** the loader does not bound how many loads
+  run at once, so concurrent loads, a timed-out one included until its query
+  returns, can take every database connection (Agroal's default pool of 50).
+  Sign-in, navigation and the AI calls then wait for a connection up to the
+  acquisition timeout (default 5 s) and fail, where the common pool used to
+  queue loads instead. Every load follows a signed-in user's action. Reopen it
+  (bound the loader, for example with a semaphore) if connection-pool
+  exhaustion is reported or a load can run for long.
 - **@Push:** Enabled globally on `AppConfig`. Views do not need their own
   `@Push`.
 - **Theme-neutral styling:** the app runs on Lumo or Aura, so Java names no

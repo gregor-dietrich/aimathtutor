@@ -4,6 +4,7 @@ import java.time.Duration;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.Executor;
+import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.function.Consumer;
@@ -27,14 +28,15 @@ public final class AsyncDataLoader {
 
     private static final Logger LOG = Logger.getLogger(AsyncDataLoader.class);
 
+    private static final ThreadFactory LOAD_THREADS = Thread.ofVirtual().name("async-load-", 0).factory();
+
     /**
-     * Runs each load on a virtual thread of its own. The suppliers block on the database, and the common pool's
-     * parallelism (the CPU count minus one, at least one) would run every user's loads one at a time on a small host. A
-     * virtual thread inherits the caller's context class loader, the app's in dev mode, so a bean first created in the
-     * supplier can read its config. It carries no request, transaction or servlet context; the services open their own
-     * transaction and verify the session credentials captured on the UI thread.
+     * Runs each load, and its UI callback, on a virtual thread of its own. The suppliers block on the database, and the
+     * common pool's parallelism (the CPU count minus one, at least one) would run every user's loads one at a time on a
+     * small host. A virtual thread inherits the creating thread's context class loader, the app's in dev mode, so a
+     * bean first created in the supplier can read its config. It gets no request, transaction or servlet context.
      */
-    private static final Executor LOAD_EXECUTOR = task -> Thread.ofVirtual().name("async-load").start(task);
+    private static final Executor LOAD_EXECUTOR = task -> LOAD_THREADS.newThread(task).start();
 
     private AsyncDataLoader() {
         // Utility class
@@ -90,12 +92,13 @@ public final class AsyncDataLoader {
         if (timeout == null || timeout.isZero() || timeout.isNegative()) {
             throw new IllegalArgumentException("timeout must be a positive duration");
         }
-        // The callback can run on another thread than the supplier (a timeout completes on the JDK's delay scheduler),
-        // whose context class loader in dev mode is not the app's, so it runs under the caller's loader: a load started
-        // from a callback (and any bean the callback creates) then gets the app's loader.
+        // A timeout completes the future on the JDK's shared delay-scheduler thread, so the callback gets a thread of
+        // its own. That thread then inherits the scheduler's context class loader, in dev mode not the app's, so the
+        // callback runs under the caller's loader: a load started from a callback (and any bean the callback creates)
+        // then gets the app's loader.
         final var classLoader = Thread.currentThread().getContextClassLoader();
         final var _ = CompletableFuture.supplyAsync(dataSupplier, LOAD_EXECUTOR)
-                .orTimeout(timeout.toNanos(), TimeUnit.NANOSECONDS).whenComplete((data, throwable) -> {
+                .orTimeout(timeout.toNanos(), TimeUnit.NANOSECONDS).whenCompleteAsync((data, throwable) -> {
                     final var _ =
                             withContextClassLoader(classLoader, () -> component.getUI().map(ui -> ui.access(() -> {
                                 if (throwable == null) {
@@ -104,7 +107,7 @@ public final class AsyncDataLoader {
                                     showFailure(ui, throwable, onError, timeout, errorMessage);
                                 }
                             })));
-                });
+                }, LOAD_EXECUTOR);
     }
 
     private static void showFailure(final UI ui, final Throwable throwable, @Nullable final Runnable onError,
