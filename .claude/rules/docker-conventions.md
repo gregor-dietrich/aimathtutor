@@ -52,8 +52,9 @@ paths:
   succeeds. These gates vouch for the `FROM` base only, an accepted risk to
   re-evaluate if a build ever takes arguments or instructions that no tracked
   file records. In Compose, devkit's `lint-pins` refuses `dockerfile_inline:`,
-  `BUILDKIT_SYNTAX`, `additional_contexts` and a build argument whose name
-  holds a variable; check those refusals too when reviewing a devkit bump.
+  `BUILDKIT_SYNTAX`, `additional_contexts` and a list-form build argument
+  whose name holds a variable; check those refusals too when reviewing a
+  devkit bump.
   Among what passes every gate, so that only review catches it:
   - A later instruction that changes which JRE runs or which trust store it
     reads, for example `COPY --from=` another image, `ADD <url>`, a `cacerts`
