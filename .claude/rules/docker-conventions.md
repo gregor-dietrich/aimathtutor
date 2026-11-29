@@ -49,8 +49,8 @@ paths:
   them, and the `Base images` workflow and `make release` (before its tests)
   run it. It also fails on a base that could point the JVM at another trust
   store through its image config (Env, `PATH`, `ONBUILD`), its JRE's layout
-  (links, `jssecacerts`) or `/deployments`, and the script's docstring is the
-  one complete list. It reads the registry documents itself, anonymously and
+  (links, `jssecacerts`) or `/deployments`; the script's docstring lists what
+  it reads. It reads the registry documents itself, anonymously and
   outside Docker's proxy and login, because `imagetools` drops `ONBUILD` and
   cannot fetch a config. It assumes an image (index, OS and JRE) as the Temurin
   project publishes it: a crafted one is beyond what it reads. Another check,
@@ -101,6 +101,11 @@ paths:
     digest). A change to either `FROM` line needs a passing run: `main` has no
     required checks, and a run that never started shows as nothing. Where
     none ran, run `make check-base-images`.
+  - The check allowlists what the pins carry: a new Env name, image-config
+    key or architecture in a Temurin release fails it until `ALLOWED_ENV`,
+    `ALLOWED_CONFIG_KEYS` or `ARCHITECTURES` in the script lists it. Before
+    adding one, check that it cannot move the trust store or the JRE that runs,
+    and that its spelling is the canonical one.
   - The Alpine tag carries no release number (`-jre-alpine`, not
     `-jre-alpine-3.24`). Dependabot reads a trailing release number as a build
     number and then proposes a floating major tag (`25-jre-alpine-3.23` from

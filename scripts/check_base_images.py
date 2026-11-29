@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check the Temurin base image each Dockerfile pins. What is checked, completely:
+"""Check the Temurin base image each Dockerfile pins. What is checked:
 
 Per Dockerfile: the file reads the same to BuildKit and to this script (tab, LF and printable ASCII after
 an optional byte order mark, no `#!` line or parser directive first, one FROM that is the first
@@ -12,20 +12,27 @@ The registry documents (the pinned index, each platform's manifest and config bl
 anonymously and outside Docker's proxy and login, each verified against the digest it was requested by.
 Key spellings that Python and Go would read differently (Go's encoding/json matches keys case-insensitively,
 takes the last of several and merges repeated objects) are refused: a non-ASCII key, two keys equal in
-lower case, and a key that spells a field this script reads in another case. Platform spellings are
+lower case, and a key that spells a field this script reads in another case. These key rules apply at any
+depth, free-form maps (`Labels`, annotations) included, so they refuse more than Go would read differently.
+Platform spellings are
 allowlisted (`linux` and the architectures the pins list, with no variant but `v8` on arm64), a duplicate
 `os/architecture` and an index of more than MAX_INDEX_ENTRIES entries are refused, and `unknown/unknown`
-attestation entries are ignored. A pinned digest that is not an index is refused.
+attestation entries are ignored. A pinned digest that is not an index is refused: the document needs the
+top-level media type of an OCI index or a Docker manifest list (containerd picks how to read a document by
+its media type) and a `manifests` list.
 
 JAVA_VERSION must match the tag's version on every platform of the index.
 
-Per release platform (linux/amd64, linux/arm64): the Env allowlist (ALLOWED_ENV, which keeps out the JVM
+Per release platform (linux/amd64, linux/arm64): the config-key allowlist (ALLOWED_CONFIG_KEYS: a `Shell`
+would run every shell-form RUN of the app build, `Volumes` could keep an old trust store across a container
+recreate), the Env allowlist (ALLOWED_ENV, which keeps out the JVM
 options variables, `QUARKUS_*` settings and `LD_PRELOAD`), an Env name set twice, a PATH whose first entry
 is not exactly `$JAVA_HOME/bin`, and ONBUILD triggers (the extraction is then skipped, since its build
 would run them). JAVA_HOME must be a plain absolute path with no empty, `.` or `..` segment. The copied
 JAVA_HOME and /deployments are read: `bin`, `lib`, `lib/security`, `lib/server`, `bin/java`,
 `lib/server/libjvm.so` and `lib/security/cacerts` that are missing, links or the wrong kind; a `bin` or
-`bin/java` that others cannot execute (the app runs as user 185); a `jssecacerts` (JSSE prefers it to
+`bin/java` that others cannot execute (the app runs as user 185; the search bits of JAVA_HOME's parent
+directories are not read); a `jssecacerts` (JSSE prefers it to
 `cacerts`); any /deployments; and a `cacerts` holding a forbidden eMudhra root.
 
 The script reads the registry itself because `docker buildx imagetools inspect`'s `.Image` JSON drops
@@ -65,11 +72,19 @@ RELEASE_PLATFORMS = ("linux/amd64", "linux/arm64")
 # The Env names both bases set (measured on amd64 and arm64). Anything else, a JVM options variable,
 # a `QUARKUS_*` setting or `LD_PRELOAD`, can change what the app image's JVM trusts or reads.
 ALLOWED_ENV = ("PATH", "JAVA_HOME", "JAVA_VERSION", "LANG", "LANGUAGE", "LC_ALL")
+# The inner config keys both bases set (measured: Entrypoint, Env and WorkingDir on Alpine; Entrypoint, Env and
+# Labels on Ubuntu), plus `Cmd` and `OnBuild` (which has its own refusal). Anything else, a `Shell`, `Volumes`
+# or `User`, can change how the app image is built or run.
+ALLOWED_CONFIG_KEYS = ("Env", "Entrypoint", "Cmd", "WorkingDir", "Labels", "OnBuild")
 # Every reference is `eclipse-temurin:...`, so Docker Hub's library/eclipse-temurin. The environment
 # variables exist only for the script tests, which point them at a local HTTP server.
 REGISTRY = "https://registry-1.docker.io"
 TOKEN_URL = "https://auth.docker.io/token?service=registry.docker.io&scope=repository:library/eclipse-temurin:pull"
 REPOSITORY_PATH = "/v2/library/eclipse-temurin"
+INDEX_TYPES = (
+    "application/vnd.oci.image.index.v1+json",
+    "application/vnd.docker.distribution.manifest.list.v2+json",
+)
 MANIFEST_TYPES = (
     "application/vnd.oci.image.index.v1+json",
     "application/vnd.docker.distribution.manifest.list.v2+json",
@@ -86,12 +101,12 @@ MAX_INDEX_ENTRIES = 16
 READ_FIELDS = {
     name.lower(): name
     for name in (
-        "manifests", "platform", "os", "architecture", "variant", "annotations", "digest", "config", "Env", "OnBuild"
+        "manifests", "platform", "os", "architecture", "variant", "digest", "config", "Env", "OnBuild"
     )
 }
 DIGEST_FORM = re.compile(r"sha256:[0-9a-f]{64}")
 # Bounds each command and each HTTP socket read, not a whole fetch (a server that trickles bytes can outlast
-# it); the CI job's timeout bounds the run.
+# it); the CI job's timeout bounds the workflow run, and `make release` has no outer bound.
 COMMAND_TIMEOUT_SECONDS = 180
 
 REFERENCE = re.compile(
@@ -249,22 +264,23 @@ def index_platforms(index: dict) -> dict[str, str]:
     """Return each image's manifest digest by `os/architecture`. An entry is an attestation (ignored) only
     when its platform is exactly `unknown/unknown`; any other must be a listed platform, once."""
     entries = index["manifests"]
-    if not isinstance(entries, list) or not all(isinstance(entry, dict) for entry in entries):
+    if not isinstance(entries, list) or not all(
+        isinstance(entry, dict) and isinstance(entry.get("platform"), dict) and isinstance(entry.get("digest"), str)
+        for entry in entries
+    ):
         raise CheckError("the image index has an unexpected shape")
     if len(entries) > MAX_INDEX_ENTRIES:
         raise CheckError(f"the image index lists {len(entries)} entries, more than the {MAX_INDEX_ENTRIES} the check reads")
     found: dict[str, str] = {}
     for entry in entries:
-        platform, digest = entry.get("platform"), entry.get("digest")
-        if not isinstance(platform, dict) or not isinstance(digest, str):
-            raise CheckError("the image index has an unexpected shape")
+        platform, digest = entry["platform"], entry["digest"]
         system, architecture, variant = platform.get("os"), platform.get("architecture"), platform.get("variant")
         if (system, architecture) == ("unknown", "unknown"):
             continue
         if system != "linux" or architecture not in ARCHITECTURES or not (
             variant is None or (architecture == "arm64" and variant == "v8")
         ):
-            raise CheckError(f"the image index lists the platform {system!r}/{architecture!r}/{variant!r}, which the check does not know")
+            raise CheckError(f"the image index lists the platform {system!r}/{architecture!r}/{variant!r}, which the check does not know (ARCHITECTURES lists the ones it reads)")
         name = f"{system}/{architecture}"
         if name in found:
             raise CheckError(f"the image index lists {name} more than once, so the check cannot know which one BuildKit builds")
@@ -277,8 +293,11 @@ def platform_configs(reference: str) -> dict[str, dict]:
     headers = {"Authorization": f"Bearer {fetch_token()}"}
     manifest_headers = {**headers, "Accept": ", ".join(MANIFEST_TYPES)}
     document = fetch_object("manifests", reference.rpartition("@")[2], "the image index", manifest_headers)
-    if "manifests" not in document:
-        raise CheckError("the pinned digest names a single image manifest, not an index; the check needs every release platform")
+    if document.get("mediaType") not in INDEX_TYPES or "manifests" not in document:
+        raise CheckError(
+            "the pinned digest is not an image index (it names a single image manifest, or lacks an index media type"
+            " or a manifests list); the check needs every release platform"
+        )
     configs = {}
     for platform, digest in index_platforms(document).items():
         what = f"the manifest of {platform}"
@@ -338,10 +357,15 @@ def has_on_build(config: dict) -> bool:
 
 
 def check_base_config(config: dict) -> list[str]:
-    """Return the failures of a release platform's Env, PATH and ONBUILD triggers."""
+    """Return the failures of a release platform's config keys, Env, PATH and ONBUILD triggers."""
     inner = config.get("config") or {}
     names = [entry.partition("=")[0] for entry in inner.get("Env") or []]
     failures = [
+        f"the base config sets {key}, which is not one of the config keys the check allows"
+        for key in inner
+        if key not in ALLOWED_CONFIG_KEYS
+    ]
+    failures += [
         f"the base sets {name}, which is not one of the Env names the check allows"
         if name not in ALLOWED_ENV
         else f"the base sets {name} more than once"
@@ -413,7 +437,8 @@ def common_names(owner: str) -> set[str]:
 def check_trust_store(reference: str, platform: str, config: dict) -> int:
     """Return the number of certificates in the platform's cacerts, or raise CheckError for a forbidden
     root, a `jssecacerts`, a JVM file or directory that is missing, a link, the wrong kind or not executable
-    by other users, or any /deployments. The caller skips a base with ONBUILD triggers."""
+    by other users, or any /deployments. Only `bin` and `bin/java` need the others-execute bit. The caller
+    skips a base with ONBUILD triggers."""
     java_home = env_value(config, "JAVA_HOME")
     if java_home is None:
         raise CheckError("JAVA_HOME missing from the image config")

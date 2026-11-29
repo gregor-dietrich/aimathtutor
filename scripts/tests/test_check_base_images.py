@@ -111,6 +111,7 @@ sys.stdout.write(entry.get("stdout", ""))
 sys.exit(entry.get("exit", 0))
 """.replace("@PYTHON@", sys.executable)
 
+INDEX_TYPE = "application/vnd.oci.image.index.v1+json"
 PATH_FROM_JAVA_HOME = object()  # image_config's default: a PATH that starts with JAVA_HOME/bin
 
 
@@ -231,7 +232,11 @@ class CheckBaseImagesTest(unittest.TestCase):
             entries = []
             for entry in spec:
                 platform = entry["platform"].split("/")
-                digest = sha256(entry["platform"].encode()) if entry.get("unserved") else image(entry["config"])
+                digest = (
+                    sha256(entry["platform"].encode()) if entry.get("unserved")
+                    else store(self.manifests, "manifest", entry["manifest"]) if "manifest" in entry
+                    else image(entry["config"])
+                )
                 entries.append({
                     "mediaType": "application/vnd.oci.image.manifest.v1+json", "digest": digest, "size": 1,
                     "platform": {"os": platform[0], "architecture": platform[1], **({"variant": platform[2]} if len(platform) > 2 else {})},
@@ -430,6 +435,46 @@ class CheckBaseImagesTest(unittest.TestCase):
 
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
+    def test_fails_for_a_config_key_the_check_does_not_allow(self):
+        for key in ("Shell", "Volumes", "User", "shell"):
+            with self.subTest(key):
+                config = image_config()
+                config["config"][key] = ["/bin/sh"]
+                self.images["alpine"] = index(linux_arm64=config)
+
+                self.assert_fails(f"{ALPINE}: ")
+
+        config = image_config()
+        config["config"]["Shell"] = ["/bin/sh"]
+        self.images["alpine"] = index(linux_arm64=config)
+        self.assert_fails(f"{ALPINE}: linux/arm64: the base config sets Shell, which is not one of the config keys the check allows")
+
+    def test_passes_the_config_keys_both_bases_set(self):
+        alpine, ubuntu = image_config(), image_config()
+        alpine["config"].update(Entrypoint=["/__cacert_entrypoint.sh"], WorkingDir="/")
+        ubuntu["config"].update(Entrypoint=["/__cacert_entrypoint.sh"], Labels={"org.opencontainers.image.version": "x"}, Cmd=None)
+        self.images["alpine"], self.images["resolute"] = index(linux_arm64=alpine), index(linux_amd64=ubuntu)
+
+        result = self.run_check()
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_refuses_an_index_without_the_index_media_type(self):
+        entries = [{"platform": {"os": "linux", "architecture": "amd64"}, "digest": sha256(b"x")}]
+        for name, media_type in {"missing": None, "an image manifest": "application/vnd.oci.image.manifest.v1+json"}.items():
+            with self.subTest(name):
+                document = {"manifests": entries, **({"mediaType": media_type} if media_type else {})}
+                self.images["alpine"] = json.dumps(document).encode()
+
+                self.assert_fails(f"{ALPINE}: the pinned digest is not an image index")
+
+    def test_accepts_a_docker_manifest_list_media_type(self):
+        entries = [{"platform": {"os": "linux", "architecture": "amd64"}, "digest": "sha512:x"}]
+        document = {"mediaType": "application/vnd.docker.distribution.manifest.list.v2+json", "manifests": entries}
+        self.images["alpine"] = json.dumps(document).encode()
+
+        self.assert_fails(f"{ALPINE}: the manifest of linux/amd64 is named by ")
+
     def test_fails_for_an_env_name_set_twice(self):
         self.images["alpine"] = index(linux_arm64=image_config(extra_env=("LANG=C", "LANG=C.UTF-8")))
 
@@ -539,7 +584,7 @@ class CheckBaseImagesTest(unittest.TestCase):
         self.images["alpine"] = image_config()
 
         result = self.assert_fails(
-            f"{ALPINE}: the pinned digest names a single image manifest, not an index; the check needs every release platform"
+            f"{ALPINE}: the pinned digest is not an image index", "the check needs every release platform"
         )
         self.assertNotIn("linux/amd64", result.stderr)
         self.assertIn(f"{UBUNTU}: linux/amd64: cacerts holds 4 certificates", result.stdout)
@@ -667,9 +712,9 @@ class CheckBaseImagesTest(unittest.TestCase):
         for name, platform in cases.items():
             with self.subTest(name):
                 entries = [{"platform": platform, "digest": digest}]
-                self.images["alpine"] = json.dumps({"manifests": entries}).encode()
+                self.images["alpine"] = json.dumps({"mediaType": INDEX_TYPE, "manifests": entries}).encode()
 
-                self.assert_fails(f"{ALPINE}: the image index lists the platform", "which the check does not know")
+                self.assert_fails(f"{ALPINE}: the image index lists the platform", "which the check does not know (ARCHITECTURES lists the ones it reads)")
 
     def test_caps_the_index_entries(self):
         attestation = {"platform": "unknown/unknown", "config": {}, "unserved": True}
@@ -683,7 +728,7 @@ class CheckBaseImagesTest(unittest.TestCase):
 
     def test_refuses_a_non_sha256_entry_digest(self):
         entry = {"platform": {"os": "linux", "architecture": "amd64"}, "digest": "sha512:" + "a" * 128}
-        self.images["alpine"] = json.dumps({"manifests": [entry]}).encode()
+        self.images["alpine"] = json.dumps({"mediaType": INDEX_TYPE, "manifests": [entry]}).encode()
 
         self.assert_fails(f"{ALPINE}: the manifest of linux/amd64 is named by ", "not a sha256 digest")
 
@@ -712,10 +757,11 @@ class CheckBaseImagesTest(unittest.TestCase):
             "unrelated case pair": (b'{"a": 1, "A": 2}', "key 'A' twice"),
         }
         for name, (document, message) in refused.items():
-            with self.subTest(name), self.assertRaises(check_error) as raised:
-                parse_json(document, "the test document")
-            self.assertIn("the test document", str(raised.exception))
-            self.assertIn(message, str(raised.exception))
+            with self.subTest(name):
+                with self.assertRaises(check_error) as raised:
+                    parse_json(document, "the test document")
+                self.assertIn("the test document", str(raised.exception))
+                self.assertIn(message, str(raised.exception))
         real = (b'{"manifests": [{"digest": "sha256:x", "platform": {"os": "linux", "architecture": "arm64", "variant": "v8"},'
                 b' "annotations": {"a.b/C": "d"}}], "config": {"Env": ["A=b"], "OnBuild": null, "Labels": {"Version": "x"}},'
                 b' "os": "linux", "architecture": "amd64"}')
@@ -724,7 +770,7 @@ class CheckBaseImagesTest(unittest.TestCase):
     def test_fails_for_a_key_spelled_in_another_case_in_a_served_document(self):
         self.images["alpine"] = index(linux_arm64=b'{"config": {"Env": [], "onbuild": ["RUN x"]}}')
 
-        result = self.assert_fails(f"{ALPINE}: the config of the manifest of linux/arm64 spells 'OnBuild' as 'onbuild'")
+        self.assert_fails(f"{ALPINE}: the config of the manifest of linux/arm64 spells 'OnBuild' as 'onbuild'")
         self.assertNotIn("alpine|linux/arm64", self.builds())
 
     def test_ignores_attestation_entries_by_platform_only(self):
@@ -1076,9 +1122,13 @@ class CheckBaseImagesTest(unittest.TestCase):
         documents = {
             "index not json": (b"not json", "the image index is not JSON"),
             "index a list": (b"[]", "the image index is not a JSON object"),
-            "manifests not a list": (b'{"manifests": "x"}', "the image index has an unexpected shape"),
-            "entry without platform": (b'{"manifests": [{"digest": "x"}]}', "the image index has an unexpected shape"),
-            "manifest without config": (b'{"schemaVersion": 2}', "names a single image manifest, not an index"),
+            "manifests not a list": (b'{"mediaType": "%s", "manifests": "x"}' % INDEX_TYPE.encode(), "the image index has an unexpected shape"),
+            "entry without platform": (b'{"mediaType": "%s", "manifests": [{"digest": "x"}]}' % INDEX_TYPE.encode(), "the image index has an unexpected shape"),
+            "manifest without config": (b'{"schemaVersion": 2}', "is not an image index"),
+            "index entry that is not an image manifest": (
+                [{"platform": "linux/amd64", "manifest": b'{"schemaVersion": 2}'}],
+                "the manifest of linux/amd64 is not an image manifest",
+            ),
             "config not json": (entry(b"not json"), "is not JSON"),
             "config a list": (entry([]), "is not a JSON object"),
             "config a string": (entry("x"), "is not a JSON object"),
