@@ -1,5 +1,6 @@
 package de.vptr.aimathtutor.util;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -12,8 +13,11 @@ import static org.mockito.Mockito.when;
 import java.net.URL;
 import java.net.URLClassLoader;
 import java.time.Duration;
+import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
@@ -149,5 +153,63 @@ class AsyncDataLoaderTest {
             }
             assertSame(marker, seen.get());
         }
+    }
+
+    @Test
+    @DisplayName("The supplier runs on a virtual thread under the caller's context class loader")
+    void supplierRunsOnVirtualThreadUnderCallersClassLoader() throws Exception {
+        final var ui = mock(UI.class);
+        final var component = mock(Component.class);
+        when(component.getUI()).thenReturn(Optional.of(ui));
+        final var virtual = new AtomicBoolean();
+        final var name = new AtomicReference<String>();
+        final var seen = new AtomicReference<ClassLoader>();
+        final var thread = Thread.currentThread();
+        final var original = thread.getContextClassLoader();
+        try (var marker = new URLClassLoader(new URL[0], original)) {
+            thread.setContextClassLoader(marker);
+            try {
+                AsyncDataLoader.load(() -> {
+                    virtual.set(Thread.currentThread().isVirtual());
+                    name.set(Thread.currentThread().getName());
+                    seen.set(Thread.currentThread().getContextClassLoader());
+                    return "data";
+                }, component, data -> {
+                }, "Load failed");
+                verify(ui, timeout(5000)).access(any());
+            } finally {
+                thread.setContextClassLoader(original);
+            }
+            assertTrue(virtual.get());
+            assertEquals("async-load", name.get());
+            assertSame(marker, seen.get());
+        }
+    }
+
+    @Test
+    @DisplayName("Blocking loads run at the same time, whatever the CPU count")
+    void blockingLoadsRunConcurrently() throws InterruptedException {
+        final var ui = mock(UI.class);
+        final var component = mock(Component.class);
+        when(component.getUI()).thenReturn(Optional.of(ui));
+        final var bothStarted = new CountDownLatch(2);
+        final Supplier<Boolean> waitForTheOther = () -> {
+            bothStarted.countDown();
+            try {
+                return bothStarted.await(5, TimeUnit.SECONDS);
+            } catch (final InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return false;
+            }
+        };
+        final var results = new ConcurrentLinkedQueue<Boolean>();
+        final var commands = ArgumentCaptor.forClass(Command.class);
+
+        AsyncDataLoader.load(waitForTheOther, component, results::add, "Load failed");
+        AsyncDataLoader.load(waitForTheOther, component, results::add, "Load failed");
+
+        verify(ui, timeout(10_000).times(2)).access(commands.capture());
+        commands.getAllValues().forEach(Command::execute);
+        assertEquals(List.of(true, true), List.copyOf(results));
     }
 }

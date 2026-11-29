@@ -3,6 +3,7 @@ package de.vptr.aimathtutor.util;
 import java.time.Duration;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
+import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.function.Consumer;
@@ -25,6 +26,15 @@ import de.vptr.aimathtutor.exception.PermissionDeniedException;
 public final class AsyncDataLoader {
 
     private static final Logger LOG = Logger.getLogger(AsyncDataLoader.class);
+
+    /**
+     * Runs each load on a virtual thread of its own. The suppliers block on the database, and the common pool's
+     * parallelism (the CPU count minus one, at least one) would run every user's loads one at a time on a small host. A
+     * virtual thread inherits the caller's context class loader, the app's in dev mode, so a bean first created in the
+     * supplier can read its config. It carries no request, transaction or servlet context; the services open their own
+     * transaction and verify the session credentials captured on the UI thread.
+     */
+    private static final Executor LOAD_EXECUTOR = task -> Thread.ofVirtual().name("async-load").start(task);
 
     private AsyncDataLoader() {
         // Utility class
@@ -80,11 +90,11 @@ public final class AsyncDataLoader {
         if (timeout == null || timeout.isZero() || timeout.isNegative()) {
             throw new IllegalArgumentException("timeout must be a positive duration");
         }
-        // Common-pool threads carry the system class loader, which in dev mode is not the app's: a bean first created
-        // in the supplier would fail to load its config or classes through it. The callback runs under the caller's
-        // loader too, so a load started from a callback (and any bean the callback creates) gets the app's loader.
+        // The callback can run on another thread than the supplier (a timeout completes on the JDK's delay scheduler),
+        // whose context class loader in dev mode is not the app's, so it runs under the caller's loader: a load started
+        // from a callback (and any bean the callback creates) then gets the app's loader.
         final var classLoader = Thread.currentThread().getContextClassLoader();
-        final var _ = CompletableFuture.supplyAsync(() -> withContextClassLoader(classLoader, dataSupplier))
+        final var _ = CompletableFuture.supplyAsync(dataSupplier, LOAD_EXECUTOR)
                 .orTimeout(timeout.toNanos(), TimeUnit.NANOSECONDS).whenComplete((data, throwable) -> {
                     final var _ =
                             withContextClassLoader(classLoader, () -> component.getUI().map(ui -> ui.access(() -> {
