@@ -7,6 +7,7 @@ import java.time.ZoneId;
 import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
@@ -26,6 +27,7 @@ import org.owasp.html.PolicyFactory;
 
 import de.vptr.aimathtutor.dto.CommentDto;
 import de.vptr.aimathtutor.dto.CommentDto.CommentStatus;
+import de.vptr.aimathtutor.dto.CommentThreadDto;
 import de.vptr.aimathtutor.dto.CommentViewDto;
 import de.vptr.aimathtutor.dto.SessionCredentials;
 import de.vptr.aimathtutor.entity.CommentEntity;
@@ -503,22 +505,33 @@ public class CommentService {
     }
 
     /**
-     * List comments by exercise with pagination and threading
+     * Lists one page of an exercise's top-level comments, newest first, each with its visible replies, oldest first.
+     * Issues a fixed number of queries however many comments, replies and authors the page has.
+     *
+     * @param credentials
+     *            the credentials of the calling session, captured on the UI thread
+     * @param exerciseId
+     *            the exercise ID
+     * @param page
+     *            the page number (0-indexed)
+     * @param pageSize
+     *            the number of top-level comments per page
+     * @return the threads of the page, in top-level order; a comment without replies has an empty reply list
+     * @throws ValidationException
+     *             if the session has ended
      */
     @Transactional
-    public List<CommentViewDto> listCommentsByExercise(final Long exerciseId, final int page, final int pageSize,
-            @Nullable final String parentPublicId) {
-
-        final List<CommentEntity> comments;
-        if (parentPublicId == null) {
-            // Top-level comments (these methods already fetch relations)
-            comments = this.commentRepository.findTopLevelByExercise(exerciseId, page, pageSize);
-        } else {
-            // Replies to specific parent
-            comments = this.commentRepository.findRepliesPaged(parentPublicId, page, pageSize);
-        }
-
-        return comments.stream().map(CommentViewDto::new).collect(Collectors.toList());
+    public List<CommentThreadDto> listCommentThreads(@Nullable final SessionCredentials credentials,
+            final Long exerciseId, final int page, final int pageSize) {
+        this.authService.requireSessionUser(credentials);
+        final List<CommentEntity> topLevel = this.commentRepository.findTopLevelByExercise(exerciseId, page, pageSize);
+        final Map<Long, List<CommentViewDto>> repliesByParent =
+                this.commentRepository.findRepliesWithRelations(topLevel.stream().map(c -> c.id).toList()).stream()
+                        .collect(Collectors.groupingBy(r -> Objects.requireNonNull(r.parentComment).id,
+                                Collectors.mapping(CommentViewDto::new, Collectors.toList())));
+        return topLevel.stream()
+                .map(c -> new CommentThreadDto(new CommentViewDto(c), repliesByParent.getOrDefault(c.id, List.of())))
+                .toList();
     }
 
     /**
@@ -534,16 +547,6 @@ public class CommentService {
         final UserEntity moderator = this.authService.requireCurrentUser();
         this.permissionService.requireCommentEdit();
         this.commentModerationService.moderateComment(commentPublicId, action, moderator, reason);
-    }
-
-    /**
-     * Find replies to a comment
-     */
-    @Transactional
-    public List<CommentViewDto> findReplies(final String parentPublicId) {
-        final List<CommentEntity> replies = this.commentRepository.findRepliesWithRelations(parentPublicId);
-
-        return replies.stream().map(CommentViewDto::new).collect(Collectors.toList());
     }
 
     /**

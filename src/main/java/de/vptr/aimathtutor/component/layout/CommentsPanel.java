@@ -4,6 +4,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Consumer;
 
 import jakarta.annotation.Nullable;
@@ -11,6 +12,7 @@ import jakarta.enterprise.inject.spi.CDI;
 
 import org.jboss.logging.Logger;
 
+import com.vaadin.flow.component.AttachEvent;
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.DetachEvent;
 import com.vaadin.flow.component.Key;
@@ -29,13 +31,15 @@ import de.vptr.aimathtutor.component.button.ReplyButton;
 import de.vptr.aimathtutor.component.button.ReportButton;
 import de.vptr.aimathtutor.dto.CommentDto;
 import de.vptr.aimathtutor.dto.CommentDto.CommentStatus;
+import de.vptr.aimathtutor.dto.CommentThreadDto;
 import de.vptr.aimathtutor.dto.CommentViewDto;
 import de.vptr.aimathtutor.event.CommentCreatedEvent;
 import de.vptr.aimathtutor.event.CommentCreatedEventBridge;
 import de.vptr.aimathtutor.exception.PermissionDeniedException;
 import de.vptr.aimathtutor.service.comment.CommentService;
+import de.vptr.aimathtutor.service.security.AuthService;
 import de.vptr.aimathtutor.util.AppStyles;
-import de.vptr.aimathtutor.util.LogUtil;
+import de.vptr.aimathtutor.util.AsyncDataLoader;
 import de.vptr.aimathtutor.util.NotificationUtil;
 import de.vptr.aimathtutor.util.ServiceRejectionUtil;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
@@ -69,6 +73,12 @@ public class CommentsPanel extends VerticalLayout {
     @Nullable
     private Button submitButton;
     private int currentPage = 0;
+    /**
+     * Identifies the newest comments load; the callbacks of an older one, or of one whose callback runs after detach,
+     * do nothing. A superseded load's failure notification still shows, since {@link AsyncDataLoader} shows it before
+     * the error callback runs.
+     */
+    private int loadRequestId;
     @Nullable
     private String currentParentPublicId = null;
     private transient Consumer<CommentCreatedEvent> commentCreatedListener;
@@ -102,6 +112,10 @@ public class CommentsPanel extends VerticalLayout {
         return CDI.current().select(CommentService.class).get();
     }
 
+    private AuthService getAuthService() {
+        return CDI.current().select(AuthService.class).get();
+    }
+
     private void buildUi() {
         this.setWidthFull();
         this.setPadding(true);
@@ -120,9 +134,6 @@ public class CommentsPanel extends VerticalLayout {
 
         // Add all components
         this.add(this.commentsContainer, formContainer);
-
-        // Load initial comments
-        this.loadComments();
 
         // Register programmatic listener for real-time comment updates
         final var bridge = CDI.current().select(CommentCreatedEventBridge.class).get();
@@ -162,43 +173,50 @@ public class CommentsPanel extends VerticalLayout {
         return formContainer;
     }
 
-    private void loadComments() {
-        try {
-            // Always load top-level comments
-            final List<CommentViewDto> comments =
-                    this.getCommentService().listCommentsByExercise(this.exerciseId, this.currentPage, PAGE_SIZE, null);
-            this.displayComments(comments);
-        } catch (final Exception e) {
-            LOG.error("Failed to load comments", e);
-            NotificationUtil.showError("Failed to load comments");
-        }
+    /**
+     * Loads one page of top-level comments with their replies off the UI thread. Must run on the UI thread: the session
+     * credentials and the service are taken here, since the worker thread has no session.
+     */
+    private void loadPage(final int page) {
+        final var credentials = this.getAuthService().currentSessionCredentials();
+        final var commentService = this.getCommentService();
+        final int requestId = ++this.loadRequestId;
+        AsyncDataLoader.load(() -> commentService.listCommentThreads(credentials, this.exerciseId, page, PAGE_SIZE),
+                this, comments -> {
+                    if (requestId == this.loadRequestId) {
+                        this.currentPage = page;
+                        this.displayComments(comments, page);
+                    }
+                }, () -> {
+                    if (requestId == this.loadRequestId) {
+                        this.findLoadMoreButton().ifPresent(button -> button.setEnabled(true));
+                    }
+                }, "Failed to load comments");
     }
 
-    private void displayComments(final List<CommentViewDto> comments) {
-        if (this.currentPage == 0) {
+    private void displayComments(final List<CommentThreadDto> comments, final int page) {
+        if (page == 0) {
             this.clearContainer();
         } else {
             this.removeLoadMoreButton();
         }
 
         if (comments.isEmpty()) {
-            if (this.currentPage == 0) {
+            if (page == 0) {
                 this.addToContainer(new Span("No comments yet. Be the first to comment!"));
             }
             return;
         }
 
-        for (final CommentViewDto comment : comments) {
-            this.addCommentWithReplies(comment);
+        for (final CommentThreadDto thread : comments) {
+            this.addCommentWithReplies(thread);
         }
 
         // Add load more button if we got full page
         if (comments.size() >= PAGE_SIZE) {
             final Button loadMoreButton = new Button("Load More Comments");
-            loadMoreButton.addClickListener(e -> {
-                this.currentPage++;
-                this.loadComments();
-            });
+            loadMoreButton.setDisableOnClick(true);
+            loadMoreButton.addClickListener(e -> this.loadPage(this.currentPage + 1));
             this.addToContainer(loadMoreButton);
         }
     }
@@ -220,30 +238,22 @@ public class CommentsPanel extends VerticalLayout {
     private void removeLoadMoreButton() {
         final Div container = this.commentsContainer;
         if (container != null) {
-            container.getChildren()
-                    .filter(c -> c instanceof final Button button && "Load More Comments".equals(button.getText()))
-                    .findFirst().ifPresent(container::remove);
+            this.findLoadMoreButton().ifPresent(container::remove);
         }
     }
 
-    private void addCommentWithReplies(final CommentViewDto comment) {
-        this.addToContainer(this.createCommentElement(comment));
+    private Optional<Button> findLoadMoreButton() {
+        final Div container = this.commentsContainer;
+        return container == null ? Optional.empty()
+                : container.getChildren()
+                        .filter(c -> c instanceof final Button button && "Load More Comments".equals(button.getText()))
+                        .map(Button.class::cast).findFirst();
+    }
 
-        // If this comment has replies, load and display them
-        if (comment.parentPublicId != null) {
-            return;
-        }
-        final String publicId = comment.publicId;
-        if (publicId == null) {
-            return;
-        }
-        try {
-            final List<CommentViewDto> replies = this.getCommentService().findReplies(publicId);
-            if (!replies.isEmpty()) {
-                this.addToContainer(this.createRepliesContainer(replies));
-            }
-        } catch (final Exception e) {
-            LOG.debugf(e, "Failed to load replies for comment %s", LogUtil.safe(publicId));
+    private void addCommentWithReplies(final CommentThreadDto thread) {
+        this.addToContainer(this.createCommentElement(thread.comment()));
+        if (!thread.replies().isEmpty()) {
+            this.addToContainer(this.createRepliesContainer(thread.replies()));
         }
     }
 
@@ -402,7 +412,7 @@ public class CommentsPanel extends VerticalLayout {
                     return;
                 }
                 dialog.close();
-                this.loadComments();
+                this.loadPage(this.currentPage);
                 NotificationUtil.showSuccess("Comment updated!");
             } catch (final PermissionDeniedException ex) {
                 NotificationUtil.showError(ex.getMessage() != null ? ex.getMessage() : "Permission denied");
@@ -426,7 +436,7 @@ public class CommentsPanel extends VerticalLayout {
                     .runOrShowRejection(() -> this.getCommentService().deleteComment(commentPublicId, true))) {
                 return;
             }
-            this.loadComments();
+            this.loadPage(this.currentPage);
             NotificationUtil.showSuccess("Comment deleted!");
         } catch (final PermissionDeniedException ex) {
             NotificationUtil.showError(ex.getMessage() != null ? ex.getMessage() : "Permission denied");
@@ -477,6 +487,13 @@ public class CommentsPanel extends VerticalLayout {
     }
 
     @Override
+    protected void onAttach(final AttachEvent attachEvent) {
+        super.onAttach(attachEvent);
+        // The loader delivers through the attached UI, so the first load waits for attach
+        this.loadPage(0);
+    }
+
+    @Override
     protected void onDetach(final DetachEvent detachEvent) {
         if (this.commentCreatedListener != null) {
             try {
@@ -487,15 +504,16 @@ public class CommentsPanel extends VerticalLayout {
             }
         }
         super.onDetach(detachEvent);
+        this.loadRequestId++;
     }
 
     /**
-     * Refresh the comments list by resetting pagination and reloading from the service. Safe to call from UI threads.
+     * Refresh the comments list by leaving reply mode and reloading the first page from the service. The reload is
+     * asynchronous; call this on the UI thread with the session locked.
      */
     public void refresh() {
-        this.currentPage = 0;
         this.currentParentPublicId = null; // OK since it's @Nullable
-        this.loadComments();
+        this.loadPage(0);
     }
 
 }

@@ -1,6 +1,7 @@
 package de.vptr.aimathtutor.repository;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -153,18 +154,19 @@ public class CommentRepository extends AbstractRepository {
     }
 
     /**
-     * Retrieves all reply comments to a specific parent comment with related entities eagerly loaded.
+     * Retrieves the visible replies to any of the given parent comments, oldest first, with related entities eagerly
+     * loaded, in one query.
      *
-     * @param parentPublicId
-     *            the public ID of the parent comment to filter by
-     * @return a list of {@link CommentEntity} objects with relations that are replies to the parent
+     * @param parentIds
+     *            the IDs of the parent comments; null or empty returns an empty list without a query
+     * @return a list of {@link CommentEntity} objects with relations that are visible replies to one of the parents
      */
-    public List<CommentEntity> findRepliesWithRelations(final String parentPublicId) {
-        if (parentPublicId == null) {
+    public List<CommentEntity> findRepliesWithRelations(@Nullable final Collection<Long> parentIds) {
+        if (parentIds == null || parentIds.isEmpty()) {
             return List.of();
         }
         final var q = this.em.createNamedQuery("Comment.findRepliesWithRelations", CommentEntity.class);
-        q.setParameter("p", parentPublicId);
+        q.setParameter("p", parentIds);
         return q.getResultList();
     }
 
@@ -182,28 +184,6 @@ public class CommentRepository extends AbstractRepository {
     public List<CommentEntity> findTopLevelByExercise(final Long exerciseId, final int page, final int pageSize) {
         final var q = this.em.createNamedQuery("Comment.findTopLevelByExercise", CommentEntity.class);
         q.setParameter("e", exerciseId);
-        q.setFirstResult(page * pageSize);
-        q.setMaxResults(pageSize);
-        return q.getResultList();
-    }
-
-    /**
-     * Retrieves reply comments with pagination.
-     *
-     * @param parentPublicId
-     *            the public ID of the parent comment to filter by
-     * @param page
-     *            the page number (0-indexed)
-     * @param pageSize
-     *            the number of replies per page
-     * @return a paginated list of {@link CommentEntity} objects that are replies to the parent
-     */
-    public List<CommentEntity> findRepliesPaged(final String parentPublicId, final int page, final int pageSize) {
-        if (parentPublicId == null) {
-            return List.of();
-        }
-        final var q = this.em.createNamedQuery("Comment.findRepliesPaged", CommentEntity.class);
-        q.setParameter("p", parentPublicId);
         q.setFirstResult(page * pageSize);
         q.setMaxResults(pageSize);
         return q.getResultList();
