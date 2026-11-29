@@ -46,7 +46,8 @@ paths:
   `emSign ECC Root CA - G3`, `emSign ECC Root CA - C3`, `emSign Root CA - C1`
   and `AAA Certificate Services`; its `blocked.certs` lists none of them. A
   Temurin bump keeps all four out: `make check-base-images` fails on any of
-  them, and the `Base images` workflow runs it. Another check, by hand: the
+  them, and the `Base images` workflow and `make release` (before its tests)
+  run it. Another check, by hand: the
   eMudhra test hosts at `emudhra.we-have-a-problem.com` still fail certificate
   path validation from the image while a control host such as `api.openai.com`
   succeeds. These gates vouch for the `FROM` base only, an accepted risk to

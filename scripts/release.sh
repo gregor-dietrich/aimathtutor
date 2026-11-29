@@ -40,6 +40,8 @@ fi
 # A host that cannot build and push every platform fails here, before the tests, the tag or any push.
 register_qemu
 require_multiplatform_builder || abort_untagged
+# The pinned bases' JAVA_VERSION and trusted roots, as the Base images workflow checks them on a pull request.
+make check-base-images || abort_untagged
 docker login || abort_untagged
 require_committed_frontend_manifest || abort_untagged
 
