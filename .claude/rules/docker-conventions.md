@@ -55,12 +55,15 @@ paths:
   file records. In Compose, devkit's `lint-pins` refuses `dockerfile_inline:`,
   `BUILDKIT_SYNTAX`, `additional_contexts` and a list-form build argument
   whose name holds a variable; check those refusals too when reviewing a
-  devkit bump. The script tests hold every root Compose build to the app
-  image (`build:` with only `context: .` and a `dockerfile:` from the check's
-  `DOCKERFILES`), refuse `include:` and `extends:` there and a tracked `.env`
-  (its `COMPOSE_FILE` would load other files), and tie the Dockerfile paths in
-  the Java tests to `DOCKERFILES`; `docker compose -f`, a `COMPOSE_FILE` in the
-  environment or an untracked `.env` still choose other files.
+  devkit bump. The script tests read the root Compose files line by line:
+  every `build` key they can read must be a `build:` with only `context: .`
+  and a `dockerfile:` from the check's `DOCKERFILES`, and they refuse
+  `include:`, `extends:`, escapes, explicit `?` keys, alias keys and a tracked
+  `.env` (its `COMPOSE_FILE` would load other files). They tie the
+  `"src/main/docker/…"` literals in the Java tests to `DOCKERFILES`. A key only
+  a YAML parser would find, such as one in a multi-line quoted scalar, gets
+  past them, and so does anything outside the tracked files (command-line
+  flags, the environment, an untracked `.env`).
   Among what passes every gate, so that only review catches it:
   - A later instruction that changes which JRE runs or which trust store it
     reads, for example `COPY --from=` another image, `ADD <url>`, a `cacerts`

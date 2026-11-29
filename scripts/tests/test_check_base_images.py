@@ -322,7 +322,7 @@ class CheckBaseImagesTest(unittest.TestCase):
         literal = re.search(r'^PLATFORMS="([^"]+)"', (REPOSITORY / "scripts/lib/images.sh").read_text(), re.M)
 
         self.assertIsNotNone(literal)
-        self.assertEqual(list(runpy_names()["RELEASE_PLATFORMS"]), literal.group(1).split(","))
+        self.assertEqual(list(NAMES["RELEASE_PLATFORMS"]), literal.group(1).split(","))
 
     def test_dockerfiles_match_the_release_script(self):
         found = re.findall(r'^DOCKERFILE_[A-Z]+="([^"]+)"', (REPOSITORY / "scripts/lib/images.sh").read_text(), re.M)
@@ -366,6 +366,10 @@ class CheckBaseImagesTest(unittest.TestCase):
             "extra args": (f"{good}      args:\n        X: 1\n", True),
             "second dockerfile": (f"{good}      dockerfile: {UBUNTU}\n", True),
             "empty block": ("    build:\n    image: x\n", True),
+            "hash inside a quoted value": ('  app: {image: "x #", build: ./x}\n', True),
+            "escaped key": ('    "bu\\x69ld": ./x\n', True),
+            "explicit key": ("    ? build\n    : ./x\n", True),
+            "alias key": ("x-k: &k build\n    *k : ./x\n", True),
         }
         for name, (text, flagged) in cases.items():
             with self.subTest(name):
@@ -379,11 +383,16 @@ class CheckBaseImagesTest(unittest.TestCase):
                 self.assertEqual(set(literal.findall(source)), set(DOCKERFILES))
         for java in sorted((REPOSITORY / "src/test/java").rglob("*.java")):
             with self.subTest(java=java.name):
-                self.assertLessEqual(set(literal.findall(java.read_text())), set(DOCKERFILES))
+                source = java.read_text()
+                self.assertLessEqual(set(literal.findall(source)), set(DOCKERFILES))
+                self.assertNotIn('"src/main/docker"', source, "join no Dockerfile path the tie cannot read")
 
     def test_check_base_images_target_runs_only_the_check(self):
         lines = (REPOSITORY / "Makefile").read_text().splitlines()
-        start = next(i for i, line in enumerate(lines) if line.startswith("check-base-images:"))
+        rules = [i for i, line in enumerate(lines) if line.startswith("check-base-images:")]
+        self.assertEqual(len(rules), 1, "a later rule would replace the recipe")
+        self.assertEqual([line for line in lines if re.match(r"[ \t]*(?:override[ \t]+)?(?:MAKEFLAGS\b|\.IGNORE\b)", line)], [])
+        start = rules[0]
         recipe = []
         for line in lines[start + 1:]:
             if not line.startswith("\t"):
@@ -627,9 +636,16 @@ def compose_build_problems(text: str, name: str = "compose") -> list[str]:
     """Return what keeps a Compose file's builds from being `build:` / `context: .` / `dockerfile: <checked>`."""
     lines = []
     for number, raw in enumerate(text.splitlines(), 1):
-        if not raw.lstrip().startswith("#"):
-            lines.append((number, re.sub(r"[ \t]+#.*$", "", raw).rstrip()))
+        if raw.lstrip().startswith("#"):
+            continue
+        comment = re.search(r"[ \t]+#", raw)
+        # A `#` after a quote may sit inside a quoted value, which YAML does not end there.
+        lines.append((number, (raw if comment is None or re.search("[\"']", raw[: comment.start()]) else raw[: comment.start()]).rstrip()))
     problems, covered = [], set()
+    for number, line in lines:
+        # An escape, an explicit `?` key or an alias key can spell any key without its letters on the line.
+        if "\\" in line or re.match(r"[ \t]*(?:-[ \t]+)*(?:\?(?:[ \t]|$)|\*)", line):
+            problems.append(f"{name}:{number}: unreadable line: {line!r}")
     for position, (number, line) in enumerate(lines):
         if not COMPOSE_KEY.search(line):
             continue
@@ -675,20 +691,21 @@ class ReleaseRunsTheBaseImageCheckTest(unittest.TestCase):
                     "  echo 'Driver: docker-container'; echo 'Platforms: linux/amd64, linux/arm64'\n"
                     "fi\n"
                 ),
-                "make": 'echo "$@" >> "$STUB_LOG/make.log"\nexit 1\n',
+                "make": 'echo "$@ ${MAKEFLAGS-unset} ${GNUMAKEFLAGS-unset}" >> "$STUB_LOG/make.log"\nexit 1\n',
             }
             for name, body in stubs.items():
                 (root / "bin" / name).write_text("#!/bin/sh\n" + body)
                 (root / "bin" / name).chmod(0o755)
             environment = {**os.environ, "PATH": f"{root / 'bin'}:{os.environ['PATH']}", "STUB_LOG": str(root),
-                           "PROJECT_ROOT": str(root), "DEVKIT": str(root / "devkit"), "REVISION": "1.2.3"}
+                           "PROJECT_ROOT": str(root), "DEVKIT": str(root / "devkit"), "REVISION": "1.2.3",
+                           "MAKEFLAGS": "i", "GNUMAKEFLAGS": "-i"}
 
             result = subprocess.run(["bash", "scripts/release.sh", "--pulled"], cwd=root, env=environment,
                                     capture_output=True, text=True, check=False)
 
             self.assertNotEqual(result.returncode, 0, result.stdout)
             self.assertIn("nothing was tagged or pushed", result.stderr)
-            self.assertEqual((root / "make.log").read_text().splitlines(), ["check-base-images"])
+            self.assertEqual((root / "make.log").read_text().splitlines(), ["check-base-images unset unset"])
             self.assertNotIn("login", (root / "docker.log").read_text())
 
 
@@ -696,8 +713,9 @@ def runpy_names() -> dict:
     return runpy.run_path(str(REPOSITORY / "scripts/check_base_images.py"))
 
 
-FORBIDDEN_ROOTS = runpy_names()["FORBIDDEN_ROOTS"]
-DOCKERFILES = runpy_names()["DOCKERFILES"]
+NAMES = runpy_names()
+FORBIDDEN_ROOTS = NAMES["FORBIDDEN_ROOTS"]
+DOCKERFILES = NAMES["DOCKERFILES"]
 
 
 if __name__ == "__main__":
