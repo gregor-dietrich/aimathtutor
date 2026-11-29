@@ -97,11 +97,9 @@ public final class AsyncDataLoader {
                 });
     }
 
-    @SuppressWarnings("PMD.CyclomaticComplexity")
     private static void showFailure(final UI ui, final Throwable throwable, @Nullable final Runnable onError,
             final Duration timeout, final String errorMessage) {
-        final var cause = throwable instanceof CompletionException && throwable.getCause() != null
-                ? throwable.getCause() : throwable;
+        final var cause = unwrap(throwable);
         if (cause instanceof final ValidationException rejection && ServiceRejectionUtil.isRejection(rejection)) {
             // Expected service rejection; the message can carry user data, so it is never logged.
             ServiceRejectionUtil.showRejection(ui, ServiceRejectionUtil.rejectionMessage(rejection));
@@ -110,9 +108,7 @@ public final class AsyncDataLoader {
             LOG.debug("Service denied a permission");
             NotificationUtil.showError(denied.getMessage() != null ? denied.getMessage() : errorMessage);
         } else if (cause instanceof TimeoutException) {
-            LOG.warnf("Async call timed out after %s: %s", LogUtil.safe(timeout), LogUtil.safe(errorMessage));
-            NotificationUtil.showError(errorMessage + (errorMessage.endsWith(".") ? "" : ".")
-                    + " The server did not respond in time; reload the page to see the current state.");
+            showTimeout(timeout, errorMessage);
         } else {
             LOG.errorf(cause, "Async load failed: %s", LogUtil.safe(errorMessage));
             NotificationUtil.showError(errorMessage);
@@ -121,6 +117,17 @@ public final class AsyncDataLoader {
             return;
         }
         onError.run();
+    }
+
+    private static Throwable unwrap(final Throwable throwable) {
+        return throwable instanceof CompletionException && throwable.getCause() != null ? throwable.getCause()
+                : throwable;
+    }
+
+    private static void showTimeout(final Duration timeout, final String errorMessage) {
+        LOG.warnf("Async call timed out after %s: %s", LogUtil.safe(timeout), LogUtil.safe(errorMessage));
+        NotificationUtil.showError(errorMessage + (errorMessage.endsWith(".") ? "" : ".")
+                + " The server did not respond in time; reload the page to see the current state.");
     }
 
     private static <T> T withContextClassLoader(final ClassLoader loader, final Supplier<T> work) {

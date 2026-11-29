@@ -6,6 +6,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.DoubleUnaryOperator;
 
 import jakarta.annotation.Nullable;
 
@@ -40,7 +41,6 @@ public final class ChartUtil {
      *            viewBox height
      * @return SVG string
      */
-    @SuppressWarnings("PMD.CyclomaticComplexity")
     public static String lineChart(final Map<LocalDate, Long> data, @Nullable final String title, final int width,
             final int height) {
         if (data == null || data.isEmpty()) {
@@ -63,21 +63,8 @@ public final class ChartUtil {
                 .append(";stroke-width:2;stroke-linejoin:round;}.chart-dot{fill:").append(AppStyles.ACCENT)
                 .append(";}.chart-grid{stroke:").append(BORDER_SECONDARY).append(";stroke-width:1;}</style>");
 
-        if (title != null && !title.isEmpty()) {
-            sb.append("<text x=\"").append(padding[3])
-                    .append("\" y=\"16\" class=\"chart-text\" font-size=\"13\" font-weight=\"600\">")
-                    .append(escapeXml(title)).append("</text>");
-        }
-
-        final int gridLines = 4;
-        for (int i = 0; i <= gridLines; i++) {
-            final int y = padding[0] + (plotH * i / gridLines);
-            sb.append("<line x1=\"").append(padding[3]).append("\" y1=\"").append(y).append("\" x2=\"")
-                    .append(width - padding[1]).append("\" y2=\"").append(y).append("\" class=\"chart-grid\"/>");
-            final long tickVal = maxVal - (maxVal * i / gridLines);
-            sb.append("<text x=\"").append(padding[3] - 4).append("\" y=\"").append(y + 4)
-                    .append("\" class=\"chart-text\" text-anchor=\"end\">").append(tickVal).append("</text>");
-        }
+        appendTitle(sb, padding[3], "chart-text", title);
+        appendGrid(sb, padding[3], padding[0], width - padding[1], plotH, maxVal);
 
         final var path = new StringBuilder();
         final var gradientFill = new StringBuilder();
@@ -112,16 +99,46 @@ public final class ChartUtil {
                     .append("\" r=\"3\" class=\"chart-dot\"/>");
         }
 
-        final var fmt = DateTimeFormatter.ofPattern("MM/dd", Locale.US);
-        for (int i = 0; i <= steps; i += Math.max(1, steps / 6)) {
-            final int x = padding[3] + (plotW * i / Math.max(steps, 1));
-            sb.append("<text x=\"").append(x).append("\" y=\"").append(height - 8)
-                    .append("\" class=\"chart-text\" text-anchor=\"middle\">").append(dates.get(i).format(fmt))
-                    .append("</text>");
-        }
+        appendDateLabels(sb, dates, padding[3], plotW, height - 8);
 
         sb.append("</svg>");
         return sb.toString();
+    }
+
+    /** Appends the chart title, if there is one, as the first text of the chart. */
+    private static void appendTitle(final StringBuilder sb, final int x, final String cssClass,
+            @Nullable final String title) {
+        if (title != null && !title.isEmpty()) {
+            sb.append("<text x=\"").append(x).append("\" y=\"16\" class=\"").append(cssClass)
+                    .append("\" font-size=\"13\" font-weight=\"600\">").append(escapeXml(title)).append("</text>");
+        }
+    }
+
+    /** Appends the horizontal grid lines of the line chart, each followed by its value tick. */
+    private static void appendGrid(final StringBuilder sb, final int left, final int top, final int right,
+            final int plotH, final long maxVal) {
+        final int gridLines = 4;
+        for (int i = 0; i <= gridLines; i++) {
+            final int y = top + (plotH * i / gridLines);
+            sb.append("<line x1=\"").append(left).append("\" y1=\"").append(y).append("\" x2=\"").append(right)
+                    .append("\" y2=\"").append(y).append("\" class=\"chart-grid\"/>");
+            final long tickVal = maxVal - (maxVal * i / gridLines);
+            sb.append("<text x=\"").append(left - 4).append("\" y=\"").append(y + 4)
+                    .append("\" class=\"chart-text\" text-anchor=\"end\">").append(tickVal).append("</text>");
+        }
+    }
+
+    /** Appends the date labels below the line chart's x axis. */
+    private static void appendDateLabels(final StringBuilder sb, final List<LocalDate> dates, final int left,
+            final int plotW, final int y) {
+        final int steps = dates.size() - 1;
+        final var fmt = DateTimeFormatter.ofPattern("MM/dd", Locale.US);
+        for (int i = 0; i <= steps; i += Math.max(1, steps / 6)) {
+            final int x = left + (plotW * i / Math.max(steps, 1));
+            sb.append("<text x=\"").append(x).append("\" y=\"").append(y)
+                    .append("\" class=\"chart-text\" text-anchor=\"middle\">").append(dates.get(i).format(fmt))
+                    .append("</text>");
+        }
     }
 
     /**
@@ -159,10 +176,7 @@ public final class ChartUtil {
                 .append(AppStyles.ACCENT).append(";opacity:0.8;}.chart-bar-val{font-size:11px;fill:")
                 .append(TEXT_SECONDARY).append(";}</style>");
 
-        if (title != null && !title.isEmpty()) {
-            sb.append("<text x=\"4\" y=\"16\" class=\"chart-bar-text\" font-size=\"13\" font-weight=\"600\">")
-                    .append(escapeXml(title)).append("</text>");
-        }
+        appendTitle(sb, 4, "chart-bar-text", title);
 
         int y = 28;
         for (final var entry : items) {
@@ -194,7 +208,6 @@ public final class ChartUtil {
      *            viewBox size (square)
      * @return SVG string
      */
-    @SuppressWarnings({ "PMD.CognitiveComplexity", "PMD.CyclomaticComplexity" })
     public static String donutChart(final Map<String, Integer> data, @Nullable final String centerLabel,
             @Nullable final String centerValue, final int size) {
         final int legendPanelW = 160;
@@ -233,30 +246,7 @@ public final class ChartUtil {
             final double angle = 360.0 * entry.getValue() / total;
             final String color = DONUT_COLORS[idx % DONUT_COLORS.length];
 
-            if (angle >= 359.99 || items.size() == 1) {
-                sb.append("<circle cx=\"").append(cx).append("\" cy=\"").append(cy).append("\" r=\"").append(outerR)
-                        .append("\" fill=\"").append(color).append("\"/>");
-                sb.append("<circle cx=\"").append(cx).append("\" cy=\"").append(cy).append("\" r=\"").append(innerR)
-                        .append("\" fill=\"var(--vaadin-background-color)\"/>");
-            } else {
-                final int largeArc = angle > 180 ? 1 : 0;
-
-                final int endX = cx + (int) (outerR * Math.cos(Math.toRadians(startAngle + angle)));
-                final int endY = cy + (int) (outerR * Math.sin(Math.toRadians(startAngle + angle)));
-                final int innerEndX = cx + (int) (innerR * Math.cos(Math.toRadians(startAngle + angle)));
-                final int innerEndY = cy + (int) (innerR * Math.sin(Math.toRadians(startAngle + angle)));
-                final int startX = cx + (int) (outerR * Math.cos(Math.toRadians(startAngle)));
-                final int startY = cy + (int) (outerR * Math.sin(Math.toRadians(startAngle)));
-                final int innerStartX = cx + (int) (innerR * Math.cos(Math.toRadians(startAngle)));
-                final int innerStartY = cy + (int) (innerR * Math.sin(Math.toRadians(startAngle)));
-
-                sb.append("<path d=\"M").append(startX).append(",").append(startY).append(" A").append(outerR)
-                        .append(",").append(outerR).append(" 0 ").append(largeArc).append(",1 ").append(endX)
-                        .append(",").append(endY).append(" L").append(innerEndX).append(",").append(innerEndY)
-                        .append(" A").append(innerR).append(",").append(innerR).append(" 0 ").append(largeArc)
-                        .append(",0 ").append(innerStartX).append(",").append(innerStartY).append(" Z\" fill=\"")
-                        .append(color).append("\"/>");
-            }
+            appendSlice(sb, cx, cy, outerR, innerR, startAngle, angle, color, items.size() == 1);
 
             startAngle += angle;
             idx++;
@@ -267,11 +257,52 @@ public final class ChartUtil {
         sb.append("<text x=\"").append(cx).append("\" y=\"").append(cy + 12).append("\" class=\"donut-text\">")
                 .append(escapeXml(centerLabel != null ? centerLabel : "")).append("</text>");
 
-        // Legend panel to the right of the donut
-        final int legendX = size + 10;
+        appendLegend(sb, items, total, size + 10, cy);
+
+        sb.append("</svg>");
+        return sb.toString();
+    }
+
+    /** Appends one donut slice: a full ring when it fills the circle (or is alone), otherwise a ring segment. */
+    private static void appendSlice(final StringBuilder sb, final int cx, final int cy, final int outerR,
+            final int innerR, final double startAngle, final double angle, final String color, final boolean single) {
+        if (angle >= 359.99 || single) {
+            sb.append("<circle cx=\"").append(cx).append("\" cy=\"").append(cy).append("\" r=\"").append(outerR)
+                    .append("\" fill=\"").append(color).append("\"/>");
+            sb.append("<circle cx=\"").append(cx).append("\" cy=\"").append(cy).append("\" r=\"").append(innerR)
+                    .append("\" fill=\"var(--vaadin-background-color)\"/>");
+            return;
+        }
+        final int largeArc = angle > 180 ? 1 : 0;
+        final double endAngle = startAngle + angle;
+
+        final int endX = polar(cx, outerR, endAngle, Math::cos);
+        final int endY = polar(cy, outerR, endAngle, Math::sin);
+        final int innerEndX = polar(cx, innerR, endAngle, Math::cos);
+        final int innerEndY = polar(cy, innerR, endAngle, Math::sin);
+        final int startX = polar(cx, outerR, startAngle, Math::cos);
+        final int startY = polar(cy, outerR, startAngle, Math::sin);
+        final int innerStartX = polar(cx, innerR, startAngle, Math::cos);
+        final int innerStartY = polar(cy, innerR, startAngle, Math::sin);
+
+        sb.append("<path d=\"M").append(startX).append(",").append(startY).append(" A").append(outerR).append(",")
+                .append(outerR).append(" 0 ").append(largeArc).append(",1 ").append(endX).append(",").append(endY)
+                .append(" L").append(innerEndX).append(",").append(innerEndY).append(" A").append(innerR).append(",")
+                .append(innerR).append(" 0 ").append(largeArc).append(",0 ").append(innerStartX).append(",")
+                .append(innerStartY).append(" Z\" fill=\"").append(color).append("\"/>");
+    }
+
+    /** Returns the coordinate of the point at the angle in degrees on the circle, truncated to an int. */
+    private static int polar(final int center, final int radius, final double degrees, final DoubleUnaryOperator trig) {
+        return center + (int) (radius * trig.applyAsDouble(Math.toRadians(degrees)));
+    }
+
+    /** Appends the legend panel to the right of the donut: a colour swatch and a label per item. */
+    private static void appendLegend(final StringBuilder sb, final List<Map.Entry<String, Integer>> items,
+            final int total, final int legendX, final int cy) {
         final int itemH = 20;
         final int legendStartY = Math.max(16, cy - (items.size() * itemH) / 2);
-        idx = 0;
+        int idx = 0;
         for (final var entry : items) {
             final String color = DONUT_COLORS[idx % DONUT_COLORS.length];
             final int pct = Math.round(100.0f * entry.getValue() / total);
@@ -283,9 +314,6 @@ public final class ChartUtil {
                     .append(" (").append(pct).append("%)").append("</text>");
             idx++;
         }
-
-        sb.append("</svg>");
-        return sb.toString();
     }
 
     private static String emptySvg(final int width, final int height, final String text) {

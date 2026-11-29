@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
+import jakarta.annotation.Nullable;
 import jakarta.inject.Inject;
 
 import org.jboss.logging.Logger;
@@ -237,8 +238,7 @@ public class AdminLessonsView extends AbstractAdminView {
         return layout;
     }
 
-    @SuppressWarnings("PMD.CognitiveComplexity")
-    private void openLessonDialog(final LessonDto lesson) {
+    private void openLessonDialog(@Nullable final LessonDto lesson) {
         this.lessonDialog.removeAll();
         // Use provided LessonDto or start fresh for create
         this.currentLesson = lesson != null ? lesson : new LessonDto();
@@ -259,41 +259,14 @@ public class AdminLessonsView extends AbstractAdminView {
         parentField.setItemLabelGenerator(cat -> cat != null ? cat.name : "N/A");
         parentField.setPlaceholder("(none)");
         parentField.setInvalid(false); // Clear any previous validation state
-        if (this.allLessons != null) {
-            // Only show lessons that are not descendants of the current lesson
-            final var availableParents = this.allLessons.stream().map(LessonViewDto::toLessonDto)
-                    .filter(cat -> lesson == null || !this.isDescendantOf(cat, lesson))
-                    .filter(cat -> lesson == null || !Objects.equals(cat.publicId, lesson.publicId)).toList();
-            parentField.setItems(availableParents);
-        }
+        this.setAvailableParents(parentField, lesson);
         // Allow clearing the selection to make it a root lesson
         parentField.setClearButtonVisible(true);
 
         // Bind fields
         this.binder.forField(nameField).withValidator(name -> name != null && !name.isBlank(), "Name is required")
                 .bind(cat -> cat.name, (cat, value) -> cat.name = value);
-        this.binder.forField(parentField).bind(cat -> {
-            // Convert from DTO parent field
-            final var catParent = cat.parent;
-            if (catParent != null && catParent.publicId != null && this.allLessons != null) {
-                // Find the LessonDto from available parents
-                return this.allLessons.stream().map(LessonViewDto::toLessonDto)
-                        .filter(c -> Objects.equals(c.publicId, catParent.publicId)).findFirst().orElse(null);
-            }
-            return null;
-        }, (cat, value) -> {
-            // Convert back to DTO parent field
-            if (value != null && value.publicId != null) {
-                cat.parentPublicId = value.publicId;
-                if (cat.parent == null) {
-                    cat.parent = new LessonDto.ParentField();
-                }
-                cat.parent.publicId = value.publicId;
-            } else {
-                cat.parentPublicId = null;
-                cat.parent = null;
-            }
-        });
+        this.binder.forField(parentField).bind(this::parentOf, AdminLessonsView::applyParent);
 
         form.add(nameField, parentField);
 
@@ -320,6 +293,41 @@ public class AdminLessonsView extends AbstractAdminView {
         this.binder.readBean(this.currentLesson);
 
         this.lessonDialog.open();
+    }
+
+    private void setAvailableParents(final ComboBox<LessonDto> parentField, @Nullable final LessonDto lesson) {
+        if (this.allLessons != null) {
+            // Only show lessons that are not descendants of the current lesson
+            final var availableParents = this.allLessons.stream().map(LessonViewDto::toLessonDto)
+                    .filter(cat -> lesson == null || !this.isDescendantOf(cat, lesson))
+                    .filter(cat -> lesson == null || !Objects.equals(cat.publicId, lesson.publicId)).toList();
+            parentField.setItems(availableParents);
+        }
+    }
+
+    /** Converts from the DTO's parent field to the matching lesson. */
+    @Nullable
+    private LessonDto parentOf(final LessonDto cat) {
+        final var catParent = cat.parent;
+        if (catParent != null && catParent.publicId != null && this.allLessons != null) {
+            return this.allLessons.stream().map(LessonViewDto::toLessonDto)
+                    .filter(c -> Objects.equals(c.publicId, catParent.publicId)).findFirst().orElse(null);
+        }
+        return null;
+    }
+
+    /** Converts back to the DTO's parent field. */
+    private static void applyParent(final LessonDto cat, @Nullable final LessonDto value) {
+        if (value != null && value.publicId != null) {
+            cat.parentPublicId = value.publicId;
+            if (cat.parent == null) {
+                cat.parent = new LessonDto.ParentField();
+            }
+            cat.parent.publicId = value.publicId;
+        } else {
+            cat.parentPublicId = null;
+            cat.parent = null;
+        }
     }
 
     private boolean isDescendantOf(final LessonDto potential, final LessonDto ancestor) {

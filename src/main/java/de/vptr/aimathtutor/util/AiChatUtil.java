@@ -1,7 +1,9 @@
 package de.vptr.aimathtutor.util;
 
 import java.util.concurrent.CancellationException;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
+import java.util.function.Consumer;
 
 import jakarta.annotation.Nullable;
 
@@ -10,6 +12,7 @@ import org.jboss.logging.Logger;
 import com.vaadin.flow.component.UI;
 
 import de.vptr.aimathtutor.component.layout.AiChatPanel;
+import de.vptr.aimathtutor.dto.AiFeedbackDto;
 import de.vptr.aimathtutor.dto.ChatMessageDto;
 import de.vptr.aimathtutor.dto.ConversationContextDto;
 import de.vptr.aimathtutor.entity.UserEntity;
@@ -72,7 +75,7 @@ public final class AiChatUtil {
      *            the logger
      */
     public static void displayAiError(final Throwable ex, final AiChatPanel chatPanel, final Logger log) {
-        final Throwable cause = ex instanceof CompletionException ? ex.getCause() : ex;
+        final Throwable cause = unwrapCompletion(ex);
         if (cause instanceof CancellationException) {
             return;
         }
@@ -122,5 +125,45 @@ public final class AiChatUtil {
             return;
         }
         final var _ = ui.access(() -> displayAiError(ex, chatPanel, log));
+    }
+
+    /**
+     * Shows the result of an async AI feedback request on the Vaadin UI thread. A null feedback (an insignificant
+     * action) is not shown; an error is logged, unless the request was cancelled. Unlike {@link #handleAsyncAnswer}, it
+     * does not check that the UI is still attached: a detached UI makes {@code access} throw, so nothing is shown or
+     * logged and the returned future completes exceptionally.
+     *
+     * @param ui
+     *            the UI
+     * @param feedbackFuture
+     *            the pending feedback
+     * @param display
+     *            shows a non-null feedback, called on the UI thread
+     * @param log
+     *            the logger
+     * @return the future that completes after the feedback was handed to the UI or the error was handled
+     */
+    public static CompletableFuture<Void> handleAsyncFeedback(final UI ui,
+            final CompletableFuture<AiFeedbackDto> feedbackFuture, final Consumer<AiFeedbackDto> display,
+            final Logger log) {
+        return feedbackFuture.thenAccept(feedback -> {
+            final var _ = ui.access(() -> {
+                // Only display if we got feedback
+                if (feedback != null) {
+                    display.accept(feedback);
+                }
+            });
+        }).exceptionally(ex -> {
+            if (!(unwrapCompletion(ex) instanceof CancellationException)) {
+                final var _ = ui.access(() -> log.error("Error getting AI feedback", ex));
+            }
+            return null;
+        });
+    }
+
+    /** The failure a {@link CompletionException} wraps (null if it wraps none), or the failure itself. */
+    @Nullable
+    private static Throwable unwrapCompletion(final Throwable ex) {
+        return ex instanceof CompletionException ? ex.getCause() : ex;
     }
 }

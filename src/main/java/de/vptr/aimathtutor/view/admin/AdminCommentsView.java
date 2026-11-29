@@ -228,56 +228,28 @@ public class AdminCommentsView extends AbstractAdminView {
         return layout;
     }
 
-    @SuppressWarnings("PMD.CognitiveComplexity")
     private void createGrid() {
         this.grid = new Grid<>(CommentViewDto.class, false);
         this.grid.addThemeVariants(GridVariant.ROW_STRIPES);
         this.grid.setSizeFull();
 
         // Exercise title column
-        this.grid.addComponentColumn(comment -> {
-            final var title = comment.exerciseTitle != null ? comment.exerciseTitle : "(No title)";
-            final var titleSpan = new Span(title);
-            titleSpan.getStyle().set("color", "var(--vaadin-text-color-secondary)");
-            titleSpan.getStyle().set("font-weight", "500");
-            return titleSpan;
-        }).setHeader("Exercise").setWidth(AppConstants.GRID_NAME_WIDTH).setFlexGrow(1);
+        this.grid.addComponentColumn(AdminCommentsView::createExerciseTitleCell).setHeader("Exercise")
+                .setWidth(AppConstants.GRID_NAME_WIDTH).setFlexGrow(1);
 
         // Author column
         this.grid.addColumn(comment -> comment.username != null ? comment.username : "(Unknown)").setHeader("Author")
                 .setWidth("120px").setFlexGrow(0);
 
         // Content column with limited display
-        this.grid.addComponentColumn(comment -> {
-            final var content = comment.content != null ? comment.content : "";
-            final var truncated = content.length() > 50 ? content.substring(0, 50) + "..." : content;
-            final var span = new Span(truncated);
-            final var safeTitle = content.replaceAll("<[^>]*>", "").trim();
-            span.setTitle(safeTitle.length() > 200 ? safeTitle.substring(0, 200) + "..." : safeTitle);
-            return span;
-        }).setHeader("Content").setFlexGrow(2);
+        this.grid.addComponentColumn(AdminCommentsView::createContentCell).setHeader("Content").setFlexGrow(2);
 
         this.grid.addColumn(comment -> this.dateTimeFormatter.formatDateTime(comment.created)).setHeader("Created")
                 .setWidth("180px").setFlexGrow(0);
 
         // Status column
-        this.grid.addComponentColumn(comment -> {
-            final var status = comment.status != null ? comment.status : CommentStatus.VISIBLE;
-            final var statusSpan = new Span(status.getValue());
-            statusSpan.getStyle().set("font-weight", "600");
-
-            // Color-code status
-            if (CommentStatus.VISIBLE.equals(status)) {
-                statusSpan.getStyle().set("color", AppStyles.SUCCESS);
-            } else if (CommentStatus.HIDDEN.equals(status)) {
-                statusSpan.getStyle().set("color", AppStyles.WARNING);
-            } else if (CommentStatus.DELETED.equals(status)) {
-                statusSpan.getStyle().set("color", AppStyles.ERROR);
-            }
-            statusSpan.getElement().setAttribute("aria-label", status.getValue());
-
-            return statusSpan;
-        }).setHeader("Status").setWidth("100px").setFlexGrow(0);
+        this.grid.addComponentColumn(AdminCommentsView::createStatusCell).setHeader("Status").setWidth("100px")
+                .setFlexGrow(0);
 
         // Flags column
         this.grid.addColumn(comment -> String.valueOf(comment.flagsCount)).setHeader("Flags")
@@ -286,6 +258,41 @@ public class AdminCommentsView extends AbstractAdminView {
         // Add action column
         this.grid.addComponentColumn(this::createActionButtons).setHeader("Actions")
                 .setWidth(AppConstants.GRID_NAME_WIDTH).setFlexGrow(0);
+    }
+
+    private static Span createExerciseTitleCell(final CommentViewDto comment) {
+        final var title = comment.exerciseTitle != null ? comment.exerciseTitle : "(No title)";
+        final var titleSpan = new Span(title);
+        titleSpan.getStyle().set("color", "var(--vaadin-text-color-secondary)");
+        titleSpan.getStyle().set("font-weight", "500");
+        return titleSpan;
+    }
+
+    private static Span createContentCell(final CommentViewDto comment) {
+        final var content = comment.content != null ? comment.content : "";
+        final var truncated = content.length() > 50 ? content.substring(0, 50) + "..." : content;
+        final var span = new Span(truncated);
+        final var safeTitle = content.replaceAll("<[^>]*>", "").trim();
+        span.setTitle(safeTitle.length() > 200 ? safeTitle.substring(0, 200) + "..." : safeTitle);
+        return span;
+    }
+
+    private static Span createStatusCell(final CommentViewDto comment) {
+        final var status = comment.status != null ? comment.status : CommentStatus.VISIBLE;
+        final var statusSpan = new Span(status.getValue());
+        statusSpan.getStyle().set("font-weight", "600");
+
+        // Color-code status
+        if (CommentStatus.VISIBLE.equals(status)) {
+            statusSpan.getStyle().set("color", AppStyles.SUCCESS);
+        } else if (CommentStatus.HIDDEN.equals(status)) {
+            statusSpan.getStyle().set("color", AppStyles.WARNING);
+        } else if (CommentStatus.DELETED.equals(status)) {
+            statusSpan.getStyle().set("color", AppStyles.ERROR);
+        }
+        statusSpan.getElement().setAttribute("aria-label", status.getValue());
+
+        return statusSpan;
     }
 
     private HorizontalLayout createActionButtons(final CommentViewDto comment) {

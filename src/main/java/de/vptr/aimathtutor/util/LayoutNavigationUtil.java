@@ -27,27 +27,15 @@ public final class LayoutNavigationUtil {
      * @param hideButtons
      *            action to hide buttons
      */
-    @SuppressWarnings("PMD.CognitiveComplexity")
     public static void updateButtonVisibility(final Optional<UI> ui, final boolean authenticated,
             final Predicate<String> shouldShowButtons, final Runnable showButtons, final Runnable hideButtons) {
-        if (authenticated) {
-            if (ui.isEmpty()) {
-                hideButtons.run();
-            } else {
-                ui.ifPresent(currentUi -> {
-                    final var location = currentUi.getInternals().getActiveViewLocation();
-                    if (location == null) {
-                        hideButtons.run();
-                    } else {
-                        final var path = location.getPath();
-                        if (shouldShowButtons.test(path)) {
-                            showButtons.run();
-                        } else {
-                            hideButtons.run();
-                        }
-                    }
-                });
-            }
+        if (!authenticated || ui.isEmpty()) {
+            hideButtons.run();
+            return;
+        }
+        final var location = ui.get().getInternals().getActiveViewLocation();
+        if (location != null && shouldShowButtons.test(location.getPath())) {
+            showButtons.run();
         } else {
             hideButtons.run();
         }

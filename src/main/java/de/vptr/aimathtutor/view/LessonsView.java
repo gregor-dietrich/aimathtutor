@@ -9,6 +9,7 @@ import java.util.Set;
 import jakarta.inject.Inject;
 
 import com.vaadin.flow.component.AttachEvent;
+import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.badge.Badge;
 import com.vaadin.flow.component.badge.BadgeVariant;
@@ -139,13 +140,7 @@ public class LessonsView extends VerticalLayout implements BeforeEnterObserver {
             final var standaloneTitle = new H3("Additional Exercises");
             standaloneTitle.getStyle().set("margin", "0 0 var(--vaadin-gap-s) 0");
 
-            final var exerciseGrid = new HorizontalLayout();
-            exerciseGrid.setSpacing(true);
-            exerciseGrid.getStyle().set("flex-wrap", "wrap");
-
-            for (final ExerciseViewDto exercise : standaloneExercises) {
-                exerciseGrid.add(this.createExerciseCard(exercise));
-            }
+            final var exerciseGrid = this.createExerciseGrid(standaloneExercises);
 
             standaloneSection.add(accentBar, standaloneTitle, exerciseGrid);
             this.add(standaloneSection);
@@ -155,7 +150,6 @@ public class LessonsView extends VerticalLayout implements BeforeEnterObserver {
     private record LessonsPayload(List<LessonViewDto> lessons, Map<String, List<ExerciseViewDto>> exercisesByLesson) {
     }
 
-    @SuppressWarnings({ "PMD.CognitiveComplexity", "PMD.CyclomaticComplexity" })
     private VerticalLayout createLessonSection(final LessonViewDto lesson, final int depth,
             final Map<String, LessonViewDto> lessonByPublicId,
             final Map<String, List<ExerciseViewDto>> exercisesByLesson, final Set<String> visited) {
@@ -174,43 +168,15 @@ public class LessonsView extends VerticalLayout implements BeforeEnterObserver {
                     "var(--vaadin-padding-m)");
         }
 
-        if (depth == 0) {
-            final var h = new H3(lesson.getName());
-            h.getStyle().set("margin", "0 0 var(--vaadin-gap-s) 0");
-            section.add(h);
-        } else if (depth == 1) {
-            final var h = new H4(lesson.getName());
-            h.getStyle().set("margin", "0 0 var(--vaadin-gap-xs) 0");
-            section.add(h);
-        } else {
-            final var s = new Span(lesson.getName());
-            s.getStyle().set("font-weight", "600").set("font-size", "0.875em").set("display", "block");
-            section.add(s);
-        }
+        section.add(createLessonHeading(lesson, depth));
 
         visited.add(lesson.getPublicId());
 
-        if (lesson.childrenPublicIds != null) {
-            for (final String childId : lesson.childrenPublicIds) {
-                if (visited.contains(childId)) {
-                    continue;
-                }
-                final LessonViewDto child = lessonByPublicId.get(childId);
-                if (child != null) {
-                    section.add(
-                            this.createLessonSection(child, depth + 1, lessonByPublicId, exercisesByLesson, visited));
-                }
-            }
-        }
+        this.addChildSections(section, lesson, depth, lessonByPublicId, exercisesByLesson, visited);
 
         final List<ExerciseViewDto> exercises = exercisesByLesson.getOrDefault(lesson.getPublicId(), List.of());
         if (!exercises.isEmpty()) {
-            final var exerciseGrid = new HorizontalLayout();
-            exerciseGrid.setSpacing(true);
-            exerciseGrid.getStyle().set("flex-wrap", "wrap");
-            for (final ExerciseViewDto exercise : exercises) {
-                exerciseGrid.add(this.createExerciseCard(exercise));
-            }
+            final var exerciseGrid = this.createExerciseGrid(exercises);
             section.add(exerciseGrid);
         } else if (lesson.childrenPublicIds == null || lesson.childrenPublicIds.isEmpty()) {
             final var noExercisesMsg = new Paragraph("No exercises available in this lesson yet.");
@@ -219,6 +185,50 @@ public class LessonsView extends VerticalLayout implements BeforeEnterObserver {
         }
 
         return section;
+    }
+
+    /** Adds a section per child not yet shown; {@code visited} grows while earlier children are built. */
+    private void addChildSections(final VerticalLayout section, final LessonViewDto lesson, final int depth,
+            final Map<String, LessonViewDto> lessonByPublicId,
+            final Map<String, List<ExerciseViewDto>> exercisesByLesson, final Set<String> visited) {
+        if (lesson.childrenPublicIds == null) {
+            return;
+        }
+        for (final String childId : lesson.childrenPublicIds) {
+            if (visited.contains(childId)) {
+                continue;
+            }
+            final LessonViewDto child = lessonByPublicId.get(childId);
+            if (child != null) {
+                section.add(this.createLessonSection(child, depth + 1, lessonByPublicId, exercisesByLesson, visited));
+            }
+        }
+    }
+
+    private static Component createLessonHeading(final LessonViewDto lesson, final int depth) {
+        if (depth == 0) {
+            final var h = new H3(lesson.getName());
+            h.getStyle().set("margin", "0 0 var(--vaadin-gap-s) 0");
+            return h;
+        }
+        if (depth == 1) {
+            final var h = new H4(lesson.getName());
+            h.getStyle().set("margin", "0 0 var(--vaadin-gap-xs) 0");
+            return h;
+        }
+        final var s = new Span(lesson.getName());
+        s.getStyle().set("font-weight", "600").set("font-size", "0.875em").set("display", "block");
+        return s;
+    }
+
+    private HorizontalLayout createExerciseGrid(final List<ExerciseViewDto> exercises) {
+        final var exerciseGrid = new HorizontalLayout();
+        exerciseGrid.setSpacing(true);
+        exerciseGrid.getStyle().set("flex-wrap", "wrap");
+        for (final ExerciseViewDto exercise : exercises) {
+            exerciseGrid.add(this.createExerciseCard(exercise));
+        }
+        return exerciseGrid;
     }
 
     private Div createExerciseCard(final ExerciseViewDto exercise) {

@@ -206,32 +206,41 @@ public class AdminSessionView extends AbstractAdminView {
         }, "Failed to load session details");
     }
 
-    @SuppressWarnings({ "PMD.CyclomaticComplexity", "PMD.NPathComplexity" })
     private void updateSessionInfo() {
         if (this.session == null) {
             return;
         }
 
-        final var duration = this.session.getFormattedDuration() != null ? this.session.getFormattedDuration() : "N/A";
-        this.headerSubtitle.setText("(" + duration + ") Session ID: " + this.session.sessionId);
+        this.updateHeader(this.session);
+        this.updateMetricCards(this.session);
+        this.updateDetailCards(this.session);
+    }
 
-        this.statusBadge.setText(Boolean.TRUE.equals(this.session.completed) ? "Completed" : "In Progress");
+    private void updateHeader(final StudentSessionViewDto session) {
+        final var duration = session.getFormattedDuration() != null ? session.getFormattedDuration() : "N/A";
+        this.headerSubtitle.setText("(" + duration + ") Session ID: " + session.sessionId);
+
+        this.statusBadge.setText(Boolean.TRUE.equals(session.completed) ? "Completed" : "In Progress");
         this.statusBadge.removeThemeVariants(BadgeVariant.SUCCESS, BadgeVariant.CONTRAST);
         this.statusBadge.addThemeVariants(
-                Boolean.TRUE.equals(this.session.completed) ? BadgeVariant.SUCCESS : BadgeVariant.CONTRAST);
+                Boolean.TRUE.equals(session.completed) ? BadgeVariant.SUCCESS : BadgeVariant.CONTRAST);
+    }
 
-        this.actionsCard.setValue(String.valueOf(this.session.actionsCount));
-        this.correctActionsCard.setValue(String.valueOf(this.session.correctActions));
-        this.successRateCard.setValue(this.session.getSuccessRatePercentage());
-        this.hintsCard.setValue(String.valueOf(this.session.hintsUsed));
+    private void updateMetricCards(final StudentSessionViewDto session) {
+        this.actionsCard.setValue(String.valueOf(session.actionsCount));
+        this.correctActionsCard.setValue(String.valueOf(session.correctActions));
+        this.successRateCard.setValue(session.getSuccessRatePercentage());
+        this.hintsCard.setValue(String.valueOf(session.hintsUsed));
+    }
 
-        this.studentCard.setValue(this.session.username != null ? this.session.username : "N/A");
-        this.exerciseCard.setValue(this.session.exerciseTitle != null ? this.session.exerciseTitle : "N/A");
-        this.startTimeCard.setValue(
-                this.session.startTime != null ? this.dateTimeFormatter.formatDateTime(this.session.startTime) : "N/A");
-        this.endTimeCard.setValue(this.session.endTime != null
-                ? this.dateTimeFormatter.formatDateTime(this.session.endTime) : "In Progress");
-        this.finalExpressionCard.setValue(this.session.finalExpression != null ? this.session.finalExpression : "—");
+    private void updateDetailCards(final StudentSessionViewDto session) {
+        this.studentCard.setValue(session.username != null ? session.username : "N/A");
+        this.exerciseCard.setValue(session.exerciseTitle != null ? session.exerciseTitle : "N/A");
+        this.startTimeCard
+                .setValue(session.startTime != null ? this.dateTimeFormatter.formatDateTime(session.startTime) : "N/A");
+        this.endTimeCard.setValue(
+                session.endTime != null ? this.dateTimeFormatter.formatDateTime(session.endTime) : "In Progress");
+        this.finalExpressionCard.setValue(session.finalExpression != null ? session.finalExpression : "—");
     }
 
     private void updateInteractionsGrid(final List<AiInteractionViewDto> interactions) {
