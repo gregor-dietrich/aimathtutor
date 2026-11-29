@@ -75,9 +75,9 @@ public class CommentsPanel extends VerticalLayout {
      */
     private int loadRequestId;
     /**
-     * Loads are coalesced: while one is in flight, a further request only sets {@code reloadQueued} and no second load
-     * starts, so a result is never applied to a list another load is about to replace. The queued reload is always the
-     * first page, the only one that is consistent after anything changed.
+     * Loads are coalesced: while one is in flight, a further request only sets {@code reloadQueued} (a Load More click
+     * is ignored) and no second load starts, so a page is never appended to a list another load is about to replace.
+     * The queued reload is always the first page, the only one that is consistent after anything changed.
      */
     private boolean loading;
     private boolean reloadQueued;
@@ -180,7 +180,8 @@ public class CommentsPanel extends VerticalLayout {
         AsyncDataLoader.load(() -> commentService.listCommentThreads(credentials, this.exerciseId, page, PAGE_SIZE),
                 this, threads -> this.onLoaded(requestId, page, threads), () -> this.onLoadFailed(requestId, page),
                 "Failed to load comments");
-        // Set only once the load has started; its callbacks cannot run before this UI thread releases the session
+        // Set only once the load has started; its callbacks go through ui.access, which never runs them inside this
+        // call
         this.loading = true;
     }
 
@@ -189,8 +190,8 @@ public class CommentsPanel extends VerticalLayout {
             return;
         }
         try {
-            // A queued reload replaces the list anyway; this result may already be out of date
-            if (!this.reloadQueued) {
+            // A later page must not be appended to a list the queued reload replaces; a first page is shown at once
+            if (!this.reloadQueued || page == 0) {
                 this.currentPage = page;
                 this.displayComments(threads, page);
             }
@@ -210,7 +211,7 @@ public class CommentsPanel extends VerticalLayout {
         if (page == 0 && this.loadingPlaceholder != null) {
             this.clearContainer();
             this.addToContainer(new Span("Comments could not be loaded."));
-            this.addToContainer(new Button("Retry", e -> this.loadPage(0)));
+            this.addToContainer(new Button("Retry", e -> this.loadFirstPage()));
         }
         this.finishLoad();
     }
@@ -246,7 +247,8 @@ public class CommentsPanel extends VerticalLayout {
         if (threads.size() >= PAGE_SIZE) {
             final Button button = new Button("Load More Comments");
             button.setDisableOnClick(true);
-            // Ignored while another load runs: that load replaces or re-enables this button
+            // Ignored while another load runs: that load, or the reload queued behind it, replaces or re-enables
+            // this button
             button.addClickListener(e -> {
                 if (!this.loading) {
                     this.loadPage(this.currentPage + 1);
@@ -511,6 +513,11 @@ public class CommentsPanel extends VerticalLayout {
         bridge.addListener(listener);
 
         // The loader delivers through the attached UI, so the first load waits for attach
+        this.loadFirstPage();
+    }
+
+    /** Replaces the list with a loading note and loads the first page; a failure then shows the retry. */
+    private void loadFirstPage() {
         this.clearContainer();
         final Span placeholder = new Span("Loading comments...");
         this.loadingPlaceholder = placeholder;
