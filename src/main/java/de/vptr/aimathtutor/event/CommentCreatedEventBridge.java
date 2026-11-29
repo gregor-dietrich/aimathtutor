@@ -6,6 +6,7 @@ import java.util.function.Consumer;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
+import jakarta.enterprise.event.TransactionPhase;
 
 import org.jboss.logging.Logger;
 
@@ -14,6 +15,8 @@ import de.vptr.aimathtutor.util.LogUtil;
 /**
  * Bridge bean that forwards CDI {@link CommentCreatedEvent}s to programmatically registered listeners. Allows non-CDI
  * components (e.g. Vaadin layouts created with {@code new}) to observe comment creation events without becoming beans.
+ * Listeners are called after the creating transaction has committed, so a listener that reads in its own transaction
+ * sees the comment, and never for a create that rolls back.
  */
 @ApplicationScoped
 public class CommentCreatedEventBridge {
@@ -42,7 +45,7 @@ public class CommentCreatedEventBridge {
         this.listeners.remove(listener);
     }
 
-    void onCommentCreated(@Observes final CommentCreatedEvent event) {
+    void onCommentCreated(@Observes(during = TransactionPhase.AFTER_SUCCESS) final CommentCreatedEvent event) {
         for (final Consumer<CommentCreatedEvent> listener : this.listeners) {
             try {
                 listener.accept(event);

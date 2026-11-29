@@ -16,9 +16,11 @@ import static org.mockito.Mockito.when;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.ToLongFunction;
 
 import jakarta.annotation.Nullable;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -64,8 +66,9 @@ import io.quarkus.test.junit.QuarkusTest;
 @QuarkusTest
 class CommentServiceTest {
 
-    // The mocked PermissionService accepts any credentials; the service's own checks are tested with it
-    // (the guard itself is tested in PermissionServiceTest)
+    // The mocked PermissionService and the mocked AuthService (requireSessionUser) accept any credentials; the
+    // service's own checks are tested with them (the guards themselves are tested in PermissionServiceTest and
+    // AuthServiceRequireUserTest)
     private static final SessionCredentials CREDENTIALS =
             new SessionCredentials("admin-public-id", "stamp", "session-key");
 
@@ -400,10 +403,10 @@ class CommentServiceTest {
 
     @SuppressWarnings("NullAway")
     @Test
-    @DisplayName("listCommentThreads checks the session before reading and refuses an ended one")
+    @DisplayName("listCommentThreads refuses an ended or missing session")
     @TestTransaction
     void testListCommentThreads_sessionChecked() {
-        final var exercise = this.entityManager.find(ExerciseEntity.class, this.createCommentableExercise().id);
+        final var exerciseId = this.createCommentableExercise().id;
         final var stale = new SessionCredentials("stale-public-id", "old-stamp", "session-key");
         when(this.authService.requireSessionUser(null))
                 .thenThrow(new ValidationException(AppConstants.SESSION_ENDED_MESSAGE));
@@ -412,10 +415,10 @@ class CommentServiceTest {
 
         for (final SessionCredentials credentials : new SessionCredentials[] { null, stale }) {
             final var e = assertThrows(ValidationException.class,
-                    () -> this.commentService.listCommentThreads(credentials, exercise.id, 0, 10));
+                    () -> this.commentService.listCommentThreads(credentials, exerciseId, 0, 10));
             assertEquals(AppConstants.SESSION_ENDED_MESSAGE, e.getMessage());
         }
-        this.commentService.listCommentThreads(CREDENTIALS, exercise.id, 0, 10);
+        this.commentService.listCommentThreads(CREDENTIALS, exerciseId, 0, 10);
         verify(this.authService).requireSessionUser(CREDENTIALS);
     }
 
@@ -425,6 +428,9 @@ class CommentServiceTest {
     @TestTransaction
     void testListCommentThreads_statementCount() {
         final var exercise = this.entityManager.find(ExerciseEntity.class, this.createCommentableExercise().id);
+        final var noRepliesExercise =
+                this.entityManager.find(ExerciseEntity.class, this.createCommentableExercise().id);
+        final var emptyExerciseId = this.createCommentableExercise().id;
         final var student1 = this.userRepository.findByUsername("student1");
         final var student2 = this.userRepository.findByUsername("student2");
         final var replier = this.userRepository.findByUsername("teacher");
@@ -435,32 +441,51 @@ class CommentServiceTest {
         this.persistComment(exercise, replier, a, "reply a1", CommentStatus.VISIBLE, now.minusMinutes(6));
         this.persistComment(exercise, replier, a, "reply a2", CommentStatus.VISIBLE, now.minusMinutes(5));
         this.persistComment(exercise, replier, b, "reply b1", CommentStatus.VISIBLE, now.minusMinutes(4));
-
-        // Everything above sits in the first-level cache; without this a lazy load would cost no statement and
-        // the count would not notice an N+1
-        this.entityManager.flush();
-        this.entityManager.clear();
+        this.persistComment(noRepliesExercise, student1, null, "x", CommentStatus.VISIBLE, now.minusMinutes(3));
+        this.persistComment(noRepliesExercise, student2, null, "y", CommentStatus.VISIBLE, now.minusMinutes(2));
+        final var stale = new SessionCredentials("stale-public-id", "old-stamp", "session-key");
+        when(this.authService.requireSessionUser(stale))
+                .thenThrow(new ValidationException(AppConstants.SESSION_ENDED_MESSAGE));
 
         final var statistics =
                 this.entityManager.getEntityManagerFactory().unwrap(SessionFactory.class).getStatistics();
-        final boolean wasEnabled = statistics.isStatisticsEnabled();
-        statistics.setStatisticsEnabled(true);
-        final List<CommentThreadDto> threads;
-        final long statements;
-        try {
-            statistics.clear();
-            threads = this.commentService.listCommentThreads(CREDENTIALS, exercise.id, 0, 10);
-            statements = statistics.getPrepareStatementCount();
-        } finally {
-            statistics.setStatisticsEnabled(wasEnabled);
-        }
+        // Counts the statements of one call. Everything persisted above sits in the first-level cache; without the
+        // flush and clear a lazy load would cost no statement and the count would not notice an N+1
+        final ToLongFunction<Runnable> statementsOf = call -> {
+            this.entityManager.flush();
+            this.entityManager.clear();
+            final boolean wasEnabled = statistics.isStatisticsEnabled();
+            statistics.setStatisticsEnabled(true);
+            try {
+                statistics.clear();
+                call.run();
+                return statistics.getPrepareStatementCount();
+            } finally {
+                statistics.setStatisticsEnabled(wasEnabled);
+            }
+        };
 
+        // AuthService is mocked in this class, so a passing session check issues no SQL
+        assertEquals(0,
+                statementsOf.applyAsLong(() -> assertThrows(ValidationException.class,
+                        () -> this.commentService.listCommentThreads(stale, exercise.id, 0, 10))),
+                "a refused session reads nothing: the check runs before any query");
+        assertEquals(1,
+                statementsOf.applyAsLong(() -> assertTrue(
+                        this.commentService.listCommentThreads(CREDENTIALS, emptyExerciseId, 0, 10).isEmpty())),
+                "an empty page costs only the page query, no reply query");
+        assertEquals(2,
+                statementsOf.applyAsLong(() -> assertEquals(2,
+                        this.commentService.listCommentThreads(CREDENTIALS, noRepliesExercise.id, 0, 10).size())),
+                "page query (top-level comments with authors and exercise fetched) + reply query finding nothing");
+        final var threads = new ArrayList<CommentThreadDto>();
+        assertEquals(2,
+                statementsOf.applyAsLong(
+                        () -> threads.addAll(this.commentService.listCommentThreads(CREDENTIALS, exercise.id, 0, 10))),
+                "page query + reply query, no per-comment or per-author lookups");
         assertEquals(3, threads.size());
         assertEquals(List.of(2, 1, 0), List.of(threads.get(2).replies().size(), threads.get(1).replies().size(),
                 threads.get(0).replies().size()));
-        // AuthService is mocked in this class, so the session check issues no SQL. What remains: 1 page query
-        // (top-level comments with their authors and exercise fetched) + 1 reply query (replies with their authors).
-        assertEquals(2, statements, "page query + reply query, no per-comment or per-author lookups");
     }
 
     @SuppressWarnings("NullAway")

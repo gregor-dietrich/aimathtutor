@@ -4,7 +4,6 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
-import java.util.Optional;
 import java.util.function.Consumer;
 
 import jakarta.annotation.Nullable;
@@ -46,8 +45,8 @@ import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 
 /**
  * CommentsPanel: Reusable Vaadin component for displaying and creating comments on exercises. Supports threading,
- * permission-based UI, and pagination. This component is not a CDI bean and performs a programmatic lookup of
- * {@link CommentService} when needed.
+ * permission-based UI, and pagination. This component is not a CDI bean and performs a programmatic lookup of the
+ * services it uses when needed.
  *
  * NOTE: This class must NOT be @Vetoed and must NOT contain @Observes methods. @Vetoed classes cannot have CDI
  * observers. Real-time refresh uses CommentCreatedEventBridge with a programmatic listener.
@@ -74,13 +73,25 @@ public class CommentsPanel extends VerticalLayout {
     private Button submitButton;
     private int currentPage = 0;
     /**
-     * Identifies the newest comments load; the callbacks of an older one, or of one whose callback runs after detach,
-     * do nothing. A superseded load's failure notification still shows, since {@link AsyncDataLoader} shows it before
-     * the error callback runs.
+     * Identifies the newest comments load; the callbacks of a load started before a detach do nothing, so a result
+     * arriving after a detach and re-attach is dropped. A dropped load's failure notification still shows, since
+     * {@link AsyncDataLoader} shows it before the error callback runs.
      */
     private int loadRequestId;
+    /**
+     * Loads are coalesced: while one is in flight, a further request only sets {@code reloadQueued} and no second load
+     * starts, so a result is never applied to a list another load is about to replace. The queued reload is always the
+     * first page, the only one that is consistent after anything changed.
+     */
+    private boolean loading;
+    private boolean reloadQueued;
+    @Nullable
+    private Button loadMoreButton;
+    @Nullable
+    private Span loadingPlaceholder;
     @Nullable
     private String currentParentPublicId = null;
+    @Nullable
     private transient Consumer<CommentCreatedEvent> commentCreatedListener;
 
     /**
@@ -105,8 +116,8 @@ public class CommentsPanel extends VerticalLayout {
     }
 
     /**
-     * Helper method to retrieve CommentService via CDI programmatic lookup. Used because CommentsPanel is not a CDI
-     * bean (instantiated with new()).
+     * Helper methods to retrieve the services via CDI programmatic lookup. Used because CommentsPanel is not a CDI bean
+     * (instantiated with new()).
      */
     private CommentService getCommentService() {
         return CDI.current().select(CommentService.class).get();
@@ -134,18 +145,6 @@ public class CommentsPanel extends VerticalLayout {
 
         // Add all components
         this.add(this.commentsContainer, formContainer);
-
-        // Register programmatic listener for real-time comment updates
-        final var bridge = CDI.current().select(CommentCreatedEventBridge.class).get();
-        this.commentCreatedListener = event -> {
-            if (event.getExerciseId() != null && event.getExerciseId().equals(this.exerciseId)) {
-                this.getUI().ifPresent(ui -> {
-                    final var _ = ui.access(this::refresh);
-                });
-            }
-        };
-
-        bridge.addListener(this.commentCreatedListener);
     }
 
     @SuppressFBWarnings(value = "NP_NULL_ON_SOME_PATH",
@@ -175,49 +174,80 @@ public class CommentsPanel extends VerticalLayout {
 
     /**
      * Loads one page of top-level comments with their replies off the UI thread. Must run on the UI thread: the session
-     * credentials and the service are taken here, since the worker thread has no session.
+     * credentials are captured here, since the worker thread has no session. While a load is in flight the request only
+     * queues a reload of the first page.
      */
     private void loadPage(final int page) {
+        if (!this.isAttached()) {
+            return;
+        }
+        if (this.loading) {
+            this.reloadQueued = true;
+            return;
+        }
         final var credentials = this.getAuthService().currentSessionCredentials();
         final var commentService = this.getCommentService();
+        this.loading = true;
         final int requestId = ++this.loadRequestId;
         AsyncDataLoader.load(() -> commentService.listCommentThreads(credentials, this.exerciseId, page, PAGE_SIZE),
-                this, comments -> {
+                this, threads -> {
                     if (requestId == this.loadRequestId) {
-                        this.currentPage = page;
-                        this.displayComments(comments, page);
+                        try {
+                            this.currentPage = page;
+                            this.displayComments(threads, page);
+                        } finally {
+                            this.finishLoad();
+                        }
                     }
                 }, () -> {
                     if (requestId == this.loadRequestId) {
-                        this.findLoadMoreButton().ifPresent(button -> button.setEnabled(true));
+                        final Button button = this.loadMoreButton;
+                        if (button != null) {
+                            button.setEnabled(true);
+                        }
+                        if (page == 0 && this.loadingPlaceholder != null) {
+                            this.clearContainer();
+                            this.addToContainer(new Span("Comments could not be loaded."));
+                        }
+                        this.finishLoad();
                     }
                 }, "Failed to load comments");
     }
 
-    private void displayComments(final List<CommentThreadDto> comments, final int page) {
+    /** Ends the newest load and starts the queued reload of the first page, if any. */
+    private void finishLoad() {
+        this.loading = false;
+        if (this.reloadQueued) {
+            this.reloadQueued = false;
+            this.loadPage(0);
+        }
+    }
+
+    private void displayComments(final List<CommentThreadDto> threads, final int page) {
         if (page == 0) {
             this.clearContainer();
         } else {
             this.removeLoadMoreButton();
         }
 
-        if (comments.isEmpty()) {
+        if (threads.isEmpty()) {
             if (page == 0) {
                 this.addToContainer(new Span("No comments yet. Be the first to comment!"));
             }
             return;
         }
 
-        for (final CommentThreadDto thread : comments) {
+        for (final CommentThreadDto thread : threads) {
             this.addCommentWithReplies(thread);
         }
 
         // Add load more button if we got full page
-        if (comments.size() >= PAGE_SIZE) {
-            final Button loadMoreButton = new Button("Load More Comments");
-            loadMoreButton.setDisableOnClick(true);
-            loadMoreButton.addClickListener(e -> this.loadPage(this.currentPage + 1));
-            this.addToContainer(loadMoreButton);
+        if (threads.size() >= PAGE_SIZE) {
+            final Button button = new Button("Load More Comments");
+            button.setDisableOnClick(true);
+            button.addClickListener(e -> this.loadPage(this.currentPage + 1));
+            this.loadMoreButton = button;
+            this.addToContainer(button);
         }
     }
 
@@ -226,6 +256,8 @@ public class CommentsPanel extends VerticalLayout {
         if (container != null) {
             container.removeAll();
         }
+        this.loadMoreButton = null;
+        this.loadingPlaceholder = null;
     }
 
     private void addToContainer(final Component component) {
@@ -237,17 +269,11 @@ public class CommentsPanel extends VerticalLayout {
 
     private void removeLoadMoreButton() {
         final Div container = this.commentsContainer;
-        if (container != null) {
-            this.findLoadMoreButton().ifPresent(container::remove);
+        final Button button = this.loadMoreButton;
+        if (container != null && button != null) {
+            container.remove(button);
         }
-    }
-
-    private Optional<Button> findLoadMoreButton() {
-        final Div container = this.commentsContainer;
-        return container == null ? Optional.empty()
-                : container.getChildren()
-                        .filter(c -> c instanceof final Button button && "Load More Comments".equals(button.getText()))
-                        .map(Button.class::cast).findFirst();
+        this.loadMoreButton = null;
     }
 
     private void addCommentWithReplies(final CommentThreadDto thread) {
@@ -489,22 +515,40 @@ public class CommentsPanel extends VerticalLayout {
     @Override
     protected void onAttach(final AttachEvent attachEvent) {
         super.onAttach(attachEvent);
+        final var bridge = CDI.current().select(CommentCreatedEventBridge.class).get();
+        final Consumer<CommentCreatedEvent> listener = event -> {
+            if (event.getExerciseId() != null && event.getExerciseId().equals(this.exerciseId)) {
+                this.getUI().ifPresent(ui -> {
+                    final var _ = ui.access(this::refresh);
+                });
+            }
+        };
+        this.commentCreatedListener = listener;
+        bridge.addListener(listener);
+
         // The loader delivers through the attached UI, so the first load waits for attach
+        this.clearContainer();
+        final Span placeholder = new Span("Loading comments...");
+        this.loadingPlaceholder = placeholder;
+        this.addToContainer(placeholder);
         this.loadPage(0);
     }
 
     @Override
     protected void onDetach(final DetachEvent detachEvent) {
-        if (this.commentCreatedListener != null) {
+        final var listener = this.commentCreatedListener;
+        if (listener != null) {
             try {
                 final var bridge = CDI.current().select(CommentCreatedEventBridge.class).get();
-                bridge.removeListener(this.commentCreatedListener);
+                bridge.removeListener(listener);
             } catch (final Exception e) {
                 LOG.debug("Failed to remove comment created listener", e);
             }
         }
         super.onDetach(detachEvent);
         this.loadRequestId++;
+        this.loading = false;
+        this.reloadQueued = false;
     }
 
     /**
