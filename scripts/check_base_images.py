@@ -7,6 +7,9 @@ intermediates chain to.
 Each Dockerfile must also read the same to BuildKit and to this script: tab, LF and printable ASCII
 after an optional byte order mark, no `#!` line or parser directive first, and one FROM that is the
 first instruction.
+One shape still reads differently: after the pinned FROM, a FROM whose keyword a line continuation
+splits (`FR`, a backslash, then `OM <image>` on the next line) is a second FROM to BuildKit and none
+to this script. Only devkit's `lint-pins` refuses it.
 Needs Docker with buildx, keytool and network access.
 """
 
@@ -113,7 +116,7 @@ def platform_configs(reference: str) -> dict[str, dict]:
     )
     try:
         image = json.loads(output)
-    except ValueError as error:  # JSONDecodeError, or an integer past the int digit limit
+    except (ValueError, RecursionError) as error:  # bad JSON, an integer past the digit limit, or too deep nesting
         raise CheckError(f"image inspect output is not JSON: {error}") from error
     if not isinstance(image, dict):
         raise CheckError("image inspect output is not a JSON object")

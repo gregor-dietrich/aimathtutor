@@ -20,9 +20,11 @@ paths:
   instruction, at the same `<version>_<build>` in both (`TemurinBasePinTest`;
   the files hold only tab, LF and printable ASCII after an optional BOM and
   start with no `#!` line or parser directive, because BuildKit trims other
-  whitespace before an instruction and a directive (`syntax`, `escape`)
-  changes how the file is read, so either would let another base hide from
-  that test and `make check-base-images`), the fast-jar copy to
+  whitespace before an instruction, a directive (`syntax`, `escape`) changes
+  how the file is read, and BuildKit still reads directives after a `#!`
+  first line (`#!x`, then `# syntax=docker/dockerfile:1`, swaps the
+  frontend), so each would let another base hide from that test and
+  `make check-base-images`), the fast-jar copy to
   `/deployments`, user `185`, port `9001`, the `/q/health/ready`
   healthcheck, and the runtime JVM arguments in the exec-form Java
   entrypoint, each with its measured reason in `AGENTS.md` ("Runtime JVM
@@ -30,6 +32,11 @@ paths:
   measuring the image, and pass no `-D` settings there. Java stays PID 1; add
   operator options via `JDK_JAVA_OPTIONS`, without baking its value into the
   image.
+  - One shape gets past that test and the check: after the pinned `FROM`, a
+    second one whose keyword a line continuation splits (`FR\`, then
+    `OM <image>` on the next line). BuildKit builds from it, and only
+    devkit's `lint-pins` refuses it (a FROM with "a continued line"), so
+    check that refusal when reviewing a devkit bump.
 - **Trusted roots come from the Temurin base:** the images reject the
   compromised eMudhra intermediates only because the base's `cacerts` lacks
   `emSign ECC Root CA - G3`, `emSign ECC Root CA - C3`, `emSign Root CA - C1`
@@ -38,13 +45,19 @@ paths:
   them, and the `Base images` workflow runs it. Another check, by hand: the
   eMudhra test hosts at `emudhra.we-have-a-problem.com` still fail certificate
   path validation from the image while a control host such as `api.openai.com`
-  succeeds. These gates vouch for the `FROM` base only (an accepted risk): a
-  later instruction that replaces the JRE or its trust store (`COPY --from=`
-  another image, `ADD <url>`, a `cacerts` from the build context) and a
-  `BUILDKIT_SYNTAX` build argument in the build scripts or Compose, which swaps
-  the frontend without touching the Dockerfile, pass every gate. Review catches
-  them; reopen it if a build ever takes arguments or instructions it does not
-  show in the diff.
+  succeeds. These gates vouch for the `FROM` base only, an accepted risk to
+  re-evaluate if a build ever takes arguments or instructions the diff does
+  not show. Two things pass every gate, and only review catches them:
+  - a later instruction that changes which JRE runs or which trust store it
+    reads, for example `COPY --from=` another image, `ADD <url>`, a `cacerts`
+    from the build context, or a `RUN` that installs a JRE or rewrites
+    `cacerts` (`JvmArgsParityTest` refuses only the JVM options variables
+    and a `-D` in the entrypoint);
+  - in the build scripts, a `BUILDKIT_SYNTAX` build argument, which swaps
+    the frontend, or `--build-context "<pinned ref>=docker-image://<other>"`,
+    which replaces the pinned `FROM` base; neither touches the Dockerfile.
+    In Compose, devkit's `lint-pins` refuses both `BUILDKIT_SYNTAX` and
+    `additional_contexts`.
 - **Dependabot proposes Temurin changes:** its `/src/main/docker` entry
   matches the dependency by name (`eclipse-temurin`; a pattern never sees the
   tag) and ignores Java 26 and later.

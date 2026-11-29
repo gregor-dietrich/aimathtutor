@@ -135,6 +135,13 @@ class TemurinBasePinTest {
     }
 
     @Test
+    @DisplayName("A FROM continued across lines after the pinned one is refused as a second FROM")
+    void testVersion_refusesContinuedFromAfterPinnedFrom() {
+        final var message = refusal(bytes(GOOD_FROM + "\nFROM\\\n busybox:1.36\n"));
+        assertTrue(message.contains("exactly one FROM"), message);
+    }
+
+    @Test
     @DisplayName("An empty file is refused for lacking a FROM")
     void testVersion_refusesEmptyFile() {
         final var message = refusal(new byte[0]);
