@@ -84,7 +84,7 @@ with open(os.environ["FAKE_ARGS"], "a") as log:
 distro, platform = open(sys.argv[sys.argv.index("-keystore") + 1]).read().split("|")
 entry = state["keytool"][distro][platform]
 sys.stderr.write(entry.get("stderr", ""))
-sys.stdout.buffer.write(entry.get("stdout", "").encode("utf-8"))  # bytes, whatever the locale
+sys.stdout.write(entry.get("stdout", ""))
 sys.exit(entry.get("exit", 0))
 """
 
@@ -136,12 +136,12 @@ class CheckBaseImagesTest(unittest.TestCase):
         lines = ["# a comment mentioning FROM nothing", "", f"FROM {reference}" if reference else "", "USER 185"]
         (self.root / relative).write_text("\n".join(lines) + "\n")
 
-    def run_check(self, extra_environment: dict[str, str] | None = None):
+    def run_check(self, **extra_environment: str):
         state = self.root.parent / "state.json"
         state.write_text(json.dumps(self.state))
         environment = {**os.environ, "PATH": self.path, "FAKE_STATE": str(state), "FAKE_ARGS": str(self.args_log),
                        "FAKE_BUILDS": str(self.builds_log), "FAKE_REFERENCES": str(self.root.parent / "references.log"),
-                       **(extra_environment or {})}
+                       **extra_environment}
         return subprocess.run(
             [sys.executable, "-B", "scripts/check_base_images.py"],
             cwd=self.root, env=environment, capture_output=True, text=True, check=False,
@@ -175,7 +175,8 @@ class CheckBaseImagesTest(unittest.TestCase):
             GOOD_LISTING + "\nOwner: CN=NetLock Arany (Class Gold) Főtanúsítvány, O=NetLock Kft., C=HU"
         )
 
-        result = self.run_check({"LC_ALL": "C", "PYTHONUTF8": "0", "PYTHONCOERCECLOCALE": "0"})
+        # PYTHONIOENCODING lets the Python fakes write the listing; run()'s decoding ignores it.
+        result = self.run_check(LC_ALL="C", PYTHONUTF8="0", PYTHONCOERCECLOCALE="0", PYTHONIOENCODING="utf-8")
 
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn(f"{ALPINE}: linux/amd64: cacerts holds 5 certificates, none of the 4 forbidden roots", result.stdout)

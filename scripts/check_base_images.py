@@ -116,7 +116,7 @@ def platform_configs(reference: str) -> dict[str, dict]:
     )
     try:
         image = json.loads(output)
-    except (ValueError, RecursionError) as error:  # bad JSON, an integer past the digit limit, or too deep nesting
+    except (ValueError, RecursionError) as error:  # bad JSON, an integer past the digit limit, or nesting past the recursion limit
         raise CheckError(f"image inspect output is not JSON: {error}") from error
     if not isinstance(image, dict):
         raise CheckError("image inspect output is not a JSON object")
