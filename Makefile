@@ -32,9 +32,12 @@ frontend-manifest:
 	@bash -c '. scripts/lib/frontend.sh && require_frontend_manifest'
 
 # The script tests need no Maven or network access, so they run before the Java tests.
+# Each module is named, not discovered: discovery passes with no tests found on Python 3.11.
+SCRIPT_TESTS := $(sort $(wildcard scripts/tests/test_*.py))
 test: test-scripts
 test-scripts: ## run the Python tests of the build scripts
-	@python3 -B -m unittest discover -s scripts/tests -v
+	$(if $(SCRIPT_TESTS),,$(error no scripts/tests/test_*.py to run))
+	@python3 -B -m unittest -v $(SCRIPT_TESTS)
 
 check-base-images: ## check the Temurin bases' JAVA_VERSION and trusted roots (needs Docker with buildx, keytool, network)
 	@python3 -B scripts/check_base_images.py

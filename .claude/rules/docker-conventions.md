@@ -16,8 +16,13 @@ paths:
   differ only where the distribution does: the base image, the package and
   user-creation commands, and the healthcheck tool (`wget` on Alpine, `curl`
   on Ubuntu). A change to one goes into the other:
-  the Temurin 25 JRE base, pinned by digest in a single `FROM` at the same
-  `<version>_<build>` in both (`TemurinBasePinTest`), the fast-jar copy to
+  the Temurin 25 JRE base, pinned by digest in a single `FROM`, the first
+  instruction, at the same `<version>_<build>` in both (`TemurinBasePinTest`;
+  the files hold only tab, LF and printable ASCII after an optional BOM and
+  start with no `#!` line or parser directive, because BuildKit trims other
+  whitespace before an instruction and a directive (`syntax`, `escape`)
+  changes how the file is read, so either would let another base hide from
+  that test and `make check-base-images`), the fast-jar copy to
   `/deployments`, user `185`, port `9001`, the `/q/health/ready`
   healthcheck, and the runtime JVM arguments in the exec-form Java
   entrypoint, each with its measured reason in `AGENTS.md` ("Runtime JVM
@@ -33,7 +38,13 @@ paths:
   them, and the `Base images` workflow runs it. Another check, by hand: the
   eMudhra test hosts at `emudhra.we-have-a-problem.com` still fail certificate
   path validation from the image while a control host such as `api.openai.com`
-  succeeds.
+  succeeds. These gates vouch for the `FROM` base only (an accepted risk): a
+  later instruction that replaces the JRE or its trust store (`COPY --from=`
+  another image, `ADD <url>`, a `cacerts` from the build context) and a
+  `BUILDKIT_SYNTAX` build argument in the build scripts or Compose, which swaps
+  the frontend without touching the Dockerfile, pass every gate. Review catches
+  them; reopen it if a build ever takes arguments or instructions it does not
+  show in the diff.
 - **Dependabot proposes Temurin changes:** its `/src/main/docker` entry
   matches the dependency by name (`eclipse-temurin`; a pattern never sees the
   tag) and ignores Java 26 and later.

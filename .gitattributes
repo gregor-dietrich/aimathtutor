@@ -7,3 +7,4 @@ ollama/** linguist-vendored
 scripts/** linguist-vendored
 *.woff2 binary
 *.ttf binary
+src/main/docker/Dockerfile.* text eol=lf

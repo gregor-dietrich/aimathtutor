@@ -4,6 +4,9 @@
 For every Dockerfile: the pinned digest's JAVA_VERSION matches the tag's
 version, and the base's cacerts holds none of the roots the compromised eMudhra
 intermediates chain to.
+Each Dockerfile must also read the same to BuildKit and to this script: tab, LF and printable ASCII
+after an optional byte order mark, no `#!` line or parser directive first, and one FROM that is the
+first instruction.
 Needs Docker with buildx, keytool and network access.
 """
 
@@ -32,10 +35,20 @@ COMMAND_TIMEOUT_SECONDS = 180
 REFERENCE = re.compile(
     r"eclipse-temurin:(?P<version>\d+(?:\.\d+)*)_(?P<build>\d+)-jre-[a-z]+@sha256:[0-9a-f]{64}"
 )
-# Every line whose first token is the keyword counts, whatever follows it. Docker joins
-# continuation lines and strips a byte order mark first, so parse_reference also requires the
-# FROM to be the first instruction: a FROM split across lines then cannot hide behind a decoy.
+# Keep in step with TemurinBasePinTest, which applies the same Dockerfile rules.
+# Every line whose first token is the keyword counts, whatever follows it. The byte allowlist leaves
+# space and tab as the only whitespace before a keyword, so `^[ \t]*FROM` sees every FROM line BuildKit
+# would, and the first-instruction rule catches a FROM continued across lines before the pinned one.
+# A FROM after the pinned one whose keyword a continuation splits (`FR\` + `OM <image>`) is refused
+# only by devkit's `lint-pins` ("a continued line"), not here.
 FROM_LINE = re.compile(r"^[ \t]*FROM\b.*$", re.IGNORECASE | re.MULTILINE)
+# BuildKit reads parser directives only in the leading block, after an optional `#!` line: `syntax`
+# swaps the whole frontend and `escape` changes the continuation character.
+PARSER_DIRECTIVE = re.compile(r"^[ \t]*#[ \t]*[A-Za-z][A-Za-z0-9_-]*[ \t]*=")
+SHEBANG_LINE = re.compile(r"^[ \t]*#!")
+# Any byte but tab, LF and printable ASCII: BuildKit trims other whitespace (form feed, U+0085, ...) before a keyword.
+FORBIDDEN_BYTE = re.compile(rb"[^\t\n\x20-\x7e]")
+BYTE_ORDER_MARK = b"\xef\xbb\xbf"
 FROM_FORM = re.compile(r"FROM[ \t]+(?P<reference>\S+)(?:[ \t]+AS[ \t]+\S+)?", re.IGNORECASE)
 JAVA_HOME_PATH = re.compile(r"/[A-Za-z0-9._+/-]+")
 
@@ -49,7 +62,7 @@ def run(command: list[str], stdin: str | None = None) -> str:
     name = " ".join(command[:3])
     try:
         result = subprocess.run(
-            command, input=stdin, capture_output=True, text=True, check=False, timeout=COMMAND_TIMEOUT_SECONDS
+            command, input=stdin, capture_output=True, encoding="utf-8", check=False, timeout=COMMAND_TIMEOUT_SECONDS
         )
     except (OSError, ValueError, subprocess.TimeoutExpired) as error:  # ValueError: undecodable output
         raise CheckError(f"`{name}` could not run: {error}") from error
@@ -63,7 +76,17 @@ def run(command: list[str], stdin: str | None = None) -> str:
 
 def parse_reference(dockerfile: Path) -> tuple[str, str]:
     """Return the image reference and the expected JAVA_VERSION of the single FROM."""
-    text = dockerfile.read_text()
+    data = dockerfile.read_bytes().removeprefix(BYTE_ORDER_MARK)
+    offending = FORBIDDEN_BYTE.search(data)
+    if offending is not None:
+        line_number = data.count(b"\n", 0, offending.start()) + 1
+        raise CheckError(
+            f"byte 0x{data[offending.start()]:02x} on line {line_number} is not printable ASCII, tab or newline"
+        )
+    text = data.decode("ascii")
+    first_line = text.split("\n", 1)[0]
+    if SHEBANG_LINE.match(first_line) or PARSER_DIRECTIVE.match(first_line):
+        raise CheckError(f"a #! line or parser directive is not allowed: {first_line!r}")
     instructions = FROM_LINE.findall(text)
     if len(instructions) != 1:
         raise CheckError(f"expected exactly one FROM, found {len(instructions)}")
@@ -90,7 +113,7 @@ def platform_configs(reference: str) -> dict[str, dict]:
     )
     try:
         image = json.loads(output)
-    except json.JSONDecodeError as error:
+    except ValueError as error:  # JSONDecodeError, or an integer past the int digit limit
         raise CheckError(f"image inspect output is not JSON: {error}") from error
     if not isinstance(image, dict):
         raise CheckError("image inspect output is not a JSON object")
@@ -203,7 +226,7 @@ def check_dockerfile(relative: str) -> tuple[list[str], list[str]]:
     try:
         reference, expected = parse_reference(ROOT / relative)
         configs = platform_configs(reference)
-    except (CheckError, OSError, ValueError) as error:  # ValueError: a Dockerfile that is not UTF-8
+    except (CheckError, OSError) as error:
         return [], [f"{relative}: {error}"]
     matched, version_failures = check_versions(configs, expected)
     successes = [
