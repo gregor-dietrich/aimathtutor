@@ -301,7 +301,9 @@ would: only `X.Y.Z`, optionally prefixed `v` and followed by `rcN` or `-rcN`,
 passes, so no `-SNAPSHOT`) and pulls `main`. Then it checks that the current
 buildx builder can build both `linux/amd64` and `linux/arm64` (the default
 `docker` driver needs the containerd image store for that; a `docker-container`
-builder works on either store) and logs in to the registry. It cleans,
+builder works on either store) and runs `make check-base-images` (the pinned
+Temurin bases' `JAVA_VERSION` and trusted roots; it needs `keytool` on `PATH`)
+before it logs in to the registry. It cleans,
 installs, lints, tests and packages the application, and builds both images for
 both platforms into the buildx cache only. Then it runs `make tag`. Last, one
 `docker buildx build --platform linux/amd64,linux/arm64 --push` per Dockerfile

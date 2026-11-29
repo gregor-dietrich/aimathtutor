@@ -47,15 +47,20 @@ paths:
   and `AAA Certificate Services`; its `blocked.certs` lists none of them. A
   Temurin bump keeps all four out: `make check-base-images` fails on any of
   them, and the `Base images` workflow and `make release` (before its tests)
-  run it. Another check, by hand: the
-  eMudhra test hosts at `emudhra.we-have-a-problem.com` still fail certificate
+  run it. Another check, by hand: the eMudhra test hosts at
+  `emudhra.we-have-a-problem.com` still fail certificate
   path validation from the image while a control host such as `api.openai.com`
   succeeds. These gates vouch for the `FROM` base only, an accepted risk to
   re-evaluate if a build ever takes arguments or instructions that no tracked
   file records. In Compose, devkit's `lint-pins` refuses `dockerfile_inline:`,
   `BUILDKIT_SYNTAX`, `additional_contexts` and a list-form build argument
   whose name holds a variable; check those refusals too when reviewing a
-  devkit bump.
+  devkit bump. The script tests hold every root Compose build to the app
+  image (`build:` with only `context: .` and a `dockerfile:` from the check's
+  `DOCKERFILES`), refuse `include:` and `extends:` there and a tracked `.env`
+  (its `COMPOSE_FILE` would load other files), and tie the Dockerfile paths in
+  the Java tests to `DOCKERFILES`; `docker compose -f`, a `COMPOSE_FILE` in the
+  environment or an untracked `.env` still choose other files.
   Among what passes every gate, so that only review catches it:
   - A later instruction that changes which JRE runs or which trust store it
     reads, for example `COPY --from=` another image, `ADD <url>`, a `cacerts`
