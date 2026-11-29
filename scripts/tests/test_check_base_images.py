@@ -328,31 +328,69 @@ class CheckBaseImagesTest(unittest.TestCase):
         found = re.findall(r'^DOCKERFILE_[A-Z]+="([^"]+)"', (REPOSITORY / "scripts/lib/images.sh").read_text(), re.M)
 
         self.assertTrue(found)
-        self.assertEqual(set(runpy_names()["DOCKERFILES"]), set(found))
+        self.assertEqual(set(DOCKERFILES), set(found))
 
     def test_root_compose_files_build_only_the_checked_dockerfiles(self):
-        # Compose reads these by key, so a line regex stands in for a YAML parser: every build is the
-        # block form, with the repository root as its context and a checked Dockerfile. Compose also
-        # merges an override file, hence every Compose file at the root.
+        # Every root Compose build is the app image, spelled `build:` / `context: .` / `dockerfile: <checked>`,
+        # read by line because there is no YAML parser here. `include:` and `extends:` are refused: they
+        # would load files this glob never reads. Compose merges an override file, hence every root file.
         files = sorted(REPOSITORY.glob("*compose*.y*ml"))
         self.assertIn(REPOSITORY / "docker-compose.yml", files)
         for compose in files:
-            text = compose.read_text()
-            builds = re.findall(r"^[ \t]*build:[ \t]*(\S.*)?$", text, re.M)
-            contexts = re.findall(r"^[ \t]*context:[ \t]*(\S*)", text, re.M)
-            dockerfiles = re.findall(r"^[ \t]*dockerfile:[ \t]*(\S*)", text, re.M)
             with self.subTest(compose=compose.name):
-                self.assertEqual([build for build in builds if build], [], "build must be the block form")
-                self.assertEqual(contexts, ["."] * len(builds))
-                self.assertEqual(len(dockerfiles), len(builds))
-                self.assertLessEqual(set(dockerfiles), set(runpy_names()["DOCKERFILES"]))
+                self.assertEqual(compose_build_problems(compose.read_text(), compose.name), [])
+        # Compose reads COMPOSE_FILE from .env, which would load files this test never reads.
+        tracked = subprocess.run(["git", "ls-files", "--", ".env"], cwd=REPOSITORY, capture_output=True, text=True, check=True)
+        self.assertEqual(tracked.stdout, "")
+
+    def test_compose_build_problems_flag_each_shape(self):
+        good = f"    build:\n      context: .\n      dockerfile: {ALPINE}\n"
+        cases = {
+            "good": (good, False),
+            "good, reversed and commented": (f"b:\n  build:  # c\n    # x\n\n    dockerfile: {UBUNTU}\n    context: .\n", False),
+            "pull_policy and image are not keys": ("    pull_policy: build\n    image: a/build:1\n    x-build: 1\n" + good, False),
+            "commented-out key": ("# build: ./x\n  # include: y\n" + good, False),
+            "quoted key": ('    "build": ./x\n', True),
+            "single-quoted key": ("    'build': ./x\n", True),
+            "spaced key": ("    build : ./x\n", True),
+            "short form": ("    build: .\n", True),
+            "flow map": ("x-b: &b {build: ./x}\n", True),
+            "include": ("include:\n  - other.yml\n", True),
+            "extends": ("    extends:\n      file: other.yml\n", True),
+            "context with words": (f"    build:\n      context: . /../x\n      dockerfile: {ALPINE}\n", True),
+            "dockerfile with words": (f"    build:\n      context: .\n      dockerfile: {ALPINE} x\n", True),
+            "quoted value": (f'    build:\n      context: "."\n      dockerfile: {ALPINE}\n', True),
+            "unchecked dockerfile": ("    build:\n      context: .\n      dockerfile: src/main/docker/Dockerfile.debian\n", True),
+            "stray dockerfile under labels": (
+                f"    build:\n      context: .\n    labels:\n      dockerfile: {ALPINE}\n", True),
+            "extra args": (f"{good}      args:\n        X: 1\n", True),
+            "second dockerfile": (f"{good}      dockerfile: {UBUNTU}\n", True),
+            "empty block": ("    build:\n    image: x\n", True),
+        }
+        for name, (text, flagged) in cases.items():
+            with self.subTest(name):
+                self.assertEqual(bool(compose_build_problems(text, "c.yml")), flagged, text)
 
     def test_java_pin_tests_read_the_checked_dockerfiles(self):
+        literal = re.compile(r'"(src/main/docker/[^"]*)"')
         for test in ("TemurinBasePinTest", "JvmArgsParityTest"):
             source = (REPOSITORY / f"src/test/java/de/vptr/aimathtutor/{test}.java").read_text()
-            found = re.findall(r'Path\.of\("(src/main/docker/[^"]*)"\)', source)
             with self.subTest(test=test):
-                self.assertEqual(set(found), set(runpy_names()["DOCKERFILES"]))
+                self.assertEqual(set(literal.findall(source)), set(DOCKERFILES))
+        for java in sorted((REPOSITORY / "src/test/java").rglob("*.java")):
+            with self.subTest(java=java.name):
+                self.assertLessEqual(set(literal.findall(java.read_text())), set(DOCKERFILES))
+
+    def test_check_base_images_target_runs_only_the_check(self):
+        lines = (REPOSITORY / "Makefile").read_text().splitlines()
+        start = next(i for i, line in enumerate(lines) if line.startswith("check-base-images:"))
+        recipe = []
+        for line in lines[start + 1:]:
+            if not line.startswith("\t"):
+                break
+            recipe.append(line)
+        # A `-` prefix or `|| true` would let the release's `make check-base-images || abort_untagged` pass.
+        self.assertEqual(recipe, ["\t@python3 -B scripts/check_base_images.py"])
 
     def test_fails_for_a_from_hidden_by_a_line_continuation(self):
         (self.root / ALPINE).write_text(f"FROM\\\n busybox:1.36\nRUN echo \\\nFROM {ALPINE_REFERENCE}\n")
@@ -579,11 +617,87 @@ class CheckBaseImagesTest(unittest.TestCase):
         self.assert_fails(f"FAIL {ALPINE}: ", "No such file or directory")
 
 
+COMPOSE_KEY = re.compile(r"""(?<![\w./-])["']?(build|context|dockerfile|include|extends)["']?[ \t]*:""")
+COMPOSE_BUILD = re.compile(r"(?P<indent>[ \t]*)build:")
+COMPOSE_CONTEXT = re.compile(r"[ \t]*context: \.")
+COMPOSE_DOCKERFILE = re.compile(r"[ \t]*dockerfile: (?P<path>\S+)")
+
+
+def compose_build_problems(text: str, name: str = "compose") -> list[str]:
+    """Return what keeps a Compose file's builds from being `build:` / `context: .` / `dockerfile: <checked>`."""
+    lines = []
+    for number, raw in enumerate(text.splitlines(), 1):
+        if not raw.lstrip().startswith("#"):
+            lines.append((number, re.sub(r"[ \t]+#.*$", "", raw).rstrip()))
+    problems, covered = [], set()
+    for position, (number, line) in enumerate(lines):
+        if not COMPOSE_KEY.search(line):
+            continue
+        opening = COMPOSE_BUILD.fullmatch(line)
+        if not (opening or COMPOSE_CONTEXT.fullmatch(line) or COMPOSE_DOCKERFILE.fullmatch(line)):
+            problems.append(f"{name}:{number}: unsupported build key: {line!r}")
+        if not opening:
+            continue
+        depth = len(opening["indent"])
+        block = []
+        for later_number, later_line in lines[position + 1:]:
+            if later_line and len(later_line) - len(later_line.lstrip()) <= depth:
+                break
+            if later_line:
+                block.append((later_number, later_line))
+        covered.update(n for n, _ in block)
+        contexts = [n for n, block_line in block if COMPOSE_CONTEXT.fullmatch(block_line)]
+        paths = [m["path"] for _, block_line in block if (m := COMPOSE_DOCKERFILE.fullmatch(block_line))]
+        if len(block) != 2 or len(contexts) != 1 or len(paths) != 1 or not set(paths) <= set(DOCKERFILES):
+            problems.append(
+                f"{name}:{number}: a build block is exactly `context: .` and `dockerfile: <one of {sorted(DOCKERFILES)}>`, "
+                f"found {[line for _, line in block]!r}"
+            )
+    for number, line in lines:
+        if number not in covered and (COMPOSE_CONTEXT.fullmatch(line) or COMPOSE_DOCKERFILE.fullmatch(line)):
+            problems.append(f"{name}:{number}: {line!r} is outside a build block")
+    return problems
+
+
+class ReleaseRunsTheBaseImageCheckTest(unittest.TestCase):
+    def test_release_checks_the_bases_before_login_and_other_targets(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            shutil.copytree(REPOSITORY / "scripts", root / "scripts", ignore=shutil.ignore_patterns("__pycache__"))
+            (root / "devkit/scripts/lib").mkdir(parents=True)
+            (root / "devkit/scripts/lib/get_maven.sh").write_text("")
+            (root / "bin").mkdir()
+            stubs = {
+                "git": 'echo "$@" >> "$STUB_LOG/git.log"\n',
+                "docker": (
+                    'echo "$@" >> "$STUB_LOG/docker.log"\n'
+                    'if [ "$1 $2 $3" = "buildx inspect --bootstrap" ]; then\n'
+                    "  echo 'Driver: docker-container'; echo 'Platforms: linux/amd64, linux/arm64'\n"
+                    "fi\n"
+                ),
+                "make": 'echo "$@" >> "$STUB_LOG/make.log"\nexit 1\n',
+            }
+            for name, body in stubs.items():
+                (root / "bin" / name).write_text("#!/bin/sh\n" + body)
+                (root / "bin" / name).chmod(0o755)
+            environment = {**os.environ, "PATH": f"{root / 'bin'}:{os.environ['PATH']}", "STUB_LOG": str(root),
+                           "PROJECT_ROOT": str(root), "DEVKIT": str(root / "devkit"), "REVISION": "1.2.3"}
+
+            result = subprocess.run(["bash", "scripts/release.sh", "--pulled"], cwd=root, env=environment,
+                                    capture_output=True, text=True, check=False)
+
+            self.assertNotEqual(result.returncode, 0, result.stdout)
+            self.assertIn("nothing was tagged or pushed", result.stderr)
+            self.assertEqual((root / "make.log").read_text().splitlines(), ["check-base-images"])
+            self.assertNotIn("login", (root / "docker.log").read_text())
+
+
 def runpy_names() -> dict:
     return runpy.run_path(str(REPOSITORY / "scripts/check_base_images.py"))
 
 
 FORBIDDEN_ROOTS = runpy_names()["FORBIDDEN_ROOTS"]
+DOCKERFILES = runpy_names()["DOCKERFILES"]
 
 
 if __name__ == "__main__":
