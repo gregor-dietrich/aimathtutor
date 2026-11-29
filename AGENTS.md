@@ -472,10 +472,12 @@ CompletableFuture.supplyAsync(blockingCall::get, this.managedExecutor).thenAccep
   session details and progress summaries) call
   `PermissionService.requireAdminView(credentials)`; the dashboard's aggregate
   counts and charts do not, nor do lesson listings, which hold no user data and
-  which the student lesson list shares. AI-config writes and connection tests
-  check the caller with `PermissionService.requireAiConfigEdit(credentials)`. An
-  AI call or AI-config save already handed to its worker is not cancelled by a
-  revocation during the
+  which the student lesson list shares. An exercise's discussion, open to every
+  signed-in user, is read through `CommentService.listCommentThreads`, which
+  verifies the credentials with `AuthService.requireSessionUser`. AI-config
+  writes and connection tests check the caller with
+  `PermissionService.requireAiConfigEdit(credentials)`. An AI call or AI-config
+  save already handed to its worker is not cancelled by a revocation during the
   provider call, and rows a page loaded while its user had access stay readable
   in it until it reloads or navigates: only new loads are refused. Every user
   write that can end sessions fires `UserAccountChangedEvent`; `AuthService`

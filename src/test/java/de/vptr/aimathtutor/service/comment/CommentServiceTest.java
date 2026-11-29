@@ -14,19 +14,25 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.ToLongFunction;
 
+import jakarta.annotation.Nullable;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
 import jakarta.inject.Inject;
+import jakarta.persistence.EntityManager;
 import jakarta.transaction.Transactional;
 import jakarta.validation.ValidationException;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Response;
 
+import org.hibernate.SessionFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -36,10 +42,13 @@ import org.junit.jupiter.params.provider.EnumSource;
 
 import de.vptr.aimathtutor.dto.CommentDto;
 import de.vptr.aimathtutor.dto.CommentDto.CommentStatus;
+import de.vptr.aimathtutor.dto.CommentThreadDto;
 import de.vptr.aimathtutor.dto.CommentViewDto;
 import de.vptr.aimathtutor.dto.ExerciseDto;
 import de.vptr.aimathtutor.dto.ExerciseViewDto;
 import de.vptr.aimathtutor.dto.SessionCredentials;
+import de.vptr.aimathtutor.entity.CommentEntity;
+import de.vptr.aimathtutor.entity.ExerciseEntity;
 import de.vptr.aimathtutor.entity.UserEntity;
 import de.vptr.aimathtutor.event.CommentCreatedEvent;
 import de.vptr.aimathtutor.repository.CommentFlagRepository;
@@ -57,13 +66,17 @@ import io.quarkus.test.junit.QuarkusTest;
 @QuarkusTest
 class CommentServiceTest {
 
-    // The mocked PermissionService accepts any credentials; the service's own checks are tested with it
-    // (the guard itself is tested in PermissionServiceTest)
+    // The mocked PermissionService and the mocked AuthService (requireSessionUser) accept any credentials; the
+    // service's own checks are tested with them (the guards themselves are tested in PermissionServiceTest and
+    // AuthServiceRequireUserTest)
     private static final SessionCredentials CREDENTIALS =
             new SessionCredentials("admin-public-id", "stamp", "session-key");
 
     @Inject
     private CommentService commentService;
+
+    @Inject
+    private EntityManager entityManager;
 
     @Inject
     private ExerciseService exerciseService;
@@ -336,34 +349,143 @@ class CommentServiceTest {
         verify(this.permissionService).requireCommentEdit();
     }
 
+    /** Persists a comment directly, with the given creation time (the column is generated, so it is set by SQL). */
+    private CommentEntity persistComment(final ExerciseEntity exercise, final UserEntity author,
+            @Nullable final CommentEntity parent, final String content, final CommentStatus status,
+            final LocalDateTime created) {
+        final var comment = new CommentEntity();
+        comment.content = content;
+        comment.exercise = exercise;
+        comment.user = author;
+        comment.parentComment = parent;
+        comment.status = status;
+        this.commentRepository.persist(comment);
+        this.entityManager.flush();
+        this.entityManager.createNativeQuery("UPDATE comments SET created = ?1 WHERE id = ?2").setParameter(1, created)
+                .setParameter(2, comment.id).executeUpdate();
+        return comment;
+    }
+
     @SuppressWarnings("NullAway")
     @Test
-    @DisplayName("listCommentsByExercise returns paged results")
+    @DisplayName("listCommentThreads pages the comments and attaches visible replies to their parent, oldest first")
     @TestTransaction
-    void testListCommentsByExercise_paged() {
-        final ExerciseViewDto exercise = this.createCommentableExercise();
+    void testListCommentThreads_repliesPerParent() {
+        final var exercise = this.entityManager.find(ExerciseEntity.class, this.createCommentableExercise().id);
         final var student = this.userRepository.findByUsername("student1");
+        final var teacher = this.userRepository.findByUsername("teacher");
+        final var now = LocalDateTime.now(ZoneId.systemDefault());
+        final var first =
+                this.persistComment(exercise, student, null, "first", CommentStatus.VISIBLE, now.minusMinutes(30));
+        final var second =
+                this.persistComment(exercise, student, null, "second", CommentStatus.VISIBLE, now.minusMinutes(20));
+        this.persistComment(exercise, student, null, "hidden top", CommentStatus.HIDDEN, now.minusMinutes(10));
+        this.persistComment(exercise, teacher, first, "first newer", CommentStatus.VISIBLE, now.minusMinutes(5));
+        this.persistComment(exercise, teacher, first, "first older", CommentStatus.VISIBLE, now.minusMinutes(15));
+        this.persistComment(exercise, teacher, first, "first hidden", CommentStatus.HIDDEN, now.minusMinutes(8));
+        this.persistComment(exercise, teacher, second, "second only", CommentStatus.VISIBLE, now.minusMinutes(2));
 
-        for (int i = 0; i < 3; i++) {
-            final var d = new CommentDto();
-            d.content = "comment " + i;
-            d.exercisePublicId = exercise.publicId;
-            this.as(student).createComment(d);
+        final var threads = this.commentService.listCommentThreads(CREDENTIALS, exercise.id, 0, 10);
+
+        assertEquals(2, threads.size(), "the hidden top-level comment and every reply are not threads of their own");
+        assertEquals("second", threads.get(0).comment().content);
+        assertEquals(List.of("second only"), threads.get(0).replies().stream().map(r -> r.content).toList());
+        assertEquals("first", threads.get(1).comment().content);
+        assertEquals(List.of("first older", "first newer"),
+                threads.get(1).replies().stream().map(r -> r.content).toList());
+        assertEquals(first.publicId, threads.get(1).replies().get(0).parentPublicId);
+
+        final var page1 = this.commentService.listCommentThreads(CREDENTIALS, exercise.id, 1, 1);
+        assertEquals(List.of("first"), page1.stream().map(t -> t.comment().content).toList());
+        assertEquals(2, page1.get(0).replies().size());
+        assertTrue(this.commentService.listCommentThreads(CREDENTIALS, exercise.id, 2, 1).isEmpty());
+    }
+
+    @SuppressWarnings("NullAway")
+    @Test
+    @DisplayName("listCommentThreads refuses an ended or missing session")
+    @TestTransaction
+    void testListCommentThreads_sessionChecked() {
+        final var exerciseId = this.createCommentableExercise().id;
+        final var stale = new SessionCredentials("stale-public-id", "old-stamp", "session-key");
+        when(this.authService.requireSessionUser(null))
+                .thenThrow(new ValidationException(AppConstants.SESSION_ENDED_MESSAGE));
+        when(this.authService.requireSessionUser(stale))
+                .thenThrow(new ValidationException(AppConstants.SESSION_ENDED_MESSAGE));
+
+        for (final SessionCredentials credentials : new SessionCredentials[] { null, stale }) {
+            final var e = assertThrows(ValidationException.class,
+                    () -> this.commentService.listCommentThreads(credentials, exerciseId, 0, 10));
+            assertEquals(AppConstants.SESSION_ENDED_MESSAGE, e.getMessage());
         }
+        this.commentService.listCommentThreads(CREDENTIALS, exerciseId, 0, 10);
+        verify(this.authService).requireSessionUser(CREDENTIALS);
+    }
 
-        final var page1 = this.commentService.listCommentsByExercise(exercise.id, 0, 2, null);
-        assertNotNull(page1);
-        assertEquals(2, page1.size(), "First page should have exactly 2 comments");
+    @SuppressWarnings("NullAway")
+    @Test
+    @DisplayName("listCommentThreads issues a fixed number of statements however many authors and replies")
+    @TestTransaction
+    void testListCommentThreads_statementCount() {
+        final var exercise = this.entityManager.find(ExerciseEntity.class, this.createCommentableExercise().id);
+        final var noRepliesExercise =
+                this.entityManager.find(ExerciseEntity.class, this.createCommentableExercise().id);
+        final var emptyExerciseId = this.createCommentableExercise().id;
+        final var student1 = this.userRepository.findByUsername("student1");
+        final var student2 = this.userRepository.findByUsername("student2");
+        final var replier = this.userRepository.findByUsername("teacher");
+        final var now = LocalDateTime.now(ZoneId.systemDefault());
+        final var a = this.persistComment(exercise, student1, null, "a", CommentStatus.VISIBLE, now.minusMinutes(9));
+        final var b = this.persistComment(exercise, student2, null, "b", CommentStatus.VISIBLE, now.minusMinutes(8));
+        this.persistComment(exercise, student1, null, "c", CommentStatus.VISIBLE, now.minusMinutes(7));
+        this.persistComment(exercise, replier, a, "reply a1", CommentStatus.VISIBLE, now.minusMinutes(6));
+        this.persistComment(exercise, replier, a, "reply a2", CommentStatus.VISIBLE, now.minusMinutes(5));
+        this.persistComment(exercise, replier, b, "reply b1", CommentStatus.VISIBLE, now.minusMinutes(4));
+        this.persistComment(noRepliesExercise, student1, null, "x", CommentStatus.VISIBLE, now.minusMinutes(3));
+        this.persistComment(noRepliesExercise, student2, null, "y", CommentStatus.VISIBLE, now.minusMinutes(2));
+        final var stale = new SessionCredentials("stale-public-id", "old-stamp", "session-key");
+        when(this.authService.requireSessionUser(stale))
+                .thenThrow(new ValidationException(AppConstants.SESSION_ENDED_MESSAGE));
 
-        final var page2 = this.commentService.listCommentsByExercise(exercise.id, 1, 2, null);
-        assertNotNull(page2);
-        assertEquals(1, page2.size(), "Second page should have the remaining 1 comment");
-
-        for (final CommentViewDto c1 : page1) {
-            for (final CommentViewDto c2 : page2) {
-                assertFalse(c1.publicId.equals(c2.publicId), "Pages should contain distinct comments");
+        final var statistics =
+                this.entityManager.getEntityManagerFactory().unwrap(SessionFactory.class).getStatistics();
+        // Counts the statements of one call. Everything persisted above sits in the first-level cache; without the
+        // flush and clear a lazy load would cost no statement and the count would not notice an N+1
+        final ToLongFunction<Runnable> statementsOf = call -> {
+            this.entityManager.flush();
+            this.entityManager.clear();
+            final boolean wasEnabled = statistics.isStatisticsEnabled();
+            statistics.setStatisticsEnabled(true);
+            try {
+                statistics.clear();
+                call.run();
+                return statistics.getPrepareStatementCount();
+            } finally {
+                statistics.setStatisticsEnabled(wasEnabled);
             }
-        }
+        };
+
+        // AuthService is mocked in this class, so a passing session check issues no SQL
+        assertEquals(0,
+                statementsOf.applyAsLong(() -> assertThrows(ValidationException.class,
+                        () -> this.commentService.listCommentThreads(stale, exercise.id, 0, 10))),
+                "a refused session reads nothing: the check runs before any query");
+        assertEquals(1,
+                statementsOf.applyAsLong(() -> assertTrue(
+                        this.commentService.listCommentThreads(CREDENTIALS, emptyExerciseId, 0, 10).isEmpty())),
+                "an empty page costs only the page query, no reply query");
+        assertEquals(2,
+                statementsOf.applyAsLong(() -> assertEquals(2,
+                        this.commentService.listCommentThreads(CREDENTIALS, noRepliesExercise.id, 0, 10).size())),
+                "page query (top-level comments with authors and exercise fetched) + reply query finding nothing");
+        final var threads = new ArrayList<CommentThreadDto>();
+        assertEquals(2,
+                statementsOf.applyAsLong(
+                        () -> threads.addAll(this.commentService.listCommentThreads(CREDENTIALS, exercise.id, 0, 10))),
+                "page query + reply query, no per-comment or per-author lookups");
+        assertEquals(3, threads.size());
+        assertEquals(List.of(2, 1, 0), List.of(threads.get(2).replies().size(), threads.get(1).replies().size(),
+                threads.get(0).replies().size()));
     }
 
     @SuppressWarnings("NullAway")
@@ -467,31 +589,6 @@ class CommentServiceTest {
 
         assertFalse(this.commentRepository.findByPublicId(created.publicId).isPresent(),
                 "Hard-deleted comment should be removed from the repository");
-    }
-
-    @SuppressWarnings("NullAway")
-    @Test
-    @DisplayName("findReplies returns replies to a parent comment")
-    @TestTransaction
-    void testFindReplies() {
-        final ExerciseViewDto exercise = this.createCommentableExercise();
-        final var student = this.userRepository.findByUsername("student1");
-
-        final var parentDto = new CommentDto();
-        parentDto.content = "parent comment";
-        parentDto.exercisePublicId = exercise.publicId;
-        final CommentViewDto parent = this.as(student).createComment(parentDto);
-
-        final var replyDto = new CommentDto();
-        replyDto.content = "reply comment";
-        replyDto.exercisePublicId = exercise.publicId;
-        replyDto.parentCommentPublicId = parent.publicId;
-        final CommentViewDto reply = this.as(student).createComment(replyDto);
-
-        final var replies = this.commentService.findReplies(parent.publicId);
-        assertNotNull(replies);
-        assertTrue(replies.stream().anyMatch(c -> c.publicId.equals(reply.publicId)),
-                "Reply should appear in findReplies for the parent");
     }
 
     @SuppressWarnings("NullAway")
@@ -632,30 +729,6 @@ class CommentServiceTest {
         final var results = this.commentService.findByDateRange(CREDENTIALS, today, tomorrow);
         assertNotNull(results);
         assertFalse(results.isEmpty());
-    }
-
-    @SuppressWarnings("NullAway")
-    @Test
-    @DisplayName("listCommentsByExercise with non-null parentPublicId returns replies")
-    @TestTransaction
-    void testListCommentsByExercise_withParent() {
-        final var exercise = this.createCommentableExercise();
-        final var student = this.userRepository.findByUsername("student1");
-
-        final var parentDto = new CommentDto();
-        parentDto.content = "parent";
-        parentDto.exercisePublicId = exercise.publicId;
-        final var parent = this.as(student).createComment(parentDto);
-
-        final var replyDto = new CommentDto();
-        replyDto.content = "a reply";
-        replyDto.exercisePublicId = exercise.publicId;
-        replyDto.parentCommentPublicId = parent.publicId;
-        this.as(student).createComment(replyDto);
-
-        final var replies = this.commentService.listCommentsByExercise(exercise.id, 0, 10, parent.publicId);
-        assertNotNull(replies);
-        assertFalse(replies.isEmpty());
     }
 
     @SuppressWarnings("NullAway")

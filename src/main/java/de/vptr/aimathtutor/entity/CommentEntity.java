@@ -27,11 +27,11 @@ import de.vptr.aimathtutor.dto.CommentDto.CommentStatus;
         @NamedQuery(name = "Comment.findAllWithRelations",
                 query = "SELECT c FROM CommentEntity c "
                         + "LEFT JOIN FETCH c.user LEFT JOIN FETCH c.exercise LEFT JOIN FETCH c.parentComment "
-                        + "ORDER BY c.created DESC"),
+                        + "ORDER BY c.created DESC, c.id DESC"),
         @NamedQuery(name = "Comment.findByExerciseIdWithRelations",
                 query = "SELECT c FROM CommentEntity c "
                         + "LEFT JOIN FETCH c.user LEFT JOIN FETCH c.exercise LEFT JOIN FETCH c.parentComment "
-                        + "WHERE c.exercise.id = :e ORDER BY c.created DESC"),
+                        + "WHERE c.exercise.id = :e ORDER BY c.created DESC, c.id DESC"),
         @NamedQuery(name = "Comment.findByUserIdWithRelations",
                 query = "SELECT c FROM CommentEntity c "
                         + "LEFT JOIN FETCH c.user LEFT JOIN FETCH c.exercise LEFT JOIN FETCH c.parentComment "
@@ -39,12 +39,11 @@ import de.vptr.aimathtutor.dto.CommentDto.CommentStatus;
         @NamedQuery(name = "Comment.findRepliesWithRelations",
                 query = "SELECT c FROM CommentEntity c "
                         + "LEFT JOIN FETCH c.user LEFT JOIN FETCH c.exercise LEFT JOIN FETCH c.parentComment "
-                        + "WHERE c.parentComment.publicId = :p AND c.status = 'VISIBLE' " + "ORDER BY c.created ASC"),
-        @NamedQuery(name = "Comment.findRepliesPaged",
-                query = "FROM CommentEntity " + "WHERE parentComment.publicId = :p AND status = 'VISIBLE' "
-                        + "ORDER BY created ASC"),
-        @NamedQuery(name = "Comment.findTopLevelByExercise", query = "FROM CommentEntity "
-                + "WHERE exercise.id = :e AND parentComment IS NULL AND status = 'VISIBLE' " + "ORDER BY created DESC"),
+                        + "WHERE c.parentComment.id IN :p AND c.status = 'VISIBLE' ORDER BY c.created ASC"),
+        @NamedQuery(name = "Comment.findTopLevelByExercise",
+                query = "SELECT c FROM CommentEntity c LEFT JOIN FETCH c.user LEFT JOIN FETCH c.exercise "
+                        + "WHERE c.exercise.id = :e AND c.parentComment IS NULL AND c.status = 'VISIBLE' "
+                        + "ORDER BY c.created DESC, c.id DESC"),
         @NamedQuery(name = "Comment.searchByTerm",
                 query = "SELECT c FROM CommentEntity c "
                         + "LEFT JOIN FETCH c.user LEFT JOIN FETCH c.exercise LEFT JOIN FETCH c.parentComment "

@@ -7,6 +7,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
+
 import jakarta.inject.Inject;
 
 import org.junit.jupiter.api.DisplayName;
@@ -162,7 +164,7 @@ class CommentRepositoryTest {
         assertTrue(this.commentRepository.findByExerciseIdWithRelations(null, 0, 10).isEmpty());
         assertTrue(this.commentRepository.findByUserIdWithRelations(null).isEmpty());
         assertTrue(this.commentRepository.findRepliesWithRelations(null).isEmpty());
-        assertTrue(this.commentRepository.findRepliesPaged(null, 0, 10).isEmpty());
+        assertTrue(this.commentRepository.findRepliesWithRelations(List.of()).isEmpty());
     }
 
     @SuppressWarnings("NullAway")
