@@ -2,6 +2,7 @@ package de.vptr.aimathtutor.repository;
 
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
@@ -298,17 +299,26 @@ public class CommentRepositoryIT extends AbstractRepositoryIT {
         final UserEntity author = this.createUser("tiepage", "cmtuser_");
         final ExerciseEntity exercise = this.createExercise(author, "TiePageExercise", "x + 1");
         final LocalDateTime same = LocalDateTime.now(ZoneId.systemDefault()).minusMinutes(1);
-        this.persistComment(exercise, author, null, "tie one", CommentStatus.VISIBLE, same);
-        this.persistComment(exercise, author, null, "tie two", CommentStatus.VISIBLE, same);
-        this.entityManager.clear();
+        final List<Long> ids = new ArrayList<>();
+        for (int i = 0; i < 4; i++) {
+            ids.add(this.persistComment(exercise, author, null, "tie " + i, CommentStatus.VISIBLE,
+                    same.minusHours(1)).id);
+        }
+        // Give the rows their shared time in the order 2nd, 4th, 1st, 3rd, so that their order in the table and in
+        // the index is neither ascending nor descending by id: without the tie-breaker no scan returns them by id
+        for (final int i : new int[] { 1, 3, 0, 2 }) {
+            this.entityManager.createNativeQuery("UPDATE comments SET created = ?1 WHERE id = ?2").setParameter(1, same)
+                    .setParameter(2, ids.get(i)).executeUpdate();
+        }
         final Long exId = Objects.requireNonNull(exercise.id);
 
-        final List<CommentEntity> page0 = this.commentRepository.findTopLevelByExercise(exId, 0, 1);
-        final List<CommentEntity> page1 = this.commentRepository.findTopLevelByExercise(exId, 1, 1);
-        Assertions.assertEquals(1, page0.size());
-        Assertions.assertEquals(1, page1.size());
-        Assertions.assertTrue(Objects.requireNonNull(page0.get(0).id) > Objects.requireNonNull(page1.get(0).id),
-                "equal created: the higher id first, and the two pages differ");
+        final List<Long> paged = new ArrayList<>();
+        for (int page = 0; page < 4; page++) {
+            final List<CommentEntity> result = this.commentRepository.findTopLevelByExercise(exId, page, 1);
+            Assertions.assertEquals(1, result.size());
+            paged.add(result.get(0).id);
+        }
+        Assertions.assertEquals(ids.reversed(), paged, "equal created: one comment per page, highest id first");
     }
 
     @Test
