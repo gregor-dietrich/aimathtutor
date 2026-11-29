@@ -15,8 +15,8 @@ takes the last of several and merges repeated objects) are refused: a non-ASCII 
 lower case, and a key that spells a field this script reads in another case. These key rules apply at any
 depth, free-form maps (`Labels`, annotations) included, so they refuse more than Go would read differently.
 A platform BuildKit could build for a
-release platform (another case, an alias such as `aarch64` or `x86_64`, a variant, or the `386`/`arm`
-fallbacks) must be spelled exactly `linux/amd64` or `linux/arm64` (no variant, or `v8` on arm64); any other
+release platform (another case, an alias such as `aarch64` or `x86_64`, a variant, or a missing os or
+architecture) must be spelled exactly `linux/amd64` or `linux/arm64` (no variant, or `v8` on arm64); any other
 platform is only version-checked. A duplicate
 `os/architecture` and an index of more than MAX_INDEX_ENTRIES entries are refused, and `unknown/unknown`
 attestation entries are ignored. A pinned digest that is not an index is refused: the document needs the
@@ -74,10 +74,10 @@ RELEASE_PLATFORMS = ("linux/amd64", "linux/arm64")
 # The Env names both bases set (measured on amd64 and arm64). Anything else, a JVM options variable,
 # a `QUARKUS_*` setting or `LD_PRELOAD`, can change what the app image's JVM trusts or reads.
 ALLOWED_ENV = ("PATH", "JAVA_HOME", "JAVA_VERSION", "LANG", "LANGUAGE", "LC_ALL")
-# The inner config keys both bases set (measured: Entrypoint, Env and WorkingDir on Alpine; Entrypoint, Env and
-# Labels on Ubuntu), plus `Cmd` and `OnBuild` (which has its own refusal). Anything else, a `Shell`, `Volumes`
-# or `User`, can change how the app image is built or run.
-ALLOWED_CONFIG_KEYS = ("Env", "Entrypoint", "Cmd", "WorkingDir", "Labels", "OnBuild")
+# The inner config keys either base sets (measured: Entrypoint, Env and WorkingDir on Alpine; Entrypoint, Env
+# and Labels on Ubuntu), plus `OnBuild`, which has its own refusal. Anything else, a `Shell`, `Volumes` or
+# `User`, can change how the app image is built or run.
+ALLOWED_CONFIG_KEYS = ("Env", "Entrypoint", "WorkingDir", "Labels", "OnBuild")
 # Every reference is `eclipse-temurin:...`, so Docker Hub's library/eclipse-temurin. The environment
 # variables exist only for the script tests, which point them at a local HTTP server.
 REGISTRY = "https://registry-1.docker.io"
@@ -88,17 +88,17 @@ INDEX_TYPES = (
     "application/vnd.docker.distribution.manifest.list.v2+json",
 )
 MANIFEST_TYPES = (
-    "application/vnd.oci.image.index.v1+json",
-    "application/vnd.docker.distribution.manifest.list.v2+json",
+    *INDEX_TYPES,
     "application/vnd.oci.image.manifest.v1+json",
     "application/vnd.docker.distribution.manifest.v2+json",
 )
 # The pins' documents are a few KB; the cap only bounds the memory a hostile or broken response can take.
 MAX_DOCUMENT_BYTES = 8 * 1024 * 1024
-# Architecture spellings containerd's matcher folds into a release platform (case, aliases) or falls back to
-# for one (386 for amd64, arm for arm64). An entry with one of them must be spelled as RELEASE_VARIANTS has
-# it; any other architecture or os cannot be built for a release platform and is only version-checked.
-RELEASE_ADJACENT = {"amd64", "x86_64", "x86-64", "arm64", "aarch64", "386", "i386", "arm", "armhf", "armel"}
+# Architecture spellings containerd's matcher folds into a release platform (any case, aliases). An entry with
+# one of them, or with no os or architecture, must be spelled as RELEASE_VARIANTS has it; any other platform
+# cannot be built for a release platform and is only version-checked. The 386 and arm fallbacks are left out:
+# the matcher ranks an exact entry first, and the check refuses an index without one.
+RELEASE_ADJACENT = {"amd64", "x86_64", "x86-64", "arm64", "aarch64"}
 RELEASE_VARIANTS = {"amd64": (None,), "arm64": (None, "v8")}
 # The pins' index sizes are 4 and 8 entries.
 MAX_INDEX_ENTRIES = 16
@@ -107,7 +107,7 @@ MAX_INDEX_ENTRIES = 16
 READ_FIELDS = {
     name.lower(): name
     for name in (
-        "manifests", "platform", "os", "architecture", "variant", "digest", "config", "Env", "OnBuild"
+        "mediaType", "manifests", "platform", "os", "architecture", "variant", "digest", "config", "Env", "OnBuild"
     )
 }
 DIGEST_FORM = re.compile(r"sha256:[0-9a-f]{64}")
@@ -271,8 +271,11 @@ def index_platforms(index: dict) -> dict[str, str]:
     when its platform is exactly `unknown/unknown`; one BuildKit could build for a release platform must be
     spelled exactly as RELEASE_VARIANTS has it, and every platform is listed once."""
     entries = index["manifests"]
+    # Missing or ASCII strings only: Python lowers a non-ASCII letter differently from Go (`İ`).
     if not isinstance(entries, list) or not all(
         isinstance(entry, dict) and isinstance(entry.get("platform"), dict) and isinstance(entry.get("digest"), str)
+        and all(value is None or (isinstance(value, str) and value.isascii())
+                for value in (entry["platform"].get(field) for field in ("os", "architecture", "variant")))
         for entry in entries
     ):
         raise CheckError("the image index has an unexpected shape")
@@ -285,7 +288,7 @@ def index_platforms(index: dict) -> dict[str, str]:
         if (system, architecture) == ("unknown", "unknown"):
             continue
         could_be_release = not system or not architecture or (
-            str(system).lower() == "linux" and str(architecture).lower() in RELEASE_ADJACENT
+            system.lower() == "linux" and architecture.lower() in RELEASE_ADJACENT
         )
         if could_be_release and not (system == "linux" and variant in RELEASE_VARIANTS.get(architecture, ())):
             raise CheckError(
@@ -510,7 +513,7 @@ def check_dockerfile(relative: str) -> tuple[list[str], list[str]]:
             clean = (
                 "no other trust store, JVM file or /deployments finding"
                 if config_failures
-                else "no other trust store, JVM file, Env, PATH, ONBUILD or /deployments finding"
+                else "no other trust store, JVM file, config key, Env, PATH, ONBUILD or /deployments finding"
             )
             successes.append(
                 f"{relative}: {platform}: cacerts holds {count} certificates, none of the {len(FORBIDDEN_ROOTS)} forbidden roots; {clean}"

@@ -21,7 +21,7 @@ ALPINE = "src/main/docker/Dockerfile.alpine"
 UBUNTU = "src/main/docker/Dockerfile.ubuntu"
 REPOSITORY_URL_PATH = "/v2/library/eclipse-temurin"
 TOKEN = "fake-token"
-CLEAN = "no other trust store, JVM file, Env, PATH, ONBUILD or /deployments finding"
+CLEAN = "no other trust store, JVM file, config key, Env, PATH, ONBUILD or /deployments finding"
 GOOD_LISTING = "\n".join(
     [
         "Keystore type: PKCS12",
@@ -436,23 +436,18 @@ class CheckBaseImagesTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_fails_for_a_config_key_the_check_does_not_allow(self):
-        for key in ("Shell", "Volumes", "User", "shell"):
+        for key in ("Shell", "Volumes", "User", "Cmd", "shell", "entrypoint", "labels"):
             with self.subTest(key):
                 config = image_config()
                 config["config"][key] = ["/bin/sh"]
                 self.images["alpine"] = index(linux_arm64=config)
 
-                self.assert_fails(f"{ALPINE}: ")
-
-        config = image_config()
-        config["config"]["Shell"] = ["/bin/sh"]
-        self.images["alpine"] = index(linux_arm64=config)
-        self.assert_fails(f"{ALPINE}: linux/arm64: the base config sets Shell, which is not one of the config keys the check allows")
+                self.assert_fails(f"{ALPINE}: linux/arm64: the base config sets {key}, which is not one of the config keys the check allows")
 
     def test_passes_the_config_keys_both_bases_set(self):
         alpine, ubuntu = image_config(), image_config()
         alpine["config"].update(Entrypoint=["/__cacert_entrypoint.sh"], WorkingDir="/")
-        ubuntu["config"].update(Entrypoint=["/__cacert_entrypoint.sh"], Labels={"org.opencontainers.image.version": "x"}, Cmd=None)
+        ubuntu["config"].update(Entrypoint=["/__cacert_entrypoint.sh"], Labels={"org.opencontainers.image.version": "x"})
         self.images["alpine"], self.images["resolute"] = index(linux_arm64=alpine), index(linux_amd64=ubuntu)
 
         result = self.run_check()
@@ -461,9 +456,13 @@ class CheckBaseImagesTest(unittest.TestCase):
 
     def test_refuses_an_index_without_the_index_media_type(self):
         entries = [{"platform": {"os": "linux", "architecture": "amd64"}, "digest": sha256(b"x")}]
-        for name, media_type in {"missing": None, "an image manifest": "application/vnd.oci.image.manifest.v1+json"}.items():
+        documents = {
+            "missing": {"manifests": entries},
+            "an image manifest": {"mediaType": "application/vnd.oci.image.manifest.v1+json", "manifests": entries},
+            "no manifests": {"mediaType": INDEX_TYPE},
+        }
+        for name, document in documents.items():
             with self.subTest(name):
-                document = {"manifests": entries, **({"mediaType": media_type} if media_type else {})}
                 self.images["alpine"] = json.dumps(document).encode()
 
                 self.assert_fails(f"{ALPINE}: the pinned digest is not an image index")
@@ -694,7 +693,7 @@ class CheckBaseImagesTest(unittest.TestCase):
 
     def test_passes_platforms_that_cannot_be_built_for_a_release_platform(self):
         self.images["alpine"] = index() + [{"platform": name, "config": image_config()} for name in
-                                           ("linux/riscv64", "windows/amd64", "linux/s390x/v8", "unknown/amd64")]
+                                           ("linux/riscv64", "windows/amd64", "linux/s390x/v8", "unknown/amd64", "linux/386", "linux/arm/v7")]
         self.images["alpine"] = [entry for entry in self.images["alpine"] if entry["platform"] != "linux/s390x"]
 
         result = self.run_check()
@@ -705,13 +704,11 @@ class CheckBaseImagesTest(unittest.TestCase):
     def test_refuses_spellings_buildkit_could_build_for_a_release_platform(self):
         digest = sha256(b"x")
         cases = {
-            "386": {"os": "linux", "architecture": "386"},
-            "arm": {"os": "linux", "architecture": "arm", "variant": "v7"},
             "aarch64": {"os": "linux", "architecture": "aarch64"},
+            "x86-64": {"os": "linux", "architecture": "x86-64"},
+            "empty os": {"os": "", "architecture": "amd64"},
             "x86_64": {"os": "linux", "architecture": "x86_64"},
             "upper-case os": {"os": "Linux", "architecture": "amd64"},
-            "i386": {"os": "linux", "architecture": "i386"},
-            "armhf": {"os": "linux", "architecture": "armhf"},
             "upper-case architecture": {"os": "linux", "architecture": "AMD64"},
             "no os": {"architecture": "amd64"},
             "no architecture": {"os": "linux"},
@@ -725,6 +722,17 @@ class CheckBaseImagesTest(unittest.TestCase):
                 self.images["alpine"] = json.dumps({"mediaType": INDEX_TYPE, "manifests": entries}).encode()
 
                 self.assert_fails(f"{ALPINE}: the image index lists the platform", "which BuildKit could build for a release platform")
+
+    def test_refuses_platform_fields_that_are_not_ascii_strings(self):
+        for name, platform in {"dotted capital I": {"os": "L\u0130NUX", "architecture": "amd64"},
+                               "list architecture": {"os": "linux", "architecture": []},
+                               "number variant": {"os": "linux", "architecture": "arm64", "variant": 8}}.items():
+            with self.subTest(name):
+                entries = [{"platform": platform, "digest": sha256(b"x")}]
+                self.images["alpine"] = json.dumps({"mediaType": INDEX_TYPE, "manifests": entries}).encode()
+
+                result = self.assert_fails(f"{ALPINE}: the image index has an unexpected shape")
+                self.assertIn(f"{UBUNTU}: linux/amd64: cacerts holds 4 certificates", result.stdout)
 
     def test_caps_the_index_entries(self):
         attestation = {"platform": "unknown/unknown", "config": {}, "unserved": True}

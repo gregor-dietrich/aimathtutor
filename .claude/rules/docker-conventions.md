@@ -48,10 +48,11 @@ paths:
   Temurin bump keeps all four out: `make check-base-images` fails on any of
   them, and the `Base images` workflow and `make release` (before its tests)
   run it. It also fails on a base that could point the JVM at another trust
-  store through its image config (Env, `PATH`, `ONBUILD`), its JRE's layout
-  (links, `jssecacerts`) or `/deployments`; the script's docstring lists what
-  it reads. It reads the registry documents itself, anonymously and
-  outside Docker's proxy and login, because `imagetools` drops `ONBUILD` and
+  store or change the build through its image config (Env, `PATH`, `ONBUILD`,
+  other config keys), its JRE's layout (links, `jssecacerts`) or
+  `/deployments`; the script's docstring lists what it reads. It reads the
+  registry documents itself, anonymously and outside Docker's proxy and login,
+  because `imagetools` drops `ONBUILD` and
   cannot fetch a config. It assumes an image (index, OS and JRE) as the Temurin
   project publishes it: a crafted one is beyond what it reads. Another check,
   by hand: the eMudhra test hosts at `emudhra.we-have-a-problem.com` still fail
@@ -105,7 +106,9 @@ paths:
     key in a Temurin release fails it until `ALLOWED_ENV` or
     `ALLOWED_CONFIG_KEYS` in the script lists it. Before adding one, check that
     it cannot move the trust store or the JRE that runs. A new architecture
-    needs nothing unless BuildKit could build it for linux/amd64 or linux/arm64.
+    needs no change unless BuildKit could build it for linux/amd64 or
+    linux/arm64, but it is still version-checked, it may appear once per
+    `os/architecture` only, and it counts toward the index's 16-entry cap.
   - The Alpine tag carries no release number (`-jre-alpine`, not
     `-jre-alpine-3.24`). Dependabot reads a trailing release number as a build
     number and then proposes a floating major tag (`25-jre-alpine-3.23` from
