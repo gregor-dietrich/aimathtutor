@@ -21,6 +21,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import de.vptr.aimathtutor.dto.SessionCredentials;
@@ -191,9 +192,21 @@ class AiConfigHostResolutionTest {
         assertEquals("https://custom.example/", this.aiConfigService.getConfigValue("custom.url", null));
     }
 
+    @ParameterizedTest(name = "{0} is refused as a non-public address")
+    @ValueSource(strings = { "https://[::1]/", "https://[::]/" })
+    @DisplayName("updateConfig - a generic URL with a bracketed IPv6 literal for a non-public address is refused")
+    @TestTransaction
+    void testUpdateConfigGenericUrlKeyRejectsBracketedIpv6Literal(final String url) {
+        assertGenericUrlRefused(url, "Non-public IP addresses are not allowed for key 'custom.url'");
+    }
+
     private void assertGenericUrlRefused(final String message) {
+        assertGenericUrlRefused("https://custom.example/", message);
+    }
+
+    private void assertGenericUrlRefused(final String url, final String message) {
         final var ex = assertThrows(ValidationException.class,
-                () -> this.aiConfigService.updateConfig("custom.url", "https://custom.example/", this.credentials));
+                () -> this.aiConfigService.updateConfig("custom.url", url, this.credentials));
         assertMessageContains(ex, message);
     }
 
@@ -201,6 +214,28 @@ class AiConfigHostResolutionTest {
     @DisplayName("validateProviderApiUrl - an Ollama URL never reaches the resolver")
     void testValidateProviderApiUrlOllamaSkipsResolver() {
         this.aiConfigService.validateProviderApiUrl("http://ollama:11434", AiConfigService.ProviderType.OLLAMA);
+
+        verifyNoInteractions(this.hostResolver);
+    }
+
+    @ParameterizedTest(name = "{0} {1} is refused before any name lookup")
+    @CsvSource({ "GOOGLE, https://evil.example.com", "OPENAI, https://evil.example.com",
+            "GOOGLE, http://generativelanguage.googleapis.com", "OPENAI, http://api.openai.com" })
+    @DisplayName("validateProviderApiUrl - a host off the allow-list and a non-https URL are refused unresolved")
+    void testValidateProviderApiUrlRefusalsNeverReachResolver(final AiConfigService.ProviderType provider,
+            final String url) {
+        assertThrows(IllegalArgumentException.class, () -> this.aiConfigService.validateProviderApiUrl(url, provider));
+
+        verifyNoInteractions(this.hostResolver);
+    }
+
+    @ParameterizedTest(name = "{0} is refused before any name lookup")
+    @ValueSource(strings = { "http://custom.example/", "https://localhost/" })
+    @DisplayName("updateConfig - a generic URL with http or a loopback host is refused unresolved")
+    @TestTransaction
+    void testUpdateConfigGenericUrlRefusalsNeverReachResolver(final String url) {
+        assertThrows(ValidationException.class,
+                () -> this.aiConfigService.updateConfig("custom.url", url, this.credentials));
 
         verifyNoInteractions(this.hostResolver);
     }

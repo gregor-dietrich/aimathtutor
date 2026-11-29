@@ -2,9 +2,11 @@ package de.vptr.aimathtutor.service.ai;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrowsExactly;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
+import java.util.Objects;
 
 import jakarta.inject.Inject;
 
@@ -14,6 +16,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import de.vptr.aimathtutor.dto.GoogleResponseDto;
+import de.vptr.aimathtutor.exception.NonRetryableProviderException;
 import de.vptr.aimathtutor.exception.ProviderException;
 import de.vptr.aimathtutor.util.RetryAnnotationVerifier;
 import io.quarkus.test.junit.QuarkusTest;
@@ -88,6 +91,41 @@ class GoogleServiceTest extends AbstractJaxRsAiServiceTest {
     @DisplayName("generateContent should not call the client when the URL is rejected")
     void testGenerateContentRejectedUrl() {
         this.assertRejectedUrlStopsRequest(AiConfigService.ProviderType.GOOGLE,
+                () -> this.googleService.generateContent("Test prompt"));
+    }
+
+    @Test
+    @DisplayName("generateContent should refuse a safety-blocked response for good, not as a transport failure")
+    void testGenerateContentBlockedResponse() {
+        when(this.mockResponse.getStatus()).thenReturn(200);
+
+        final var candidate = new GoogleResponseDto.Candidate();
+        candidate.finishReason = "SAFETY";
+        final var googleResponse = new GoogleResponseDto();
+        googleResponse.candidates = List.of(candidate);
+        when(this.mockResponse.readEntity(GoogleResponseDto.class)).thenReturn(googleResponse);
+
+        final var failure = assertThrowsExactly(NonRetryableProviderException.class,
+                () -> this.googleService.generateContent("Test prompt"));
+        assertTrue(Objects.requireNonNull(failure.getMessage()).contains("blocked"), failure.getMessage());
+    }
+
+    @Test
+    @DisplayName("generateContent should refuse for good a response whose parts hold no answer text")
+    void testGenerateContentEmptyContent() {
+        when(this.mockResponse.getStatus()).thenReturn(200);
+
+        final var part = new GoogleResponseDto.Part();
+        part.text = "  ";
+        final var content = new GoogleResponseDto.Content();
+        content.parts = List.of(part);
+        final var candidate = new GoogleResponseDto.Candidate();
+        candidate.content = content;
+        final var googleResponse = new GoogleResponseDto();
+        googleResponse.candidates = List.of(candidate);
+        when(this.mockResponse.readEntity(GoogleResponseDto.class)).thenReturn(googleResponse);
+
+        assertThrowsExactly(NonRetryableProviderException.class,
                 () -> this.googleService.generateContent("Test prompt"));
     }
 }

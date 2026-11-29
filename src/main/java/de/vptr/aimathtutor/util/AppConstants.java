@@ -119,7 +119,8 @@ public final class AppConstants {
     /** Maximum lesson name length. */
     public static final int LESSON_NAME_MAX_LENGTH = 255;
 
-    // IP addresses blocked from external AI provider URL configuration
+    // Loopback and unspecified host names and addresses: the AI URL settings check refuses the IPv4 and name forms;
+    // the IPv4 and IPv6 loopback addresses are also the default trusted proxies
     public static final String BLOCKED_HOST_LOCALHOST = "localhost";
 
     @SuppressWarnings("PMD.AvoidUsingHardCodedIP")
@@ -127,9 +128,6 @@ public final class AppConstants {
 
     @SuppressWarnings("PMD.AvoidUsingHardCodedIP")
     public static final String BLOCKED_HOST_LOOPBACK_IPV6 = "::1";
-
-    @SuppressWarnings("PMD.AvoidUsingHardCodedIP")
-    public static final String BLOCKED_HOST_LOOPBACK_IPV6_EXPANDED = "0:0:0:0:0:0:0:1";
 
     @SuppressWarnings("PMD.AvoidUsingHardCodedIP")
     public static final String BLOCKED_HOST_ANY = "0.0.0.0";

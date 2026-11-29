@@ -22,6 +22,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import de.vptr.aimathtutor.dto.OllamaResponseDto;
 import de.vptr.aimathtutor.dto.OllamaTagsResponseDto;
+import de.vptr.aimathtutor.exception.NonRetryableProviderException;
 import de.vptr.aimathtutor.exception.ProviderException;
 import de.vptr.aimathtutor.util.RetryAnnotationVerifier;
 import io.quarkus.test.junit.QuarkusTest;
@@ -161,5 +162,19 @@ class OllamaServiceTest extends AbstractJaxRsAiServiceTest {
         // The rejection, not a blank URL, is what kept the client unused
         verify(this.aiConfigService).validateProviderApiUrl(anyString(), eq(AiConfigService.ProviderType.OLLAMA));
         verify(this.mockClient, never()).target(anyString());
+    }
+
+    @Test
+    @DisplayName("generateContent should refuse a 200 response with empty content for good")
+    void testGenerateContentEmptyContent() {
+        when(this.mockResponse.getStatus()).thenReturn(200);
+
+        final var ollamaResponse = new OllamaResponseDto();
+        ollamaResponse.response = "";
+        ollamaResponse.done = true;
+        when(this.mockResponse.readEntity(OllamaResponseDto.class)).thenReturn(ollamaResponse);
+
+        assertThrowsExactly(NonRetryableProviderException.class,
+                () -> this.ollamaService.generateContent("Test prompt"));
     }
 }

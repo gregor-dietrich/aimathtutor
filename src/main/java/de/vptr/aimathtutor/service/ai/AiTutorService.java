@@ -1,5 +1,6 @@
 package de.vptr.aimathtutor.service.ai;
 
+import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
 
@@ -39,6 +40,21 @@ import de.vptr.aimathtutor.util.LogUtil;
 public class AiTutorService {
 
     private static final Logger LOG = Logger.getLogger(AiTutorService.class);
+
+    /**
+     * Graspable Math specific action names (from the actual GM API) that always warrant feedback: adding/subtracting
+     * and multiplying/dividing both sides, simplifying fractions, distributing, factoring, collecting like terms and
+     * the commutative and associative properties.
+     */
+    private static final List<String> GRASPABLE_SIGNIFICANT_TYPES = List.of("addsubinvert", "muldivinvert",
+            "fractioncancel", "distribute", "factor", "collect", "commute", "associate");
+
+    /** Generic action keywords (might be used by other math tools or custom actions) that warrant feedback. */
+    private static final List<String> GENERIC_SIGNIFICANT_TYPES =
+            List.of("simplify", "expand", "solve", "combine", "isolate", "substitute");
+
+    /** Automatic simplification actions (including automatic number combining), skipped to reduce noise. */
+    private static final List<String> AUTOMATIC_TYPES = List.of("postinteraction", "addsubnumbers", "autosimp");
 
     @Inject
     AiConfigService aiConfigService;
@@ -85,7 +101,6 @@ public class AiTutorService {
      *            the user ID (as string) for rate limiting
      * @return AI-generated feedback, or null if no feedback needed
      */
-    @SuppressWarnings("PMD.CyclomaticComplexity")
     @Nullable
     AiFeedbackDto analyzeMathAction(final GraspableEventDto event, final ConversationContextDto context,
             final String userIdStr) {
@@ -93,9 +108,8 @@ public class AiTutorService {
             throw new IllegalArgumentException("event cannot be null");
         }
         LOG.infof("Analyzing math action: eventType='%s', beforeLen=%s, afterLen=%s, contextActions=%s",
-                LogUtil.safe(event.eventType), event.expressionBefore != null ? event.expressionBefore.length() : 0,
-                event.expressionAfter != null ? event.expressionAfter.length() : 0,
-                context != null ? context.getRecentActions().size() : 0);
+                LogUtil.safe(event.eventType), lengthOf(event.expressionBefore), lengthOf(event.expressionAfter),
+                contextActionCount(context));
 
         // Load dynamic configuration
         if (!this.getConfigBoolean(AiConfigKeys.AI_TUTOR_ENABLED)) {
@@ -127,12 +141,30 @@ public class AiTutorService {
             return AiFeedbackDto.hint("I'm receiving too many requests. Please wait a moment before your next action.");
         }
 
+        return this.analyzeWith(provider, event, context);
+    }
+
+    @Nullable
+    private AiFeedbackDto analyzeWith(final String provider, final GraspableEventDto event,
+            final ConversationContextDto context) {
         return switch (provider) {
             case "google" -> this.safeAnalyze(this.googleAiProvider, event, context);
             case "openai" -> this.safeAnalyze(this.openAiProvider, event, context);
             case "ollama" -> this.safeAnalyze(this.ollamaAiProvider, event, context);
             default -> this.mockAiProvider.analyzeMathAction(event, context);
         };
+    }
+
+    private static int lengthOf(@Nullable final String text) {
+        return text != null ? text.length() : 0;
+    }
+
+    private static int contextActionCount(@Nullable final ConversationContextDto context) {
+        return context != null ? context.getRecentActions().size() : 0;
+    }
+
+    private static boolean containsAny(final String text, final List<String> keywords) {
+        return keywords.stream().anyMatch(text::contains);
     }
 
     /**
@@ -177,7 +209,6 @@ public class AiTutorService {
      * Determines if an action is significant enough to warrant feedback. Helps reduce spammy feedback on every minor
      * change.
      */
-    @SuppressWarnings("PMD.CyclomaticComplexity")
     private boolean isSignificantAction(final GraspableEventDto event) {
         if (event.eventType == null) {
             return false;
@@ -185,27 +216,12 @@ public class AiTutorService {
 
         final var type = event.eventType.toLowerCase(Locale.ROOT);
 
-        // Graspable Math specific action names (from the actual GM API)
-        if (type.contains("addsubinvert") // Adding/subtracting to both sides
-                || type.contains("muldivinvert") // Multiplying/dividing both sides
-                || type.contains("fractioncancel") // Simplifying fractions
-                || type.contains("distribute") // Distributing multiplication
-                || type.contains("factor") // Factoring
-                || type.contains("collect") // Collecting like terms
-                || type.contains("commute") // Commutative property
-                || type.contains("associate")) { // Associative property
-            return true;
-        }
-
-        // Generic action keywords (might be used by other math tools or custom actions)
-        if (type.contains("simplify") || type.contains("expand") || type.contains("solve") || type.contains("combine")
-                || type.contains("isolate") || type.contains("substitute")) {
+        if (containsAny(type, GRASPABLE_SIGNIFICANT_TYPES) || containsAny(type, GENERIC_SIGNIFICANT_TYPES)) {
             return true;
         }
 
         // Skip automatic simplification actions to reduce noise
-        if (type.contains("postinteraction") || type.contains("addsubnumbers") // Automatic number combining
-                || type.contains("autosimp")) {
+        if (containsAny(type, AUTOMATIC_TYPES)) {
             LOG.debugf("Skipping automatic simplification: %s", LogUtil.safe(type));
             return false;
         }
@@ -240,7 +256,6 @@ public class AiTutorService {
      *            the user ID (as string) for rate limiting
      * @return AI-generated answer
      */
-    @SuppressWarnings("PMD.CyclomaticComplexity")
     ChatMessageDto answerQuestion(final String question, @Nullable final String currentExpression,
             @Nullable final String initialExpression, @Nullable final String targetExpression, final String sessionId,
             final ConversationContextDto context, final String userIdStr) {
@@ -248,7 +263,7 @@ public class AiTutorService {
             throw new IllegalArgumentException("question cannot be null");
         }
         LOG.debugf("Answering question (session: %s, questionLen: %s, contextActions: %s)", LogUtil.safe(sessionId),
-                question.length(), context != null ? context.getRecentActions().size() : 0);
+                question.length(), contextActionCount(context));
 
         // Load dynamic configuration
         if (!this.getConfigBoolean(AiConfigKeys.AI_TUTOR_ENABLED)) {
@@ -266,16 +281,8 @@ public class AiTutorService {
                     .aiAnswer("I'm receiving too many requests right now. Please wait a moment before asking again.");
         }
 
-        var answer = switch (provider) {
-            case "google" -> this.safeAnswer(this.googleAiProvider, question, currentExpression, initialExpression,
-                    targetExpression, context);
-            case "openai" -> this.safeAnswer(this.openAiProvider, question, currentExpression, initialExpression,
-                    targetExpression, context);
-            case "ollama" -> this.safeAnswer(this.ollamaAiProvider, question, currentExpression, initialExpression,
-                    targetExpression, context);
-            default -> this.mockAiProvider.answerQuestion(question, currentExpression, initialExpression,
-                    targetExpression, context);
-        };
+        var answer =
+                this.answerWith(provider, question, currentExpression, initialExpression, targetExpression, context);
 
         // Strip leading and trailing quotation marks from AI response
         if (answer != null) {
@@ -285,6 +292,22 @@ public class AiTutorService {
         final var message = ChatMessageDto.aiAnswer(answer);
         message.sessionId = sessionId;
         return message;
+    }
+
+    @Nullable
+    private String answerWith(final String provider, final String question, @Nullable final String currentExpression,
+            @Nullable final String initialExpression, @Nullable final String targetExpression,
+            final ConversationContextDto context) {
+        return switch (provider) {
+            case "google" -> this.safeAnswer(this.googleAiProvider, question, currentExpression, initialExpression,
+                    targetExpression, context);
+            case "openai" -> this.safeAnswer(this.openAiProvider, question, currentExpression, initialExpression,
+                    targetExpression, context);
+            case "ollama" -> this.safeAnswer(this.ollamaAiProvider, question, currentExpression, initialExpression,
+                    targetExpression, context);
+            default -> this.mockAiProvider.answerQuestion(question, currentExpression, initialExpression,
+                    targetExpression, context);
+        };
     }
 
     /**

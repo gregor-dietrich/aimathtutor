@@ -8,6 +8,8 @@ import jakarta.inject.Inject;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import de.vptr.aimathtutor.dto.AiFeedbackDto;
 import io.quarkus.test.junit.QuarkusTest;
@@ -278,5 +280,64 @@ class JsonRepairServiceTest {
         assertNotNull(feedback);
         assertEquals(AiFeedbackDto.FeedbackType.HINT, feedback.type);
         assertNotNull(feedback.message);
+    }
+
+    // =========================================================================
+    // parseFeedbackFromJson Tests
+    // =========================================================================
+
+    private static final String FENCED_BODY =
+            "{\"type\": \"HINT\", \"message\": \"Try factoring\", \"confidence\": 0.4}";
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(
+            strings = { "```json\n" + FENCED_BODY + "\n```", "```\n" + FENCED_BODY + "\n```", FENCED_BODY + "\n```" })
+    @DisplayName("parseFeedbackFromJson should strip a markdown fence in any of its forms")
+    void parseFeedbackFromJsonShouldStripMarkdownFence(final String wrapped) {
+        final var feedback = this.jsonRepairService.parseFeedbackFromJson(wrapped);
+        assertEquals(AiFeedbackDto.FeedbackType.HINT, feedback.type);
+        assertEquals("Try factoring", feedback.message);
+        assertEquals(0.4, feedback.confidence);
+    }
+
+    @Test
+    @DisplayName("parseFeedbackFromJson should fall back to the message of a body that stays invalid after repair")
+    void parseFeedbackFromJsonShouldFallBackForTruncatedMessageBody() {
+        final var feedback = this.jsonRepairService
+                .parseFeedbackFromJson("{\"type\": \"HINT\", \"message\": \"Try this\", \"confidence\":");
+        assertEquals(AiFeedbackDto.FeedbackType.HINT, feedback.type);
+        assertEquals("Try this", feedback.message);
+        assertEquals(0.7, feedback.confidence);
+    }
+
+    @Test
+    @DisplayName("parseFeedbackFromJson should fall back to the generic hint for a body ending in a comma")
+    void parseFeedbackFromJsonShouldFallBackForTrailingComma() {
+        final var feedback = this.jsonRepairService.parseFeedbackFromJson("{\"type\": \"HINT\",");
+        assertEquals(AiFeedbackDto.FeedbackType.HINT, feedback.type);
+        assertEquals("Keep going! Try your next step.", feedback.message);
+        assertEquals(0.7, feedback.confidence);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = { "{\"message\": \"x\", \"y\": <b>", "plain text, not JSON", "[1, 2" })
+    @DisplayName("parseFeedbackFromJson should return the error feedback for a body with '<' or not starting with '{'")
+    void parseFeedbackFromJsonShouldReturnErrorFeedback(final String body) {
+        final var feedback = this.jsonRepairService.parseFeedbackFromJson(body);
+        assertEquals(AiFeedbackDto.FeedbackType.CORRECTIVE, feedback.type);
+        assertEquals("The AI provider returned an invalid response. Please try again.", feedback.message);
+        assertEquals(0.5, feedback.confidence);
+    }
+
+    @Test
+    @DisplayName("repairTruncatedJson should close an open string before the open brace")
+    void repairTruncatedJsonShouldCloseOpenString() {
+        assertEquals("{\"message\": \"abc\"}", this.jsonRepairService.repairTruncatedJson("{\"message\": \"abc"));
+    }
+
+    @Test
+    @DisplayName("repairTruncatedJson should not count brackets and braces inside a string")
+    void repairTruncatedJsonShouldIgnoreBracketsInStrings() {
+        assertEquals("{\"m\": \"a{[b\"}", this.jsonRepairService.repairTruncatedJson("{\"m\": \"a{[b\""));
     }
 }

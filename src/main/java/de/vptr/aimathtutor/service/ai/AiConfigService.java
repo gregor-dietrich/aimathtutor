@@ -47,6 +47,8 @@ import io.quarkus.narayana.jta.QuarkusTransaction;
  * Service for managing AI configuration at runtime. Provides methods to retrieve, validate, and update AI settings from
  * the database. Supports caching to avoid frequent database hits.
  */
+// The class total can only get under PMD's class limit by splitting the service. This also hides each method's own
+// cyclomatic finding, so the cognitive and NPath rules are the per-method check here.
 @SuppressWarnings("PMD.CyclomaticComplexity")
 @ApplicationScoped
 public class AiConfigService {
@@ -520,75 +522,79 @@ public class AiConfigService {
      * @throws IllegalArgumentException
      *             if validation fails
      */
-    @SuppressWarnings("PMD.CognitiveComplexity")
     private void validateConfigValue(final String configKey, @Nullable final String configValue) {
         // Fetch the entity to get its declared type and optionality
         final var existingEntity = this.aiConfigRepository.findByConfigKey(configKey);
 
-        // Check if value is empty
-        final var isEmpty = configValue == null || configValue.isBlank();
-
-        if (isEmpty) {
-            // If empty, check if the config allows empty values
+        if (configValue == null || configValue.isBlank()) {
+            // Empty is refused only for an existing, non-optional setting
             if (existingEntity.isPresent() && !existingEntity.get().isOptional) {
                 throw new IllegalArgumentException("Configuration '" + configKey + "' does not allow empty values");
             }
-            // If optional or doesn't exist yet, empty is allowed
             return;
         }
 
-        // Value is not empty, proceed with type validation
+        // New config - no type constraints yet
         if (existingEntity.isEmpty()) {
-            // New config - no type constraints yet
             return;
         }
-
-        Objects.requireNonNull(configValue);
         final var configType = existingEntity.get().configType;
-        if (configType == null) {
-            // No type constraint defined
+        if (configType == ConfigType.BOOLEAN) {
+            // The lower-casing stays in this method: spotbugs-exclude.xml's IMPROPER_UNICODE entry is keyed on its name
+            validateBoolean(configKey, configValue, configValue.toLowerCase(Locale.ROOT).trim());
             return;
         }
+        validateTyped(configType, configKey, configValue);
+    }
 
-        // Type-based validation
+    /** Validates a non-empty, non-boolean value against the declared type of its setting; a null type has none. */
+    private static void validateTyped(@Nullable final ConfigType configType, final String configKey,
+            final String configValue) {
+        if (configType == null) {
+            return;
+        }
         switch (configType) {
-            case INTEGER -> {
-                try {
-                    final int intValue = Integer.parseInt(configValue);
-                    if (configKey.endsWith(AiConfigKeys.SUFFIX_MAX_TOKENS)
-                            && (intValue < MAX_TOKENS_MIN || intValue > MAX_TOKENS_MAX)) {
-                        throw new IllegalArgumentException("Value for '" + configKey + "' must be between "
-                                + MAX_TOKENS_MIN + " and " + MAX_TOKENS_MAX + ", got: " + configValue);
-                    }
-                } catch (final NumberFormatException e) {
-                    throw new IllegalArgumentException(
-                            "Value must be a valid integer for key '" + configKey + "', got: " + configValue, e);
-                }
-            }
-            case DOUBLE -> {
-                try {
-                    final double doubleValue = Double.parseDouble(configValue);
-                    if (configKey.endsWith(AiConfigKeys.SUFFIX_TEMPERATURE)
-                            && !(doubleValue >= TEMPERATURE_MIN && doubleValue <= TEMPERATURE_MAX)) {
-                        throw new IllegalArgumentException("Value for '" + configKey + "' must be between "
-                                + TEMPERATURE_MIN + " and " + TEMPERATURE_MAX + ", got: " + configValue);
-                    }
-                } catch (final NumberFormatException e) {
-                    throw new IllegalArgumentException(
-                            "Value must be a valid decimal for key '" + configKey + "', got: " + configValue, e);
-                }
-            }
-            case BOOLEAN -> {
-                final var lower = configValue.toLowerCase(Locale.ROOT).trim();
-                if (!("true".equals(lower) || "false".equals(lower) || "1".equals(lower) || "0".equals(lower))) {
-                    throw new IllegalArgumentException(
-                            "Value must be boolean (true/false/1/0) for key '" + configKey + "', got: " + configValue);
-                }
-            }
+            case INTEGER -> validateInteger(configKey, configValue);
+            case DOUBLE -> validateDouble(configKey, configValue);
             // STRING and TEXT types accept anything
             default -> {
                 // No specific validation
             }
+        }
+    }
+
+    private static void validateInteger(final String configKey, final String configValue) {
+        try {
+            final int intValue = Integer.parseInt(configValue);
+            if (configKey.endsWith(AiConfigKeys.SUFFIX_MAX_TOKENS)
+                    && (intValue < MAX_TOKENS_MIN || intValue > MAX_TOKENS_MAX)) {
+                throw new IllegalArgumentException("Value for '" + configKey + "' must be between " + MAX_TOKENS_MIN
+                        + " and " + MAX_TOKENS_MAX + ", got: " + configValue);
+            }
+        } catch (final NumberFormatException e) {
+            throw new IllegalArgumentException(
+                    "Value must be a valid integer for key '" + configKey + "', got: " + configValue, e);
+        }
+    }
+
+    private static void validateDouble(final String configKey, final String configValue) {
+        try {
+            final double doubleValue = Double.parseDouble(configValue);
+            if (configKey.endsWith(AiConfigKeys.SUFFIX_TEMPERATURE)
+                    && !(doubleValue >= TEMPERATURE_MIN && doubleValue <= TEMPERATURE_MAX)) {
+                throw new IllegalArgumentException("Value for '" + configKey + "' must be between " + TEMPERATURE_MIN
+                        + " and " + TEMPERATURE_MAX + ", got: " + configValue);
+            }
+        } catch (final NumberFormatException e) {
+            throw new IllegalArgumentException(
+                    "Value must be a valid decimal for key '" + configKey + "', got: " + configValue, e);
+        }
+    }
+
+    private static void validateBoolean(final String configKey, final String configValue, final String lowered) {
+        if (!("true".equals(lowered) || "false".equals(lowered) || "1".equals(lowered) || "0".equals(lowered))) {
+            throw new IllegalArgumentException(
+                    "Value must be boolean (true/false/1/0) for key '" + configKey + "', got: " + configValue);
         }
     }
 
@@ -724,6 +730,30 @@ public class AiConfigService {
      *             when the URL fails any check
      */
     public void validateProviderApiUrl(@Nullable final String url, final ProviderType providerType) {
+        final URI uri = parseProviderUri(url, providerType);
+        final String host = uri.getHost().toLowerCase(Locale.ROOT);
+        this.requireAllowedHost(host, providerType);
+
+        if (providerType == ProviderType.OLLAMA) {
+            return;
+        }
+
+        if (!"https".equalsIgnoreCase(uri.getScheme())) {
+            throw new IllegalArgumentException(providerType + " API URL must use HTTPS");
+        }
+        try {
+            if (this.resolvesToNonPublicAddress(host)) {
+                throw new IllegalArgumentException(providerType + " API host '" + host
+                        + "' resolved to a non-public address (possible DNS rebinding)");
+            }
+        } catch (final UnknownHostException e) {
+            LOG.debugf(e, "Hostname resolution failed for %s", LogUtil.safe(host));
+            throw new IllegalArgumentException(providerType + " API host '" + host + "' could not be resolved", e);
+        }
+    }
+
+    /** Parses a provider URL and requires a host; no name lookup. */
+    private static URI parseProviderUri(@Nullable final String url, final ProviderType providerType) {
         if (url == null || url.isBlank()) {
             throw new IllegalArgumentException(providerType + " API URL is blank");
         }
@@ -736,8 +766,11 @@ public class AiConfigService {
         if (uri.getHost() == null || uri.getHost().isBlank()) {
             throw new IllegalArgumentException(providerType + " API URL must have a host");
         }
+        return uri;
+    }
 
-        final String host = uri.getHost().toLowerCase(Locale.ROOT);
+    /** Requires the lower-cased host to be on the provider's allow-list; no name lookup. */
+    private void requireAllowedHost(final String host, final ProviderType providerType) {
         final Set<String> allowed = switch (providerType) {
             case OLLAMA -> this.allowedOllamaHosts;
             case GOOGLE -> this.allowedGoogleHosts;
@@ -748,26 +781,11 @@ public class AiConfigService {
                     + "Update app.security.allowed-" + providerType.name().toLowerCase(Locale.ROOT)
                     + "-hosts to permit it.");
         }
+    }
 
-        if (providerType == ProviderType.OLLAMA) {
-            return;
-        }
-
-        if (!"https".equalsIgnoreCase(uri.getScheme())) {
-            throw new IllegalArgumentException(providerType + " API URL must use HTTPS");
-        }
-        try {
-            final InetAddress[] addresses = this.hostResolver.resolveAll(host);
-            for (final InetAddress address : addresses) {
-                if (this.isNonPublicAddress(address)) {
-                    throw new IllegalArgumentException(providerType + " API host '" + host
-                            + "' resolved to a non-public address (possible DNS rebinding)");
-                }
-            }
-        } catch (final UnknownHostException e) {
-            LOG.debugf(e, "Hostname resolution failed for %s", LogUtil.safe(host));
-            throw new IllegalArgumentException(providerType + " API host '" + host + "' could not be resolved", e);
-        }
+    /** Whether any address {@link HostResolver} returns for the host is non-public. */
+    private boolean resolvesToNonPublicAddress(final String host) throws UnknownHostException {
+        return Arrays.stream(this.hostResolver.resolveAll(host)).anyMatch(this::isNonPublicAddress);
     }
 
     /**
@@ -800,6 +818,28 @@ public class AiConfigService {
      * non-public IP ranges.
      */
     private void validateGenericUrlSafe(final String configKey, final String configValue) {
+        final URI uri = parseGenericUri(configKey, configValue);
+        final String host = uri.getHost().toLowerCase(Locale.ROOT);
+        if (!"https".equalsIgnoreCase(uri.getScheme())) {
+            throw new IllegalArgumentException("Generic API URL must use HTTPS for key '" + configKey + "'");
+        }
+        if (isBlockedLoopbackHost(host)) {
+            throw new IllegalArgumentException("Loopback addresses are not allowed for key '" + configKey + "'");
+        }
+        try {
+            if (this.resolvesToNonPublicAddress(host)) {
+                throw new IllegalArgumentException(
+                        "Non-public IP addresses are not allowed for key '" + configKey + "'");
+            }
+        } catch (final UnknownHostException e) {
+            LOG.debugf(e, "Hostname resolution failed for %s", LogUtil.safe(host));
+            throw new IllegalArgumentException("URL host must resolve to a public address for key '" + configKey + "'",
+                    e);
+        }
+    }
+
+    /** Parses a generic URL setting and requires a host; no name lookup. */
+    private static URI parseGenericUri(final String configKey, final String configValue) {
         final URI uri;
         try {
             uri = URI.create(configValue);
@@ -809,29 +849,17 @@ public class AiConfigService {
         if (uri.getHost() == null || uri.getHost().isBlank()) {
             throw new IllegalArgumentException("URL must have a valid host for key '" + configKey + "'");
         }
-        final String host = uri.getHost().toLowerCase(Locale.ROOT);
-        if (!"https".equalsIgnoreCase(uri.getScheme())) {
-            throw new IllegalArgumentException("Generic API URL must use HTTPS for key '" + configKey + "'");
-        }
-        if (AppConstants.BLOCKED_HOST_LOCALHOST.equals(host) || AppConstants.BLOCKED_HOST_LOOPBACK_IPV4.equals(host)
-                || host.startsWith("127.") || AppConstants.BLOCKED_HOST_ANY.equals(host)
-                || AppConstants.BLOCKED_HOST_LOOPBACK_IPV6.equals(host)
-                || AppConstants.BLOCKED_HOST_LOOPBACK_IPV6_EXPANDED.equals(host)) {
-            throw new IllegalArgumentException("Loopback addresses are not allowed for key '" + configKey + "'");
-        }
-        try {
-            final InetAddress[] addresses = this.hostResolver.resolveAll(host);
-            for (final InetAddress address : addresses) {
-                if (this.isNonPublicAddress(address)) {
-                    throw new IllegalArgumentException(
-                            "Non-public IP addresses are not allowed for key '" + configKey + "'");
-                }
-            }
-        } catch (final UnknownHostException e) {
-            LOG.debugf(e, "Hostname resolution failed for %s", LogUtil.safe(host));
-            throw new IllegalArgumentException("URL host must resolve to a public address for key '" + configKey + "'",
-                    e);
-        }
+        return uri;
+    }
+
+    /**
+     * Whether the lower-cased host is {@code localhost}, starts with {@code 127.} or is {@code 0.0.0.0}; no name
+     * lookup. {@link URI#getHost()} brackets an IPv6 literal, so IPv6 loopback and unspecified addresses are left to
+     * the resolution check, which refuses them as non-public.
+     */
+    private static boolean isBlockedLoopbackHost(final String host) {
+        return AppConstants.BLOCKED_HOST_LOCALHOST.equals(host) || AppConstants.BLOCKED_HOST_LOOPBACK_IPV4.equals(host)
+                || host.startsWith("127.") || AppConstants.BLOCKED_HOST_ANY.equals(host);
     }
 
     /**
