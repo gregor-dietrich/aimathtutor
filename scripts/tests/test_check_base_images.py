@@ -377,6 +377,10 @@ class CheckBaseImagesTest(unittest.TestCase):
             "escaped key": ('    "bu\\x69ld": ./x\n', True),
             "explicit key": ("    ? build\n    : ./x\n", True),
             "alias key": ("x-k: &k build\n    *k : ./x\n", True),
+            "alias key in a flow map": ("{x-key: &k include, *k : [other.yml]}\n", True),
+            "alias key in a flow sequence": ("x-k: &k include\nx: [*k : other.yml]\n", True),
+            "explicit key in a flow map": ("x: {? include\n  : other.yml}\n", True),
+            "alias value": (f"x-i: &i a/b:1\n{good}    image: *i\n", False),
         }
         for name, (text, flagged) in cases.items():
             with self.subTest(name):
@@ -654,7 +658,8 @@ def compose_build_problems(text: str, name: str = "compose") -> list[str]:
     problems, covered = [], set()
     for number, line in lines:
         # An escape, an explicit `?` key or an alias key can spell any key without its letters on the line.
-        if "\\" in line or re.match(r"[ \t]*(?:-[ \t]+)*(?:\?(?:[ \t]|$)|\*)", line):
+        # A key starts a line (after any `- `) or follows a flow collection's `{`, `[` or `,`.
+        if "\\" in line or re.search(r"(?:^[ \t]*(?:-[ \t]+)*|[{\[,][ \t]*)(?:\?(?:[ \t]|$)|\*)", line):
             problems.append(f"{name}:{number}: unreadable line: {line!r}")
     for position, (number, line) in enumerate(lines):
         if not COMPOSE_KEY.search(line):
