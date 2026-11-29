@@ -3,7 +3,8 @@
 
 For every Dockerfile: the pinned digest's JAVA_VERSION matches the tag's
 version, and the base's cacerts holds none of the roots the compromised eMudhra
-intermediates chain to.
+intermediates chain to. JSSE reads `javax.net.ssl.trustStore`, else `jssecacerts`, else `cacerts`, so the
+base must also have no `lib/security/jssecacerts` and no JVM options variable in its image config.
 Each Dockerfile must also read the same to BuildKit and to this script: tab, LF and printable ASCII
 after an optional byte order mark, no `#!` line or parser directive first, and one FROM that is the
 first instruction.
@@ -14,6 +15,7 @@ Needs Docker with buildx, keytool and network access.
 """
 
 import json
+import os
 import re
 import subprocess
 import sys
@@ -33,6 +35,8 @@ FORBIDDEN_ROOTS = (
 )
 # Keep in step with PLATFORMS in scripts/lib/images.sh.
 RELEASE_PLATFORMS = ("linux/amd64", "linux/arm64")
+# Keep in step with OPTIONS_VARIABLE in JvmArgsParityTest; the script tests compare the two.
+OPTIONS_VARIABLES = ("JDK_JAVA_OPTIONS", "JAVA_TOOL_OPTIONS", "_JAVA_OPTIONS")
 # Well under the workflow's `timeout-minutes: 10`, so a single hung command fails here with its message.
 COMMAND_TIMEOUT_SECONDS = 180
 
@@ -175,21 +179,21 @@ def check_versions(configs: dict[str, dict], expected: str) -> tuple[dict[str, s
     return matched, failures
 
 
-def extract_cacerts(reference: str, platform: str, java_home: str, directory: Path) -> Path:
-    """Copy the platform's cacerts out of the image without emulation or a container."""
+def extract_security_directory(reference: str, platform: str, java_home: str, directory: Path) -> Path:
+    """Copy the platform's lib/security directory out of the image without emulation or a container."""
     context = directory / "context"
     context.mkdir()
     dockerfile = (
         f"FROM {reference} AS base\n"
         "FROM scratch\n"
-        f"COPY --from=base {java_home}/lib/security/cacerts /cacerts\n"
+        f"COPY --from=base {java_home}/lib/security/ /security/\n"
     )
     output = directory / "out"
     run(
         ["docker", "buildx", "build", "--platform", platform, "--output", f"type=local,dest={output}", "-f", "-", str(context)],
         stdin=dockerfile,
     )
-    return output / "cacerts"
+    return output / "security"
 
 
 def owners(cacerts: Path) -> list[str]:
@@ -217,12 +221,30 @@ def check_cacerts(reference: str, platform: str, config: dict) -> int:
     if JAVA_HOME_PATH.fullmatch(java_home) is None:
         raise CheckError(f"JAVA_HOME is not a plain absolute path: {java_home!r}")
     with tempfile.TemporaryDirectory() as directory:
-        subjects = owners(extract_cacerts(reference, platform, java_home, Path(directory)))
+        security = extract_security_directory(reference, platform, java_home, Path(directory))
+        # A directory copy keeps links as links, so lexists also sees a dangling jssecacerts.
+        if os.path.lexists(security / "jssecacerts"):
+            raise CheckError("lib/security/jssecacerts exists, and JSSE reads it instead of cacerts")
+        cacerts = security / "cacerts"
+        if cacerts.is_symlink() or not cacerts.is_file():
+            raise CheckError("the check reads only a regular lib/security/cacerts file")
+        subjects = owners(cacerts)
     names = {name for subject in subjects for name in common_names(subject)}
     found = sorted(set(FORBIDDEN_ROOTS) & names)
     if found:
         raise CheckError(f"cacerts holds {', '.join(found)}")
     return len(subjects)
+
+
+def check_options_variables(configs: dict[str, dict]) -> list[str]:
+    """Return a failure for each JVM options variable a release platform's config sets, even empty."""
+    return [
+        f"{platform}: the base sets {name}, which can point the JVM at another trust store"
+        for platform in RELEASE_PLATFORMS
+        if platform in configs
+        for name in OPTIONS_VARIABLES
+        if env_value(configs[platform], name) is not None
+    ]
 
 
 def check_dockerfile(relative: str) -> tuple[list[str], list[str]]:
@@ -237,7 +259,7 @@ def check_dockerfile(relative: str) -> tuple[list[str], list[str]]:
         f"{relative}: {platform}: JAVA_VERSION {found} matches the tag"
         for platform, found in matched.items()
     ]
-    failures = [f"{relative}: {failure}" for failure in version_failures]
+    failures = [f"{relative}: {failure}" for failure in (*version_failures, *check_options_variables(configs))]
     for platform in RELEASE_PLATFORMS:
         if platform not in configs:
             continue
@@ -248,7 +270,7 @@ def check_dockerfile(relative: str) -> tuple[list[str], list[str]]:
         else:
             successes.append(
                 f"{relative}: {platform}: cacerts holds {count} certificates, "
-                f"none of the {len(FORBIDDEN_ROOTS)} forbidden roots"
+                f"none of the {len(FORBIDDEN_ROOTS)} forbidden roots; no jssecacerts"
             )
     return successes, failures
 

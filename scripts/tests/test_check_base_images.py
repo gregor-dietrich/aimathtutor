@@ -60,7 +60,7 @@ if args[:2] == ["buildx", "build"]:
     expected = (
         "FROM " + reference + " AS base\\n"
         "FROM scratch\\n"
-        "COPY --from=base " + java_home + "/lib/security/cacerts /cacerts\\n"
+        "COPY --from=base " + java_home + "/lib/security/ /security/\\n"
     )
     if dockerfile != expected:
         sys.stderr.write("unexpected generated Dockerfile: " + repr(dockerfile))
@@ -70,8 +70,17 @@ if args[:2] == ["buildx", "build"]:
         sys.stderr.write(entry.get("stderr", "build failed"))
         sys.exit(entry["exit"])
     destination = next(a for a in args if a.startswith("type=local,dest=")).split("dest=")[1]
-    os.makedirs(destination)
-    open(os.path.join(destination, "cacerts"), "w").write(distro + "|" + platform)
+    security = os.path.join(destination, "security")
+    os.makedirs(security)
+    open(os.path.join(security, "cacerts"), "w").write(distro + "|" + platform)
+    for name, kind in entry.get("files", {{}}).items():
+        path = os.path.join(security, name)
+        if kind == "link":
+            if os.path.lexists(path):
+                os.remove(path)
+            os.symlink("missing-target", path)
+        else:
+            open(path, "w").write("x")
     sys.exit(0)
 sys.exit(2)
 """
@@ -89,8 +98,8 @@ sys.exit(entry.get("exit", 0))
 """
 
 
-def image_config(version: str = "jdk-25.0.5.1+2", java_home: str | None = "/opt/java/openjdk") -> dict:
-    env = ([f"JAVA_HOME={java_home}"] if java_home else []) + ([f"JAVA_VERSION={version}"] if version else [])
+def image_config(version: str = "jdk-25.0.5.1+2", java_home: str | None = "/opt/java/openjdk", extra_env: tuple[str, ...] = ()) -> dict:
+    env = ([f"JAVA_HOME={java_home}"] if java_home else []) + ([f"JAVA_VERSION={version}"] if version else []) + list(extra_env)
     return {"config": {"Env": env}, "os": "linux", "architecture": "amd64"}
 
 
@@ -166,7 +175,7 @@ class CheckBaseImagesTest(unittest.TestCase):
             for platform in ("linux/amd64", "linux/arm64"):
                 self.assertIn(f"{dockerfile}: {platform}: JAVA_VERSION jdk-25.0.5.1+2 matches the tag", result.stdout)
                 self.assertIn(
-                    f"{dockerfile}: {platform}: cacerts holds 4 certificates, none of the 4 forbidden roots", result.stdout
+                    f"{dockerfile}: {platform}: cacerts holds 4 certificates, none of the 4 forbidden roots; no jssecacerts", result.stdout
                 )
         self.assertIn(f"{ALPINE}: linux/s390x: JAVA_VERSION jdk-25.0.5.1+2 matches the tag", result.stdout)
 
@@ -179,7 +188,7 @@ class CheckBaseImagesTest(unittest.TestCase):
         result = self.run_check(LC_ALL="C", PYTHONUTF8="0", PYTHONCOERCECLOCALE="0", PYTHONIOENCODING="utf-8")
 
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn(f"{ALPINE}: linux/amd64: cacerts holds 5 certificates, none of the 4 forbidden roots", result.stdout)
+        self.assertIn(f"{ALPINE}: linux/amd64: cacerts holds 5 certificates, none of the 4 forbidden roots; no jssecacerts", result.stdout)
 
     def test_passes_the_listing_through_english_keytool(self):
         self.run_check()
@@ -210,6 +219,51 @@ class CheckBaseImagesTest(unittest.TestCase):
 
         result = self.assert_fails(f"{ALPINE}: linux/arm64: cacerts holds emSign Root CA - C1")
         self.assertNotIn("linux/amd64: cacerts holds", result.stderr)
+
+    def test_fails_when_the_base_has_a_jssecacerts_on_one_platform(self):
+        self.state["build"]["alpine"]["linux/arm64"] = {"files": {"jssecacerts": "file"}}
+
+        result = self.assert_fails(f"{ALPINE}: linux/arm64: lib/security/jssecacerts exists, and JSSE reads it instead of cacerts")
+        self.assertNotIn("linux/amd64: lib/security", result.stderr)
+        self.assertIn(f"{ALPINE}: linux/amd64: cacerts holds 4 certificates", result.stdout)
+        self.assertIn(f"{UBUNTU}: linux/arm64: cacerts holds 4 certificates", result.stdout)
+        self.assertNotIn(f"{ALPINE}: linux/arm64: cacerts holds", result.stdout)
+
+    def test_fails_for_a_dangling_jssecacerts_link(self):
+        self.state["build"]["resolute"]["linux/amd64"] = {"files": {"jssecacerts": "link"}}
+
+        self.assert_fails(f"{UBUNTU}: linux/amd64: lib/security/jssecacerts exists")
+
+    def test_fails_for_a_cacerts_link(self):
+        self.state["build"]["alpine"]["linux/amd64"] = {"files": {"cacerts": "link"}}
+
+        self.assert_fails(f"{ALPINE}: linux/amd64: the check reads only a regular lib/security/cacerts file")
+
+    def test_fails_for_each_jvm_options_variable_on_a_release_platform(self):
+        for name in OPTIONS_VARIABLES:
+            for value in ("-Djavax.net.ssl.trustStore=/x", ""):
+                with self.subTest(name=name, value=value):
+                    self.state["inspect"]["alpine"]["stdout"] = index(linux_arm64=image_config(extra_env=(f"{name}={value}",)))
+
+                    result = self.assert_fails(
+                        f"{ALPINE}: linux/arm64: the base sets {name}, which can point the JVM at another trust store"
+                    )
+                    self.assertNotIn("linux/amd64: the base sets", result.stderr)
+
+    def test_ignores_a_jvm_options_variable_outside_the_release_platforms(self):
+        self.state["inspect"]["alpine"]["stdout"] = index(linux_s390x=image_config(extra_env=("JAVA_TOOL_OPTIONS=-Dx=y",)))
+
+        result = self.run_check()
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_options_variables_match_jvm_args_parity_test(self):
+        source = (REPOSITORY / "src/test/java/de/vptr/aimathtutor/JvmArgsParityTest.java").read_text()
+        pattern = re.search(r'OPTIONS_VARIABLE\s*=\s*Pattern\.compile\("[^"]*\(\?:([A-Z_|]+)\)', source)
+
+        self.assertIsNotNone(pattern)
+        self.assertEqual(set(OPTIONS_VARIABLES), set(pattern.group(1).split("|")))
+        self.assertEqual(len(OPTIONS_VARIABLES), 3)
 
     def test_fails_when_the_version_does_not_match_the_tag(self):
         self.write_dockerfile(ALPINE, f"eclipse-temurin:25.0.6_7-jre-alpine@sha256:{DIGEST}")
@@ -628,7 +682,7 @@ class CheckBaseImagesTest(unittest.TestCase):
         self.write_dockerfile(ALPINE, f"eclipse-temurin:25.0.6_7-jre-alpine@sha256:{DIGEST}")
 
         result = self.assert_fails(f"{ALPINE}: linux/amd64: JAVA_VERSION is")
-        self.assertIn(f"{ALPINE}: linux/amd64: cacerts holds 4 certificates, none of the 4 forbidden roots", result.stdout)
+        self.assertIn(f"{ALPINE}: linux/amd64: cacerts holds 4 certificates, none of the 4 forbidden roots; no jssecacerts", result.stdout)
         self.assertNotIn(f"{ALPINE}: linux/amd64: JAVA_VERSION jdk", result.stdout)
 
     def test_fails_for_a_missing_dockerfile(self):
@@ -743,6 +797,7 @@ def runpy_names() -> dict:
 NAMES = runpy_names()
 FORBIDDEN_ROOTS = NAMES["FORBIDDEN_ROOTS"]
 DOCKERFILES = NAMES["DOCKERFILES"]
+OPTIONS_VARIABLES = NAMES["OPTIONS_VARIABLES"]
 
 
 if __name__ == "__main__":

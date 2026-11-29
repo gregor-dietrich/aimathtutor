@@ -47,9 +47,12 @@ paths:
   and `AAA Certificate Services`; its `blocked.certs` lists none of them. A
   Temurin bump keeps all four out: `make check-base-images` fails on any of
   them, and the `Base images` workflow and `make release` (before its tests)
-  run it. Another check, by hand: the eMudhra test hosts at
-  `emudhra.we-have-a-problem.com` still fail certificate
-  path validation from the image while a control host such as `api.openai.com`
+  run it. It also fails on a base whose `lib/security` holds a `jssecacerts`,
+  which JSSE reads instead of `cacerts`, or whose image config sets
+  `JDK_JAVA_OPTIONS`, `JAVA_TOOL_OPTIONS` or `_JAVA_OPTIONS`, any of which can
+  set `javax.net.ssl.trustStore`. Another check, by hand: the eMudhra test
+  hosts at `emudhra.we-have-a-problem.com` still fail certificate path
+  validation from the image while a control host such as `api.openai.com`
   succeeds. These gates vouch for the `FROM` base only, an accepted risk to
   re-evaluate if a build ever takes arguments or instructions that no tracked
   file records. In Compose, devkit's `lint-pins` refuses `dockerfile_inline:`,
