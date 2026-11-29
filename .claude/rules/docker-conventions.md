@@ -47,19 +47,15 @@ paths:
   and `AAA Certificate Services`; its `blocked.certs` lists none of them. A
   Temurin bump keeps all four out: `make check-base-images` fails on any of
   them, and the `Base images` workflow and `make release` (before its tests)
-  run it. On each release platform it also fails on a base that could point
-  the JVM at another trust store: an image config with `ONBUILD` triggers, an
-  Env name beyond the six Temurin sets (the script's `ALLOWED_ENV`; a JVM
-  options variable can set `javax.net.ssl.trustStore`), or a `PATH` that does
-  not start with `$JAVA_HOME/bin`; a `lib/security` holding a `jssecacerts`
-  (JSSE prefers it) or a `cacerts` that is not a regular file; a `bin/java` or
-  `lib/server/libjvm.so` that is a link (the JVM's `java.home` follows them);
-  or files under `/deployments`, where Quarkus reads `.env` and `config/`. It
-  reads the raw image config from Docker Hub, and it assumes a JRE laid out as
-  Temurin builds it: a crafted JRE (patched modules, an edited `lib/jvm.cfg`)
-  is beyond what it reads. Another check, by hand: the eMudhra test
-  hosts at `emudhra.we-have-a-problem.com` still fail certificate path
-  validation from the image while a control host such as `api.openai.com`
+  run it. It also fails on a base that could point the JVM at another trust
+  store through its image config (Env, `PATH`, `ONBUILD`), its JRE's layout
+  (links, `jssecacerts`) or `/deployments`, and the script's docstring is the
+  one complete list. It reads the registry documents itself, anonymously and
+  outside Docker's proxy and login, because `imagetools` drops `ONBUILD` and
+  cannot fetch a config. It assumes an image (index, OS and JRE) as the Temurin
+  project publishes it: a crafted one is beyond what it reads. Another check,
+  by hand: the eMudhra test hosts at `emudhra.we-have-a-problem.com` still fail
+  certificate path validation from the image while a control host such as `api.openai.com`
   succeeds. These gates vouch for the `FROM` base only, an accepted risk to
   re-evaluate if a build ever takes arguments or instructions that no tracked
   file records. In Compose, devkit's `lint-pins` refuses `dockerfile_inline:`,

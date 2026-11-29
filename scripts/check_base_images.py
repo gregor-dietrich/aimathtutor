@@ -1,22 +1,39 @@
 #!/usr/bin/env python3
-"""Check the Temurin base image each Dockerfile pins.
+"""Check the Temurin base image each Dockerfile pins. What is checked, completely:
 
-For every Dockerfile, the pinned digest's index, manifests and config blobs are fetched from the registry
-over HTTP and each is verified against the digest it was requested by. JAVA_VERSION must match the tag's
-version on every platform in the index. For each release platform (linux/amd64, linux/arm64), `lib/security`
-is copied out of the base and the check refuses: a `cacerts` that is not a regular file or holds one of the
-forbidden eMudhra roots, any `jssecacerts` (JSSE prefers it to `cacerts`), a symbolic link or missing
-file where the JVM's `bin/java` and `lib/server/libjvm.so` or the directories above `lib/security` should
-be, any file under `/deployments`, an Env name outside ALLOWED_ENV (which keeps out the JVM options variables,
-`QUARKUS_*` settings and `LD_PRELOAD`), a PATH whose first entry is not `$JAVA_HOME/bin`, and ONBUILD triggers.
-The check rests on one assumption: a JRE laid out as Temurin builds it and run as `$JAVA_HOME/bin/java`. A
-crafted JRE (patched modules, an edited `lib/jvm.cfg`) is beyond what it reads.
-Each Dockerfile must also read the same to BuildKit and to this script: tab, LF and printable ASCII
-after an optional byte order mark, no `#!` line or parser directive first, and one FROM that is the
-first instruction.
-One shape still reads differently: after the pinned FROM, a FROM whose keyword a line continuation
-splits (`FR`, a backslash, then `OM <image>` on the next line) is a second FROM to BuildKit and none
-to this script. Only devkit's `lint-pins` refuses it.
+Per Dockerfile: the file reads the same to BuildKit and to this script (tab, LF and printable ASCII after
+an optional byte order mark, no `#!` line or parser directive first, one FROM that is the first
+instruction, naming `eclipse-temurin:<version>_<build>-jre-<distro>@sha256:<digest>`). One shape still
+reads differently: after the pinned FROM, a FROM whose keyword a line continuation splits (`FR`, a
+backslash, then `OM <image>` on the next line) is a second FROM to BuildKit and none to this script. Only
+devkit's `lint-pins` refuses it.
+
+The registry documents (the pinned index, each platform's manifest and config blob): fetched over HTTPS,
+anonymously and outside Docker's proxy and login, each verified against the digest it was requested by.
+Key spellings that Python and Go would read differently (Go's encoding/json matches keys case-insensitively,
+takes the last of several and merges repeated objects) are refused: a non-ASCII key, two keys equal in
+lower case, and a key that spells a field this script reads in another case. Platform spellings are
+allowlisted (`linux` and the architectures the pins list, with no variant but `v8` on arm64), a duplicate
+`os/architecture` and an index of more than MAX_INDEX_ENTRIES entries are refused, and `unknown/unknown`
+attestation entries are ignored. A pinned digest that is not an index is refused.
+
+JAVA_VERSION must match the tag's version on every platform of the index.
+
+Per release platform (linux/amd64, linux/arm64): the Env allowlist (ALLOWED_ENV, which keeps out the JVM
+options variables, `QUARKUS_*` settings and `LD_PRELOAD`), an Env name set twice, a PATH whose first entry
+is not exactly `$JAVA_HOME/bin`, and ONBUILD triggers (the extraction is then skipped, since its build
+would run them). JAVA_HOME must be a plain absolute path with no empty, `.` or `..` segment. The copied
+JAVA_HOME and /deployments are read: `bin`, `lib`, `lib/security`, `lib/server`, `bin/java`,
+`lib/server/libjvm.so` and `lib/security/cacerts` that are missing, links or the wrong kind; a `bin` or
+`bin/java` that others cannot execute (the app runs as user 185); a `jssecacerts` (JSSE prefers it to
+`cacerts`); any /deployments; and a `cacerts` holding a forbidden eMudhra root.
+
+The script reads the registry itself because `docker buildx imagetools inspect`'s `.Image` JSON drops
+OnBuild and imagetools cannot fetch config blobs (both measured).
+
+The check assumes an image as the Temurin project publishes it: its index, its OS and its JRE, run as
+`$JAVA_HOME/bin/java`. A crafted one (a trojaned shell or package manager, `/etc/ld.so.preload`, patched
+modules, an edited `lib/jvm.cfg`) is beyond what it reads.
 Needs Docker with buildx, keytool and network access.
 """
 
@@ -25,10 +42,10 @@ import http.client
 import json
 import os
 import re
+import stat
 import subprocess
 import sys
 import tempfile
-import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -45,9 +62,8 @@ FORBIDDEN_ROOTS = (
 )
 # Keep in step with PLATFORMS in scripts/lib/images.sh.
 RELEASE_PLATFORMS = ("linux/amd64", "linux/arm64")
-# The Env names both bases set (measured on amd64 and arm64). Anything else, a JVM options variable
-# (the script tests keep JvmArgsParityTest's three out), a `QUARKUS_*` setting or `LD_PRELOAD`, can change
-# what the app image's JVM trusts or reads.
+# The Env names both bases set (measured on amd64 and arm64). Anything else, a JVM options variable,
+# a `QUARKUS_*` setting or `LD_PRELOAD`, can change what the app image's JVM trusts or reads.
 ALLOWED_ENV = ("PATH", "JAVA_HOME", "JAVA_VERSION", "LANG", "LANGUAGE", "LC_ALL")
 # Every reference is `eclipse-temurin:...`, so Docker Hub's library/eclipse-temurin. The environment
 # variables exist only for the script tests, which point them at a local HTTP server.
@@ -60,9 +76,22 @@ MANIFEST_TYPES = (
     "application/vnd.oci.image.manifest.v1+json",
     "application/vnd.docker.distribution.manifest.v2+json",
 )
+# The pins' documents are a few KB; the cap only bounds the memory a hostile or broken response can take.
 MAX_DOCUMENT_BYTES = 8 * 1024 * 1024
+# The architectures the pins list (measured), and the index sizes they have: 4 and 8 entries.
+ARCHITECTURES = ("amd64", "arm64", "ppc64le", "s390x")
+MAX_INDEX_ENTRIES = 16
+# The fields this script reads, by their spelling. A JSON reader that matches keys case-insensitively would
+# take another spelling for the same field.
+READ_FIELDS = {
+    name.lower(): name
+    for name in (
+        "manifests", "platform", "os", "architecture", "variant", "annotations", "digest", "config", "Env", "OnBuild"
+    )
+}
 DIGEST_FORM = re.compile(r"sha256:[0-9a-f]{64}")
-# Well under the workflow's `timeout-minutes: 10`, so a single hung command fails here with its message.
+# Bounds each command and each HTTP socket read, not a whole fetch (a server that trickles bytes can outlast
+# it); the CI job's timeout bounds the run.
 COMMAND_TIMEOUT_SECONDS = 180
 
 REFERENCE = re.compile(
@@ -145,7 +174,7 @@ class DropAuthorizationOnRedirect(urllib.request.HTTPRedirectHandler):
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         redirected = super().redirect_request(req, fp, code, msg, headers, newurl)
-        if redirected is not None and urllib.parse.urlsplit(newurl).netloc != urllib.parse.urlsplit(req.full_url).netloc:
+        if redirected is not None:
             redirected.remove_header("Authorization")
         return redirected
 
@@ -169,9 +198,29 @@ def fetch(url: str, what: str, headers: dict[str, str], digest: str | None = Non
     return data
 
 
+def strict_object(what: str):
+    """Return an `object_pairs_hook` refusing the keys a case-insensitive JSON reader (Go's) would read
+    differently from Python's exact-case one."""
+
+    def hook(pairs: list[tuple[str, object]]) -> dict:
+        seen: set[str] = set()
+        for key, _ in pairs:
+            if not key.isascii():
+                raise CheckError(f"{what} has the non-ASCII key {key!r}")
+            lowered = key.lower()
+            if lowered in seen:
+                raise CheckError(f"{what} has the key {key!r} twice, or two keys that differ only in case")
+            seen.add(lowered)
+            if READ_FIELDS.get(lowered, key) != key:
+                raise CheckError(f"{what} spells {READ_FIELDS[lowered]!r} as {key!r}")
+        return dict(pairs)
+
+    return hook
+
+
 def parse_json(data: bytes, what: str) -> object:
     try:
-        return json.loads(data)
+        return json.loads(data, object_pairs_hook=strict_object(what))
     except (ValueError, RecursionError) as error:  # bad JSON, an integer past the digit limit, or nesting past the recursion limit
         raise CheckError(f"{what} is not JSON: {error}") from error
 
@@ -190,73 +239,62 @@ def fetch_object(path: str, digest: str, what: str, headers: dict[str, str]) -> 
 def fetch_token() -> str:
     url = os.environ.get("CHECK_BASE_IMAGES_TOKEN_URL", TOKEN_URL)
     document = parse_json(fetch(url, "the registry token", {}), "the registry token response")
-    token = document.get("token") or document.get("access_token") if isinstance(document, dict) else None
+    token = document.get("token") if isinstance(document, dict) else None
     if not isinstance(token, str) or not token:
         raise CheckError("the registry token response holds no token")
     return token
 
 
 def index_platforms(index: dict) -> dict[str, str]:
-    """Return each image's manifest digest by `os/architecture`, attestations left out."""
+    """Return each image's manifest digest by `os/architecture`. An entry is an attestation (ignored) only
+    when its platform is exactly `unknown/unknown`; any other must be a listed platform, once."""
     entries = index["manifests"]
     if not isinstance(entries, list) or not all(isinstance(entry, dict) for entry in entries):
         raise CheckError("the image index has an unexpected shape")
-    found: dict[str, list[str]] = {}
+    if len(entries) > MAX_INDEX_ENTRIES:
+        raise CheckError(f"the image index lists {len(entries)} entries, more than the {MAX_INDEX_ENTRIES} the check reads")
+    found: dict[str, str] = {}
     for entry in entries:
-        platform, annotations = entry.get("platform"), entry.get("annotations") or {}
-        if not isinstance(platform, dict) or not isinstance(annotations, dict) or not isinstance(entry.get("digest"), str):
+        platform, digest = entry.get("platform"), entry.get("digest")
+        if not isinstance(platform, dict) or not isinstance(digest, str):
             raise CheckError("the image index has an unexpected shape")
-        if (platform.get("os"), platform.get("architecture")) == ("unknown", "unknown") or (
-            annotations.get("vnd.docker.reference.type") == "attestation-manifest"
-        ):
+        system, architecture, variant = platform.get("os"), platform.get("architecture"), platform.get("variant")
+        if (system, architecture) == ("unknown", "unknown"):
             continue
-        found.setdefault(f"{platform.get('os', '?')}/{platform.get('architecture', '?')}", []).append(entry["digest"])
-    duplicated = [platform for platform in RELEASE_PLATFORMS if len(found.get(platform, ())) > 1]
-    if duplicated:
-        raise CheckError(
-            f"the image index lists {duplicated[0]} more than once, so the check cannot know which one BuildKit builds"
-        )
-    return {
-        (platform if len(digests) == 1 else f"{platform}[{position}]"): digest
-        for platform, digests in found.items()
-        for position, digest in enumerate(digests)
-    }
+        if system != "linux" or architecture not in ARCHITECTURES or not (
+            variant is None or (architecture == "arm64" and variant == "v8")
+        ):
+            raise CheckError(f"the image index lists the platform {system!r}/{architecture!r}/{variant!r}, which the check does not know")
+        name = f"{system}/{architecture}"
+        if name in found:
+            raise CheckError(f"the image index lists {name} more than once, so the check cannot know which one BuildKit builds")
+        found[name] = digest
+    return found
 
 
 def platform_configs(reference: str) -> dict[str, dict]:
     """Return each platform's raw image config, read from the registry and verified by digest."""
     headers = {"Authorization": f"Bearer {fetch_token()}"}
-    digest = reference.rpartition("@")[2]
-    document = fetch_object("manifests", digest, "the image index", {**headers, "Accept": ", ".join(MANIFEST_TYPES)})
-
-    def config_of(manifest: dict, what: str) -> dict:
-        descriptor = manifest.get("config")
+    manifest_headers = {**headers, "Accept": ", ".join(MANIFEST_TYPES)}
+    document = fetch_object("manifests", reference.rpartition("@")[2], "the image index", manifest_headers)
+    if "manifests" not in document:
+        raise CheckError("the pinned digest names a single image manifest, not an index; the check needs every release platform")
+    configs = {}
+    for platform, digest in index_platforms(document).items():
+        what = f"the manifest of {platform}"
+        descriptor = fetch_object("manifests", digest, what, manifest_headers).get("config")
         if not isinstance(descriptor, dict) or not isinstance(descriptor.get("digest"), str):
             raise CheckError(f"{what} is not an image manifest")
-        return fetch_object("blobs", descriptor["digest"], f"the config of {what}", headers)
-
-    if "manifests" in document:
-        configs = {
-            platform: config_of(
-                fetch_object("manifests", manifest, f"the manifest of {platform}", {**headers, "Accept": ", ".join(MANIFEST_TYPES)}),
-                f"the manifest of {platform}",
-            )
-            for platform, manifest in index_platforms(document).items()
-        }
-    else:
-        config = config_of(document, "the image manifest")
-        configs = {f"{config.get('os', '?')}/{config.get('architecture', '?')}": config}
-    for platform, config in configs.items():
+        config = fetch_object("blobs", descriptor["digest"], f"the config of {what}", headers)
         if not has_expected_shape(config):
             raise CheckError(f"the image config has an unexpected shape for {platform}")
+        configs[platform] = config
     return configs
 
 
-def has_expected_shape(config: object) -> bool:
-    """Whether the config is an object whose `config`, where present, is an object whose `Env` is a list of
-    strings and `OnBuild` null or a list."""
-    if not isinstance(config, dict):
-        return False
+def has_expected_shape(config: dict) -> bool:
+    """Whether the config's `config`, where present, is an object whose `Env` is a list of strings and
+    `OnBuild` null or a list."""
     inner = config.get("config")
     if inner is None:
         return True
@@ -295,6 +333,10 @@ def check_versions(configs: dict[str, dict], expected: str) -> tuple[dict[str, s
     return matched, failures
 
 
+def has_on_build(config: dict) -> bool:
+    return bool((config.get("config") or {}).get("OnBuild"))
+
+
 def check_base_config(config: dict) -> list[str]:
     """Return the failures of a release platform's Env, PATH and ONBUILD triggers."""
     inner = config.get("config") or {}
@@ -306,20 +348,22 @@ def check_base_config(config: dict) -> list[str]:
         for name in dict.fromkeys(names)
         if name not in ALLOWED_ENV or names.count(name) > 1
     ]
-    if inner.get("OnBuild"):
+    if has_on_build(config):
         failures.append("the base has ONBUILD triggers, which run in the app image's build")
     path, java_home = env_value(config, "PATH"), env_value(config, "JAVA_HOME")
     if path is None:
         failures.append("PATH is missing from the image config, and the app images run `java` from PATH")
-    elif java_home is not None and path.split(":")[0] != f"{java_home}/bin":
-        failures.append(f"the app images run `java` from PATH, whose first entry must be {java_home}/bin, not {path.split(':')[0]!r}")
+    elif java_home is not None and (first := path.split(":")[0]) != f"{java_home}/bin":
+        failures.append(f"the app images run `java` from PATH, whose first entry must be {java_home}/bin, not {first!r}")
     return failures
 
 
 def extract_java_home(reference: str, platform: str, java_home: str, directory: Path) -> Path:
     """Copy the platform's JAVA_HOME and /deployments out of the image without emulation or a container.
 
-    A directory copy keeps the links inside it as links; a copy of a single path, wildcard or not, follows
+    `reference` carries the pinned digest, so BuildKit builds the image whose config the registry read. The
+    build runs the base's ONBUILD triggers, so the caller never calls this for a base that has them. A
+    directory copy keeps the links inside it as links; a copy of a single path, wildcard or not, follows
     one (measured), so `bin/java` and `lib/security` come from the whole of JAVA_HOME. A wildcard that
     matches nothing copies nothing, so a base without /deployments leaves no `deployments` directory.
     """
@@ -368,11 +412,12 @@ def common_names(owner: str) -> set[str]:
 
 def check_trust_store(reference: str, platform: str, config: dict) -> int:
     """Return the number of certificates in the platform's cacerts, or raise CheckError for a forbidden
-    root, a second trust store, a JVM file that is not what the check read, or a file under /deployments."""
+    root, a `jssecacerts`, a JVM file or directory that is missing, a link, the wrong kind or not executable
+    by other users, or any /deployments. The caller skips a base with ONBUILD triggers."""
     java_home = env_value(config, "JAVA_HOME")
     if java_home is None:
         raise CheckError("JAVA_HOME missing from the image config")
-    if JAVA_HOME_PATH.fullmatch(java_home) is None:
+    if JAVA_HOME_PATH.fullmatch(java_home) is None or any(part in ("", ".", "..") for part in java_home.split("/")[1:]):
         raise CheckError(f"JAVA_HOME is not a plain absolute path: {java_home!r}")
     with tempfile.TemporaryDirectory() as directory:
         output = extract_java_home(reference, platform, java_home, Path(directory))
@@ -381,16 +426,17 @@ def check_trust_store(reference: str, platform: str, config: dict) -> int:
             require_entry(jre / relative, relative, directory=True)
         for relative in ("bin/java", "lib/server/libjvm.so"):
             require_entry(jre / relative, relative, directory=False)
+        # The app runs as uid 185, and a PATH lookup skips a `java` it cannot execute.
+        for relative in ("bin", "bin/java"):
+            if not stat.S_IMODE((jre / relative).stat().st_mode) & 0o001:
+                raise CheckError(f"{relative} is not executable by other users, so the app's user 185 would run another java on PATH")
         security = jre / "lib/security"
         # A directory copy keeps links as links, so lexists also sees a dangling jssecacerts.
         if os.path.lexists(security / "jssecacerts"):
             raise CheckError("lib/security/jssecacerts exists, and JSSE prefers it to cacerts")
         require_entry(security / "cacerts", "lib/security/cacerts", directory=False)
-        deployments = output / "deployments"
-        if os.path.lexists(deployments) and (not deployments.is_dir() or any(deployments.iterdir())):
-            raise CheckError(
-                "the base ships files under /deployments, the app's working directory, where Quarkus reads .env and config/"
-            )
+        if os.path.lexists(output / "deployments"):
+            raise CheckError("the base has /deployments, the app's working directory, where Quarkus reads .env and config/")
         subjects = owners(security / "cacerts")
     names = {name for subject in subjects for name in common_names(subject)}
     found = sorted(set(FORBIDDEN_ROOTS) & names)
@@ -417,15 +463,21 @@ def check_dockerfile(relative: str) -> tuple[list[str], list[str]]:
             continue
         config_failures = check_base_config(configs[platform])
         failures.extend(f"{relative}: {platform}: {failure}" for failure in config_failures)
+        if has_on_build(configs[platform]):
+            failures.append(f"{relative}: {platform}: trust store not checked: the extraction build would run the base's ONBUILD triggers")
+            continue
         try:
             count = check_trust_store(reference, platform, configs[platform])
         except (CheckError, OSError) as error:
             failures.append(f"{relative}: {platform}: {error}")
         else:
-            findings = ["other trust store", "JVM file", *([] if config_failures else ["Env", "PATH", "ONBUILD"]), "/deployments"]
+            clean = (
+                "no other trust store, JVM file or /deployments finding"
+                if config_failures
+                else "no other trust store, JVM file, Env, PATH, ONBUILD or /deployments finding"
+            )
             successes.append(
-                f"{relative}: {platform}: cacerts holds {count} certificates, "
-                f"none of the {len(FORBIDDEN_ROOTS)} forbidden roots; no {', '.join(findings[:-1])} or {findings[-1]} finding"
+                f"{relative}: {platform}: cacerts holds {count} certificates, none of the {len(FORBIDDEN_ROOTS)} forbidden roots; {clean}"
             )
     return successes, failures
 

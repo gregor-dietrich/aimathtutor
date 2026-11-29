@@ -44,8 +44,6 @@ class JvmArgsParityTest {
 
     private static final Pattern QUOTED = Pattern.compile("\"([^\"]*)\"");
 
-    // scripts/tests/test_check_base_images.py parses this literal: none of these names is in the
-    // base-image check's ALLOWED_ENV.
     private static final Pattern OPTIONS_VARIABLE =
             Pattern.compile("(?m)^(?!\\h*#).*\\b(?:JDK_JAVA_OPTIONS|JAVA_TOOL_OPTIONS|_JAVA_OPTIONS)\\b");
 

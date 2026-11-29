@@ -36,7 +36,8 @@ GOOD_LISTING = "\n".join(
 # The fake `docker buildx build` serves the extraction: it writes the layout of a JAVA_HOME copied to /jre/
 # and, per `state["build"][distro][platform]`, changes it. `files` maps a path under /jre to `file`, `dir`,
 # `link` (dangling), `livelink` (the original moved to a host path, an absolute link to it left in its place)
-# or `missing`; `deployments` lists the files under /deployments.
+# or `missing`; `modes` maps a path under /jre to its permission bits; `deployments` lists the files under
+# /deployments (an empty list still creates the directory).
 FAKE_DOCKER = r"""#!@PYTHON@
 import json, os, re, shutil, sys
 state = json.load(open(os.environ["FAKE_STATE"]))
@@ -49,7 +50,7 @@ platform = args[args.index("--platform") + 1]
 distro = next(k for k in state["build"] if k in reference)
 java_home = re.search(r"^COPY --from=base (\S+)/ /jre/$", dockerfile, re.M).group(1)
 with open(os.environ["FAKE_BUILDS"], "a") as log:
-    log.write(distro + "|" + platform + "|" + java_home + "\n")
+    log.write("|".join((distro, platform, reference, java_home)) + "\n")
 expected = (
     "FROM " + reference + " AS base\n"
     "FROM scratch\n"
@@ -67,8 +68,10 @@ destination = next(a for a in args if a.startswith("type=local,dest=")).split("d
 jre = os.path.join(destination, "jre")
 for directory in ("lib/security", "bin", "lib/server"):
     os.makedirs(os.path.join(jre, directory))
+    os.chmod(os.path.join(jre, directory), 0o755)
 open(os.path.join(jre, "lib/security/cacerts"), "w").write(distro + "|" + platform)
 open(os.path.join(jre, "bin/java"), "w").write("java")
+os.chmod(os.path.join(jre, "bin/java"), 0o755)
 open(os.path.join(jre, "lib/server/libjvm.so"), "w").write("jvm")
 scratch = os.path.join(os.path.dirname(os.environ["FAKE_STATE"]), "live-" + distro + platform.replace("/", "-"))
 for relative, kind in entry.get("files", {}).items():
@@ -87,30 +90,33 @@ for relative, kind in entry.get("files", {}).items():
         os.makedirs(path)
     elif kind == "link":
         os.symlink("missing-target", path)
-for name in entry.get("deployments", []):
+for relative, mode in entry.get("modes", {}).items():
+    os.chmod(os.path.join(jre, relative), mode)
+if "deployments" in entry:
     os.makedirs(os.path.join(destination, "deployments"), exist_ok=True)
+for name in entry.get("deployments", []):
     open(os.path.join(destination, "deployments", name), "w").write("x")
 sys.exit(0)
 """.replace("@PYTHON@", sys.executable)
 
-FAKE_KEYTOOL = f"""#!{sys.executable}
+FAKE_KEYTOOL = r"""#!@PYTHON@
 import json, os, sys
 state = json.load(open(os.environ["FAKE_STATE"]))
 with open(os.environ["FAKE_ARGS"], "a") as log:
-    log.write(json.dumps(sys.argv[1:]) + "\\n")
+    log.write(json.dumps(sys.argv[1:]) + "\n")
 distro, platform = open(sys.argv[sys.argv.index("-keystore") + 1]).read().split("|")
 entry = state["keytool"][distro][platform]
 sys.stderr.write(entry.get("stderr", ""))
 sys.stdout.write(entry.get("stdout", ""))
 sys.exit(entry.get("exit", 0))
-"""
+""".replace("@PYTHON@", sys.executable)
 
-DEFAULT = object()
+PATH_FROM_JAVA_HOME = object()  # image_config's default: a PATH that starts with JAVA_HOME/bin
 
 
 def image_config(version: str = "jdk-25.0.5.1+2", java_home: str | None = "/opt/java/openjdk", extra_env: tuple[str, ...] = (),
-                 path: object = DEFAULT, on_build: object = None) -> dict:
-    path = f"{java_home or '/opt/java/openjdk'}/bin:/usr/bin" if path is DEFAULT else path
+                 path: object = PATH_FROM_JAVA_HOME, on_build: object = None) -> dict:
+    path = f"{java_home or '/opt/java/openjdk'}/bin:/usr/bin" if path is PATH_FROM_JAVA_HOME else path
     env = ([f"PATH={path}"] if path is not None else []) + ([f"JAVA_HOME={java_home}"] if java_home else []) \
         + ([f"JAVA_VERSION={version}"] if version else []) + list(extra_env)
     return {"config": {"Env": env, "OnBuild": on_build}, "os": "linux", "architecture": "amd64"}
@@ -126,11 +132,6 @@ def index(**overrides: dict | None) -> list[dict]:
         else:
             platforms[platform] = config
     return [{"platform": platform, "config": config} for platform, config in platforms.items()]
-
-
-def attestation(**annotation: str) -> dict:
-    """An index entry BuildKit never builds. It has no manifest on the registry, so fetching it fails."""
-    return {"platform": "unknown/unknown", "config": image_config(extra_env=("LD_PRELOAD=/x",)), "annotations": annotation, "unserved": True}
 
 
 def sha256(data: bytes) -> str:
@@ -158,7 +159,7 @@ class CheckBaseImagesTest(unittest.TestCase):
         self.images = {"alpine": index(), "resolute": index()}
         self.tamper, self.skip = set(), set()
         self.manifests, self.blobs, self.requests = {}, {}, []
-        self.token_status, self.redirect_blobs = 200, False
+        self.token_status, self.token_body, self.redirect_blobs = 200, None, False
         self.state = {
             "build": {"alpine": {}, "resolute": {}},
             "keytool": {
@@ -189,13 +190,13 @@ class CheckBaseImagesTest(unittest.TestCase):
                 documents = re.fullmatch(rf"{REPOSITORY_URL_PATH}/(manifests|blobs)/(sha256:[0-9a-f]{{64}})", self.path)
                 cdn = re.fullmatch(r"/cdn/(sha256:[0-9a-f]{64})", self.path)
                 if self.path.startswith("/token"):
-                    self.reply(test.token_status, json.dumps({"token": TOKEN}).encode() if test.token_status == 200 else b"nope")
+                    self.reply(test.token_status, (test.token_body or json.dumps({"token": TOKEN}).encode()) if test.token_status == 200 else b"nope")
                 elif cdn:  # like a CDN with signed URLs, which refuses a request that also carries a token
                     self.reply(400 if authorization else 200, b"" if authorization else test.blobs[cdn[1]])
                 elif not documents or authorization != f"Bearer {TOKEN}":
                     self.reply(401 if documents else 404, b"unauthorized")
                 elif documents[1] == "blobs" and test.redirect_blobs and documents[2] in test.blobs:
-                    self.reply(307, location=f"http://localhost:{self.server.server_port}/cdn/{documents[2]}")
+                    self.reply(307, location=f"http://127.0.0.1:{self.server.server_port}/cdn/{documents[2]}")
                 else:
                     data = (test.manifests if documents[1] == "manifests" else test.blobs).get(documents[2])
                     self.reply(404 if data is None else 200, b"manifest unknown" if data is None else data)
@@ -275,8 +276,12 @@ class CheckBaseImagesTest(unittest.TestCase):
             self.assertIn(fragment, result.stderr)
         return result
 
+    def build_records(self) -> list[tuple[str, ...]]:
+        """The (distro, platform, reference, java_home) of each extraction the fake docker ran."""
+        return [tuple(line.split("|")) for line in self.builds_log.read_text().splitlines()] if self.builds_log.exists() else []
+
     def builds(self) -> list[str]:
-        return [line.rpartition("|")[0] for line in self.builds_log.read_text().splitlines()] if self.builds_log.exists() else []
+        return [f"{distro}|{platform}" for distro, platform, _, _ in self.build_records()]
 
     def test_passes_for_matching_version_and_clean_listing(self):
         result = self.run_check()
@@ -289,6 +294,14 @@ class CheckBaseImagesTest(unittest.TestCase):
                     f"{dockerfile}: {platform}: cacerts holds 4 certificates, none of the 4 forbidden roots; {CLEAN}", result.stdout
                 )
         self.assertIn(f"{ALPINE}: linux/s390x: JAVA_VERSION jdk-25.0.5.1+2 matches the tag", result.stdout)
+        # Each extraction builds the Dockerfile's FROM reference, digest included, with that platform's JAVA_HOME.
+        records = self.build_records()
+        self.assertEqual(len(records), 4)
+        dockerfiles = {"alpine": ALPINE, "resolute": UBUNTU}
+        for distro, platform, reference, java_home in records:
+            self.assertEqual(reference, re.search(r"^FROM (\S+)", (self.root / dockerfiles[distro]).read_text(), re.M)[1])
+            self.assertRegex(reference, r"@sha256:[0-9a-f]{64}$")
+            self.assertEqual(java_home, "/opt/java/openjdk")
 
     def test_reads_keytool_output_as_utf_8_under_an_ascii_locale(self):
         self.state["keytool"]["alpine"]["linux/amd64"]["stdout"] = (
@@ -371,13 +384,31 @@ class CheckBaseImagesTest(unittest.TestCase):
                 self.assertNotIn("linux/arm64: lib", result.stderr)
                 self.assertNotIn(f"{ALPINE}: linux/amd64: cacerts holds", result.stdout)
 
+    def test_fails_for_a_java_that_the_app_user_cannot_execute(self):
+        cases = {
+            "java 0644": ({"bin/java": 0o644}, "bin/java is not executable by other users, so the app's user 185 would run another java on PATH"),
+            "java 0700": ({"bin/java": 0o700}, "bin/java is not executable by other users"),
+            "bin 0700": ({"bin": 0o700}, "bin is not executable by other users"),
+        }
+        for name, (modes, message) in cases.items():
+            with self.subTest(name):
+                self.state["build"]["alpine"]["linux/amd64"] = {"modes": modes}
+
+                result = self.assert_fails(f"{ALPINE}: linux/amd64: {message}")
+                self.assertNotIn(f"{ALPINE}: linux/amd64: cacerts holds", result.stdout)
+
     def test_fails_for_files_under_deployments(self):
         self.state["build"]["resolute"]["linux/arm64"] = {"deployments": ["config.yaml"]}
 
         result = self.assert_fails(
-            f"{UBUNTU}: linux/arm64: the base ships files under /deployments, the app's working directory, where Quarkus reads .env and config/"
+            f"{UBUNTU}: linux/arm64: the base has /deployments, the app's working directory, where Quarkus reads .env and config/"
         )
-        self.assertNotIn("linux/amd64: the base ships", result.stderr)
+        self.assertNotIn("linux/amd64: the base has", result.stderr)
+
+    def test_fails_for_an_empty_deployments_directory(self):
+        self.state["build"]["resolute"]["linux/arm64"] = {"deployments": []}
+
+        self.assert_fails(f"{UBUNTU}: linux/arm64: the base has /deployments")
 
     def test_fails_for_an_env_name_the_check_does_not_allow(self):
         names = ("JDK_JAVA_OPTIONS", "JAVA_TOOL_OPTIONS", "_JAVA_OPTIONS", "QUARKUS_TLS_TRUST_ALL", "LD_PRELOAD", "HOME")
@@ -410,14 +441,6 @@ class CheckBaseImagesTest(unittest.TestCase):
         result = self.run_check()
 
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-
-    def test_allowed_env_leaves_out_the_jvm_options_variables_of_the_parity_test(self):
-        source = (REPOSITORY / "src/test/java/de/vptr/aimathtutor/JvmArgsParityTest.java").read_text()
-        pattern = re.search(r'OPTIONS_VARIABLE\s*=\s*Pattern\.compile\("[^"]*\(\?:([A-Z_|]+)\)', source)
-
-        self.assertIsNotNone(pattern)
-        self.assertTrue(pattern.group(1).split("|"))
-        self.assertEqual(set(ALLOWED_ENV) & set(pattern.group(1).split("|")), set())
 
     def test_fails_for_on_build_triggers(self):
         for on_build in (["RUN true"], [""]):
@@ -455,15 +478,26 @@ class CheckBaseImagesTest(unittest.TestCase):
 
         self.assert_fails(f"{ALPINE}: linux/arm64: PATH is missing from the image config")
 
-    def test_still_checks_the_trust_store_of_a_platform_that_fails_env_path_and_on_build(self):
-        self.images["alpine"] = index(linux_arm64=image_config(extra_env=("LD_PRELOAD=/x",), path="/usr/bin", on_build=["RUN x"]))
+    def test_still_checks_the_trust_store_of_a_platform_that_fails_env_and_path(self):
+        self.images["alpine"] = index(linux_arm64=image_config(extra_env=("LD_PRELOAD=/x",), path="/usr/bin"))
         self.state["keytool"]["alpine"]["linux/arm64"]["stdout"] = GOOD_LISTING + "\nOwner: CN=AAA Certificate Services"
 
-        result = self.assert_fails(
-            f"{ALPINE}: linux/arm64: the base sets LD_PRELOAD", f"{ALPINE}: linux/arm64: the base has ONBUILD triggers",
+        self.assert_fails(
+            f"{ALPINE}: linux/arm64: the base sets LD_PRELOAD",
             f"{ALPINE}: linux/arm64: the app images run `java` from PATH", f"{ALPINE}: linux/arm64: cacerts holds AAA Certificate Services",
         )
         self.assertIn("alpine|linux/arm64", self.builds())
+
+    def test_does_not_run_the_on_build_triggers_of_a_base(self):
+        self.images["alpine"] = index(linux_arm64=image_config(on_build=["RUN x"]))
+
+        result = self.assert_fails(
+            f"{ALPINE}: linux/arm64: the base has ONBUILD triggers",
+            f"{ALPINE}: linux/arm64: trust store not checked: the extraction build would run the base's ONBUILD triggers",
+        )
+        self.assertNotIn("alpine|linux/arm64", self.builds())
+        self.assertIn("alpine|linux/amd64", self.builds())
+        self.assertNotIn(f"{ALPINE}: linux/arm64: cacerts holds", result.stdout)
 
     def test_prints_the_trust_store_line_of_a_platform_that_fails_env(self):
         self.images["alpine"] = index(linux_arm64=image_config(extra_env=("LD_PRELOAD=/x",)))
@@ -501,18 +535,14 @@ class CheckBaseImagesTest(unittest.TestCase):
 
         self.assert_fails(f"{ALPINE}: linux/arm64: platform missing from the image index")
 
-    def test_single_platform_manifest_lacks_a_release_platform(self):
+    def test_refuses_a_pinned_digest_that_is_not_an_index(self):
         self.images["alpine"] = image_config()
 
-        result = self.assert_fails(f"{ALPINE}: linux/arm64: platform missing from the image index")
-        self.assertNotIn("JAVA_VERSION is", result.stderr)
-        self.assertIn(f"{ALPINE}: linux/amd64: cacerts holds 4 certificates", result.stdout)
-
-    def test_single_platform_manifest_still_checks_its_cacerts(self):
-        self.images["alpine"] = image_config()
-        self.state["keytool"]["alpine"]["linux/amd64"]["stdout"] = GOOD_LISTING + "\nOwner: CN=AAA Certificate Services"
-
-        self.assert_fails(f"{ALPINE}: linux/amd64: cacerts holds AAA Certificate Services")
+        result = self.assert_fails(
+            f"{ALPINE}: the pinned digest names a single image manifest, not an index; the check needs every release platform"
+        )
+        self.assertNotIn("linux/amd64", result.stderr)
+        self.assertIn(f"{UBUNTU}: linux/amd64: cacerts holds 4 certificates", result.stdout)
 
     def test_fails_when_keytool_exits_non_zero(self):
         self.state["keytool"]["alpine"]["linux/amd64"] = {
@@ -578,6 +608,7 @@ class CheckBaseImagesTest(unittest.TestCase):
         reference_digest = re.search(r"@sha256:([0-9a-f]{64})", (self.root / ALPINE).read_text())[1]
         manifests = [request for request in self.requests if "/manifests/" in request[0]]
         self.assertIn(f"{REPOSITORY_URL_PATH}/manifests/sha256:{reference_digest}", [path for path, _, _ in manifests])
+        # Per Dockerfile: the index and the manifests of the three platforms index() lists.
         self.assertEqual(len(manifests), 2 * (1 + 3))
         for path, authorization, accept in manifests:
             self.assertEqual(authorization, f"Bearer {TOKEN}", path)
@@ -601,27 +632,121 @@ class CheckBaseImagesTest(unittest.TestCase):
                 result = self.assert_fails(f"{ALPINE}: the image index lists linux/arm64 more than once")
                 self.assertNotIn(f"{ALPINE}: linux/amd64", result.stdout)
 
-    def test_checks_each_duplicate_platform_outside_the_release_platforms(self):
-        self.images["alpine"] = index() + [{"platform": "linux/s390x/v2", "config": image_config("jdk-25.0.4+1")}]
+    def test_fails_for_a_duplicate_platform_outside_the_release_platforms(self):
+        self.images["alpine"] = index() + [{"platform": "linux/s390x", "config": image_config("jdk-25.0.4+1")}]
 
-        result = self.assert_fails(f"{ALPINE}: linux/s390x[1]: JAVA_VERSION is jdk-25.0.4+1")
-        self.assertIn(f"{ALPINE}: linux/s390x[0]: JAVA_VERSION jdk-25.0.5.1+2 matches the tag", result.stdout)
+        self.assert_fails(f"{ALPINE}: the image index lists linux/s390x more than once")
 
-    def test_ignores_attestation_entries(self):
+    def test_passes_the_platforms_the_pins_list(self):
+        self.images["alpine"] = index(linux_arm64=None, linux_ppc64le=image_config()) + [
+            {"platform": "linux/arm64/v8", "config": image_config()}
+        ]
+
+        result = self.run_check()
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("alpine|linux/arm64", self.builds())
+
+    def test_refuses_platform_spellings_and_variants_it_does_not_know(self):
+        digest = sha256(b"x")
+        cases = {
+            "386": {"os": "linux", "architecture": "386"},
+            "arm": {"os": "linux", "architecture": "arm", "variant": "v7"},
+            "aarch64": {"os": "linux", "architecture": "aarch64"},
+            "x86_64": {"os": "linux", "architecture": "x86_64"},
+            "upper-case os": {"os": "Linux", "architecture": "amd64"},
+            "windows": {"os": "windows", "architecture": "amd64"},
+            "no os": {"architecture": "amd64"},
+            "no architecture": {"os": "linux"},
+            "amd64 variant": {"os": "linux", "architecture": "amd64", "variant": "v8"},
+            "arm64 v7": {"os": "linux", "architecture": "arm64", "variant": "v7"},
+            "s390x variant": {"os": "linux", "architecture": "s390x", "variant": "v8"},
+            "empty variant": {"os": "linux", "architecture": "amd64", "variant": ""},
+            "unknown os only": {"os": "unknown", "architecture": "amd64"},
+        }
+        for name, platform in cases.items():
+            with self.subTest(name):
+                entries = [{"platform": platform, "digest": digest}]
+                self.images["alpine"] = json.dumps({"manifests": entries}).encode()
+
+                self.assert_fails(f"{ALPINE}: the image index lists the platform", "which the check does not know")
+
+    def test_caps_the_index_entries(self):
+        attestation = {"platform": "unknown/unknown", "config": {}, "unserved": True}
+        self.images["alpine"] = index() + [attestation] * 13
+        result = self.run_check()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+        self.images["alpine"] = index() + [attestation] * 14
+
+        self.assert_fails(f"{ALPINE}: the image index lists 17 entries, more than the 16 the check reads")
+
+    def test_refuses_a_non_sha256_entry_digest(self):
+        entry = {"platform": {"os": "linux", "architecture": "amd64"}, "digest": "sha512:" + "a" * 128}
+        self.images["alpine"] = json.dumps({"manifests": [entry]}).encode()
+
+        self.assert_fails(f"{ALPINE}: the manifest of linux/amd64 is named by ", "not a sha256 digest")
+
+    def test_refuses_a_document_over_the_size_cap(self):
+        self.images["alpine"] = b" " * (8 * 1024 * 1024 + 1)
+
+        result = self.assert_fails(f"{ALPINE}: the image index at ", "is larger than 8388608 bytes")
+        self.assertIn(f"{UBUNTU}: linux/amd64: cacerts holds 4 certificates", result.stdout)
+
+    def test_refuses_a_token_response_without_a_token(self):
+        self.token_body = b'{"access_token": "x"}'
+
+        self.assert_fails(f"{ALPINE}: the registry token response holds no token")
+
+    def test_refuses_keys_a_case_insensitive_reader_would_read_differently(self):
+        parse_json, check_error = NAMES["parse_json"], NAMES["CheckError"]
+        refused = {
+            "lone onbuild": (b'{"config": {"onbuild": ["RUN x"]}}', "'OnBuild' as 'onbuild'"),
+            "lone upper-case Config": (b'{"Config": {}}', "'config' as 'Config'"),
+            "Env and env": (b'{"config": {"Env": [], "env": []}}', "key 'env' twice"),
+            "ENV alone": (b'{"config": {"ENV": []}}', "'Env' as 'ENV'"),
+            "repeated config": (b'{"config": {}, "config": {}}', "key 'config' twice"),
+            "digest and Digest": (b'{"manifests": [{"digest": "a", "Digest": "b"}]}', "key 'Digest' twice"),
+            "long s": (b'{"\\u017f": 1}', "non-ASCII key"),
+            "Kelvin sign": (b'{"a": {"\\u212a": 1}}', "non-ASCII key"),
+            "unrelated case pair": (b'{"a": 1, "A": 2}', "key 'A' twice"),
+        }
+        for name, (document, message) in refused.items():
+            with self.subTest(name), self.assertRaises(check_error) as raised:
+                parse_json(document, "the test document")
+            self.assertIn("the test document", str(raised.exception))
+            self.assertIn(message, str(raised.exception))
+        real = (b'{"manifests": [{"digest": "sha256:x", "platform": {"os": "linux", "architecture": "arm64", "variant": "v8"},'
+                b' "annotations": {"a.b/C": "d"}}], "config": {"Env": ["A=b"], "OnBuild": null, "Labels": {"Version": "x"}},'
+                b' "os": "linux", "architecture": "amd64"}')
+        self.assertEqual(parse_json(real, "the test document")["config"]["Env"], ["A=b"])
+
+    def test_fails_for_a_key_spelled_in_another_case_in_a_served_document(self):
+        self.images["alpine"] = index(linux_arm64=b'{"config": {"Env": [], "onbuild": ["RUN x"]}}')
+
+        result = self.assert_fails(f"{ALPINE}: the config of the manifest of linux/arm64 spells 'OnBuild' as 'onbuild'")
+        self.assertNotIn("alpine|linux/arm64", self.builds())
+
+    def test_ignores_attestation_entries_by_platform_only(self):
         unknown = {"platform": "unknown/unknown", "config": image_config(extra_env=("LD_PRELOAD=/x",)), "unserved": True}
-        annotated = {"platform": "linux/amd64", "config": image_config(extra_env=("LD_PRELOAD=/x",)), "unserved": True,
-                     "annotations": {"vnd.docker.reference.type": "attestation-manifest"}}
-        self.images["alpine"] = index() + [unknown, annotated]
+        self.images["alpine"] = index() + [unknown]
 
         result = self.run_check()
 
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertNotIn("unknown", result.stdout)
 
-    def test_fails_when_the_extraction_build_fails(self):
-        self.state["build"]["resolute"]["linux/arm64"] = {"exit": 1, "stderr": "no such file cacerts"}
+    def test_counts_an_annotated_real_platform_entry_like_any_other(self):
+        annotated = {"platform": "linux/amd64", "config": image_config(), "unserved": True,
+                     "annotations": {"vnd.docker.reference.type": "attestation-manifest"}}
+        self.images["alpine"] = index() + [annotated]
 
-        self.assert_fails(f"{UBUNTU}: linux/arm64: `docker buildx build` exited 1: no such file cacerts")
+        self.assert_fails(f"{ALPINE}: the image index lists linux/amd64 more than once")
+
+    def test_fails_when_the_extraction_build_fails(self):
+        self.state["build"]["resolute"]["linux/arm64"] = {"exit": 1, "stderr": "build failed: out of disk"}
+
+        self.assert_fails(f"{UBUNTU}: linux/arm64: `docker buildx build` exited 1: build failed: out of disk")
 
     def test_fails_when_docker_is_missing(self):
         (self.bin / "docker").unlink()
@@ -750,7 +875,7 @@ class CheckBaseImagesTest(unittest.TestCase):
                 break
             recipe.append(line)
         # A `-` prefix or `|| true` would let the release's `make check-base-images || abort_untagged` pass.
-        self.assertEqual(recipe, ["\t@python3 -B scripts/check_base_images.py"])
+        self.assertEqual(recipe, ["\t@python3 -P -B scripts/check_base_images.py"])
 
     def test_fails_for_a_from_hidden_by_a_line_continuation(self):
         (self.root / ALPINE).write_text(f"FROM\\\n busybox:1.36\nRUN echo \\\nFROM {ALPINE_REFERENCE}\n")
@@ -923,7 +1048,7 @@ class CheckBaseImagesTest(unittest.TestCase):
         self.assertIn(f"{ALPINE}: linux/amd64: cacerts holds 5 certificates", result.stdout)
 
     def test_fails_for_a_java_home_that_is_not_a_plain_path(self):
-        for java_home in ("/opt/java\nRUN touch /pwned", "/opt/java openjdk"):
+        for java_home in ("/opt/java\nRUN touch /pwned", "/opt/java openjdk", "//", "/opt//java", "/opt/./x", "/opt/java/../evil", "/opt/java/"):
             with self.subTest(java_home=java_home):
                 self.builds_log.unlink(missing_ok=True)
                 self.images["alpine"] = index(linux_arm64=image_config(java_home=java_home))
@@ -938,7 +1063,10 @@ class CheckBaseImagesTest(unittest.TestCase):
         result = self.run_check()
 
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(len(self.builds()), 4)
+        homes = {(distro, platform): java_home for distro, platform, _, java_home in self.build_records()}
+        self.assertEqual(homes["alpine", "linux/arm64"], "/usr/lib/jvm/jdk")
+        self.assertEqual(homes["alpine", "linux/amd64"], "/opt/java/openjdk")
+        self.assertEqual(len(homes), 4)
 
     def test_fails_for_documents_of_the_wrong_shape(self):
         def entry(config: object) -> list[dict]:
@@ -950,7 +1078,7 @@ class CheckBaseImagesTest(unittest.TestCase):
             "index a list": (b"[]", "the image index is not a JSON object"),
             "manifests not a list": (b'{"manifests": "x"}', "the image index has an unexpected shape"),
             "entry without platform": (b'{"manifests": [{"digest": "x"}]}', "the image index has an unexpected shape"),
-            "manifest without config": (b'{"schemaVersion": 2}', "the image manifest is not an image manifest"),
+            "manifest without config": (b'{"schemaVersion": 2}', "names a single image manifest, not an index"),
             "config not json": (entry(b"not json"), "is not JSON"),
             "config a list": (entry([]), "is not a JSON object"),
             "config a string": (entry("x"), "is not a JSON object"),
