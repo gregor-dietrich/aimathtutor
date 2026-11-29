@@ -30,13 +30,13 @@ paths:
   measuring the image, and pass no `-D` settings there. Java stays PID 1; add
   operator options via `JDK_JAVA_OPTIONS`, without baking its value into the
   image.
-  - The files hold only tab, LF and printable ASCII after an optional BOM,
-    and start with no `#!` line or parser directive. BuildKit trims other
-    whitespace before an instruction, a directive (`syntax`, `escape`)
-    changes how the file is read, and BuildKit still reads directives after
-    a `#!` first line: `#!x` followed by `# syntax=docker/dockerfile:1`
-    swaps the frontend. Each would let another base hide from
-    `TemurinBasePinTest` and `make check-base-images`.
+  - `TemurinBasePinTest` and `make check-base-images` refuse a file that
+    holds anything but tab, LF and printable ASCII after an optional BOM, or
+    that starts with a `#!` line or parser directive: each would let another
+    base hide from them. BuildKit trims other whitespace before an
+    instruction, a directive (`syntax`, `escape`) changes how the file is
+    read, and BuildKit still reads directives after a `#!` first line: `#!x`
+    followed by `# syntax=docker/dockerfile:1` swaps the frontend.
   - One shape gets past both: after the pinned `FROM`, a second one whose
     keyword a line continuation splits (`FR\`, then `OM <image>` on the next
     line). BuildKit builds from it, and only devkit's `lint-pins` refuses it
@@ -52,8 +52,9 @@ paths:
   path validation from the image while a control host such as `api.openai.com`
   succeeds. These gates vouch for the `FROM` base only, an accepted risk to
   re-evaluate if a build ever takes arguments or instructions that no tracked
-  file records. In Compose, devkit's `lint-pins` refuses `BUILDKIT_SYNTAX` and
-  `additional_contexts`; check that refusal too when reviewing a devkit bump.
+  file records. In Compose, devkit's `lint-pins` refuses `dockerfile_inline:`,
+  `BUILDKIT_SYNTAX`, `additional_contexts` and a build argument whose name
+  holds a variable; check those refusals too when reviewing a devkit bump.
   Among what passes every gate, so that only review catches it:
   - A later instruction that changes which JRE runs or which trust store it
     reads, for example `COPY --from=` another image, `ADD <url>`, a `cacerts`
