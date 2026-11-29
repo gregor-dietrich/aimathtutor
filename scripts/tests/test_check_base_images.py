@@ -692,7 +692,17 @@ class CheckBaseImagesTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("alpine|linux/arm64", self.builds())
 
-    def test_refuses_platform_spellings_and_variants_it_does_not_know(self):
+    def test_passes_platforms_that_cannot_be_built_for_a_release_platform(self):
+        self.images["alpine"] = index() + [{"platform": name, "config": image_config()} for name in
+                                           ("linux/riscv64", "windows/amd64", "linux/s390x/v8", "unknown/amd64")]
+        self.images["alpine"] = [entry for entry in self.images["alpine"] if entry["platform"] != "linux/s390x"]
+
+        result = self.run_check()
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn(f"{ALPINE}: linux/riscv64: JAVA_VERSION jdk-25.0.5.1+2 matches the tag", result.stdout)
+
+    def test_refuses_spellings_buildkit_could_build_for_a_release_platform(self):
         digest = sha256(b"x")
         cases = {
             "386": {"os": "linux", "architecture": "386"},
@@ -700,21 +710,21 @@ class CheckBaseImagesTest(unittest.TestCase):
             "aarch64": {"os": "linux", "architecture": "aarch64"},
             "x86_64": {"os": "linux", "architecture": "x86_64"},
             "upper-case os": {"os": "Linux", "architecture": "amd64"},
-            "windows": {"os": "windows", "architecture": "amd64"},
+            "i386": {"os": "linux", "architecture": "i386"},
+            "armhf": {"os": "linux", "architecture": "armhf"},
+            "upper-case architecture": {"os": "linux", "architecture": "AMD64"},
             "no os": {"architecture": "amd64"},
             "no architecture": {"os": "linux"},
             "amd64 variant": {"os": "linux", "architecture": "amd64", "variant": "v8"},
             "arm64 v7": {"os": "linux", "architecture": "arm64", "variant": "v7"},
-            "s390x variant": {"os": "linux", "architecture": "s390x", "variant": "v8"},
             "empty variant": {"os": "linux", "architecture": "amd64", "variant": ""},
-            "unknown os only": {"os": "unknown", "architecture": "amd64"},
         }
         for name, platform in cases.items():
             with self.subTest(name):
                 entries = [{"platform": platform, "digest": digest}]
                 self.images["alpine"] = json.dumps({"mediaType": INDEX_TYPE, "manifests": entries}).encode()
 
-                self.assert_fails(f"{ALPINE}: the image index lists the platform", "which the check does not know (ARCHITECTURES lists the ones it reads)")
+                self.assert_fails(f"{ALPINE}: the image index lists the platform", "which BuildKit could build for a release platform")
 
     def test_caps_the_index_entries(self):
         attestation = {"platform": "unknown/unknown", "config": {}, "unserved": True}

@@ -14,8 +14,10 @@ Key spellings that Python and Go would read differently (Go's encoding/json matc
 takes the last of several and merges repeated objects) are refused: a non-ASCII key, two keys equal in
 lower case, and a key that spells a field this script reads in another case. These key rules apply at any
 depth, free-form maps (`Labels`, annotations) included, so they refuse more than Go would read differently.
-Platform spellings are
-allowlisted (`linux` and the architectures the pins list, with no variant but `v8` on arm64), a duplicate
+A platform BuildKit could build for a
+release platform (another case, an alias such as `aarch64` or `x86_64`, a variant, or the `386`/`arm`
+fallbacks) must be spelled exactly `linux/amd64` or `linux/arm64` (no variant, or `v8` on arm64); any other
+platform is only version-checked. A duplicate
 `os/architecture` and an index of more than MAX_INDEX_ENTRIES entries are refused, and `unknown/unknown`
 attestation entries are ignored. A pinned digest that is not an index is refused: the document needs the
 top-level media type of an OCI index or a Docker manifest list (containerd picks how to read a document by
@@ -93,8 +95,12 @@ MANIFEST_TYPES = (
 )
 # The pins' documents are a few KB; the cap only bounds the memory a hostile or broken response can take.
 MAX_DOCUMENT_BYTES = 8 * 1024 * 1024
-# The architectures the pins list (measured), and the index sizes they have: 4 and 8 entries.
-ARCHITECTURES = ("amd64", "arm64", "ppc64le", "s390x")
+# Architecture spellings containerd's matcher folds into a release platform (case, aliases) or falls back to
+# for one (386 for amd64, arm for arm64). An entry with one of them must be spelled as RELEASE_VARIANTS has
+# it; any other architecture or os cannot be built for a release platform and is only version-checked.
+RELEASE_ADJACENT = {"amd64", "x86_64", "x86-64", "arm64", "aarch64", "386", "i386", "arm", "armhf", "armel"}
+RELEASE_VARIANTS = {"amd64": (None,), "arm64": (None, "v8")}
+# The pins' index sizes are 4 and 8 entries.
 MAX_INDEX_ENTRIES = 16
 # The fields this script reads, by their spelling. A JSON reader that matches keys case-insensitively would
 # take another spelling for the same field.
@@ -262,7 +268,8 @@ def fetch_token() -> str:
 
 def index_platforms(index: dict) -> dict[str, str]:
     """Return each image's manifest digest by `os/architecture`. An entry is an attestation (ignored) only
-    when its platform is exactly `unknown/unknown`; any other must be a listed platform, once."""
+    when its platform is exactly `unknown/unknown`; one BuildKit could build for a release platform must be
+    spelled exactly as RELEASE_VARIANTS has it, and every platform is listed once."""
     entries = index["manifests"]
     if not isinstance(entries, list) or not all(
         isinstance(entry, dict) and isinstance(entry.get("platform"), dict) and isinstance(entry.get("digest"), str)
@@ -277,10 +284,14 @@ def index_platforms(index: dict) -> dict[str, str]:
         system, architecture, variant = platform.get("os"), platform.get("architecture"), platform.get("variant")
         if (system, architecture) == ("unknown", "unknown"):
             continue
-        if system != "linux" or architecture not in ARCHITECTURES or not (
-            variant is None or (architecture == "arm64" and variant == "v8")
-        ):
-            raise CheckError(f"the image index lists the platform {system!r}/{architecture!r}/{variant!r}, which the check does not know (ARCHITECTURES lists the ones it reads)")
+        could_be_release = not system or not architecture or (
+            str(system).lower() == "linux" and str(architecture).lower() in RELEASE_ADJACENT
+        )
+        if could_be_release and not (system == "linux" and variant in RELEASE_VARIANTS.get(architecture, ())):
+            raise CheckError(
+                f"the image index lists the platform {system!r}/{architecture!r}/{variant!r}, which BuildKit could build for"
+                " a release platform; only linux/amd64 and linux/arm64 (no variant, or v8 on arm64) are read"
+            )
         name = f"{system}/{architecture}"
         if name in found:
             raise CheckError(f"the image index lists {name} more than once, so the check cannot know which one BuildKit builds")

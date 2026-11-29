@@ -101,11 +101,11 @@ paths:
     digest). A change to either `FROM` line needs a passing run: `main` has no
     required checks, and a run that never started shows as nothing. Where
     none ran, run `make check-base-images`.
-  - The check allowlists what the pins carry: a new Env name, image-config
-    key or architecture in a Temurin release fails it until `ALLOWED_ENV`,
-    `ALLOWED_CONFIG_KEYS` or `ARCHITECTURES` in the script lists it. Before
-    adding one, check that it cannot move the trust store or the JRE that runs,
-    and that its spelling is the canonical one.
+  - The check allowlists what the pins carry: a new Env name or image-config
+    key in a Temurin release fails it until `ALLOWED_ENV` or
+    `ALLOWED_CONFIG_KEYS` in the script lists it. Before adding one, check that
+    it cannot move the trust store or the JRE that runs. A new architecture
+    needs nothing unless BuildKit could build it for linux/amd64 or linux/arm64.
   - The Alpine tag carries no release number (`-jre-alpine`, not
     `-jre-alpine-3.24`). Dependabot reads a trailing release number as a build
     number and then proposes a floating major tag (`25-jre-alpine-3.23` from
