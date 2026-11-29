@@ -3,6 +3,7 @@ package de.vptr.aimathtutor.service.comment;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -367,8 +368,45 @@ class CommentServiceTest {
     }
 
     @SuppressWarnings("NullAway")
+    @ParameterizedTest
+    @EnumSource(CommentStatus.class)
+    @DisplayName("A reply to a visible reply is stored under its top-level comment: deleted allowed, hidden not")
+    @TestTransaction
+    void testCreateComment_replyToReplyStoredUnderTopLevel(final CommentStatus headStatus) {
+        final var exercise = this.entityManager.find(ExerciseEntity.class, this.createCommentableExercise().id);
+        final var student = this.userRepository.findByUsername("student1");
+        final var now = LocalDateTime.now(ZoneId.systemDefault());
+        final var root = this.persistComment(exercise, student, null, "root", headStatus, now.minusHours(3));
+        final var reply =
+                this.persistComment(exercise, student, root, "reply", CommentStatus.VISIBLE, now.minusHours(2));
+        // From a fresh persistence context the head is reached through a lazy proxy
+        this.entityManager.flush();
+        this.entityManager.clear();
+        final var dto = new CommentDto();
+        dto.content = "answer to the reply";
+        dto.exercisePublicId = exercise.publicId;
+        dto.parentCommentPublicId = reply.publicId;
+
+        if (headStatus == CommentStatus.HIDDEN) {
+            final var ex = assertThrows(WebApplicationException.class, () -> this.as(student).createComment(dto));
+            assertEquals(Response.Status.BAD_REQUEST.getStatusCode(), ex.getResponse().getStatus());
+            assertEquals("Cannot reply to deleted/hidden comment", ex.getMessage());
+            assertEquals(2L,
+                    this.entityManager
+                            .createQuery("SELECT COUNT(c) FROM CommentEntity c WHERE c.exercise.id = ?1", Long.class)
+                            .setParameter(1, exercise.id).getSingleResult(),
+                    "no comment is stored");
+            return;
+        }
+        final var created = this.as(student).createComment(dto);
+        assertEquals(root.publicId, created.parentPublicId);
+        assertEquals(root.id, this.commentRepository.findByPublicId(created.publicId).orElseThrow().parentComment.id);
+    }
+
+    @SuppressWarnings("NullAway")
     @Test
-    @DisplayName("listCommentThreads pages the comments and attaches visible replies to their parent, oldest first")
+    @DisplayName("listCommentThreads pages the comments and attaches visible replies to their parent, oldest first; "
+            + "a deleted head with a visible reply is a placeholder without content, author or edit time")
     @TestTransaction
     void testListCommentThreads_repliesPerParent() {
         final var exercise = this.entityManager.find(ExerciseEntity.class, this.createCommentableExercise().id);
@@ -384,21 +422,49 @@ class CommentServiceTest {
         this.persistComment(exercise, teacher, first, "first older", CommentStatus.VISIBLE, now.minusMinutes(15));
         this.persistComment(exercise, teacher, first, "first hidden", CommentStatus.HIDDEN, now.minusMinutes(8));
         this.persistComment(exercise, teacher, second, "second only", CommentStatus.VISIBLE, now.minusMinutes(2));
+        final var deleted =
+                this.persistComment(exercise, student, null, "secret", CommentStatus.DELETED, now.minusMinutes(40));
+        this.persistComment(exercise, teacher, deleted, "kept", CommentStatus.VISIBLE, now.minusMinutes(39));
+        this.persistComment(exercise, teacher, deleted, "gone", CommentStatus.DELETED, now.minusMinutes(38));
+        final var deletedHiddenReply =
+                this.persistComment(exercise, student, null, "secret two", CommentStatus.DELETED, now.minusMinutes(37));
+        this.persistComment(exercise, teacher, deletedHiddenReply, "hidden reply", CommentStatus.HIDDEN,
+                now.minusMinutes(36));
+        this.persistComment(exercise, student, null, "secret three", CommentStatus.DELETED, now.minusMinutes(35));
+        final var deletedWithDeletedReply = this.persistComment(exercise, student, null, "secret four",
+                CommentStatus.DELETED, now.minusMinutes(34));
+        this.persistComment(exercise, teacher, deletedWithDeletedReply, "gone too", CommentStatus.DELETED,
+                now.minusMinutes(33));
+        // The native UPDATE of persistComment fires the last_edit trigger: read every row back from the database
+        this.entityManager.flush();
+        this.entityManager.clear();
 
         final var threads = this.commentService.listCommentThreads(CREDENTIALS, exercise.id, 0, 10);
 
-        assertEquals(2, threads.size(), "the hidden top-level comment and every reply are not threads of their own");
+        assertEquals(3, threads.size(),
+                "the hidden and the deleted top-level comments without a visible reply are not threads");
         assertEquals("second", threads.get(0).comment().content);
         assertEquals(List.of("second only"), threads.get(0).replies().stream().map(r -> r.content).toList());
         assertEquals("first", threads.get(1).comment().content);
         assertEquals(List.of("first older", "first newer"),
                 threads.get(1).replies().stream().map(r -> r.content).toList());
         assertEquals(first.publicId, threads.get(1).replies().get(0).parentPublicId);
+        final var head = threads.get(2).comment();
+        assertEquals(deleted.publicId, head.publicId);
+        assertEquals(CommentStatus.DELETED, head.status);
+        assertNull(head.content, "the text of a deleted comment never leaves the server");
+        assertNotNull(threads.get(0).comment().lastEdit, "control: the trigger stamped every row");
+        assertNull(head.lastEdit, "the soft delete's last_edit stamp is not an edit");
+        assertNull(head.username, "a placeholder does not show its author");
+        assertEquals(List.of("kept"), threads.get(2).replies().stream().map(r -> r.content).toList());
 
         final var page1 = this.commentService.listCommentThreads(CREDENTIALS, exercise.id, 1, 1);
         assertEquals(List.of("first"), page1.stream().map(t -> t.comment().content).toList());
         assertEquals(2, page1.get(0).replies().size());
-        assertTrue(this.commentService.listCommentThreads(CREDENTIALS, exercise.id, 2, 1).isEmpty());
+        final var page2 = this.commentService.listCommentThreads(CREDENTIALS, exercise.id, 2, 1);
+        assertEquals(List.of(deleted.publicId), page2.stream().map(t -> t.comment().publicId).toList());
+        assertEquals(CommentStatus.DELETED, page2.get(0).comment().status);
+        assertTrue(this.commentService.listCommentThreads(CREDENTIALS, exercise.id, 3, 1).isEmpty());
     }
 
     @SuppressWarnings("NullAway")
