@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 import jakarta.annotation.Nullable;
@@ -217,8 +218,8 @@ public class CommentService {
 
         // 4. Validate parent comment if threading
         final String parentPublicId = dto.parentCommentPublicId;
-        final CommentEntity parentComment = parentPublicId == null ? null
-                : this.requireReplyableParent(parentPublicId, exercisePublicId, authorId).topLevelAncestor();
+        final CommentEntity parentComment =
+                parentPublicId == null ? null : this.requireReplyThreadHead(parentPublicId, exercisePublicId, authorId);
 
         // 5. Create and persist entity
         final CommentEntity comment = new CommentEntity();
@@ -278,8 +279,11 @@ public class CommentService {
         return exercise;
     }
 
-    /** Loads the parent of a new reply, which must exist, be visible and belong to the exercise. */
-    private CommentEntity requireReplyableParent(final String parentPublicId, final String exercisePublicId,
+    /**
+     * Validates the target of a new reply (it exists, is visible and belongs to the exercise) and returns the head of
+     * the target's thread, under which the reply is stored. The head may be deleted but not hidden.
+     */
+    private CommentEntity requireReplyThreadHead(final String parentPublicId, final String exercisePublicId,
             final Long authorId) {
         LOG.debugf("Creating reply comment: parentPublicId=%s for exercisePublicId=%s, authorId=%s",
                 LogUtil.safe(parentPublicId), LogUtil.safe(exercisePublicId), LogUtil.safe(authorId));
@@ -294,17 +298,24 @@ public class CommentService {
                     + "parentPublicId=%s, authorId=%s", LogUtil.safe(parentPublicId), LogUtil.safe(authorId));
             throw new WebApplicationException("Cannot reply to deleted/hidden comment", Response.Status.BAD_REQUEST);
         }
-        if (parentComment.exercise == null || !Objects.equals(parentComment.exercise.publicId, exercisePublicId)) {
+        final String parentExercisePublicId =
+                Optional.ofNullable(parentComment.exercise).map(e -> e.publicId).orElse(null);
+        if (!Objects.equals(parentExercisePublicId, exercisePublicId)) {
             LOG.warnf(
                     "Comment creation failed: parent comment belongs to different exercise. "
                             + "parentPublicId=%s, parentExercisePublicId=%s, dto.exercisePublicId=%s, authorId=%s",
-                    LogUtil.safe(parentPublicId),
-                    LogUtil.safe(parentComment.exercise != null ? parentComment.exercise.publicId : null),
-                    LogUtil.safe(exercisePublicId), LogUtil.safe(authorId));
+                    LogUtil.safe(parentPublicId), LogUtil.safe(parentExercisePublicId), LogUtil.safe(exercisePublicId),
+                    LogUtil.safe(authorId));
             throw new WebApplicationException("Parent comment belongs to a different exercise",
                     Response.Status.BAD_REQUEST);
         }
-        return parentComment;
+        final CommentEntity head = parentComment.topLevelAncestor();
+        if (head.status == CommentStatus.HIDDEN) {
+            LOG.warnf("Comment creation failed: cannot reply into a hidden thread parentPublicId=%s, authorId=%s",
+                    LogUtil.safe(parentPublicId), LogUtil.safe(authorId));
+            throw new WebApplicationException("Cannot reply to deleted/hidden comment", Response.Status.BAD_REQUEST);
+        }
+        return head;
     }
 
     private void fireCommentCreated(final CommentEntity comment, final ExerciseEntity exercise,
@@ -509,8 +520,8 @@ public class CommentService {
     /**
      * Lists one page of an exercise's top-level comments, newest first, each with its visible replies, oldest first. A
      * deleted top-level comment with at least one visible reply is listed as a placeholder: its status is
-     * {@code DELETED} and its content is {@code null}. Issues a fixed number of queries however many comments, replies
-     * and authors the page has.
+     * {@code DELETED}, and its content, last edit and author name are {@code null}. Issues a fixed number of queries
+     * however many comments, replies and authors the page has.
      *
      * @param credentials
      *            the credentials of the calling session, captured on the UI thread
@@ -521,7 +532,7 @@ public class CommentService {
      * @param pageSize
      *            the number of top-level comments per page
      * @return the threads of the page, in top-level order; a comment without replies has an empty reply list; the
-     *         comment of a thread whose head was deleted has no content
+     *         comment of a thread whose head was deleted has no content, last edit or author name
      * @throws ValidationException
      *             if the session has ended
      */
@@ -539,11 +550,16 @@ public class CommentService {
                 .toList();
     }
 
-    /** The view of a thread's top-level comment; a deleted one keeps its text on the server. */
+    /**
+     * The view of a thread's top-level comment; a deleted one keeps its text on the server and shows no content, no
+     * author name and no last edit (the soft delete stamps it, which would read as an edit).
+     */
     private static CommentViewDto toThreadHead(final CommentEntity head) {
         final var view = new CommentViewDto(head);
         if (head.status == CommentStatus.DELETED) {
             view.content = null;
+            view.lastEdit = null;
+            view.username = null;
         }
         return view;
     }

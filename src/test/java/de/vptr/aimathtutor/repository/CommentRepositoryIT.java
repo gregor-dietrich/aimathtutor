@@ -284,30 +284,35 @@ public class CommentRepositoryIT extends AbstractRepositoryIT {
 
     @Test
     @TestTransaction
-    public void testFindTopLevelByExercise_excludesRepliesAndNonVisible() {
-        final CommentEntity visible = this.createComment("toplvlvis");
-        final ExerciseEntity exercise = Objects.requireNonNull(visible.exercise);
-        final UserEntity author = Objects.requireNonNull(visible.user);
+    public void testFindTopLevelByExercise_excludesRepliesHiddenAndDeletedWithoutVisibleReply() {
+        final UserEntity author = this.createUser("toplvlvis", "cmtuser_");
+        final ExerciseEntity exercise = this.createExercise(author, "TopLevelExercise", "x + 1");
         final LocalDateTime now = LocalDateTime.now(ZoneId.systemDefault());
+        final CommentEntity visible =
+                this.persistComment(exercise, author, null, "visible", CommentStatus.VISIBLE, now);
         this.persistComment(exercise, author, null, "hidden top", CommentStatus.HIDDEN, now);
         this.persistComment(exercise, author, visible, "a reply", CommentStatus.VISIBLE, now);
-        final CommentEntity deletedNoReply =
-                this.persistComment(exercise, author, null, "deleted alone", CommentStatus.DELETED, now);
+        this.persistComment(exercise, author, null, "deleted alone", CommentStatus.DELETED, now);
         final CommentEntity deletedHiddenReply =
                 this.persistComment(exercise, author, null, "deleted, hidden reply", CommentStatus.DELETED, now);
         this.persistComment(exercise, author, deletedHiddenReply, "hidden reply", CommentStatus.HIDDEN, now);
+        final CommentEntity deletedDeletedReply =
+                this.persistComment(exercise, author, null, "deleted, deleted reply", CommentStatus.DELETED, now);
+        this.persistComment(exercise, author, deletedDeletedReply, "deleted reply", CommentStatus.DELETED, now);
         final CommentEntity hiddenWithReply =
                 this.persistComment(exercise, author, null, "hidden with reply", CommentStatus.HIDDEN, now);
         this.persistComment(exercise, author, hiddenWithReply, "visible reply", CommentStatus.VISIBLE, now);
-        final CommentEntity deletedWithReply = this.persistComment(exercise, author, null, "deleted with reply",
+        final CommentEntity deletedWithReplies = this.persistComment(exercise, author, null, "deleted with replies",
                 CommentStatus.DELETED, now.minusMinutes(1));
-        this.persistComment(exercise, author, deletedWithReply, "visible reply", CommentStatus.VISIBLE, now);
+        this.persistComment(exercise, author, deletedWithReplies, "visible reply 1", CommentStatus.VISIBLE, now);
+        this.persistComment(exercise, author, deletedWithReplies, "visible reply 2", CommentStatus.VISIBLE, now);
         final Long exId = Objects.requireNonNull(exercise.id);
 
         final List<CommentEntity> result = this.commentRepository.findTopLevelByExercise(exId, 0, 10);
-        Assertions.assertEquals(List.of(visible.publicId, deletedWithReply.publicId),
+        Assertions.assertEquals(List.of(visible.publicId, deletedWithReplies.publicId),
                 result.stream().map(r -> r.publicId).toList(),
-                "visible comments, and deleted ones with a visible reply, but not " + deletedNoReply.publicId);
+                "only the visible top-level comment and the deleted one with visible replies, each once; "
+                        + "no replies, hidden heads or deleted heads without a visible reply");
     }
 
     @Test

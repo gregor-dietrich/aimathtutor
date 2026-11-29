@@ -368,44 +368,45 @@ class CommentServiceTest {
     }
 
     @SuppressWarnings("NullAway")
-    @Test
-    @DisplayName("A reply to a reply, also in a legacy deeper chain, is stored under the top-level comment")
+    @ParameterizedTest
+    @EnumSource(CommentStatus.class)
+    @DisplayName("A reply to a visible reply is stored under its top-level comment: deleted allowed, hidden not")
     @TestTransaction
-    void testCreateComment_replyToReplyStoredUnderTopLevel() {
+    void testCreateComment_replyToReplyStoredUnderTopLevel(final CommentStatus headStatus) {
         final var exercise = this.entityManager.find(ExerciseEntity.class, this.createCommentableExercise().id);
         final var student = this.userRepository.findByUsername("student1");
         final var now = LocalDateTime.now(ZoneId.systemDefault());
-        final var root = this.persistComment(exercise, student, null, "root", CommentStatus.VISIBLE, now.minusHours(3));
+        final var root = this.persistComment(exercise, student, null, "root", headStatus, now.minusHours(3));
         final var reply =
                 this.persistComment(exercise, student, root, "reply", CommentStatus.VISIBLE, now.minusHours(2));
-        final var legacy =
-                this.persistComment(exercise, student, reply, "legacy", CommentStatus.VISIBLE, now.minusHours(1));
-
-        final var toReply = new CommentDto();
-        toReply.content = "answer to the reply";
-        toReply.exercisePublicId = exercise.publicId;
-        toReply.parentCommentPublicId = reply.publicId;
-        final var created = this.as(student).createComment(toReply);
-        assertEquals(root.publicId, created.parentPublicId);
-        assertEquals(root.id, this.commentRepository.findByPublicId(created.publicId).orElseThrow().parentComment.id);
-
-        final var toLegacy = new CommentDto();
-        toLegacy.content = "answer to the legacy depth-2 reply";
-        toLegacy.exercisePublicId = exercise.publicId;
-        toLegacy.parentCommentPublicId = legacy.publicId;
-        // From a fresh persistence context the walk meets lazy proxies, not the entities persisted above
+        // From a fresh persistence context the head is reached through a lazy proxy
         this.entityManager.flush();
         this.entityManager.clear();
-        final var createdLegacy = this.as(student).createComment(toLegacy);
-        assertEquals(root.publicId, createdLegacy.parentPublicId);
-        assertEquals(root.id,
-                this.commentRepository.findByPublicId(createdLegacy.publicId).orElseThrow().parentComment.id);
+        final var dto = new CommentDto();
+        dto.content = "answer to the reply";
+        dto.exercisePublicId = exercise.publicId;
+        dto.parentCommentPublicId = reply.publicId;
+
+        if (headStatus == CommentStatus.HIDDEN) {
+            final var ex = assertThrows(WebApplicationException.class, () -> this.as(student).createComment(dto));
+            assertEquals(Response.Status.BAD_REQUEST.getStatusCode(), ex.getResponse().getStatus());
+            assertEquals("Cannot reply to deleted/hidden comment", ex.getMessage());
+            assertEquals(2L,
+                    this.entityManager
+                            .createQuery("SELECT COUNT(c) FROM CommentEntity c WHERE c.exercise.id = ?1", Long.class)
+                            .setParameter(1, exercise.id).getSingleResult(),
+                    "no comment is stored");
+            return;
+        }
+        final var created = this.as(student).createComment(dto);
+        assertEquals(root.publicId, created.parentPublicId);
+        assertEquals(root.id, this.commentRepository.findByPublicId(created.publicId).orElseThrow().parentComment.id);
     }
 
     @SuppressWarnings("NullAway")
     @Test
     @DisplayName("listCommentThreads pages the comments and attaches visible replies to their parent, oldest first; "
-            + "a deleted head with a visible reply is a placeholder without content")
+            + "a deleted head with a visible reply is a placeholder without content, author or edit time")
     @TestTransaction
     void testListCommentThreads_repliesPerParent() {
         final var exercise = this.entityManager.find(ExerciseEntity.class, this.createCommentableExercise().id);
@@ -430,6 +431,13 @@ class CommentServiceTest {
         this.persistComment(exercise, teacher, deletedHiddenReply, "hidden reply", CommentStatus.HIDDEN,
                 now.minusMinutes(36));
         this.persistComment(exercise, student, null, "secret three", CommentStatus.DELETED, now.minusMinutes(35));
+        final var deletedWithDeletedReply = this.persistComment(exercise, student, null, "secret four",
+                CommentStatus.DELETED, now.minusMinutes(34));
+        this.persistComment(exercise, teacher, deletedWithDeletedReply, "gone too", CommentStatus.DELETED,
+                now.minusMinutes(33));
+        // The native UPDATE of persistComment fires the last_edit trigger: read every row back from the database
+        this.entityManager.flush();
+        this.entityManager.clear();
 
         final var threads = this.commentService.listCommentThreads(CREDENTIALS, exercise.id, 0, 10);
 
@@ -445,11 +453,17 @@ class CommentServiceTest {
         assertEquals(deleted.publicId, head.publicId);
         assertEquals(CommentStatus.DELETED, head.status);
         assertNull(head.content, "the text of a deleted comment never leaves the server");
+        assertNotNull(threads.get(0).comment().lastEdit, "control: the trigger stamped every row");
+        assertNull(head.lastEdit, "the soft delete's last_edit stamp is not an edit");
+        assertNull(head.username, "a placeholder does not show its author");
         assertEquals(List.of("kept"), threads.get(2).replies().stream().map(r -> r.content).toList());
 
         final var page1 = this.commentService.listCommentThreads(CREDENTIALS, exercise.id, 1, 1);
         assertEquals(List.of("first"), page1.stream().map(t -> t.comment().content).toList());
         assertEquals(2, page1.get(0).replies().size());
+        final var page2 = this.commentService.listCommentThreads(CREDENTIALS, exercise.id, 2, 1);
+        assertEquals(List.of(deleted.publicId), page2.stream().map(t -> t.comment().publicId).toList());
+        assertEquals(CommentStatus.DELETED, page2.get(0).comment().status);
         assertTrue(this.commentService.listCommentThreads(CREDENTIALS, exercise.id, 3, 1).isEmpty());
     }
 

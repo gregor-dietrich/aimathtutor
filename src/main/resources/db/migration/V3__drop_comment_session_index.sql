@@ -1,5 +1,7 @@
 -- V3: no query filters comments by session_id any more, so the index V2 created for that
--- only adds a write to every comment insert. The session_id column itself stays.
+-- only adds a write to every comment insert. The session_id column itself stays. V3 also
+-- moves each reply stored below another reply up to the top-level comment of its thread
+-- (last section), since threads are one level deep and deeper replies were never shown.
 --
 -- IF EXISTS: indexes on adopted databases may have been managed by hand (see V2), so it
 -- may already be gone.

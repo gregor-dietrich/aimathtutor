@@ -6,6 +6,8 @@ import static org.mockito.Mockito.verify;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 
+import jakarta.annotation.Nullable;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -67,5 +69,24 @@ class NotificationUtilTest {
             verify(notification).setPosition(Notification.Position.BOTTOM_END);
             verify(notification).open();
         }
+    }
+
+    @ParameterizedTest(name = "message {0} shows {1}")
+    @MethodSource("exceptionMessages")
+    @DisplayName("Should show the exception's message as an error, or the fallback when it has none")
+    void testShowError_exception(@Nullable final String message, final String shown) {
+        try (final MockedConstruction<Notification> constructed = Mockito.mockConstruction(Notification.class)) {
+            NotificationUtil.showError(new IllegalStateException(message), "Fallback");
+
+            assertEquals(1, constructed.constructed().size());
+            final var notification = constructed.constructed().get(0);
+            verify(notification).addThemeVariants(NotificationVariant.ERROR);
+            verify(notification).setText(shown);
+            verify(notification).open();
+        }
+    }
+
+    static Stream<Arguments> exceptionMessages() {
+        return Stream.of(Arguments.of(MESSAGE, MESSAGE), Arguments.of(null, "Fallback"));
     }
 }

@@ -33,6 +33,19 @@ public final class NotificationUtil {
     }
 
     /**
+     * Shows an error notification with the exception's message, or the fallback when it has none
+     *
+     * @param error
+     *            The exception whose message to display
+     * @param fallback
+     *            The message to display when the exception has none
+     */
+    public static void showError(final Throwable error, final String fallback) {
+        final String message = error.getMessage();
+        showError(message != null ? message : fallback);
+    }
+
+    /**
      * Shows a warning notification
      *
      * @param message

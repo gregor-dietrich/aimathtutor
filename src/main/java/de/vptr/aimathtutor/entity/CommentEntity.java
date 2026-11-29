@@ -130,16 +130,14 @@ public class CommentEntity extends BaseEntity {
     public LocalDateTime moderatedAt;
 
     /**
-     * Walks up the parent chain to the top-level comment of this comment's thread, this comment itself when it is one.
-     * Threads are one level deep, but rows stored before that can be deeper. Status is not checked.
+     * The top-level comment of this comment's thread, this comment itself when it is one. Threads are one level deep
+     * (migration V3 moved older, deeper rows, except rows on a parent cycle, which no thread shows), so this is one
+     * step. Status is not checked.
      *
-     * @return the comment whose parent is null
+     * @return the parent, or this comment when it has none
      */
     public CommentEntity topLevelAncestor() {
-        var top = this;
-        while (top.parentComment != null) {
-            top = top.parentComment;
-        }
-        return top;
+        final var parent = this.parentComment;
+        return parent != null ? parent : this;
     }
 }

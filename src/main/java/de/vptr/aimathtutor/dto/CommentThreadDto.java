@@ -7,7 +7,7 @@ import java.util.List;
  *
  * @param comment
  *            the top-level comment; a deleted one (status {@code DELETED}), kept for its visible replies, is a
- *            placeholder without content
+ *            placeholder without content, last edit or author name
  * @param replies
  *            its visible replies, oldest first, copied on construction; empty when it has none
  */
