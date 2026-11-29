@@ -332,9 +332,12 @@ class CheckBaseImagesTest(unittest.TestCase):
 
     def test_root_compose_files_build_only_the_checked_dockerfiles(self):
         # Every root Compose build is the app image: `build:` with `context: .`, `dockerfile: <checked>` and
-        # optionally `target:` and `args:`, read by line because there is no YAML parser here. `include:` and `extends:` are refused: they
-        # would load files this glob never reads. Compose merges an override file, hence every root file.
-        files = sorted(REPOSITORY.glob("*compose*.y*ml"))
+        # optionally `target:` and `args:`, read by line because there is no YAML parser here. `include:` and
+        # `extends:` are refused: they would load files this test never reads. Compose merges an override file,
+        # hence every tracked root Compose file; an untracked one is the developer's own.
+        listed = subprocess.run(["git", "ls-files", "-z", "--", ":(glob)*compose*.y*ml"], cwd=REPOSITORY,
+                                capture_output=True, text=True, check=True).stdout
+        files = sorted(REPOSITORY / name for name in listed.split("\0") if name)
         self.assertIn(REPOSITORY / "docker-compose.yml", files)
         for compose in files:
             with self.subTest(compose=compose.name):
