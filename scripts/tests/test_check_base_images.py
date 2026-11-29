@@ -330,6 +330,30 @@ class CheckBaseImagesTest(unittest.TestCase):
         self.assertTrue(found)
         self.assertEqual(set(runpy_names()["DOCKERFILES"]), set(found))
 
+    def test_root_compose_files_build_only_the_checked_dockerfiles(self):
+        # Compose reads these by key, so a line regex stands in for a YAML parser: every build is the
+        # block form, with the repository root as its context and a checked Dockerfile. Compose also
+        # merges an override file, hence every Compose file at the root.
+        files = sorted(REPOSITORY.glob("*compose*.y*ml"))
+        self.assertIn(REPOSITORY / "docker-compose.yml", files)
+        for compose in files:
+            text = compose.read_text()
+            builds = re.findall(r"^[ \t]*build:[ \t]*(\S.*)?$", text, re.M)
+            contexts = re.findall(r"^[ \t]*context:[ \t]*(\S*)", text, re.M)
+            dockerfiles = re.findall(r"^[ \t]*dockerfile:[ \t]*(\S*)", text, re.M)
+            with self.subTest(compose=compose.name):
+                self.assertEqual([build for build in builds if build], [], "build must be the block form")
+                self.assertEqual(contexts, ["."] * len(builds))
+                self.assertEqual(len(dockerfiles), len(builds))
+                self.assertLessEqual(set(dockerfiles), set(runpy_names()["DOCKERFILES"]))
+
+    def test_java_pin_tests_read_the_checked_dockerfiles(self):
+        for test in ("TemurinBasePinTest", "JvmArgsParityTest"):
+            source = (REPOSITORY / f"src/test/java/de/vptr/aimathtutor/{test}.java").read_text()
+            found = re.findall(r'Path\.of\("(src/main/docker/[^"]*)"\)', source)
+            with self.subTest(test=test):
+                self.assertEqual(set(found), set(runpy_names()["DOCKERFILES"]))
+
     def test_fails_for_a_from_hidden_by_a_line_continuation(self):
         (self.root / ALPINE).write_text(f"FROM\\\n busybox:1.36\nRUN echo \\\nFROM {ALPINE_REFERENCE}\n")
 
