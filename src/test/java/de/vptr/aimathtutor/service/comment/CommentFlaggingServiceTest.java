@@ -2,6 +2,7 @@ package de.vptr.aimathtutor.service.comment;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.Objects;
@@ -87,7 +88,7 @@ class CommentFlaggingServiceTest {
     }
 
     @Test
-    @DisplayName("Should auto-hide comment when flags reach threshold")
+    @DisplayName("Should auto-hide comment when flags reach threshold, without marking it edited")
     @TestTransaction
     void shouldAutoHideWhenFlagsReachThreshold() {
         final UserEntity author = this.userRepository.findByUsername("admin");
@@ -122,5 +123,7 @@ class CommentFlaggingServiceTest {
 
         assertEquals(AppConstants.COMMENT_AUTO_HIDE_THRESHOLD, comment.flagsCount);
         assertEquals(CommentStatus.HIDDEN, comment.status);
+        this.commentRepository.flush();
+        assertNull(comment.lastEdit, "reporting a comment does not mark it edited");
     }
 }

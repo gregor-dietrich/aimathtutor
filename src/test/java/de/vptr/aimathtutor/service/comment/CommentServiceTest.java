@@ -300,7 +300,7 @@ class CommentServiceTest {
 
     @SuppressWarnings("NullAway")
     @Test
-    @DisplayName("editComment updates content for the author")
+    @DisplayName("editComment updates content for the author and marks it edited")
     @TestTransaction
     void testEditComment_authorCanEdit() {
         final ExerciseViewDto exercise = this.createCommentableExercise();
@@ -319,6 +319,7 @@ class CommentServiceTest {
         final var persisted = this.commentRepository.findByPublicId(created.publicId);
         assertTrue(persisted.isPresent());
         assertEquals("edited content", persisted.get().content, "Edited content should be persisted in the database");
+        assertNotNull(persisted.get().lastEdit, "a change of the text marks the comment edited");
         verify(this.permissionService, never()).requireCommentEdit();
     }
 
@@ -435,8 +436,10 @@ class CommentServiceTest {
                 CommentStatus.DELETED, now.minusMinutes(34));
         this.persistComment(exercise, teacher, deletedWithDeletedReply, "gone too", CommentStatus.DELETED,
                 now.minusMinutes(33));
-        // The native UPDATE of persistComment fires the last_edit trigger: read every row back from the database
+        // Mark every row edited, so the placeholder's missing last edit is withheld, not absent
         this.entityManager.flush();
+        this.entityManager.createNativeQuery("UPDATE comments SET last_edit = created WHERE exercise_id = ?1")
+                .setParameter(1, exercise.id).executeUpdate();
         this.entityManager.clear();
 
         final var threads = this.commentService.listCommentThreads(CREDENTIALS, exercise.id, 0, 10);
@@ -453,8 +456,8 @@ class CommentServiceTest {
         assertEquals(deleted.publicId, head.publicId);
         assertEquals(CommentStatus.DELETED, head.status);
         assertNull(head.content, "the text of a deleted comment never leaves the server");
-        assertNotNull(threads.get(0).comment().lastEdit, "control: the trigger stamped every row");
-        assertNull(head.lastEdit, "the soft delete's last_edit stamp is not an edit");
+        assertNotNull(threads.get(0).comment().lastEdit, "control: every row was marked edited");
+        assertNull(head.lastEdit, "a placeholder does not show a last edit");
         assertNull(head.username, "a placeholder does not show its author");
         assertEquals(List.of("kept"), threads.get(2).replies().stream().map(r -> r.content).toList());
 
