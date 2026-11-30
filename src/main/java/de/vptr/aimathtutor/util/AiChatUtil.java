@@ -101,7 +101,7 @@ public final class AiChatUtil {
      *            the conversation context
      * @param log
      *            the logger
-     * @return the future that completes after the answer or the error was handed to the UI
+     * @return the future that completes once the answer or the error was handled
      */
     public static CompletableFuture<Void> handleAsyncAnswer(final UI ui,
             final CompletableFuture<ChatMessageDto> answerFuture, final AiChatPanel chatPanel,
@@ -111,7 +111,7 @@ public final class AiChatUtil {
                 final var _ = ui.access(() -> displayAiAnswer(answer, chatPanel, conversationContext));
             }
         }).exceptionally(ex -> {
-            if (ui.isAttached()) {
+            if (!(unwrapCompletion(ex) instanceof CancellationException) && ui.isAttached()) {
                 final var _ = ui.access(() -> displayAiError(ex, chatPanel, log));
             }
             return null;

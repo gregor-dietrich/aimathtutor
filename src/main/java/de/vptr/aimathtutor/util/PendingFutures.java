@@ -1,16 +1,16 @@
 package de.vptr.aimathtutor.util;
 
-import java.util.Queue;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ConcurrentLinkedQueue;
 
 /**
  * Lets a view keep the futures it started, and cancel the ones still pending when it detaches or is rebuilt. A future
- * that has completed is dropped at the next {@link #track}.
+ * that has completed is dropped at the next {@link #track}. Not thread-safe: use it from the UI thread only.
  */
 public final class PendingFutures {
 
-    private final Queue<CompletableFuture<?>> pending = new ConcurrentLinkedQueue<>();
+    private final List<CompletableFuture<?>> pending = new ArrayList<>();
 
     /**
      * Keeps the future, and drops the kept ones that have completed.

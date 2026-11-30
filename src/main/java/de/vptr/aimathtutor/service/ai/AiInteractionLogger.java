@@ -51,7 +51,7 @@ public class AiInteractionLogger {
      *            the AI's feedback
      */
     @Transactional
-    public void logInteraction(final GraspableEventDto event, final AiFeedbackDto feedback) {
+    void logInteraction(final GraspableEventDto event, final AiFeedbackDto feedback) {
         try {
             final var interaction = new AiInteractionEntity();
             interaction.sessionId = event.sessionId;
@@ -107,7 +107,7 @@ public class AiInteractionLogger {
      *            the AI's answer
      */
     @Transactional
-    public void logQuestionInteraction(final String sessionId, final Long userId, final Long exerciseId,
+    void logQuestionInteraction(final String sessionId, final Long userId, final Long exerciseId,
             final String studentQuestion, final String aiAnswer) {
         try {
             LOG.infof(

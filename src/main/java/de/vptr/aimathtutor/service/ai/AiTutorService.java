@@ -90,8 +90,8 @@ public class AiTutorService {
      * Analyzes a student's math action and provides AI feedback. Only provides feedback for significant actions to
      * reduce spam.
      *
-     * Note: Not @Transactional because it calls long-running AI services. {@link #analyzeMathActionAsync} logs the
-     * interaction through {@link AiInteractionLogger} after the provider call, in a transaction of its own.
+     * Note: Not @Transactional because it calls long-running AI services. {@link #analyzeMathActionAndLogAsync} logs
+     * the interaction through {@link AiInteractionLogger} after this method returns, in a transaction of its own.
      *
      * @param event
      *            The Graspable Math event containing the student's action
@@ -238,7 +238,7 @@ public class AiTutorService {
      * state.
      *
      * Note: Not @Transactional because it calls long-running AI services. {@link #answerQuestionAndLogAsync} logs the
-     * interaction through {@link AiInteractionLogger} after the provider call, in a transaction of its own.
+     * interaction through {@link AiInteractionLogger} after this method returns, in a transaction of its own.
      *
      * @param question
      *            The student's question
@@ -249,7 +249,7 @@ public class AiTutorService {
      * @param targetExpression
      *            The target solution state (optional)
      * @param sessionId
-     *            The session ID (optional)
+     *            The session ID
      * @param context
      *            Conversation context with recent actions, questions, and AI messages
      * @param userIdStr
@@ -327,10 +327,10 @@ public class AiTutorService {
 
     /**
      * Async version of answerQuestion that also logs the question and the answer as an interaction, for the session
-     * details. The log is written on the same virtual thread ({@code ai-call-}) right after the provider answered, in a
+     * details. The log is written on the same virtual thread ({@code ai-call-}) right after the answer, in a
      * transaction of its own, so the caller's continuation never writes to the database. A failure to log is logged and
-     * does not fail the future. Cancelling the returned future does not stop the provider call or its log once they
-     * have started.
+     * does not fail the future. Cancelling the returned future does not stop the call or its log once they have
+     * started.
      */
     public CompletableFuture<ChatMessageDto> answerQuestionAndLogAsync(final String question,
             @Nullable final String currentExpression, @Nullable final String initialExpression,
@@ -346,14 +346,13 @@ public class AiTutorService {
     }
 
     /**
-     * Async version of analyzeMathAction that returns a CompletableFuture. This allows the UI to show a typing
-     * indicator while waiting for the response. Runs on this service's virtual threads ({@code ai-call-}), which carry
-     * no request, transaction or servlet context; the call may outlive the request that started it. A feedback that is
-     * not null is logged on the same thread right after the provider answered, in a transaction of its own; a failure
-     * to log is logged and does not fail the future. Cancelling the returned future does not stop the call or its log
-     * once they have started.
+     * Async version of analyzeMathAction that also logs the feedback as an interaction. Runs on this service's virtual
+     * threads ({@code ai-call-}), which carry no request, transaction or servlet context; the call may outlive the
+     * request that started it. A feedback that is not null is logged on the same thread right after it was produced, in
+     * a transaction of its own; a failure to log is logged and does not fail the future. Cancelling the returned future
+     * does not stop the call or its log once they have started.
      */
-    public CompletableFuture<AiFeedbackDto> analyzeMathActionAsync(final GraspableEventDto event,
+    public CompletableFuture<AiFeedbackDto> analyzeMathActionAndLogAsync(final GraspableEventDto event,
             final ConversationContextDto context, final String userIdStr) {
         return CompletableFuture.supplyAsync(() -> {
             final var feedback = this.analyzeMathAction(event, context, userIdStr);
@@ -368,7 +367,7 @@ public class AiTutorService {
     private void logQuietly(final Runnable logWrite) {
         try {
             logWrite.run();
-        } catch (final RuntimeException e) {
+        } catch (final Exception e) {
             LOG.error("Failed to log AI interaction", e);
         }
     }

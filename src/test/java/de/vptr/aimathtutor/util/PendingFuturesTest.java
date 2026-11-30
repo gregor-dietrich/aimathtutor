@@ -47,6 +47,18 @@ class PendingFuturesTest {
     }
 
     @Test
+    @DisplayName("track keeps the futures still pending")
+    void trackKeepsPending() {
+        final var first = this.pendingFutures.track(new CompletableFuture<String>());
+        final var second = this.pendingFutures.track(new CompletableFuture<String>());
+
+        this.pendingFutures.cancelAll();
+
+        assertTrue(first.isCancelled());
+        assertTrue(second.isCancelled());
+    }
+
+    @Test
     @DisplayName("cancelAll leaves a completed future's value alone")
     void cancelAllKeepsCompletedValue() {
         final var future = new CompletableFuture<String>();

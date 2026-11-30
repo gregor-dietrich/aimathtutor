@@ -87,12 +87,12 @@ public class MathWorkspaceView extends HorizontalLayout implements BeforeEnterOb
     private boolean problemSolved = false;
     private GraspableProblemDto.ProblemCategory selectedCategory = GraspableProblemDto.ProblemCategory.LINEAR_EQUATIONS;
     private final transient ConversationContextDto conversationContext = new ConversationContextDto();
+    private final transient PendingFutures pendingAsyncFutures = new PendingFutures();
     // Request ID staleness guard: prevents async results from overwriting
     // newer state when users rapidly generate problems. Do NOT remove
     // requestId checks or pendingProblemFuture.cancel() calls.
     @Nullable
     private transient CompletableFuture<?> pendingProblemFuture;
-    private final transient PendingFutures pendingAsyncFutures = new PendingFutures();
     private transient long problemRequestId = 0;
 
     /**
@@ -332,8 +332,8 @@ public class MathWorkspaceView extends HorizontalLayout implements BeforeEnterOb
         }
         final var userIdForRateLimit = String.valueOf(userId);
 
-        final var _ = AiChatUtil.handleAsyncFeedback(ui, this.pendingAsyncFutures
-                .track(this.aiTutorService.analyzeMathActionAsync(event, this.conversationContext, userIdForRateLimit)),
+        final var _ = AiChatUtil.handleAsyncFeedback(ui, this.pendingAsyncFutures.track(
+                this.aiTutorService.analyzeMathActionAndLogAsync(event, this.conversationContext, userIdForRateLimit)),
                 this::showFeedback, LOG);
     }
 

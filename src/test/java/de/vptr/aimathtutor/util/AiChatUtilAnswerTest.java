@@ -68,7 +68,7 @@ class AiChatUtilAnswerTest {
     }
 
     @Test
-    @DisplayName("A cancelled answer shows nothing")
+    @DisplayName("A cancelled answer never reaches the UI")
     void cancelledAnswerShowsNothing() {
         when(this.ui.isAttached()).thenReturn(true);
         final var answer = new CompletableFuture<ChatMessageDto>();
@@ -76,7 +76,7 @@ class AiChatUtilAnswerTest {
 
         this.handle(answer);
 
-        this.runUiCommand();
+        verify(this.ui, never()).access(any());
         verifyNoInteractions(this.chatPanel, this.log);
     }
 

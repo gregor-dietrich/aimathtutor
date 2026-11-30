@@ -207,8 +207,8 @@ public class ExerciseWorkspaceView extends HorizontalLayout implements BeforeEnt
     }
 
     private void resetForNewExercise() {
-        // Cancel callbacks from the previous exercise so they cannot touch the rebuilt
-        // UI, and drop the old AI conversation history.
+        // Cancel the previous exercise's pending AI futures and drop its AI conversation
+        // history. A result already handed to ui.access() still runs after the rebuild.
         this.pendingAsyncFutures.cancelAll();
         this.currentSessionId = null;
         this.conversationContext.clear();
@@ -554,8 +554,8 @@ public class ExerciseWorkspaceView extends HorizontalLayout implements BeforeEnt
             return;
         }
 
-        final var _ = AiChatUtil.handleAsyncFeedback(ui, this.pendingAsyncFutures.track(
-                this.aiTutorService.analyzeMathActionAsync(event, this.conversationContext, String.valueOf(userId))),
+        final var _ = AiChatUtil.handleAsyncFeedback(ui, this.pendingAsyncFutures.track(this.aiTutorService
+                .analyzeMathActionAndLogAsync(event, this.conversationContext, String.valueOf(userId))),
                 this::showFeedback, LOG);
     }
 
@@ -601,10 +601,9 @@ public class ExerciseWorkspaceView extends HorizontalLayout implements BeforeEnt
         }
         final var _ = AiChatUtil.handleAsyncAnswer(ui,
                 this.pendingAsyncFutures.track(this.aiTutorService.answerQuestionAndLogAsync(question,
-                        this.currentExpression, this.exercise != null ? this.exercise.graspableInitialExpression : null,
-                        this.exercise != null ? this.exercise.graspableTargetExpression : null,
-                        Objects.requireNonNull(this.currentSessionId), this.conversationContext, userId,
-                        Objects.requireNonNull(this.exerciseId))),
+                        this.currentExpression, this.exercise.graspableInitialExpression,
+                        this.exercise.graspableTargetExpression, Objects.requireNonNull(this.currentSessionId),
+                        this.conversationContext, userId, Objects.requireNonNull(this.exerciseId))),
                 this.chatPanel, this.conversationContext, LOG);
     }
 
