@@ -339,6 +339,7 @@ public class AdminCommentsView extends AbstractAdminView {
         // Form fields
         final var contentField = new TextArea("Content");
         contentField.setRequired(true);
+        contentField.setMaxLength(AppConstants.COMMENT_CONTENT_MAX_LENGTH);
         contentField.setWidthFull();
         contentField.setHeight("200px");
         contentField.setInvalid(false); // Clear any previous validation state
@@ -517,18 +518,14 @@ public class AdminCommentsView extends AbstractAdminView {
     private boolean moderate(final CommentViewDto comment, final String action, final String reason,
             final String pastTense, final String gerund) {
         try {
-            final var publicId = comment.publicId;
-            if (publicId == null) {
-                NotificationUtil.showError("Comment public ID is missing");
-                return false;
-            }
-            if (ServiceRejectionUtil
-                    .runOrShowRejection(() -> this.commentService.moderateComment(publicId, action, reason))) {
+            final var publicId = Objects.requireNonNull(comment.publicId);
+            final boolean done = ServiceRejectionUtil
+                    .runOrShowRejection(() -> this.commentService.moderateComment(publicId, action, reason));
+            if (done) {
                 NotificationUtil.showSuccess("Comment " + pastTense + " successfully");
-                this.loadCommentsAsync();
-                return true;
             }
             this.loadCommentsAsync();
+            return done;
         } catch (final PermissionDeniedException e) {
             NotificationUtil.showError(e.getMessage() != null ? e.getMessage() : "Permission denied");
         } catch (final Exception e) {
@@ -542,6 +539,8 @@ public class AdminCommentsView extends AbstractAdminView {
             final SerializablePredicate<String> onConfirm) {
         final var dialog = new Dialog();
         dialog.setHeaderTitle(title);
+        // Only Confirm or Cancel closes it, so a stray click does not lose the typed reason
+        dialog.setCloseOnOutsideClick(false);
 
         final var reasonField = new TextArea();
         reasonField.setLabel(label);

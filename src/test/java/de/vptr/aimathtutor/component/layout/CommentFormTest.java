@@ -25,6 +25,7 @@ import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.textfield.TextArea;
 
 import de.vptr.aimathtutor.exception.PermissionDeniedException;
+import de.vptr.aimathtutor.util.AppConstants;
 import de.vptr.aimathtutor.util.NotificationUtil;
 
 @DisplayName("CommentForm - posting, reply mode and refusals")
@@ -166,5 +167,11 @@ class CommentFormTest {
         assertEquals("Post Reply", this.postButtonText());
         this.form.cancelReplyTo(PARENT);
         assertEquals("Post Comment", this.postButtonText());
+    }
+
+    @Test
+    @DisplayName("The text box stops at the length the service accepts")
+    void testMaxLength() {
+        assertEquals(AppConstants.COMMENT_CONTENT_MAX_LENGTH, this.text().getMaxLength());
     }
 }

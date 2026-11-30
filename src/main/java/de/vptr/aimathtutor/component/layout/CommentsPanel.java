@@ -259,6 +259,8 @@ public class CommentsPanel extends VerticalLayout {
 
     private void onEditClicked(final String commentPublicId, final String currentContent) {
         final Dialog dialog = new Dialog();
+        // Only Save or Cancel closes it, so a stray click does not lose the typed text
+        dialog.setCloseOnOutsideClick(false);
         dialog.setHeaderTitle("Edit Comment");
 
         final TextArea editArea = new TextArea();

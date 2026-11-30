@@ -107,8 +107,8 @@ public class CommentPermissionService {
 
     private static ValidationException refuseNotVisible(final String action, final CommentEntity comment,
             final UserEntity requester) {
-        LOG.warnf("%s comment refused: comment not visible or thread hidden commentPublicId=%s, requesterId=%s",
-                LogUtil.safe(action), LogUtil.safe(comment.publicId), LogUtil.safe(requester.id));
+        LOG.warnf("%s comment refused: comment unavailable commentPublicId=%s, requesterId=%s", LogUtil.safe(action),
+                LogUtil.safe(comment.publicId), LogUtil.safe(requester.id));
         return new ValidationException(AppConstants.COMMENT_UNAVAILABLE_MESSAGE);
     }
 }
