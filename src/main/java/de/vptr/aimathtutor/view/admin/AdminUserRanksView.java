@@ -23,7 +23,6 @@ import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.textfield.TextField;
 import com.vaadin.flow.data.binder.Binder;
-import com.vaadin.flow.data.binder.ValidationException;
 import com.vaadin.flow.router.Route;
 
 import de.vptr.aimathtutor.component.button.CreateButton;
@@ -35,7 +34,6 @@ import de.vptr.aimathtutor.component.layout.SearchLayout;
 import de.vptr.aimathtutor.dto.Permission;
 import de.vptr.aimathtutor.dto.UserRankDto;
 import de.vptr.aimathtutor.dto.UserRankViewDto;
-import de.vptr.aimathtutor.exception.PermissionDeniedException;
 import de.vptr.aimathtutor.util.AppConstants;
 import de.vptr.aimathtutor.util.AppStyles;
 import de.vptr.aimathtutor.util.AsyncDataLoader;
@@ -276,66 +274,43 @@ public class AdminUserRanksView extends AbstractAdminView {
     }
 
     private void saveRank() {
-        try {
-            // Validate the form before attempting to save
-            if (!this.binder.validate().isOk()) {
-                NotificationUtil.showError("Please check the form for errors");
-                return;
-            }
-
-            this.binder.writeBean(this.currentRank);
-
-            final var saved = ServiceRejectionUtil.runOrShowRejection(() -> {
-                if (this.currentRank.publicId == null) {
-                    this.userRankService.createRank(this.currentRank);
-                    NotificationUtil.showSuccess("Rank created successfully");
-                } else {
-                    this.userRankService.updateRank(this.currentRank.publicId, this.currentRank);
-                    NotificationUtil.showSuccess("Rank updated successfully");
-                }
-            });
-            if (saved) {
-                this.rankDialog.close();
-                // The saved rank may be the caller's own, so the ceiling may have changed
-                this.refreshCallerRank();
-                this.loadRanksAsync();
-            }
-
-        } catch (final ValidationException e) {
+        if (!this.binder.writeBeanIfValid(this.currentRank)) {
             NotificationUtil.showError("Please check the form for errors");
-        } catch (final PermissionDeniedException e) {
-            NotificationUtil.showError(e.getMessage() != null ? e.getMessage() : "Permission denied");
-        } catch (final Exception e) {
-            LOG.error("Unexpected error saving rank", e);
-            NotificationUtil.showError("Unexpected error occurred");
+            return;
         }
+        ServiceRejectionUtil.runWrite(() -> {
+            if (this.currentRank.publicId == null) {
+                this.userRankService.createRank(this.currentRank);
+                NotificationUtil.showSuccess("Rank created successfully");
+            } else {
+                this.userRankService.updateRank(this.currentRank.publicId, this.currentRank);
+                NotificationUtil.showSuccess("Rank updated successfully");
+            }
+            this.rankDialog.close();
+            // The saved rank may be the caller's own, so the ceiling may have changed
+            this.refreshCallerRank();
+            this.loadRanksAsync();
+        }, "Failed to save rank.");
     }
 
     private void deleteRank(final UserRankViewDto rank) {
-        try {
-            ServiceRejectionUtil.runOrShowRejection(() -> {
+        ServiceRejectionUtil.runWrite(() -> {
+            try {
                 if (rank.publicId != null && this.userRankService.deleteRank(rank.publicId)) {
                     NotificationUtil.showSuccess("Rank deleted successfully");
                     this.loadRanksAsync();
                 } else {
                     NotificationUtil.showError("Failed to delete rank");
                 }
-            });
-        } catch (final PermissionDeniedException e) {
-            NotificationUtil.showError(e.getMessage() != null ? e.getMessage() : "Permission denied");
-        } catch (final WebApplicationException e) {
-            // CONFLICT carries a user-facing reason (users still assigned); other statuses are unexpected
-            final String reason = e.getMessage();
-            if (e.getResponse().getStatus() == Response.Status.CONFLICT.getStatusCode() && reason != null) {
+            } catch (final WebApplicationException e) {
+                // CONFLICT carries a user-facing reason (users still assigned); other statuses are unexpected
+                final String reason = e.getMessage();
+                if (e.getResponse().getStatus() != Response.Status.CONFLICT.getStatusCode() || reason == null) {
+                    throw e;
+                }
                 NotificationUtil.showError(reason);
-            } else {
-                LOG.error("Error deleting rank", e);
-                NotificationUtil.showError("Failed to delete rank. Please try again.");
             }
-        } catch (final Exception e) {
-            LOG.error("Unexpected error deleting rank", e);
-            NotificationUtil.showError("Unexpected error occurred");
-        }
+        }, "Failed to delete rank.");
     }
 
     private void searchRanks() {

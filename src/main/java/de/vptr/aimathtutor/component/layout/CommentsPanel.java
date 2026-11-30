@@ -23,12 +23,10 @@ import de.vptr.aimathtutor.dto.CommentDto;
 import de.vptr.aimathtutor.dto.CommentThreadDto;
 import de.vptr.aimathtutor.event.CommentCreatedEvent;
 import de.vptr.aimathtutor.event.CommentCreatedEventBridge;
-import de.vptr.aimathtutor.exception.PermissionDeniedException;
 import de.vptr.aimathtutor.service.comment.CommentService;
 import de.vptr.aimathtutor.service.security.AuthService;
 import de.vptr.aimathtutor.util.AppConstants;
 import de.vptr.aimathtutor.util.AsyncDataLoader;
-import de.vptr.aimathtutor.util.LogUtil;
 import de.vptr.aimathtutor.util.NotificationUtil;
 import de.vptr.aimathtutor.util.ServiceRejectionUtil;
 
@@ -327,28 +325,21 @@ public class CommentsPanel extends VerticalLayout {
     }
 
     /**
-     * Runs a write whose refusal is shown through {@link ServiceRejectionUtil}. The write is wrapped so that a refusal
-     * with exactly {@link AppConstants#COMMENT_UNAVAILABLE_MESSAGE} is noted before it propagates to be shown.
+     * Runs a write through {@link ServiceRejectionUtil#runWrite}, which shows a refusal or failure. The write is
+     * wrapped so that a refusal with exactly {@link AppConstants#COMMENT_UNAVAILABLE_MESSAGE} is noted before it
+     * propagates to be shown.
      */
     private WriteResult runWrite(final Runnable write, final String failureMessage) {
         final boolean[] unavailable = new boolean[1];
-        try {
-            return ServiceRejectionUtil.runOrShowRejection(() -> {
-                try {
-                    write.run();
-                } catch (final ValidationException e) {
-                    unavailable[0] = e.getClass() == ValidationException.class
-                            && AppConstants.COMMENT_UNAVAILABLE_MESSAGE.equals(e.getMessage());
-                    throw e;
-                }
-            }) ? WriteResult.DONE : unavailable[0] ? WriteResult.UNAVAILABLE : WriteResult.REFUSED;
-        } catch (final PermissionDeniedException e) {
-            NotificationUtil.showError(e, "Permission denied");
-        } catch (final Exception e) {
-            LOG.errorf(e, "%s", LogUtil.safe(failureMessage));
-            NotificationUtil.showError(failureMessage + " Please try again.");
-        }
-        return WriteResult.REFUSED;
+        return ServiceRejectionUtil.runWrite(() -> {
+            try {
+                write.run();
+            } catch (final ValidationException e) {
+                unavailable[0] = e.getClass() == ValidationException.class
+                        && AppConstants.COMMENT_UNAVAILABLE_MESSAGE.equals(e.getMessage());
+                throw e;
+            }
+        }, failureMessage) ? WriteResult.DONE : unavailable[0] ? WriteResult.UNAVAILABLE : WriteResult.REFUSED;
     }
 
     /** Loads every reply of a thread whose earlier ones were left out; a reload that removed it drops the result. */

@@ -27,7 +27,6 @@ import com.vaadin.flow.component.textfield.IntegerField;
 import com.vaadin.flow.component.textfield.TextArea;
 import com.vaadin.flow.component.textfield.TextField;
 import com.vaadin.flow.data.binder.Binder;
-import com.vaadin.flow.data.binder.ValidationException;
 import com.vaadin.flow.function.SerializableFunction;
 import com.vaadin.flow.function.SerializablePredicate;
 import com.vaadin.flow.router.BeforeEnterEvent;
@@ -47,7 +46,6 @@ import de.vptr.aimathtutor.dto.CommentDto;
 import de.vptr.aimathtutor.dto.CommentDto.CommentStatus;
 import de.vptr.aimathtutor.dto.CommentViewDto;
 import de.vptr.aimathtutor.dto.SessionCredentials;
-import de.vptr.aimathtutor.exception.PermissionDeniedException;
 import de.vptr.aimathtutor.service.ExerciseService;
 import de.vptr.aimathtutor.service.comment.CommentService;
 import de.vptr.aimathtutor.util.AdminFilterUtil;
@@ -55,7 +53,6 @@ import de.vptr.aimathtutor.util.AppConstants;
 import de.vptr.aimathtutor.util.AppStyles;
 import de.vptr.aimathtutor.util.AsyncDataLoader;
 import de.vptr.aimathtutor.util.DateTimeFormatterUtil;
-import de.vptr.aimathtutor.util.LogUtil;
 import de.vptr.aimathtutor.util.NotificationUtil;
 import de.vptr.aimathtutor.util.ServiceRejectionUtil;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
@@ -393,41 +390,27 @@ public class AdminCommentsView extends AbstractAdminView {
     }
 
     private void saveComment() {
-        try {
-            this.binder.writeBean(this.currentComment);
-
-            final var saved = ServiceRejectionUtil.runOrShowRejection(() -> this.commentService
-                    .editComment(Objects.requireNonNull(this.currentComment.publicId), this.currentComment));
-            if (saved) {
-                NotificationUtil.showSuccess("Comment updated successfully");
-                this.commentDialog.close();
-            }
-            // A refusal keeps the dialog open with its text; the list behind it is reloaded either way
-            this.reloadComments();
-
-        } catch (final ValidationException e) {
+        if (!this.binder.writeBeanIfValid(this.currentComment)) {
             NotificationUtil.showError("Please check the form for errors");
-        } catch (final PermissionDeniedException e) {
-            NotificationUtil.showError(e.getMessage() != null ? e.getMessage() : "Permission denied");
-        } catch (final Exception e) {
-            LOG.error("Error saving comment", e);
-            NotificationUtil.showError("An error occurred while saving the comment. Please try again.");
+            return;
         }
+        if (ServiceRejectionUtil.runWrite(() -> this.commentService
+                .editComment(Objects.requireNonNull(this.currentComment.publicId), this.currentComment),
+                "An error occurred while saving the comment.")) {
+            NotificationUtil.showSuccess("Comment updated successfully");
+            this.commentDialog.close();
+        }
+        // A refusal or failure keeps the dialog open with its text; the list behind it is reloaded either way
+        this.reloadComments();
     }
 
     private void deleteComment(final CommentDto comment) {
-        try {
-            if (ServiceRejectionUtil.runOrShowRejection(
-                    () -> this.commentService.deleteComment(Objects.requireNonNull(comment.publicId), true))) {
-                NotificationUtil.showSuccess("Comment deleted successfully");
-            }
-            this.reloadComments();
-        } catch (final PermissionDeniedException e) {
-            NotificationUtil.showError(e.getMessage() != null ? e.getMessage() : "Permission denied");
-        } catch (final Exception e) {
-            LOG.error("Error deleting comment", e);
-            NotificationUtil.showError("An error occurred while deleting the comment. Please try again.");
+        if (ServiceRejectionUtil.runWrite(
+                () -> this.commentService.deleteComment(Objects.requireNonNull(comment.publicId), true),
+                "An error occurred while deleting the comment.")) {
+            NotificationUtil.showSuccess("Comment deleted successfully");
         }
+        this.reloadComments();
     }
 
     private void searchComments() {
@@ -522,26 +505,18 @@ public class AdminCommentsView extends AbstractAdminView {
      * Moderates a comment and tells the reason dialog whether to close.
      *
      * @return true if the moderation completed; false if it was refused or failed, with the reason shown, so the dialog
-     *         stays open with the typed reason. A shown service rejection also reloads the list behind it.
+     *         stays open with the typed reason. The list behind the dialog is reloaded whatever the outcome.
      */
     private boolean moderate(final CommentViewDto comment, final String action, final String reason,
             final String pastTense, final String gerund) {
-        try {
-            final var publicId = Objects.requireNonNull(comment.publicId);
-            final boolean done = ServiceRejectionUtil
-                    .runOrShowRejection(() -> this.commentService.moderateComment(publicId, action, reason));
-            if (done) {
-                NotificationUtil.showSuccess("Comment " + pastTense + " successfully");
-            }
-            this.reloadComments();
-            return done;
-        } catch (final PermissionDeniedException e) {
-            NotificationUtil.showError(e.getMessage() != null ? e.getMessage() : "Permission denied");
-        } catch (final Exception e) {
-            LOG.errorf(e, "Error %s comment", LogUtil.safe(gerund));
-            NotificationUtil.showError("An error occurred while " + gerund + " the comment. Please try again.");
+        final boolean done = ServiceRejectionUtil.runWrite(
+                () -> this.commentService.moderateComment(Objects.requireNonNull(comment.publicId), action, reason),
+                "An error occurred while " + gerund + " the comment.");
+        if (done) {
+            NotificationUtil.showSuccess("Comment " + pastTense + " successfully");
         }
-        return false;
+        this.reloadComments();
+        return done;
     }
 
     private void showModerationReasonDialog(final String title, final String label,

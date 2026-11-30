@@ -30,7 +30,6 @@ import com.vaadin.flow.component.textfield.EmailField;
 import com.vaadin.flow.component.textfield.PasswordField;
 import com.vaadin.flow.component.textfield.TextField;
 import com.vaadin.flow.data.binder.Binder;
-import com.vaadin.flow.data.binder.ValidationException;
 import com.vaadin.flow.router.Route;
 
 import de.vptr.aimathtutor.component.button.CreateButton;
@@ -43,13 +42,11 @@ import de.vptr.aimathtutor.dto.Permission;
 import de.vptr.aimathtutor.dto.UserDto;
 import de.vptr.aimathtutor.dto.UserRankViewDto;
 import de.vptr.aimathtutor.dto.UserViewDto;
-import de.vptr.aimathtutor.exception.PermissionDeniedException;
 import de.vptr.aimathtutor.service.UserService;
 import de.vptr.aimathtutor.util.AppConstants;
 import de.vptr.aimathtutor.util.AppStyles;
 import de.vptr.aimathtutor.util.AsyncDataLoader;
 import de.vptr.aimathtutor.util.DateTimeFormatterUtil;
-import de.vptr.aimathtutor.util.LogUtil;
 import de.vptr.aimathtutor.util.NotificationUtil;
 import de.vptr.aimathtutor.util.ServiceRejectionUtil;
 import de.vptr.aimathtutor.view.UserSettingsView;
@@ -438,87 +435,60 @@ public class AdminUsersView extends AbstractAdminView {
     }
 
     private void changeUserPassword(final UserViewDto user, final String userPublicId, final String newPassword) {
-        try {
-            // Only the password, checked against the version the open user dialog loaded
-            final var passwordUpdateDto = new UserDto();
-            passwordUpdateDto.publicId = userPublicId;
-            passwordUpdateDto.password = newPassword;
-            passwordUpdateDto.version = this.currentUser.version;
+        // Only the password, checked against the version the open user dialog loaded
+        final var passwordUpdateDto = new UserDto();
+        passwordUpdateDto.publicId = userPublicId;
+        passwordUpdateDto.password = newPassword;
+        passwordUpdateDto.version = this.currentUser.version;
 
-            final var changed = ServiceRejectionUtil
-                    .callOrShowRejection(() -> this.userService.patchUser(userPublicId, passwordUpdateDto));
-            if (changed != null) {
-                // The version check passed, so nothing else changed: the dialog and its grid row take the new version
-                this.currentUser.version = changed.version;
-                user.version = changed.version;
-                NotificationUtil.showSuccess("Password changed successfully");
-                this.passwordDialog.close();
-            }
-        } catch (final PermissionDeniedException e) {
-            LOG.warnf("Permission denied changing password: %s",
-                    LogUtil.safe(e.getMessage() != null ? e.getMessage() : ""));
-            NotificationUtil.showError(e.getMessage() != null ? e.getMessage() : "Permission denied");
-        } catch (final Exception e) {
-            LOG.error("Unexpected error changing password", e);
-            NotificationUtil.showError("Unexpected error occurred");
+        final var changed = ServiceRejectionUtil.callWrite(
+                () -> this.userService.patchUser(userPublicId, passwordUpdateDto), "Failed to change password.");
+        if (changed != null) {
+            // The version check passed, so nothing else changed: the dialog and its grid row take the new version
+            this.currentUser.version = changed.version;
+            user.version = changed.version;
+            NotificationUtil.showSuccess("Password changed successfully");
+            this.passwordDialog.close();
         }
     }
 
     private void saveUser() {
-        try {
-            this.binder.writeBean(this.currentUser);
-
-            if (this.currentUser.publicId == null
-                    && (this.currentUser.password == null || this.currentUser.password.isBlank())) {
-                NotificationUtil.showError("Password is required for new users");
-                return;
-            }
-
-            final var saved = ServiceRejectionUtil.runOrShowRejection(() -> {
-                if (this.currentUser.publicId == null) {
-                    this.userService.createUser(this.currentUser);
-                    NotificationUtil.showSuccess("User created successfully.");
-                } else {
-                    this.userService.updateUser(this.currentUser.publicId, this.currentUser);
-                    NotificationUtil.showSuccess("User updated successfully");
-                }
-            });
-            if (saved) {
-                this.userDialog.close();
-                // The saved user may be the caller's own, so the ceiling may have changed
-                this.refreshCallerRank();
-                this.loadRanksAsync();
-                this.loadUsersAsync();
-            }
-
-        } catch (final ValidationException e) {
+        if (!this.binder.writeBeanIfValid(this.currentUser)) {
             NotificationUtil.showError("Please check the form for errors");
-        } catch (final PermissionDeniedException e) {
-            LOG.warn("Permission denied saving user", e);
-            NotificationUtil.showError(e.getMessage() != null ? e.getMessage() : "Permission denied");
-        } catch (final Exception e) {
-            LOG.error("Unexpected error saving user", e);
-            NotificationUtil.showError("Unexpected error occurred");
+            return;
         }
+
+        if (this.currentUser.publicId == null
+                && (this.currentUser.password == null || this.currentUser.password.isBlank())) {
+            NotificationUtil.showError("Password is required for new users");
+            return;
+        }
+
+        ServiceRejectionUtil.runWrite(() -> {
+            if (this.currentUser.publicId == null) {
+                this.userService.createUser(this.currentUser);
+                NotificationUtil.showSuccess("User created successfully.");
+            } else {
+                this.userService.updateUser(this.currentUser.publicId, this.currentUser);
+                NotificationUtil.showSuccess("User updated successfully");
+            }
+            this.userDialog.close();
+            // The saved user may be the caller's own, so the ceiling may have changed
+            this.refreshCallerRank();
+            this.loadRanksAsync();
+            this.loadUsersAsync();
+        }, "Failed to save user.");
     }
 
     private void deleteUser(final UserViewDto user) {
-        try {
-            ServiceRejectionUtil.runOrShowRejection(() -> {
-                if (user.publicId != null && this.userService.deleteUser(user.publicId)) {
-                    NotificationUtil.showSuccess("User deleted successfully");
-                    this.loadUsersAsync();
-                } else {
-                    NotificationUtil.showError("Failed to delete user");
-                }
-            });
-        } catch (final PermissionDeniedException e) {
-            LOG.warn("Permission denied deleting user", e);
-            NotificationUtil.showError(e.getMessage() != null ? e.getMessage() : "Permission denied");
-        } catch (final Exception e) {
-            LOG.error("Unexpected error deleting user", e);
-            NotificationUtil.showError("Unexpected error occurred");
-        }
+        ServiceRejectionUtil.runWrite(() -> {
+            if (user.publicId != null && this.userService.deleteUser(user.publicId)) {
+                NotificationUtil.showSuccess("User deleted successfully");
+                this.loadUsersAsync();
+            } else {
+                NotificationUtil.showError("Failed to delete user");
+            }
+        }, "Failed to delete user.");
     }
 
     private void searchUsers() {

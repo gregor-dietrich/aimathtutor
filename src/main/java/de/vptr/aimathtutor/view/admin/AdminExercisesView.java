@@ -30,7 +30,6 @@ import com.vaadin.flow.component.textfield.IntegerField;
 import com.vaadin.flow.component.textfield.TextArea;
 import com.vaadin.flow.component.textfield.TextField;
 import com.vaadin.flow.data.binder.Binder;
-import com.vaadin.flow.data.binder.ValidationException;
 import com.vaadin.flow.data.binder.ValidationResult;
 import com.vaadin.flow.data.binder.Validator;
 import com.vaadin.flow.function.SerializablePredicate;
@@ -50,7 +49,6 @@ import de.vptr.aimathtutor.dto.ExerciseDto;
 import de.vptr.aimathtutor.dto.ExerciseDto.DifficultyLevel;
 import de.vptr.aimathtutor.dto.ExerciseViewDto;
 import de.vptr.aimathtutor.dto.LessonViewDto;
-import de.vptr.aimathtutor.exception.PermissionDeniedException;
 import de.vptr.aimathtutor.service.ExerciseService;
 import de.vptr.aimathtutor.service.LessonService;
 import de.vptr.aimathtutor.util.AdminFilterUtil;
@@ -461,44 +459,28 @@ public class AdminExercisesView extends AbstractAdminView {
      * Save the current exercise being edited in the dialog.
      */
     private void saveExercise() {
-        try {
-            // Validate the form before attempting to save
-            if (!this.binder.validate().isOk()) {
-                NotificationUtil.showError("Please check the form for errors");
-                return;
-            }
-
-            this.binder.writeBean(this.currentExercise);
-
+        if (!this.binder.writeBeanIfValid(this.currentExercise)) {
+            NotificationUtil.showError("Please check the form for errors");
+            return;
+        }
+        ServiceRejectionUtil.runWrite(() -> {
             // Clear timestamp fields to let the backend handle them
             // This prevents issues with timestamp format mismatches
             this.currentExercise.created = null;
             this.currentExercise.lastEdit = null;
 
-            final var saved = ServiceRejectionUtil.runOrShowRejection(() -> {
-                if (this.currentExercise.publicId == null) {
-                    this.exerciseService.createExercise(this.currentExercise);
-                    NotificationUtil.showSuccess("Exercise created successfully");
-                } else {
-                    this.exerciseService.updateExercise(this.currentExercise.publicId, this.currentExercise);
-                    NotificationUtil.showSuccess("Exercise updated successfully");
-                }
-            });
-            if (saved) {
-                this.exerciseDialog.close();
-                // Refresh exercises and lessons so computed columns (exercise counts) update
-                this.loadExercises();
-                this.loadLessons();
+            if (this.currentExercise.publicId == null) {
+                this.exerciseService.createExercise(this.currentExercise);
+                NotificationUtil.showSuccess("Exercise created successfully");
+            } else {
+                this.exerciseService.updateExercise(this.currentExercise.publicId, this.currentExercise);
+                NotificationUtil.showSuccess("Exercise updated successfully");
             }
-
-        } catch (final ValidationException e) {
-            NotificationUtil.showError("Please check the form for errors");
-        } catch (final PermissionDeniedException e) {
-            NotificationUtil.showError(e.getMessage());
-        } catch (final Exception e) {
-            LOG.error("Unexpected error saving exercise", e);
-            NotificationUtil.showError("Unexpected error occurred");
-        }
+            this.exerciseDialog.close();
+            // Refresh exercises and lessons so computed columns (exercise counts) update
+            this.loadExercises();
+            this.loadLessons();
+        }, "Failed to save exercise.");
     }
 
     /**
@@ -508,22 +490,15 @@ public class AdminExercisesView extends AbstractAdminView {
      *            the exercise to delete
      */
     private void deleteExercise(final ExerciseViewDto exercise) {
-        try {
-            ServiceRejectionUtil.runOrShowRejection(() -> {
-                if (this.exerciseService.deleteExercise(exercise.publicId)) {
-                    NotificationUtil.showSuccess("Exercise deleted successfully");
-                    this.loadExercises();
-                    this.loadLessons();
-                } else {
-                    NotificationUtil.showError("Failed to delete exercise");
-                }
-            });
-        } catch (final PermissionDeniedException e) {
-            NotificationUtil.showError(e.getMessage());
-        } catch (final Exception e) {
-            LOG.error("Unexpected error deleting exercise", e);
-            NotificationUtil.showError("Unexpected error occurred");
-        }
+        ServiceRejectionUtil.runWrite(() -> {
+            if (this.exerciseService.deleteExercise(exercise.publicId)) {
+                NotificationUtil.showSuccess("Exercise deleted successfully");
+                this.loadExercises();
+                this.loadLessons();
+            } else {
+                NotificationUtil.showError("Failed to delete exercise");
+            }
+        }, "Failed to delete exercise.");
     }
 
     /**
