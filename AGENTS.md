@@ -255,12 +255,14 @@ however.
   continuation runs on the thread that completes the future, or on the caller's
   thread when the future is already complete, so it touches the UI only inside
   `ui.access()` and never writes to the database: a service that records a
-  call's result does so in its own task, as `AiTutorService` logs each AI
-  interaction. Never inject `ManagedExecutor` (enforced by Checkstyle
-  `IllegalImport`): its default propagation shares the starting request's
-  context with a task that can outlive the request, leaving the finished
-  request's servlet context attached, on Quarkus's shared worker pool, which
-  also serves requests.
+  call's result does so in its own task, as `AiTutorService` logs the AI
+  interactions. A view keeps each such future in a `PendingFutures` (`util/`)
+  and calls its `cancelAll()` in `onDetach`; `AiChatUtil.handleAsyncAnswer` and
+  `handleAsyncFeedback` build the chains for the AI calls. Never inject
+  `ManagedExecutor` (enforced by Checkstyle `IllegalImport`): its default
+  propagation shares the starting request's context with a task that can
+  outlive the request, leaving the finished request's servlet context attached,
+  on Quarkus's shared worker pool, which also serves requests.
 
 ```java
 final var ui = getUI().orElse(null);
