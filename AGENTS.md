@@ -550,7 +550,7 @@ CompletableFuture.supplyAsync(blockingCall::get, this.managedExecutor).thenAccep
 | CPD               | `./mvnw pmd:cpd-check`                           | Code duplication detection (DRY). Property `pmd-cpd.minTokens` (devkit parent default 65). CLI override: `-Dpmd-cpd.minTokens=60`. Tokens ≈ lines × 6.             |
 | OWASP dep-check   | `make audit`                                     | Not bound to a phase; CI `security` job runs it. `failBuildOnCVSS=7`. Needs `NVD_API_KEY` from environment or gitignored `.env.build` (not `.env`)                 |
 | License allowlist | `./mvnw license:add-third-party@add-third-party` | Runs at `verify`; fails on a dependency whose license neither the parent's allowlist nor a `pom.xml` append names (`mvn verify` without `-q` lists each)           |
-| Base images       | `make check-base-images`                         | `JAVA_VERSION` matches each tag; `cacerts` lacks the Docker rule's four roots. Needs Docker + buildx, `keytool`, network; CI: the path-filtered `Base images` job  |
+| Base images       | `make check-base-images`                         | `JAVA_VERSION` matches each tag; `cacerts` lacks the Docker rule's four roots. Needs Docker + buildx, `keytool`, network. Run by `make release`, path-filtered CI  |
 
 CI order: `test` (`make -k lint-repo`, so every repo gate runs even if one
 fails, then the Compose validation, then `make test-scripts`, then
@@ -831,8 +831,9 @@ Encrypted columns cannot use SQL `LIKE`. Equality lookups use a companion
   its tags; nothing is pushed from the local image store. It refuses up front any
   version `make tag` would refuse (anything but `X.Y.Z`, optionally prefixed `v`
   and followed by `rcN` or `-rcN`, which covers `-SNAPSHOT`), and fails before
-  testing unless the current buildx builder lists both platforms (the `docker`
-  driver also needs the containerd image store). It also refuses a
+  testing if the current buildx builder lacks either platform (the `docker`
+  driver also needs the containerd image store) or `make check-base-images`
+  (which needs `keytool` on `PATH`) fails. It also refuses a
   `package.json` or `package-lock.json` that differs from HEAD, both before the
   tests and again right before packaging, so the images ship the committed
   lockfile (`scripts/lib/frontend.sh`). A cache-only multi-platform build of

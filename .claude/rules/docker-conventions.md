@@ -46,15 +46,26 @@ paths:
   `emSign ECC Root CA - G3`, `emSign ECC Root CA - C3`, `emSign Root CA - C1`
   and `AAA Certificate Services`; its `blocked.certs` lists none of them. A
   Temurin bump keeps all four out: `make check-base-images` fails on any of
-  them, and the `Base images` workflow runs it. Another check, by hand: the
-  eMudhra test hosts at `emudhra.we-have-a-problem.com` still fail certificate
+  them, and the `Base images` workflow and `make release` (before its tests)
+  run it. Another check, by hand: the eMudhra test hosts at
+  `emudhra.we-have-a-problem.com` still fail certificate
   path validation from the image while a control host such as `api.openai.com`
   succeeds. These gates vouch for the `FROM` base only, an accepted risk to
   re-evaluate if a build ever takes arguments or instructions that no tracked
   file records. In Compose, devkit's `lint-pins` refuses `dockerfile_inline:`,
   `BUILDKIT_SYNTAX`, `additional_contexts` and a list-form build argument
   whose name holds a variable; check those refusals too when reviewing a
-  devkit bump.
+  devkit bump. The script tests read the tracked root Compose files line by
+  line: every `build` key they can read must be a `build:` with `context: .`,
+  a `dockerfile:` from the check's `DOCKERFILES` and at most a `target:` and
+  an `args:` block besides (each checked Dockerfile has one digest-pinned
+  `FROM`, which neither can move), and they refuse
+  `include:`, `extends:`, escapes, explicit `?` keys, alias keys and a tracked
+  `.env` (its `COMPOSE_FILE` would load other files). They tie the
+  `"src/main/docker/…"` literals in the Java tests to `DOCKERFILES`. A key only
+  a YAML parser would find, such as one in a multi-line quoted scalar, gets
+  past them, and so does anything outside the tracked files (command-line
+  flags, the environment, an untracked `.env`).
   Among what passes every gate, so that only review catches it:
   - A later instruction that changes which JRE runs or which trust store it
     reads, for example `COPY --from=` another image, `ADD <url>`, a `cacerts`

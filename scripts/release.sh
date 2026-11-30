@@ -8,9 +8,10 @@ cd "${PROJECT_ROOT:?run this through make}" || exit
 
 set -e
 
-# make passes its flags down through MAKEFLAGS: cleared, an outer `make -i release` cannot
-# ignore a failing gate below, nor can MAKEFILES inject makefiles (as devkit's gate.sh does).
-unset MAKEFLAGS MFLAGS MAKELEVEL MAKEFILES
+# make passes its flags down through MAKEFLAGS and reads GNUMAKEFLAGS: cleared, an outer
+# `make -i release` cannot ignore a failing gate below, nor can MAKEFILES inject makefiles (as
+# devkit's gate.sh does).
+unset MAKEFLAGS MFLAGS GNUMAKEFLAGS MAKELEVEL MAKEFILES
 
 abort_untagged() {
     echo "Aborting the release; nothing was tagged or pushed." >&2
@@ -40,6 +41,8 @@ fi
 # A host that cannot build and push every platform fails here, before the tests, the tag or any push.
 register_qemu
 require_multiplatform_builder || abort_untagged
+# The pinned bases' JAVA_VERSION and trusted roots, as the Base images workflow checks them on a pull request.
+make check-base-images || abort_untagged
 docker login || abort_untagged
 require_committed_frontend_manifest || abort_untagged
 

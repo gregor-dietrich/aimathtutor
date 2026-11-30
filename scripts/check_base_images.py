@@ -21,7 +21,8 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-# Keep in step with DOCKERFILE_* in scripts/lib/images.sh.
+# Keep in step with DOCKERFILE_* in scripts/lib/images.sh, the root Compose files' `dockerfile:` and the
+# paths TemurinBasePinTest and JvmArgsParityTest read; the script tests check all three.
 DOCKERFILES = ("src/main/docker/Dockerfile.alpine", "src/main/docker/Dockerfile.ubuntu")
 # Keep in step with .claude/rules/docker-conventions.md, "Trusted roots come from the Temurin base".
 FORBIDDEN_ROOTS = (
