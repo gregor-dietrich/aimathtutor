@@ -331,9 +331,11 @@ public class AiChatPanel extends VerticalLayout {
     }
 
     /**
-     * Clears all messages from the chat panel.
+     * Clears all messages from the chat panel, and the typing indicator with its count of pending requests.
      */
-    public void clearMessages() {
+    public synchronized void clearMessages() {
         this.chatHistoryPanel.removeAll();
+        this.pendingRequestsCount.set(0);
+        this.currentTypingIndicator = null;
     }
 }

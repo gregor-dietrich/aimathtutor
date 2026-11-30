@@ -1,6 +1,7 @@
 package de.vptr.aimathtutor.util;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -28,10 +29,12 @@ class AiChatUtilAnswerTest {
     private final UI ui = mock(UI.class);
     private final AiChatPanel chatPanel = mock(AiChatPanel.class);
     private final Logger log = mock(Logger.class);
+    private final PendingFutures pendingFutures = new PendingFutures();
+    private final ConversationContextDto context = new ConversationContextDto();
 
     private void handle(final CompletableFuture<ChatMessageDto> answer) {
-        final var result =
-                AiChatUtil.handleAsyncAnswer(this.ui, answer, this.chatPanel, new ConversationContextDto(), this.log);
+        final var result = AiChatUtil.handleAsyncAnswer(this.ui, this.pendingFutures, answer, this.chatPanel,
+                this.context, this.log);
         assertDoesNotThrow(() -> result.join());
     }
 
@@ -88,5 +91,50 @@ class AiChatUtilAnswerTest {
 
         verify(this.ui, never()).access(any());
         verifyNoInteractions(this.chatPanel, this.log);
+    }
+
+    @Test
+    @DisplayName("An answer whose command runs after cancelAll shows nothing and stays out of the context")
+    void staleAnswerShowsNothing() {
+        when(this.ui.isAttached()).thenReturn(true);
+
+        this.handle(CompletableFuture.completedFuture(ChatMessageDto.aiAnswer("x = 2")));
+        final var command = ArgumentCaptor.forClass(Command.class);
+        verify(this.ui).access(command.capture());
+        this.pendingFutures.cancelAll();
+        command.getValue().execute();
+
+        verifyNoInteractions(this.chatPanel);
+        assertTrue(this.context.getRecentAiMessages().isEmpty());
+    }
+
+    @Test
+    @DisplayName("A failure whose command runs after cancelAll shows nothing but is still logged")
+    void staleFailureIsOnlyLogged() {
+        when(this.ui.isAttached()).thenReturn(true);
+
+        this.handle(CompletableFuture.failedFuture(new IllegalStateException("boom")));
+        final var command = ArgumentCaptor.forClass(Command.class);
+        verify(this.ui).access(command.capture());
+        this.pendingFutures.cancelAll();
+        command.getValue().execute();
+
+        verifyNoInteractions(this.chatPanel);
+        verify(this.log).error(any(), any(Throwable.class));
+    }
+
+    @Test
+    @DisplayName("A pending answer is cancelled by cancelAll and never reaches the UI")
+    void pendingAnswerIsTracked() {
+        when(this.ui.isAttached()).thenReturn(true);
+        final var answer = new CompletableFuture<ChatMessageDto>();
+
+        final var result = AiChatUtil.handleAsyncAnswer(this.ui, this.pendingFutures, answer, this.chatPanel,
+                this.context, this.log);
+        this.pendingFutures.cancelAll();
+
+        assertTrue(answer.isCancelled());
+        assertDoesNotThrow(() -> result.join());
+        verify(this.ui, never()).access(any());
     }
 }

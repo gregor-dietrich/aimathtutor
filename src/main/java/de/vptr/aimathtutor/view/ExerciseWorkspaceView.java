@@ -207,8 +207,8 @@ public class ExerciseWorkspaceView extends HorizontalLayout implements BeforeEnt
     }
 
     private void resetForNewExercise() {
-        // Cancel the previous exercise's pending AI futures and drop its AI conversation
-        // history. A result already handed to ui.access() still runs after the rebuild.
+        // Cancel the previous exercise's pending AI futures, which also makes a result already
+        // handed to ui.access() show nothing, and drop its AI conversation history.
         this.pendingAsyncFutures.cancelAll();
         this.currentSessionId = null;
         this.conversationContext.clear();
@@ -554,8 +554,8 @@ public class ExerciseWorkspaceView extends HorizontalLayout implements BeforeEnt
             return;
         }
 
-        final var _ = AiChatUtil.handleAsyncFeedback(ui, this.pendingAsyncFutures.track(this.aiTutorService
-                .analyzeMathActionAndLogAsync(event, this.conversationContext, String.valueOf(userId))),
+        final var _ = AiChatUtil.handleAsyncFeedback(ui, this.pendingAsyncFutures, this.aiTutorService
+                .analyzeMathActionAndLogAsync(event, this.conversationContext, String.valueOf(userId)),
                 this::showFeedback, LOG);
     }
 
@@ -599,11 +599,11 @@ public class ExerciseWorkspaceView extends HorizontalLayout implements BeforeEnt
             this.chatPanel.hideTypingIndicator();
             return;
         }
-        final var _ = AiChatUtil.handleAsyncAnswer(ui,
-                this.pendingAsyncFutures.track(this.aiTutorService.answerQuestionAndLogAsync(question,
-                        this.currentExpression, this.exercise.graspableInitialExpression,
-                        this.exercise.graspableTargetExpression, Objects.requireNonNull(this.currentSessionId),
-                        this.conversationContext, userId, Objects.requireNonNull(this.exerciseId))),
+        final var _ = AiChatUtil.handleAsyncAnswer(ui, this.pendingAsyncFutures,
+                this.aiTutorService.answerQuestionAndLogAsync(question, this.currentExpression,
+                        this.exercise.graspableInitialExpression, this.exercise.graspableTargetExpression,
+                        Objects.requireNonNull(this.currentSessionId), this.conversationContext, userId,
+                        Objects.requireNonNull(this.exerciseId)),
                 this.chatPanel, this.conversationContext, LOG);
     }
 

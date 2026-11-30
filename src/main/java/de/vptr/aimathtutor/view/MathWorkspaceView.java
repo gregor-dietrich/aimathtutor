@@ -332,8 +332,8 @@ public class MathWorkspaceView extends HorizontalLayout implements BeforeEnterOb
         }
         final var userIdForRateLimit = String.valueOf(userId);
 
-        final var _ = AiChatUtil.handleAsyncFeedback(ui, this.pendingAsyncFutures.track(
-                this.aiTutorService.analyzeMathActionAndLogAsync(event, this.conversationContext, userIdForRateLimit)),
+        final var _ = AiChatUtil.handleAsyncFeedback(ui, this.pendingAsyncFutures,
+                this.aiTutorService.analyzeMathActionAndLogAsync(event, this.conversationContext, userIdForRateLimit),
                 this::showFeedback, LOG);
     }
 
@@ -372,10 +372,9 @@ public class MathWorkspaceView extends HorizontalLayout implements BeforeEnterOb
             return;
         }
         final var userIdStr = String.valueOf(userId);
-        final var _ = AiChatUtil.handleAsyncAnswer(ui,
-                this.pendingAsyncFutures.track(this.aiTutorService.answerQuestionAsync(question, this.currentExpression,
-                        this.initialExpression, this.targetExpression, this.sessionId, this.conversationContext,
-                        userIdStr)),
+        final var _ = AiChatUtil.handleAsyncAnswer(ui, this.pendingAsyncFutures,
+                this.aiTutorService.answerQuestionAsync(question, this.currentExpression, this.initialExpression,
+                        this.targetExpression, this.sessionId, this.conversationContext, userIdStr),
                 this.chatPanel, this.conversationContext, LOG);
     }
 
@@ -593,6 +592,8 @@ public class MathWorkspaceView extends HorizontalLayout implements BeforeEnterOb
         }
 
         this.invalidatePendingGeneration();
+        this.pendingAsyncFutures.cancelAll();
+        this.conversationContext.clear();
 
         ui.getPage().executeJs("""
                 window.currentProblemRequestId = $0;
