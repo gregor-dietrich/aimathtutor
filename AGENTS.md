@@ -254,8 +254,9 @@ however.
   `AiTutorService` does for the AI calls and problem generation (`ai-call-`). A
   continuation runs on the thread that completes the future, or on the caller's
   thread when the future is already complete, so it touches the UI only inside
-  `ui.access()` and writes to the database only through a `@Transactional`
-  method. Never inject `ManagedExecutor` (enforced by Checkstyle
+  `ui.access()` and never writes to the database: a service that records a
+  call's result does so in its own task, as `AiTutorService` logs each AI
+  interaction. Never inject `ManagedExecutor` (enforced by Checkstyle
   `IllegalImport`): its default propagation shares the starting request's
   context with a task that can outlive the request, leaving the finished
   request's servlet context attached, on Quarkus's shared worker pool, which
@@ -265,9 +266,9 @@ however.
 final var ui = getUI().orElse(null);
 if (ui == null) return;
 this.aiTutorService.answerQuestionAsync(/* ... */).thenAccept(result -> {
-    ui.access(() -> { /* update UI */ });
+    final var _ = ui.access(() -> { /* update UI */ });
 }).exceptionally(ex -> {
-    ui.access(() -> { /* show error */ });
+    final var _ = ui.access(() -> { /* show error */ });
     return null;
 });
 ```
