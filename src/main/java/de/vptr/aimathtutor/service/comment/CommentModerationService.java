@@ -8,8 +8,6 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import jakarta.validation.ValidationException;
-import jakarta.ws.rs.WebApplicationException;
-import jakarta.ws.rs.core.Response;
 
 import org.jboss.logging.Logger;
 
@@ -17,6 +15,7 @@ import de.vptr.aimathtutor.dto.CommentDto.CommentStatus;
 import de.vptr.aimathtutor.entity.CommentEntity;
 import de.vptr.aimathtutor.entity.UserEntity;
 import de.vptr.aimathtutor.repository.CommentRepository;
+import de.vptr.aimathtutor.util.AppConstants;
 import de.vptr.aimathtutor.util.LogUtil;
 
 /**
@@ -56,7 +55,7 @@ public class CommentModerationService {
         if (comment == null) {
             LOG.warnf("Moderate comment failed: comment not found commentPublicId=%s, moderatorId=%s",
                     LogUtil.safe(commentPublicId), moderatorId);
-            throw new WebApplicationException("Comment not found", Response.Status.NOT_FOUND);
+            throw new ValidationException(AppConstants.COMMENT_UNAVAILABLE_MESSAGE);
         }
 
         if (action == null) {

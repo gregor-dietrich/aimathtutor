@@ -284,6 +284,45 @@ class CommentServiceTest {
     }
 
     @SuppressWarnings("NullAway")
+    @ParameterizedTest
+    @EnumSource(names = { "HIDDEN", "DELETED" })
+    @DisplayName("deleteComment refuses the author of a comment that is not visible and changes nothing")
+    @TestTransaction
+    void testDeleteComment_authorRefusedUnlessVisible(final CommentStatus status) {
+        final var student = this.userRepository.findByUsername("student1");
+        final var comment = this.persistComment(this.commentableExercise(), student, null, "content", status,
+                LocalDateTime.now(ZoneId.systemDefault()).minusHours(1));
+        final var deletedBy = comment.deletedBy;
+        final var deletedAt = comment.deletedAt;
+
+        final var ex =
+                assertThrows(ValidationException.class, () -> this.as(student).deleteComment(comment.publicId, true));
+
+        assertEquals(AppConstants.COMMENT_UNAVAILABLE_MESSAGE, ex.getMessage());
+        assertEquals(status, comment.status);
+        assertEquals(deletedBy, comment.deletedBy);
+        assertEquals(deletedAt, comment.deletedAt);
+        verify(this.permissionService, never()).requireCommentDelete();
+    }
+
+    @SuppressWarnings("NullAway")
+    @ParameterizedTest
+    @EnumSource(CommentStatus.class)
+    @DisplayName("deleteComment lets a caller with the permission soft-delete another user's comment in any status")
+    @TestTransaction
+    void testDeleteComment_moderatorSoftDeletesAnyStatus(final CommentStatus status) {
+        final var moderator = this.userRepository.findByUsername("teacher");
+        final var comment =
+                this.persistComment(this.commentableExercise(), this.userRepository.findByUsername("student1"), null,
+                        "content", status, LocalDateTime.now(ZoneId.systemDefault()).minusHours(1));
+
+        this.as(moderator).deleteComment(comment.publicId, true);
+
+        assertEquals(CommentStatus.DELETED, comment.status);
+        verify(this.permissionService).requireCommentDelete();
+    }
+
+    @SuppressWarnings("NullAway")
     @Test
     @DisplayName("Should hide comment via moderation")
     @TestTransaction
@@ -365,7 +404,7 @@ class CommentServiceTest {
     @DisplayName("editComment refuses the author of a comment that is not visible")
     @TestTransaction
     void testEditComment_authorRefusedUnlessVisible(final CommentStatus status) {
-        final var exercise = this.entityManager.find(ExerciseEntity.class, this.createCommentableExercise().id);
+        final var exercise = this.commentableExercise();
         final var student = this.userRepository.findByUsername("student1");
         final var comment = this.persistComment(exercise, student, null, "original content", status,
                 LocalDateTime.now(ZoneId.systemDefault()).minusHours(1));
@@ -384,11 +423,39 @@ class CommentServiceTest {
 
     @SuppressWarnings("NullAway")
     @ParameterizedTest
+    @EnumSource(names = { "VISIBLE", "DELETED", "HIDDEN" })
+    @DisplayName("editComment refuses the author of a visible reply only under a hidden thread head")
+    @TestTransaction
+    void testEditComment_authorOfReplyUnderHead(final CommentStatus headStatus) {
+        final var exercise = this.commentableExercise();
+        final var student = this.userRepository.findByUsername("student1");
+        final var now = LocalDateTime.now(ZoneId.systemDefault());
+        final var head = this.persistComment(exercise, this.userRepository.findByUsername("student2"), null, "head",
+                headStatus, now.minusHours(2));
+        final var reply = this.persistComment(exercise, student, head, "original content", CommentStatus.VISIBLE,
+                now.minusHours(1));
+        final var editDto = new CommentDto();
+        editDto.content = "edited content";
+
+        if (headStatus == CommentStatus.HIDDEN) {
+            final var ex = assertThrows(ValidationException.class,
+                    () -> this.as(student).editComment(reply.publicId, editDto));
+            assertEquals(AppConstants.COMMENT_UNAVAILABLE_MESSAGE, ex.getMessage());
+            assertEquals("original content", reply.content);
+        } else {
+            this.as(student).editComment(reply.publicId, editDto);
+            assertEquals("edited content", reply.content);
+        }
+        verify(this.permissionService, never()).requireCommentEdit();
+    }
+
+    @SuppressWarnings("NullAway")
+    @ParameterizedTest
     @EnumSource(CommentStatus.class)
     @DisplayName("editComment lets a caller with the permission edit another user's comment in any status")
     @TestTransaction
     void testEditComment_moderatorEditsAnyStatus(final CommentStatus status) {
-        final var exercise = this.entityManager.find(ExerciseEntity.class, this.createCommentableExercise().id);
+        final var exercise = this.commentableExercise();
         final var student = this.userRepository.findByUsername("student1");
         final var moderator = this.userRepository.findByUsername("teacher");
         final var comment = this.persistComment(exercise, student, null, "original content", status,
@@ -426,7 +493,7 @@ class CommentServiceTest {
     @DisplayName("A reply to a visible reply is stored under its top-level comment: deleted allowed, hidden not")
     @TestTransaction
     void testCreateComment_replyToReplyStoredUnderTopLevel(final CommentStatus headStatus) {
-        final var exercise = this.entityManager.find(ExerciseEntity.class, this.createCommentableExercise().id);
+        final var exercise = this.commentableExercise();
         final var student = this.userRepository.findByUsername("student1");
         final var now = LocalDateTime.now(ZoneId.systemDefault());
         final var root = this.persistComment(exercise, student, null, "root", headStatus, now.minusHours(3));
@@ -462,7 +529,7 @@ class CommentServiceTest {
             + "a deleted head with a visible reply is a placeholder without content, author or edit time")
     @TestTransaction
     void testListCommentThreads_repliesPerParent() {
-        final var exercise = this.entityManager.find(ExerciseEntity.class, this.createCommentableExercise().id);
+        final var exercise = this.commentableExercise();
         final var student = this.userRepository.findByUsername("student1");
         final var teacher = this.userRepository.findByUsername("teacher");
         final var now = LocalDateTime.now(ZoneId.systemDefault());
@@ -623,6 +690,16 @@ class CommentServiceTest {
                 credentials -> this.commentService.listCommentThreads(credentials, exerciseId, 0, 10, 10));
     }
 
+    @SuppressWarnings("NullAway")
+    @Test
+    @DisplayName("listCommentThreads refuses fewer than one reply per thread")
+    @TestTransaction
+    void testListCommentThreads_repliesPerThreadBelowOne() {
+        final var exerciseId = this.createCommentableExercise().id;
+        assertThrows(IllegalArgumentException.class,
+                () -> this.commentService.listCommentThreads(CREDENTIALS, exerciseId, 0, 10, 0));
+    }
+
     /** Runs a read with no, an ended and a valid session: the first two are refused, the last passes the check. */
     @SuppressWarnings("NullAway")
     private void assertSessionChecked(final Consumer<SessionCredentials> read) {
@@ -645,9 +722,8 @@ class CommentServiceTest {
     @DisplayName("listCommentThreads issues a fixed number of statements however many authors and replies")
     @TestTransaction
     void testListCommentThreads_statementCount() {
-        final var exercise = this.entityManager.find(ExerciseEntity.class, this.createCommentableExercise().id);
-        final var noRepliesExercise =
-                this.entityManager.find(ExerciseEntity.class, this.createCommentableExercise().id);
+        final var exercise = this.commentableExercise();
+        final var noRepliesExercise = this.commentableExercise();
         final var emptyExerciseId = this.createCommentableExercise().id;
         final var student1 = this.userRepository.findByUsername("student1");
         final var student2 = this.userRepository.findByUsername("student2");

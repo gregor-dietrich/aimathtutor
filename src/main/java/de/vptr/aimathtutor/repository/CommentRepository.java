@@ -154,8 +154,8 @@ public class CommentRepository extends AbstractRepository {
     }
 
     /**
-     * Retrieves the visible replies to any of the given parent comments, oldest first, with related entities eagerly
-     * loaded, in one query.
+     * Retrieves the visible replies to any of the given parent comments, oldest first (ties: lower id first), with
+     * related entities eagerly loaded, in one query.
      *
      * @param parentIds
      *            the IDs of the parent comments; null or empty returns an empty list without a query

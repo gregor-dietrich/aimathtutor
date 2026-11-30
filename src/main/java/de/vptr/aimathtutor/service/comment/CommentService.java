@@ -430,7 +430,8 @@ public class CommentService {
      * Delete a comment (soft or hard) as the signed-in user.
      *
      * @throws ValidationException
-     *             if the session has ended or the comment does not exist
+     *             if the session has ended, the comment does not exist, or its author soft-deletes it while it is not
+     *             visible
      * @throws PermissionDeniedException
      *             if the caller deletes another user's comment, or hard-deletes one, without permission to delete
      *             comments
@@ -444,12 +445,8 @@ public class CommentService {
 
         final CommentEntity comment = this.requireExistingComment(commentPublicId, "Delete", requesterId);
 
-        final boolean isAuthor = this.commentPermissionService.isAuthor(comment, requester);
-
         if (softDelete) {
-            if (!isAuthor) {
-                this.permissionService.requireCommentDelete();
-            }
+            this.commentPermissionService.requireMaySoftDelete(comment, requester);
             comment.status = CommentStatus.DELETED;
             comment.deletedAt = LocalDateTime.now(ZoneId.systemDefault());
             comment.deletedBy = requester;
@@ -468,7 +465,7 @@ public class CommentService {
      *
      * @throws ValidationException
      *             if the session has ended, the input is invalid, the comment does not exist, or its author edits it
-     *             while it is not visible
+     *             while it or its thread's first comment is not visible
      * @throws PermissionDeniedException
      *             if the caller may not edit other users' comments
      */
@@ -483,14 +480,8 @@ public class CommentService {
 
         // Authors edit their own comments while visible; non-authors need explicit
         // permission and may edit any status
+        this.commentPermissionService.requireMayEdit(comment, editor);
         final boolean isAuthor = this.commentPermissionService.isAuthor(comment, editor);
-        if (!isAuthor) {
-            this.permissionService.requireCommentEdit();
-        } else if (comment.status != CommentStatus.VISIBLE) {
-            LOG.warnf("Edit comment refused: comment not visible commentPublicId=%s, editorId=%s",
-                    LogUtil.safe(commentPublicId), LogUtil.safe(editorId));
-            throw new ValidationException(AppConstants.COMMENT_UNAVAILABLE_MESSAGE);
-        }
         // Update content
         if (dto.content != null && !dto.content.isBlank()) {
             comment.content = this.sanitizeCommentContent(dto.content);
@@ -544,10 +535,15 @@ public class CommentService {
      *         comment of a thread whose head was deleted has no content, last edit or author name
      * @throws ValidationException
      *             if the session has ended
+     * @throws IllegalArgumentException
+     *             if {@code repliesPerThread} is below 1
      */
     @Transactional
     public List<CommentThreadDto> listCommentThreads(@Nullable final SessionCredentials credentials,
             final Long exerciseId, final int page, final int pageSize, final int repliesPerThread) {
+        if (repliesPerThread < 1) {
+            throw new IllegalArgumentException("repliesPerThread must be > 0");
+        }
         this.authService.requireSessionUser(credentials);
         final List<CommentEntity> topLevel = this.commentRepository.findTopLevelByExercise(exerciseId, page, pageSize);
         final Map<Long,

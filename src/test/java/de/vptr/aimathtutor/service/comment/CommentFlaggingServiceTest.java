@@ -54,7 +54,7 @@ class CommentFlaggingServiceTest {
     @Test
     @DisplayName("Should refuse a non-existent comment as unavailable")
     @TestTransaction
-    void shouldThrowNotFoundForNonExistentComment() {
+    void shouldRefuseNonExistentComment() {
         final UserEntity user = this.userRepository.findByUsername("admin");
         assertNotNull(user, "Seeded admin user must exist");
         final var ex = assertThrows(ValidationException.class,
@@ -82,6 +82,24 @@ class CommentFlaggingServiceTest {
         assertEquals(0, comment.flagsCount);
         assertEquals(status, comment.status);
         assertFalse(this.commentFlagRepository.hasUserFlaggedComment(comment.id, flagger.id));
+    }
+
+    @SuppressWarnings("NullAway")
+    @Test
+    @DisplayName("Should refuse a second flag by the same user")
+    @TestTransaction
+    void shouldRefuseDuplicateFlag() {
+        final var flagger = this.userRepository.findByUsername("teacher");
+        final var comment = TestCommentFactory.createComment(this.commentRepository,
+                this.exerciseRepository.findById(1L), this.userRepository.findByUsername("admin"));
+        final var publicId = Objects.requireNonNull(comment.publicId);
+        this.flaggingService.flagComment(publicId, flagger, "spam");
+
+        final var ex = assertThrows(ValidationException.class,
+                () -> this.flaggingService.flagComment(publicId, flagger, "spam"));
+
+        assertEquals("You have already flagged this comment", ex.getMessage());
+        assertEquals(1, comment.flagsCount);
     }
 
     @Test
