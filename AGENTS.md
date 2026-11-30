@@ -287,6 +287,13 @@ this.aiTutorService.answerQuestionAsync(/* ... */).thenAccept(result -> {
   start at most 10 provider calls a minute. Reopen it if a call can hold a
   database connection across the provider wait, or if memory or outbound
   connections run out under load.
+- **Unbounded reply reads (accepted risk):** a discussion page returns each
+  thread's newest three replies, but its window query ranks every visible reply
+  of the page's threads, and "Show earlier replies" (`listReplies`) returns and
+  renders a whole thread, unpaged. Replies grow at most one per 5 s and 200 a
+  day per poster. Reopen it (page `listReplies`, or a per-thread limited read)
+  if the discussion or "Show earlier replies" is reported slow, or a thread's
+  replies reach the thousands.
 - **@Push:** Enabled globally on `AppConfig`. Views do not need their own
   `@Push`.
 - **Theme-neutral styling:** the app runs on Lumo or Aura, so Java names no
@@ -393,11 +400,13 @@ this.aiTutorService.answerQuestionAsync(/* ... */).thenAccept(result -> {
   load, and hands them callbacks. A thread's Show earlier replies loads through
   `AsyncDataLoader` with the thread view as the component, so a reload that
   replaced it drops the result.
-- **Comment writes check status.** Reporting a comment, or editing one's own,
-  needs it VISIBLE; otherwise, as for a missing comment, the service refuses
-  with `AppConstants.COMMENT_UNAVAILABLE_MESSAGE` (a plain
-  `ValidationException`). A caller with `commentEdit` edits another user's
-  comment in any status.
+- **Reports and authors' own edits and deletes check status.** Reporting a
+  comment, or editing or soft-deleting one's own, needs it VISIBLE, and an
+  author's edit also needs its thread's first comment not HIDDEN. Otherwise,
+  as for a missing comment (also in moderation), the service refuses with
+  `AppConstants.COMMENT_UNAVAILABLE_MESSAGE` (a plain `ValidationException`).
+  A caller with `commentEdit` edits, and one with `commentDelete` deletes,
+  another user's comment in any status.
 - **ConversationContextDto fields must stay `private final` with unmodifiable
   getters.**
 - **`VaadinSession.getCurrent()` can be null.** Always null-check. Applies to
@@ -513,9 +522,9 @@ this.aiTutorService.answerQuestionAsync(/* ... */).thenAccept(result -> {
   which the student lesson list shares. An exercise's discussion, open to every
   signed-in user, is read through `CommentService.listCommentThreads` (a page of
   threads, each with its newest replies) and `CommentService.listReplies` (every
-  reply of one thread), which verify the credentials with
-  `AuthService.requireSessionUser` and list only what a page lists: visible
-  replies of a visible or deleted top-level comment. AI-config
+  reply of one listed thread), which verify the credentials with
+  `AuthService.requireSessionUser`. Both return only visible replies, and
+  `listReplies` serves only a visible or deleted top-level comment. AI-config
   writes and connection tests check the caller with
   `PermissionService.requireAiConfigEdit(credentials)`. An AI call or AI-config
   save already handed to its worker is not cancelled by a revocation during the
