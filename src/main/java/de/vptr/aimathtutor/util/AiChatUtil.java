@@ -57,7 +57,7 @@ public final class AiChatUtil {
      * @param conversationContext
      *            the conversation context
      */
-    public static void displayAiAnswer(final ChatMessageDto answer, final AiChatPanel chatPanel,
+    private static void displayAiAnswer(final ChatMessageDto answer, final AiChatPanel chatPanel,
             final ConversationContextDto conversationContext) {
         chatPanel.hideTypingIndicator();
         conversationContext.addAiMessage(answer);
@@ -74,11 +74,8 @@ public final class AiChatUtil {
      * @param log
      *            the logger
      */
-    public static void displayAiError(final Throwable ex, final AiChatPanel chatPanel, final Logger log) {
+    private static void displayAiError(final Throwable ex, final AiChatPanel chatPanel, final Logger log) {
         final Throwable cause = unwrapCompletion(ex);
-        if (cause instanceof CancellationException) {
-            return;
-        }
         chatPanel.hideTypingIndicator();
         log.error("Error getting AI answer", ex);
         // A permanent failure (missing key, rejected request) fails again on retry, so don't suggest one.
@@ -88,43 +85,34 @@ public final class AiChatUtil {
     }
 
     /**
-     * Handles an async AI answer by updating the UI on the Vaadin UI thread.
+     * Shows the result of an async AI answer on the Vaadin UI thread: the answer, or the error (nothing for a cancelled
+     * request). Nothing is shown once the UI has detached.
      *
      * @param ui
      *            the UI
-     * @param answer
-     *            the answer
+     * @param answerFuture
+     *            the pending answer
      * @param chatPanel
      *            the chat panel
      * @param conversationContext
      *            the conversation context
-     */
-    public static void handleAsyncAnswer(final UI ui, final ChatMessageDto answer, final AiChatPanel chatPanel,
-            final ConversationContextDto conversationContext) {
-        if (ui == null || !ui.isAttached()) {
-            return;
-        }
-        final var _ = ui.access(() -> displayAiAnswer(answer, chatPanel, conversationContext));
-    }
-
-    /**
-     * Handles an async error by updating the UI on the Vaadin UI thread.
-     *
-     * @param ui
-     *            the UI
-     * @param ex
-     *            the error
-     * @param chatPanel
-     *            the chat panel
      * @param log
      *            the logger
+     * @return the future that completes once the answer or the error was handled
      */
-    public static void handleAsyncError(final UI ui, final Throwable ex, final AiChatPanel chatPanel,
-            final Logger log) {
-        if (ui == null || !ui.isAttached()) {
-            return;
-        }
-        final var _ = ui.access(() -> displayAiError(ex, chatPanel, log));
+    public static CompletableFuture<Void> handleAsyncAnswer(final UI ui,
+            final CompletableFuture<ChatMessageDto> answerFuture, final AiChatPanel chatPanel,
+            final ConversationContextDto conversationContext, final Logger log) {
+        return answerFuture.thenAccept(answer -> {
+            if (ui.isAttached()) {
+                final var _ = ui.access(() -> displayAiAnswer(answer, chatPanel, conversationContext));
+            }
+        }).exceptionally(ex -> {
+            if (!(unwrapCompletion(ex) instanceof CancellationException) && ui.isAttached()) {
+                final var _ = ui.access(() -> displayAiError(ex, chatPanel, log));
+            }
+            return null;
+        });
     }
 
     /**
