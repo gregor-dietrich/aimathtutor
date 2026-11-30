@@ -20,6 +20,14 @@
             <message key="import.illegal"
                 value="Import UlidCreator directly is not allowed — use UlidUtil instead." />
         </module>
+        <!-- The default ManagedExecutor propagates the starting request's context to a
+             task that can outlive the request; see AGENTS.md "Vaadin UI threading". -->
+        <module name="IllegalImport">
+            <property name="id" value="IllegalImport.ManagedExecutor" />
+            <property name="illegalClasses" value="org.eclipse.microprofile.context.ManagedExecutor" />
+            <message key="import.illegal"
+                value="Importing ManagedExecutor is not allowed — use AsyncDataLoader, or a service's VirtualThreads.perTask executor, instead." />
+        </module>
         <!-- REST Assured is centralised behind TestUtil so that base URI, auth and
              content-type defaults cannot drift per test class. -->
         <module name="IllegalImport">

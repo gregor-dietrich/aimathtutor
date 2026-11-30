@@ -13,6 +13,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.Objects;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.Supplier;
 
 import jakarta.ws.rs.client.Client;
 import jakarta.ws.rs.client.Entity;
@@ -57,6 +59,14 @@ public abstract class AbstractJaxRsAiServiceTest extends AbstractAiServiceTest {
         when(this.mockResponse.readEntity(String.class)).thenReturn("Request rejected");
         final var failure = assertThrowsExactly(NonRetryableProviderException.class, request);
         assertEquals(status, failure.getHttpStatus());
+    }
+
+    /**
+     * Runs the call on a bare virtual thread, which has no request, transaction or servlet context, as the AI service
+     * runs it.
+     */
+    protected static <T> T callOnBareVirtualThread(final Supplier<T> call) {
+        return CompletableFuture.supplyAsync(call, task -> Thread.ofVirtual().start(task)).join();
     }
 
     /** Makes the SSRF validator refuse every URL of the provider. */

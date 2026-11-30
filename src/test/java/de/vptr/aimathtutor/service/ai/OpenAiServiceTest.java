@@ -34,9 +34,7 @@ class OpenAiServiceTest extends AbstractJaxRsAiServiceTest {
         this.openAiService.setClient(this.mockClient);
     }
 
-    @Test
-    @DisplayName("generateContent should return content on success")
-    void testGenerateContentSuccess() {
+    private void stubSuccessResponse() {
         when(this.mockResponse.getStatus()).thenReturn(200);
 
         final var openAiResponse = new OpenAiResponseDto();
@@ -47,9 +45,23 @@ class OpenAiServiceTest extends AbstractJaxRsAiServiceTest {
         openAiResponse.choices = List.of(choice);
 
         when(this.mockResponse.readEntity(OpenAiResponseDto.class)).thenReturn(openAiResponse);
+    }
+
+    @Test
+    @DisplayName("generateContent should return content on success")
+    void testGenerateContentSuccess() {
+        this.stubSuccessResponse();
 
         final String result = this.openAiService.generateContent("Test prompt");
         assertEquals("Test response", result);
+    }
+
+    @Test
+    @DisplayName("generateContent should succeed on a bare virtual thread without a request context")
+    void testGenerateContentWithoutRequestContext() {
+        this.stubSuccessResponse();
+
+        assertEquals("Test response", callOnBareVirtualThread(() -> this.openAiService.generateContent("Test prompt")));
     }
 
     @Test

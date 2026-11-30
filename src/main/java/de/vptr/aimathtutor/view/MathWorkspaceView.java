@@ -9,7 +9,6 @@ import java.util.function.BiConsumer;
 import jakarta.annotation.Nullable;
 import jakarta.inject.Inject;
 
-import org.eclipse.microprofile.context.ManagedExecutor;
 import org.jboss.logging.Logger;
 
 import com.vaadin.flow.component.AttachEvent;
@@ -70,9 +69,6 @@ public class MathWorkspaceView extends HorizontalLayout implements BeforeEnterOb
 
     @Inject
     private transient GraspableMathService graspableMathService;
-
-    @Inject
-    private transient ManagedExecutor managedExecutor;
 
     @Nullable
     private Div graspableCanvas;
@@ -233,7 +229,7 @@ public class MathWorkspaceView extends HorizontalLayout implements BeforeEnterOb
      */
     private void loadInitialProblem() {
         this.chatPanel.addMessage(ChatMessageDto.system("Generating problem..."));
-        this.generateProblemAsync((problem, requestId) -> {
+        this.requestNewProblem((problem, requestId) -> {
             // Wait for canvas to be ready, then load the problem
             this.getUI().ifPresent(ui -> ui.getPage().executeJs("""
                     window.currentProblemRequestId = $1;
@@ -529,7 +525,7 @@ public class MathWorkspaceView extends HorizontalLayout implements BeforeEnterOb
 
     private void generateNewProblem() {
         this.chatPanel.addMessage(ChatMessageDto.system("Generating problem..."));
-        this.generateProblemAsync((problem, requestId) -> {
+        this.requestNewProblem((problem, requestId) -> {
             // Load problem into Graspable Math using the utility function
             this.getUI().ifPresent(ui -> ui.getPage().executeJs("""
                     window.currentProblemRequestId = $1;
@@ -556,7 +552,7 @@ public class MathWorkspaceView extends HorizontalLayout implements BeforeEnterOb
      * @param onLoadProblem
      *            callback invoked on the UI thread with the generated problem and request ID
      */
-    private void generateProblemAsync(final BiConsumer<GraspableProblemDto, Long> onLoadProblem) {
+    private void requestNewProblem(final BiConsumer<GraspableProblemDto, Long> onLoadProblem) {
         final var ui = this.getUI().orElse(null);
         if (ui == null) {
             return;
@@ -568,9 +564,8 @@ public class MathWorkspaceView extends HorizontalLayout implements BeforeEnterOb
         }
 
         final long requestId = ++this.problemRequestId;
-        final var rootFuture = CompletableFuture.supplyAsync(
-                () -> this.aiTutorService.generateProblem(DifficultyLevel.INTERMEDIATE, this.selectedCategory),
-                this.managedExecutor);
+        final var rootFuture =
+                this.aiTutorService.generateProblemAsync(DifficultyLevel.INTERMEDIATE, this.selectedCategory);
         this.pendingProblemFuture = rootFuture;
         final var _ = rootFuture.thenAccept(problem -> {
             final var _ = ui.access(() -> {

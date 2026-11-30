@@ -4,7 +4,6 @@ import java.time.Duration;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.Executor;
-import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.function.Consumer;
@@ -28,15 +27,14 @@ public final class AsyncDataLoader {
 
     private static final Logger LOG = Logger.getLogger(AsyncDataLoader.class);
 
-    private static final ThreadFactory LOAD_THREADS = Thread.ofVirtual().name("async-load-", 0).factory();
-
     /**
      * Runs each load, and its UI callback, on a virtual thread of its own. The suppliers block on the database, and the
      * common pool's parallelism (the CPU count minus one, at least one) would run every user's loads one at a time on a
-     * small host. A virtual thread inherits the creating thread's context class loader, the app's in dev mode, so a
-     * bean first created in the supplier can read its config. It gets no request, transaction or servlet context.
+     * small host. A virtual thread inherits the creating thread's context class loader (the app's in dev mode) and its
+     * inheritable thread-locals, so a bean first created in the supplier can read its config. It gets no request,
+     * transaction or servlet context.
      */
-    private static final Executor LOAD_EXECUTOR = task -> LOAD_THREADS.newThread(task).start();
+    private static final Executor LOAD_EXECUTOR = VirtualThreads.perTask("async-load-");
 
     private AsyncDataLoader() {
         // Utility class
