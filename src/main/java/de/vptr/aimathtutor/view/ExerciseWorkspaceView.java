@@ -4,9 +4,6 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ConcurrentHashMap;
 
 import jakarta.annotation.Nullable;
 import jakarta.inject.Inject;
@@ -50,6 +47,7 @@ import de.vptr.aimathtutor.util.GraspableEventFactory;
 import de.vptr.aimathtutor.util.GraspableMathConnector;
 import de.vptr.aimathtutor.util.LogUtil;
 import de.vptr.aimathtutor.util.NotificationUtil;
+import de.vptr.aimathtutor.util.PendingFutures;
 import de.vptr.aimathtutor.util.ServiceRejectionUtil;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 
@@ -108,8 +106,7 @@ public class ExerciseWorkspaceView extends HorizontalLayout implements BeforeEnt
     // again on the same instance. Tracks which exercise the UI was built for.
     @Nullable
     private transient String initializedExercisePublicId;
-    private final transient ConcurrentHashMap<String, CompletableFuture<?>> pendingAsyncFutures =
-            new ConcurrentHashMap<>();
+    private final transient PendingFutures pendingAsyncFutures = new PendingFutures();
 
     /**
      * Called before navigation occurs. Extracts exercise ID from route, loads exercise data, initializes session ID,
@@ -211,8 +208,8 @@ public class ExerciseWorkspaceView extends HorizontalLayout implements BeforeEnt
 
     private void resetForNewExercise() {
         // Cancel callbacks from the previous exercise so they cannot touch the rebuilt
-        // UI or log with a stale sessionId, and drop the old AI conversation history.
-        this.cancelPendingAsyncFutures();
+        // UI, and drop the old AI conversation history.
+        this.pendingAsyncFutures.cancelAll();
         this.currentSessionId = null;
         this.conversationContext.clear();
         this.removeAll();
@@ -408,22 +405,13 @@ public class ExerciseWorkspaceView extends HorizontalLayout implements BeforeEnt
     @Override
     protected void onDetach(final DetachEvent detachEvent) {
         // Use detachEvent.getUI(), NOT getUI() — may return empty during detach.
-        this.cancelPendingAsyncFutures();
+        this.pendingAsyncFutures.cancelAll();
         // Nullify the JS connector to prevent stale callbacks
         final var ui = detachEvent.getUI();
         if (ui != null) {
             ui.getPage().executeJs("if (window.graspableViewConnector) { window.graspableViewConnector = null; }");
         }
         super.onDetach(detachEvent);
-    }
-
-    private void cancelPendingAsyncFutures() {
-        this.pendingAsyncFutures.values().forEach(future -> {
-            if (future != null && !future.isDone()) {
-                future.cancel(true);
-            }
-        });
-        this.pendingAsyncFutures.clear();
     }
 
     /**
@@ -566,14 +554,9 @@ public class ExerciseWorkspaceView extends HorizontalLayout implements BeforeEnt
             return;
         }
 
-        final var rootFuture =
-                this.aiTutorService.analyzeMathActionAsync(event, this.conversationContext, String.valueOf(userId));
-        final String requestId = UUID.randomUUID().toString();
-        this.pendingAsyncFutures.put(requestId, rootFuture);
-        final var _ = AiChatUtil.handleAsyncFeedback(ui, rootFuture, feedback -> {
-            this.aiTutorService.logInteraction(event, feedback);
-            this.showFeedback(feedback);
-        }, LOG).whenComplete((result, throwable) -> this.pendingAsyncFutures.remove(requestId));
+        final var _ = AiChatUtil.handleAsyncFeedback(ui, this.pendingAsyncFutures.track(
+                this.aiTutorService.analyzeMathActionAsync(event, this.conversationContext, String.valueOf(userId))),
+                this::showFeedback, LOG);
     }
 
     /** Adds the feedback, with its hints, to the conversation and the chat. */
@@ -610,37 +593,19 @@ public class ExerciseWorkspaceView extends HorizontalLayout implements BeforeEnt
         // Show typing indicator while waiting for AI response
         this.chatPanel.showTypingIndicator();
 
-        // Get exercise ID before async call (to avoid context issues)
-        final var exerciseId = this.exercise != null ? this.exercise.id : null;
-        final var sessionId = this.currentSessionId;
-
         // Get AI answer asynchronously
         final var ui = this.getUI().orElse(null);
         if (ui == null) {
             this.chatPanel.hideTypingIndicator();
             return;
         }
-        final var rootFuture = this.aiTutorService.answerQuestionAsync(question, this.currentExpression,
-                this.exercise != null ? this.exercise.graspableInitialExpression : null,
-                this.exercise != null ? this.exercise.graspableTargetExpression : null, this.currentSessionId,
-                this.conversationContext, String.valueOf(userId));
-        final String requestId = UUID.randomUUID().toString();
-        this.pendingAsyncFutures.put(requestId, rootFuture);
-        final var _ = rootFuture.thenAccept(answer -> {
-            if (sessionId != null) {
-                try {
-                    this.aiTutorService.logQuestionInteraction(sessionId, userId, exerciseId, question,
-                            answer.message != null ? answer.message : "");
-                } catch (final Exception e) {
-                    LOG.warn("Failed to log question interaction", e);
-                }
-            }
-
-            AiChatUtil.handleAsyncAnswer(ui, answer, this.chatPanel, this.conversationContext);
-        }).exceptionally(ex -> {
-            AiChatUtil.handleAsyncError(ui, ex, this.chatPanel, LOG);
-            return null;
-        }).whenComplete((result, throwable) -> this.pendingAsyncFutures.remove(requestId));
+        final var _ = AiChatUtil.handleAsyncAnswer(ui,
+                this.pendingAsyncFutures.track(this.aiTutorService.answerQuestionAndLogAsync(question,
+                        this.currentExpression, this.exercise != null ? this.exercise.graspableInitialExpression : null,
+                        this.exercise != null ? this.exercise.graspableTargetExpression : null,
+                        Objects.requireNonNull(this.currentSessionId), this.conversationContext, userId,
+                        Objects.requireNonNull(this.exerciseId))),
+                this.chatPanel, this.conversationContext, LOG);
     }
 
     /**

@@ -88,43 +88,34 @@ public final class AiChatUtil {
     }
 
     /**
-     * Handles an async AI answer by updating the UI on the Vaadin UI thread.
+     * Shows the result of an async AI answer on the Vaadin UI thread: the answer, or the error (nothing for a cancelled
+     * request). Nothing is shown once the UI has detached.
      *
      * @param ui
      *            the UI
-     * @param answer
-     *            the answer
+     * @param answerFuture
+     *            the pending answer
      * @param chatPanel
      *            the chat panel
      * @param conversationContext
      *            the conversation context
-     */
-    public static void handleAsyncAnswer(final UI ui, final ChatMessageDto answer, final AiChatPanel chatPanel,
-            final ConversationContextDto conversationContext) {
-        if (ui == null || !ui.isAttached()) {
-            return;
-        }
-        final var _ = ui.access(() -> displayAiAnswer(answer, chatPanel, conversationContext));
-    }
-
-    /**
-     * Handles an async error by updating the UI on the Vaadin UI thread.
-     *
-     * @param ui
-     *            the UI
-     * @param ex
-     *            the error
-     * @param chatPanel
-     *            the chat panel
      * @param log
      *            the logger
+     * @return the future that completes after the answer or the error was handed to the UI
      */
-    public static void handleAsyncError(final UI ui, final Throwable ex, final AiChatPanel chatPanel,
-            final Logger log) {
-        if (ui == null || !ui.isAttached()) {
-            return;
-        }
-        final var _ = ui.access(() -> displayAiError(ex, chatPanel, log));
+    public static CompletableFuture<Void> handleAsyncAnswer(final UI ui,
+            final CompletableFuture<ChatMessageDto> answerFuture, final AiChatPanel chatPanel,
+            final ConversationContextDto conversationContext, final Logger log) {
+        return answerFuture.thenAccept(answer -> {
+            if (ui.isAttached()) {
+                final var _ = ui.access(() -> displayAiAnswer(answer, chatPanel, conversationContext));
+            }
+        }).exceptionally(ex -> {
+            if (ui.isAttached()) {
+                final var _ = ui.access(() -> displayAiError(ex, chatPanel, log));
+            }
+            return null;
+        });
     }
 
     /**

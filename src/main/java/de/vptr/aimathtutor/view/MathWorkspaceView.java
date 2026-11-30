@@ -46,6 +46,7 @@ import de.vptr.aimathtutor.util.GraspableEventFactory;
 import de.vptr.aimathtutor.util.GraspableMathConnector;
 import de.vptr.aimathtutor.util.LogUtil;
 import de.vptr.aimathtutor.util.NotificationUtil;
+import de.vptr.aimathtutor.util.PendingFutures;
 import de.vptr.aimathtutor.util.ServiceRejectionUtil;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 
@@ -91,6 +92,7 @@ public class MathWorkspaceView extends HorizontalLayout implements BeforeEnterOb
     // requestId checks or pendingProblemFuture.cancel() calls.
     @Nullable
     private transient CompletableFuture<?> pendingProblemFuture;
+    private final transient PendingFutures pendingAsyncFutures = new PendingFutures();
     private transient long problemRequestId = 0;
 
     /**
@@ -187,6 +189,7 @@ public class MathWorkspaceView extends HorizontalLayout implements BeforeEnterOb
         if (this.pendingProblemFuture != null && !this.pendingProblemFuture.isDone()) {
             this.pendingProblemFuture.cancel(true);
         }
+        this.pendingAsyncFutures.cancelAll();
         // Nullify the JS connector to prevent stale callbacks
         final var ui = detachEvent.getUI();
         if (ui != null) {
@@ -329,13 +332,9 @@ public class MathWorkspaceView extends HorizontalLayout implements BeforeEnterOb
         }
         final var userIdForRateLimit = String.valueOf(userId);
 
-        final var _ = AiChatUtil.handleAsyncFeedback(ui,
-                this.aiTutorService.analyzeMathActionAsync(event, this.conversationContext, userIdForRateLimit),
-                feedback -> {
-                    // Log interaction (optional - for analytics)
-                    this.aiTutorService.logInteraction(event, feedback);
-                    this.showFeedback(feedback);
-                }, LOG);
+        final var _ = AiChatUtil.handleAsyncFeedback(ui, this.pendingAsyncFutures
+                .track(this.aiTutorService.analyzeMathActionAsync(event, this.conversationContext, userIdForRateLimit)),
+                this::showFeedback, LOG);
     }
 
     /** Adds the feedback to the conversation and the chat. */
@@ -373,13 +372,11 @@ public class MathWorkspaceView extends HorizontalLayout implements BeforeEnterOb
             return;
         }
         final var userIdStr = String.valueOf(userId);
-        this.aiTutorService.answerQuestionAsync(question, this.currentExpression, this.initialExpression,
-                this.targetExpression, this.sessionId, this.conversationContext, userIdStr).thenAccept(answer -> {
-                    AiChatUtil.handleAsyncAnswer(ui, answer, this.chatPanel, this.conversationContext);
-                }).exceptionally(ex -> {
-                    AiChatUtil.handleAsyncError(ui, ex, this.chatPanel, LOG);
-                    return null;
-                });
+        final var _ = AiChatUtil.handleAsyncAnswer(ui,
+                this.pendingAsyncFutures.track(this.aiTutorService.answerQuestionAsync(question, this.currentExpression,
+                        this.initialExpression, this.targetExpression, this.sessionId, this.conversationContext,
+                        userIdStr)),
+                this.chatPanel, this.conversationContext, LOG);
     }
 
     /**

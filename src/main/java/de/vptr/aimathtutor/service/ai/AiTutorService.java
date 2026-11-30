@@ -90,8 +90,8 @@ public class AiTutorService {
      * Analyzes a student's math action and provides AI feedback. Only provides feedback for significant actions to
      * reduce spam.
      *
-     * Note: Not @Transactional because it calls long-running AI services. DB operations are handled in separate
-     * transactional methods (logInteraction).
+     * Note: Not @Transactional because it calls long-running AI services. {@link #analyzeMathActionAsync} logs the
+     * interaction through {@link AiInteractionLogger} after the provider call, in a transaction of its own.
      *
      * @param event
      *            The Graspable Math event containing the student's action
@@ -237,8 +237,8 @@ public class AiTutorService {
      * Answers a direct question from the student. Uses AI to provide contextual help based on the current problem
      * state.
      *
-     * Note: Not @Transactional because it calls long-running AI services. DB operations are handled in separate
-     * transactional methods (logQuestionInteraction).
+     * Note: Not @Transactional because it calls long-running AI services. {@link #answerQuestionAndLogAsync} logs the
+     * interaction through {@link AiInteractionLogger} after the provider call, in a transaction of its own.
      *
      * @param question
      *            The student's question
@@ -314,7 +314,8 @@ public class AiTutorService {
      * Async version of answerQuestion that returns a CompletableFuture. This allows the UI to show a typing indicator
      * while waiting for the response. Runs on this service's virtual threads ({@code ai-call-}), which carry no
      * request, transaction or servlet context; the call may outlive the request that started it. Cancelling the
-     * returned future does not stop the provider call.
+     * returned future does not stop the provider call. It does not log the interaction; see
+     * {@link #answerQuestionAndLogAsync}.
      */
     public CompletableFuture<ChatMessageDto> answerQuestionAsync(final String question,
             @Nullable final String currentExpression, @Nullable final String initialExpression,
@@ -325,14 +326,51 @@ public class AiTutorService {
     }
 
     /**
+     * Async version of answerQuestion that also logs the question and the answer as an interaction, for the session
+     * details. The log is written on the same virtual thread ({@code ai-call-}) right after the provider answered, in a
+     * transaction of its own, so the caller's continuation never writes to the database. A failure to log is logged and
+     * does not fail the future. Cancelling the returned future does not stop the provider call or its log once they
+     * have started.
+     */
+    public CompletableFuture<ChatMessageDto> answerQuestionAndLogAsync(final String question,
+            @Nullable final String currentExpression, @Nullable final String initialExpression,
+            @Nullable final String targetExpression, final String sessionId, final ConversationContextDto context,
+            final Long userId, final Long exerciseId) {
+        return CompletableFuture.supplyAsync(() -> {
+            final var answer = this.answerQuestion(question, currentExpression, initialExpression, targetExpression,
+                    sessionId, context, String.valueOf(userId));
+            this.logQuietly(() -> this.aiInteractionLogger.logQuestionInteraction(sessionId, userId, exerciseId,
+                    question, answer.message != null ? answer.message : ""));
+            return answer;
+        }, AI_EXECUTOR);
+    }
+
+    /**
      * Async version of analyzeMathAction that returns a CompletableFuture. This allows the UI to show a typing
      * indicator while waiting for the response. Runs on this service's virtual threads ({@code ai-call-}), which carry
-     * no request, transaction or servlet context; the call may outlive the request that started it. Cancelling the
-     * returned future does not stop the provider call.
+     * no request, transaction or servlet context; the call may outlive the request that started it. A feedback that is
+     * not null is logged on the same thread right after the provider answered, in a transaction of its own; a failure
+     * to log is logged and does not fail the future. Cancelling the returned future does not stop the call or its log
+     * once they have started.
      */
     public CompletableFuture<AiFeedbackDto> analyzeMathActionAsync(final GraspableEventDto event,
             final ConversationContextDto context, final String userIdStr) {
-        return CompletableFuture.supplyAsync(() -> this.analyzeMathAction(event, context, userIdStr), AI_EXECUTOR);
+        return CompletableFuture.supplyAsync(() -> {
+            final var feedback = this.analyzeMathAction(event, context, userIdStr);
+            if (feedback != null) {
+                this.logQuietly(() -> this.aiInteractionLogger.logInteraction(event, feedback));
+            }
+            return feedback;
+        }, AI_EXECUTOR);
+    }
+
+    /** Runs a log write; a failure must not fail the future of an AI call that succeeded. */
+    private void logQuietly(final Runnable logWrite) {
+        try {
+            logWrite.run();
+        } catch (final RuntimeException e) {
+            LOG.error("Failed to log AI interaction", e);
+        }
     }
 
     /**
@@ -356,27 +394,6 @@ public class AiTutorService {
     GraspableProblemDto generateProblem(final DifficultyLevel difficulty,
             final GraspableProblemDto.ProblemCategory category) {
         return this.problemGeneratorService.generateProblem(difficulty, category);
-    }
-
-    /**
-     * Logs an AI interaction to the database for analytics.
-     *
-     * @param event
-     *            The student's action
-     * @param feedback
-     *            The AI's feedback
-     */
-    public void logInteraction(final GraspableEventDto event, final AiFeedbackDto feedback) {
-        this.aiInteractionLogger.logInteraction(event, feedback);
-    }
-
-    /**
-     * Log a student question and AI answer as an interaction. Used for recording conversational interactions in the
-     * SessionDetailsView.
-     */
-    public void logQuestionInteraction(final String sessionId, final Long userId, final Long exerciseId,
-            final String studentQuestion, final String aiAnswer) {
-        this.aiInteractionLogger.logQuestionInteraction(sessionId, userId, exerciseId, studentQuestion, aiAnswer);
     }
 
     // Provider call helpers with fallback to mock
