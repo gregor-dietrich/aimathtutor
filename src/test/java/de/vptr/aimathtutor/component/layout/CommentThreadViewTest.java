@@ -1,6 +1,7 @@
 package de.vptr.aimathtutor.component.layout;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -133,7 +134,7 @@ class CommentThreadViewTest {
     }
 
     @Test
-    @DisplayName("A deleted head with earlier replies still offers the button and passes its id")
+    @DisplayName("A deleted head with earlier replies still offers the button, which passes its id and disables itself")
     void testDeletedHeadEarlierButton() {
         final var head = comment("h1", OTHER, CommentStatus.DELETED, "secret");
         final var view =
@@ -142,6 +143,7 @@ class CommentThreadViewTest {
         assertNotNull(button);
         button.click();
         assertEquals(List.of("earlier h1"), this.calls);
+        assertFalse(button.isEnabled(), "a second click must not start a second load");
     }
 
     @Test

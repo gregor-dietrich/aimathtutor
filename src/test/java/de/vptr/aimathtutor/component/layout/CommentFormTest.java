@@ -99,7 +99,7 @@ class CommentFormTest {
         assertEquals("hello", this.text().getValue());
     }
 
-    /** Submits "hello" in reply mode against a refusal of the given status; checks the reason is shown. */
+    /** Submits "hello" against a refusal of the given status; checks the reason is shown. */
     private void submitRefused(final Response.Status status, final boolean replyMode) {
         this.submitRefusedBy(new WebApplicationException("refused", status), replyMode, notifications -> notifications
                 .verify(() -> NotificationUtil.showError(any(WebApplicationException.class), anyString())));

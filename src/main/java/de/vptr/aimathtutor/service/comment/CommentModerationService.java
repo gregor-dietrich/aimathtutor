@@ -40,6 +40,8 @@ public class CommentModerationService {
      *            the moderating user, resolved from the session by the caller
      * @param reason
      *            the reason for moderation
+     * @throws ValidationException
+     *             if the comment does not exist, or the action or the reason is invalid
      */
     @Transactional
     void moderateComment(final String commentPublicId, final String action, final UserEntity moderator,

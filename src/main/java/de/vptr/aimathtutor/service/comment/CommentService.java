@@ -465,7 +465,7 @@ public class CommentService {
      *
      * @throws ValidationException
      *             if the session has ended, the input is invalid, the comment does not exist, or its author edits it
-     *             while it or its thread's first comment is not visible
+     *             while it is not visible or its thread's first comment is hidden
      * @throws PermissionDeniedException
      *             if the caller may not edit other users' comments
      */
@@ -478,8 +478,6 @@ public class CommentService {
 
         final CommentEntity comment = this.requireExistingComment(commentPublicId, "Edit", editorId);
 
-        // Authors edit their own comments while visible; non-authors need explicit
-        // permission and may edit any status
         this.commentPermissionService.requireMayEdit(comment, editor);
         final boolean isAuthor = this.commentPermissionService.isAuthor(comment, editor);
         // Update content
@@ -560,8 +558,7 @@ public class CommentService {
     }
 
     /**
-     * Lists every visible reply of one listed thread, oldest first, with the visibility the page read applies: a
-     * visible or deleted top-level comment.
+     * Lists every visible reply of a visible or deleted top-level comment, oldest first.
      *
      * @param credentials
      *            the credentials of the calling session, captured on the UI thread
@@ -599,7 +596,7 @@ public class CommentService {
      * Moderate a comment (hide/unhide/delete) as the signed-in user. Requires the {@code commentEdit} permission.
      *
      * @throws ValidationException
-     *             if the session has ended or the input is invalid
+     *             if the session has ended, the input is invalid or the comment does not exist
      * @throws PermissionDeniedException
      *             if the caller may not edit comments
      */

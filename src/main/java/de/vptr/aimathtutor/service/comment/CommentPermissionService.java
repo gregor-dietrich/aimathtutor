@@ -71,7 +71,7 @@ public class CommentPermissionService {
      * @param requester
      *            the signed-in user
      * @throws ValidationException
-     *             if its author edits it while it or its thread's first comment is not visible
+     *             if its author edits it while it is not visible or its thread's first comment is hidden
      * @throws PermissionDeniedException
      *             if a non-author lacks the permission
      */
@@ -107,8 +107,8 @@ public class CommentPermissionService {
 
     private static ValidationException refuseNotVisible(final String action, final CommentEntity comment,
             final UserEntity requester) {
-        LOG.warnf("%s comment refused: comment not visible commentPublicId=%s, requesterId=%s", LogUtil.safe(action),
-                LogUtil.safe(comment.publicId), LogUtil.safe(requester.id));
+        LOG.warnf("%s comment refused: comment not visible or thread hidden commentPublicId=%s, requesterId=%s",
+                LogUtil.safe(action), LogUtil.safe(comment.publicId), LogUtil.safe(requester.id));
         return new ValidationException(AppConstants.COMMENT_UNAVAILABLE_MESSAGE);
     }
 }
