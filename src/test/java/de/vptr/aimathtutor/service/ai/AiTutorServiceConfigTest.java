@@ -1,7 +1,9 @@
 package de.vptr.aimathtutor.service.ai;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -10,10 +12,16 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.util.Locale;
+import java.util.Objects;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Stream;
 
 import jakarta.annotation.Nullable;
+import jakarta.enterprise.context.control.ActivateRequestContext;
 import jakarta.inject.Inject;
+import jakarta.transaction.Status;
+import jakarta.transaction.TransactionSynchronizationRegistry;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -24,12 +32,17 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import de.vptr.aimathtutor.dto.AiFeedbackDto;
 import de.vptr.aimathtutor.dto.ConversationContextDto;
+import de.vptr.aimathtutor.dto.ExerciseDto.DifficultyLevel;
 import de.vptr.aimathtutor.dto.GraspableEventDto;
+import de.vptr.aimathtutor.dto.GraspableProblemDto;
 import de.vptr.aimathtutor.exception.NonRetryableProviderException;
+import de.vptr.aimathtutor.service.ProblemGeneratorService;
 import de.vptr.aimathtutor.service.ai.provider.GoogleProvider;
 import de.vptr.aimathtutor.service.ai.provider.OllamaProvider;
 import de.vptr.aimathtutor.service.ai.provider.OpenAiProvider;
 import de.vptr.aimathtutor.service.security.RateLimitService;
+import io.quarkus.arc.Arc;
+import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.junit.QuarkusTest;
 
@@ -58,6 +71,21 @@ class AiTutorServiceConfigTest {
     @Nullable
     @InjectMock
     RateLimitService rateLimitService;
+
+    @Nullable
+    @InjectMock
+    ProblemGeneratorService problemGeneratorService;
+
+    private static boolean inTransaction() {
+        return Arc.container().instance(TransactionSynchronizationRegistry.class).get()
+                .getTransactionStatus() != Status.STATUS_NO_TRANSACTION;
+    }
+
+    private record Seen(Thread thread, boolean requestContextActive, boolean transactionActive) {
+        static Seen capture() {
+            return new Seen(Thread.currentThread(), Arc.container().requestContext().isActive(), inTransaction());
+        }
+    }
 
     @SuppressWarnings("NullAway")
     @BeforeEach
@@ -281,5 +309,100 @@ class AiTutorServiceConfigTest {
         this.aiTutorService.analyzeMathAction(event, context, "u1");
 
         verify(this.googleAiProvider).analyzeMathAction(event, context);
+    }
+
+    private void assertDetached(final AtomicReference<Seen> captured) {
+        final var seen = Objects.requireNonNull(captured.get());
+        assertFalse(seen.requestContextActive());
+        assertFalse(seen.transactionActive());
+        assertTrue(seen.thread().isVirtual());
+        assertTrue(seen.thread().getName().startsWith("ai-call-"), seen.thread().getName());
+    }
+
+    @SuppressWarnings("NullAway")
+    private AtomicReference<Seen> captureProviderThread() {
+        configureProvider("google", true);
+        when(this.googleAiProvider.isAvailable()).thenReturn(true);
+        final var seen = new AtomicReference<Seen>();
+        when(this.googleAiProvider.answerQuestion(any(), any(), any(), any(), any())).thenAnswer(invocation -> {
+            seen.set(Seen.capture());
+            return "answer";
+        });
+        when(this.googleAiProvider.analyzeMathAction(any(), any())).thenAnswer(invocation -> {
+            seen.set(Seen.capture());
+            return AiFeedbackDto.positive("ok");
+        });
+        return seen;
+    }
+
+    private CompletableFuture<?> submitAnswer() {
+        return this.aiTutorService.answerQuestionAsync("What is x?", null, null, null, "sid",
+                new ConversationContextDto(), "u1");
+    }
+
+    private CompletableFuture<?> submitAnalysis() {
+        return this.aiTutorService.analyzeMathActionAsync(this.buildSignificantEvent(), new ConversationContextDto(),
+                "u1");
+    }
+
+    @Test
+    @ActivateRequestContext
+    @DisplayName("answerQuestionAsync runs on an ai-call virtual thread without the submitter's request context")
+    void answerQuestionAsync_carriesNoRequestContext() {
+        final var seen = this.captureProviderThread();
+        assertTrue(Arc.container().requestContext().isActive());
+        this.submitAnswer().join();
+        this.assertDetached(seen);
+    }
+
+    @Test
+    @ActivateRequestContext
+    @DisplayName("analyzeMathActionAsync runs on an ai-call virtual thread without the submitter's request context")
+    void analyzeMathActionAsync_carriesNoRequestContext() {
+        final var seen = this.captureProviderThread();
+        assertTrue(Arc.container().requestContext().isActive());
+        this.submitAnalysis().join();
+        this.assertDetached(seen);
+    }
+
+    @Test
+    @DisplayName("answerQuestionAsync runs without the submitter's transaction")
+    void answerQuestionAsync_carriesNoTransaction() {
+        final var seen = this.captureProviderThread();
+        QuarkusTransaction.requiringNew().run(() -> {
+            assertTrue(inTransaction());
+            this.submitAnswer().join();
+        });
+        this.assertDetached(seen);
+    }
+
+    @Test
+    @DisplayName("analyzeMathActionAsync runs without the submitter's transaction")
+    void analyzeMathActionAsync_carriesNoTransaction() {
+        final var seen = this.captureProviderThread();
+        QuarkusTransaction.requiringNew().run(() -> {
+            assertTrue(inTransaction());
+            this.submitAnalysis().join();
+        });
+        this.assertDetached(seen);
+    }
+
+    @SuppressWarnings("NullAway")
+    @Test
+    @DisplayName("generateProblemAsync runs the generator on an ai-call virtual thread and returns its problem")
+    void generateProblemAsync_runsOnAiCallThread() {
+        final var thread = new AtomicReference<Thread>();
+        final var problem = new GraspableProblemDto();
+        when(this.problemGeneratorService.generateProblem(DifficultyLevel.INTERMEDIATE,
+                GraspableProblemDto.ProblemCategory.LINEAR_EQUATIONS)).thenAnswer(invocation -> {
+                    thread.set(Thread.currentThread());
+                    return problem;
+                });
+        final var result = this.aiTutorService.generateProblemAsync(DifficultyLevel.INTERMEDIATE,
+                GraspableProblemDto.ProblemCategory.LINEAR_EQUATIONS).join();
+        assertSame(problem, result);
+        final var generator = Objects.requireNonNull(thread.get());
+        assertTrue(generator.isVirtual());
+        assertTrue(generator.getName().startsWith("ai-call-"), generator.getName());
     }
 }

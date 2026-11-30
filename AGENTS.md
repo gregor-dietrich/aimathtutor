@@ -238,9 +238,18 @@ however.
   with a timeout and applies the result or the error in `ui.access()`: a
   service's `ValidationException` or `PermissionDeniedException` shows its
   message (an ended session returns to login), a timeout says the outcome is
-  unknown, and any other error is logged once. Where it doesn't fit, use
-  `CompletableFuture.supplyAsync()` on the view's injected `ManagedExecutor` +
-  `ui.access()` + `.exceptionally()`.
+  unknown, and any other error is logged once. Where it doesn't fit because the
+  view needs the future back, to cancel it or to drop a stale result, call the
+  service's `*Async` method and chain `.thenAccept(...)` with `ui.access()` and
+  `.exceptionally(...)`. `AiTutorService` runs the AI calls and problem
+  generation on virtual threads of its own (`ai-call-`, from
+  `VirtualThreads.perTask`), with no request, transaction or servlet context. A
+  continuation runs on the thread that completes the future, or on the caller's
+  thread when the future is already complete, so it touches the UI only inside
+  `ui.access()` and writes to the database only through a `@Transactional`
+  method. Do not inject `ManagedExecutor`: its default propagation carries the
+  starting request's CDI request, servlet and JTA context past the end of that
+  request, onto Quarkus's shared worker pool, which also serves requests.
   The loader runs each call, and then its UI callback, on a virtual thread of
   its own, with no request, transaction or servlet context. It is a static
   utility, also called from components built with `new`, so it takes no
@@ -255,7 +264,7 @@ however.
 ```java
 final var ui = getUI().orElse(null);
 if (ui == null) return;
-CompletableFuture.supplyAsync(blockingCall::get, this.managedExecutor).thenAccept(result -> {
+this.aiTutorService.answerQuestionAsync(/* ... */).thenAccept(result -> {
     ui.access(() -> { /* update UI */ });
 }).exceptionally(ex -> {
     ui.access(() -> { /* show error */ });
@@ -271,6 +280,13 @@ CompletableFuture.supplyAsync(blockingCall::get, this.managedExecutor).thenAccep
   queue loads instead. Every load follows a signed-in user's action. Reopen it
   (bound the loader, for example with a semaphore) if connection-pool
   exhaustion is reported or a load can run for long.
+- **Unbounded AI calls (accepted risk):** `AiTutorService` does not bound how
+  many AI calls run at once. Each holds a virtual thread and an outbound
+  connection for up to the provider's timeouts and retries (about 4.7
+  minutes), but no database connection while it waits; the per-user rate
+  limit (10 calls a minute) bounds each user's share. Reopen it if a call can
+  hold a database connection across the provider wait, or if memory or
+  outbound connections run out under load.
 - **@Push:** Enabled globally on `AppConfig`. Views do not need their own
   `@Push`.
 - **Theme-neutral styling:** the app runs on Lumo or Aura, so Java names no

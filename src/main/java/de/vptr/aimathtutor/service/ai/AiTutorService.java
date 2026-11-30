@@ -3,12 +3,12 @@ package de.vptr.aimathtutor.service.ai;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
 
 import jakarta.annotation.Nullable;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
-import org.eclipse.microprofile.context.ManagedExecutor;
 import org.jboss.logging.Logger;
 
 import de.vptr.aimathtutor.dto.AiFeedbackDto;
@@ -26,6 +26,7 @@ import de.vptr.aimathtutor.service.ai.provider.OpenAiProvider;
 import de.vptr.aimathtutor.service.ai.provider.ProviderInterface;
 import de.vptr.aimathtutor.service.security.RateLimitService;
 import de.vptr.aimathtutor.util.LogUtil;
+import de.vptr.aimathtutor.util.VirtualThreads;
 
 /**
  * AI Tutor Service - Analyzes student math actions and provides feedback.
@@ -40,6 +41,8 @@ import de.vptr.aimathtutor.util.LogUtil;
 public class AiTutorService {
 
     private static final Logger LOG = Logger.getLogger(AiTutorService.class);
+
+    private static final Executor AI_EXECUTOR = VirtualThreads.perTask("ai-call-");
 
     /**
      * Graspable Math specific action names (from the actual GM API) that always warrant feedback: adding/subtracting
@@ -79,9 +82,6 @@ public class AiTutorService {
 
     @Inject
     AiInteractionLogger aiInteractionLogger;
-
-    @Inject
-    ManagedExecutor managedExecutor;
 
     @Inject
     RateLimitService rateLimitService;
@@ -312,24 +312,36 @@ public class AiTutorService {
 
     /**
      * Async version of answerQuestion that returns a CompletableFuture. This allows the UI to show a typing indicator
-     * while waiting for the response. Uses Quarkus ManagedExecutor to ensure proper CDI context propagation.
+     * while waiting for the response. Runs on this service's virtual threads ({@code ai-call-}), which carry no
+     * request, transaction or servlet context; the call may outlive the request that started it. Cancelling the
+     * returned future does not stop the provider call.
      */
     public CompletableFuture<ChatMessageDto> answerQuestionAsync(final String question,
             @Nullable final String currentExpression, @Nullable final String initialExpression,
             @Nullable final String targetExpression, final String sessionId, final ConversationContextDto context,
             final String userIdStr) {
         return CompletableFuture.supplyAsync(() -> this.answerQuestion(question, currentExpression, initialExpression,
-                targetExpression, sessionId, context, userIdStr), this.managedExecutor);
+                targetExpression, sessionId, context, userIdStr), AI_EXECUTOR);
     }
 
     /**
      * Async version of analyzeMathAction that returns a CompletableFuture. This allows the UI to show a typing
-     * indicator while waiting for the response. Uses Quarkus ManagedExecutor to ensure proper CDI context propagation.
+     * indicator while waiting for the response. Runs on this service's virtual threads ({@code ai-call-}), which carry
+     * no request, transaction or servlet context; the call may outlive the request that started it. Cancelling the
+     * returned future does not stop the provider call.
      */
     public CompletableFuture<AiFeedbackDto> analyzeMathActionAsync(final GraspableEventDto event,
             final ConversationContextDto context, final String userIdStr) {
-        return CompletableFuture.supplyAsync(() -> this.analyzeMathAction(event, context, userIdStr),
-                this.managedExecutor);
+        return CompletableFuture.supplyAsync(() -> this.analyzeMathAction(event, context, userIdStr), AI_EXECUTOR);
+    }
+
+    /**
+     * Async version of generateProblem. Runs on this service's virtual threads ({@code ai-call-}), which carry no
+     * request, transaction or servlet context. Cancelling the returned future does not stop the generation.
+     */
+    public CompletableFuture<GraspableProblemDto> generateProblemAsync(final DifficultyLevel difficulty,
+            final GraspableProblemDto.ProblemCategory category) {
+        return CompletableFuture.supplyAsync(() -> this.generateProblem(difficulty, category), AI_EXECUTOR);
     }
 
     /**

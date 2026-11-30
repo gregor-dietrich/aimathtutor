@@ -32,9 +32,7 @@ class GoogleServiceTest extends AbstractJaxRsAiServiceTest {
         this.googleService.setClient(this.mockClient);
     }
 
-    @Test
-    @DisplayName("generateContent should return content on success")
-    void testGenerateContentSuccess() {
+    private void stubSuccessResponse() {
         when(this.mockResponse.getStatus()).thenReturn(200);
 
         final var googleResponse = new GoogleResponseDto();
@@ -47,9 +45,24 @@ class GoogleServiceTest extends AbstractJaxRsAiServiceTest {
         googleResponse.candidates = List.of(candidate);
 
         when(this.mockResponse.readEntity(GoogleResponseDto.class)).thenReturn(googleResponse);
+    }
+
+    @Test
+    @DisplayName("generateContent should return content on success")
+    void testGenerateContentSuccess() {
+        this.stubSuccessResponse();
 
         final String result = this.googleService.generateContent("Test prompt");
         assertEquals("Google response", result);
+    }
+
+    @Test
+    @DisplayName("generateContent should succeed on a bare virtual thread without a request context")
+    void testGenerateContentWithoutRequestContext() throws InterruptedException {
+        this.stubSuccessResponse();
+
+        assertEquals("Google response",
+                callOnBareVirtualThread(() -> this.googleService.generateContent("Test prompt")));
     }
 
     @Test

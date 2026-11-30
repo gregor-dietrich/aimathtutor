@@ -39,9 +39,7 @@ class OllamaServiceTest extends AbstractJaxRsAiServiceTest {
         this.ollamaService.setClient(this.mockClient);
     }
 
-    @Test
-    @DisplayName("generateContent should return content on success")
-    void testGenerateContentSuccess() {
+    private void stubSuccessResponse() {
         when(this.mockResponse.getStatus()).thenReturn(200);
 
         final var ollamaResponse = new OllamaResponseDto();
@@ -49,9 +47,24 @@ class OllamaServiceTest extends AbstractJaxRsAiServiceTest {
         ollamaResponse.done = true;
 
         when(this.mockResponse.readEntity(OllamaResponseDto.class)).thenReturn(ollamaResponse);
+    }
+
+    @Test
+    @DisplayName("generateContent should return content on success")
+    void testGenerateContentSuccess() {
+        this.stubSuccessResponse();
 
         final String result = this.ollamaService.generateContent("Test prompt");
         assertEquals("Ollama response", result);
+    }
+
+    @Test
+    @DisplayName("generateContent should succeed on a bare virtual thread without a request context")
+    void testGenerateContentWithoutRequestContext() throws InterruptedException {
+        this.stubSuccessResponse();
+
+        assertEquals("Ollama response",
+                callOnBareVirtualThread(() -> this.ollamaService.generateContent("Test prompt")));
     }
 
     @Test

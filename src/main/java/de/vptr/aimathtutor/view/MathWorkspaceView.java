@@ -9,7 +9,6 @@ import java.util.function.BiConsumer;
 import jakarta.annotation.Nullable;
 import jakarta.inject.Inject;
 
-import org.eclipse.microprofile.context.ManagedExecutor;
 import org.jboss.logging.Logger;
 
 import com.vaadin.flow.component.AttachEvent;
@@ -70,9 +69,6 @@ public class MathWorkspaceView extends HorizontalLayout implements BeforeEnterOb
 
     @Inject
     private transient GraspableMathService graspableMathService;
-
-    @Inject
-    private transient ManagedExecutor managedExecutor;
 
     @Nullable
     private Div graspableCanvas;
@@ -568,9 +564,8 @@ public class MathWorkspaceView extends HorizontalLayout implements BeforeEnterOb
         }
 
         final long requestId = ++this.problemRequestId;
-        final var rootFuture = CompletableFuture.supplyAsync(
-                () -> this.aiTutorService.generateProblem(DifficultyLevel.INTERMEDIATE, this.selectedCategory),
-                this.managedExecutor);
+        final var rootFuture =
+                this.aiTutorService.generateProblemAsync(DifficultyLevel.INTERMEDIATE, this.selectedCategory);
         this.pendingProblemFuture = rootFuture;
         final var _ = rootFuture.thenAccept(problem -> {
             final var _ = ui.access(() -> {
