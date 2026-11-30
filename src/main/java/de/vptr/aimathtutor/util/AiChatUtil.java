@@ -57,7 +57,7 @@ public final class AiChatUtil {
      * @param conversationContext
      *            the conversation context
      */
-    public static void displayAiAnswer(final ChatMessageDto answer, final AiChatPanel chatPanel,
+    private static void displayAiAnswer(final ChatMessageDto answer, final AiChatPanel chatPanel,
             final ConversationContextDto conversationContext) {
         chatPanel.hideTypingIndicator();
         conversationContext.addAiMessage(answer);
@@ -74,11 +74,8 @@ public final class AiChatUtil {
      * @param log
      *            the logger
      */
-    public static void displayAiError(final Throwable ex, final AiChatPanel chatPanel, final Logger log) {
+    private static void displayAiError(final Throwable ex, final AiChatPanel chatPanel, final Logger log) {
         final Throwable cause = unwrapCompletion(ex);
-        if (cause instanceof CancellationException) {
-            return;
-        }
         chatPanel.hideTypingIndicator();
         log.error("Error getting AI answer", ex);
         // A permanent failure (missing key, rejected request) fails again on retry, so don't suggest one.

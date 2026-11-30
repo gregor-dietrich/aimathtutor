@@ -1,6 +1,7 @@
 package de.vptr.aimathtutor.service.ai;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -15,6 +16,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import java.io.IOException;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
@@ -493,5 +495,15 @@ class AiTutorServiceConfigTest {
                 any(), any(), any(), any());
         assertNotNull(this.submitAnalysis().join());
         assertNotNull(this.submitAnswerAndLog().join());
+    }
+
+    @Test
+    @DisplayName("a checked exception from the log does not fail the feedback")
+    void checkedLogExceptionDoesNotFailFeedback() {
+        doAnswer(invocation -> {
+            throw new IOException("checked");
+        }).when(this.aiInteractionLogger).logInteraction(any(), any());
+        assertNotNull(assertDoesNotThrow(() -> this.submitAnalysis().join()));
+        verify(this.aiInteractionLogger).logInteraction(any(), any());
     }
 }

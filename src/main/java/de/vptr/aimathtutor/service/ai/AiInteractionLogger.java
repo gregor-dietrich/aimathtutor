@@ -93,7 +93,7 @@ public class AiInteractionLogger {
 
     /**
      * Log a student question and AI answer as an interaction. Used for recording conversational interactions in the
-     * SessionDetailsView. Marked as @Transactional to ensure proper persistence in async contexts.
+     * admin session details. Marked as @Transactional to ensure proper persistence in async contexts.
      *
      * @param sessionId
      *            the session identifier
@@ -117,7 +117,7 @@ public class AiInteractionLogger {
                     lengthOf(aiAnswer));
 
             // Create TWO separate records: one for student question, one for AI answer
-            // This ensures they appear as separate rows in the SessionDetailView grid
+            // This ensures they appear as separate rows in the admin session details
 
             final var contextJson = this.questionContextJson(studentQuestion, aiAnswer);
 
