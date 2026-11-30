@@ -40,4 +40,4 @@ test-scripts: ## run the Python tests of the build scripts
 	@python3 -B -m unittest -v $(SCRIPT_TESTS)
 
 check-base-images: ## check the Temurin bases' JAVA_VERSION and trusted roots (needs Docker with buildx, keytool, network)
-	@python3 -B scripts/check_base_images.py
+	@python3 -P -B scripts/check_base_images.py
