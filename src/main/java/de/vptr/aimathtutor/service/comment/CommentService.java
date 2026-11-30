@@ -524,8 +524,8 @@ public class CommentService {
     }
 
     /**
-     * Lists one page of an exercise's top-level comments, newest first, each with its visible replies, oldest first. A
-     * deleted top-level comment with at least one visible reply is listed as a placeholder: its status is
+     * Lists one page of an exercise's top-level comments, newest first, each with its newest visible replies, oldest
+     * first. A deleted top-level comment with at least one visible reply is listed as a placeholder: its status is
      * {@code DELETED}, and its content, last edit and author name are {@code null}. Issues a fixed number of queries
      * however many comments, replies and authors the page has.
      *
@@ -537,6 +537,9 @@ public class CommentService {
      *            the page number (0-indexed)
      * @param pageSize
      *            the number of top-level comments per page
+     * @param repliesPerThread
+     *            the most replies each thread carries, at least 1; a thread with more has its newest ones and
+     *            {@code hasEarlierReplies}
      * @return the threads of the page, in top-level order; a comment without replies has an empty reply list; the
      *         comment of a thread whose head was deleted has no content, last edit or author name
      * @throws ValidationException
@@ -544,16 +547,42 @@ public class CommentService {
      */
     @Transactional
     public List<CommentThreadDto> listCommentThreads(@Nullable final SessionCredentials credentials,
-            final Long exerciseId, final int page, final int pageSize) {
+            final Long exerciseId, final int page, final int pageSize, final int repliesPerThread) {
         this.authService.requireSessionUser(credentials);
         final List<CommentEntity> topLevel = this.commentRepository.findTopLevelByExercise(exerciseId, page, pageSize);
-        final Map<Long, List<CommentViewDto>> repliesByParent =
-                this.commentRepository.findRepliesWithRelations(topLevel.stream().map(c -> c.id).toList()).stream()
-                        .collect(Collectors.groupingBy(r -> Objects.requireNonNull(r.parentComment).id,
+        final Map<Long,
+                List<CommentViewDto>> repliesByParent = this.commentRepository
+                        .findNewestRepliesWithRelations(topLevel.stream().map(c -> c.id).toList(), repliesPerThread + 1)
+                        .stream().collect(Collectors.groupingBy(r -> Objects.requireNonNull(r.parentComment).id,
                                 Collectors.mapping(CommentViewDto::new, Collectors.toList())));
-        return topLevel.stream()
-                .map(c -> new CommentThreadDto(toThreadHead(c), repliesByParent.getOrDefault(c.id, List.of())))
-                .toList();
+        return topLevel.stream().map(c -> {
+            final var replies = repliesByParent.getOrDefault(c.id, List.of());
+            final boolean more = replies.size() > repliesPerThread;
+            return new CommentThreadDto(toThreadHead(c),
+                    more ? replies.subList(replies.size() - repliesPerThread, replies.size()) : replies, more);
+        }).toList();
+    }
+
+    /**
+     * Lists every visible reply of one listed thread, oldest first, with the visibility the page read applies: a
+     * visible or deleted top-level comment.
+     *
+     * @param credentials
+     *            the credentials of the calling session, captured on the UI thread
+     * @param headPublicId
+     *            the public ID of the thread's top-level comment
+     * @return its visible replies, oldest first
+     * @throws ValidationException
+     *             if the session has ended, or the comment does not exist, is a reply or is hidden
+     */
+    @Transactional
+    public List<CommentViewDto> listReplies(@Nullable final SessionCredentials credentials, final String headPublicId) {
+        this.authService.requireSessionUser(credentials);
+        final var head = this.commentRepository.findByPublicId(headPublicId)
+                .filter(c -> c.parentComment == null && c.status != CommentStatus.HIDDEN)
+                .orElseThrow(() -> new ValidationException(AppConstants.COMMENT_UNAVAILABLE_MESSAGE));
+        return this.commentRepository.findRepliesWithRelations(List.of(Objects.requireNonNull(head.id))).stream()
+                .map(CommentViewDto::new).toList();
     }
 
     /**

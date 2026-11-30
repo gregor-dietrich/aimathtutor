@@ -66,6 +66,7 @@ public class CommentsPanel extends VerticalLayout {
      */
     private final Long currentUserId;
     private static final int PAGE_SIZE = 50;
+    private static final int REPLIES_PER_THREAD = 3;
 
     private final Div commentsContainer = new Div();
     private final TextArea commentTextArea = new TextArea();
@@ -188,7 +189,9 @@ public class CommentsPanel extends VerticalLayout {
         final var credentials = this.getAuthService().currentSessionCredentials();
         final var commentService = this.getCommentService();
         final int requestId = ++this.loadRequestId;
-        AsyncDataLoader.load(() -> commentService.listCommentThreads(credentials, this.exerciseId, page, PAGE_SIZE),
+        AsyncDataLoader.load(
+                () -> commentService.listCommentThreads(credentials, this.exerciseId, page, PAGE_SIZE,
+                        REPLIES_PER_THREAD),
                 this, threads -> this.onLoaded(requestId, page, threads), () -> this.onLoadFailed(requestId, page),
                 "Failed to load comments");
         // Set only once the load has started; its callbacks go through ui.access, which never runs them inside this

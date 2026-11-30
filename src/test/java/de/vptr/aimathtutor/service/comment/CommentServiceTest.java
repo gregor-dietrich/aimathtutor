@@ -18,9 +18,11 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Consumer;
 import java.util.function.ToLongFunction;
 
 import jakarta.annotation.Nullable;
@@ -115,6 +117,10 @@ class CommentServiceTest {
     private CommentService as(final UserEntity actor) {
         doReturn(actor).when(this.authService).requireCurrentUser();
         return this.commentService;
+    }
+
+    private ExerciseEntity commentableExercise() {
+        return this.entityManager.find(ExerciseEntity.class, this.createCommentableExercise().id);
     }
 
     private ExerciseViewDto createCommentableExercise() {
@@ -488,7 +494,7 @@ class CommentServiceTest {
                 .setParameter(1, exercise.id).executeUpdate();
         this.entityManager.clear();
 
-        final var threads = this.commentService.listCommentThreads(CREDENTIALS, exercise.id, 0, 10);
+        final var threads = this.commentService.listCommentThreads(CREDENTIALS, exercise.id, 0, 10, 10);
 
         assertEquals(3, threads.size(),
                 "the hidden and the deleted top-level comments without a visible reply are not threads");
@@ -507,13 +513,104 @@ class CommentServiceTest {
         assertNull(head.username, "a placeholder does not show its author");
         assertEquals(List.of("kept"), threads.get(2).replies().stream().map(r -> r.content).toList());
 
-        final var page1 = this.commentService.listCommentThreads(CREDENTIALS, exercise.id, 1, 1);
+        final var page1 = this.commentService.listCommentThreads(CREDENTIALS, exercise.id, 1, 1, 10);
         assertEquals(List.of("first"), page1.stream().map(t -> t.comment().content).toList());
         assertEquals(2, page1.get(0).replies().size());
-        final var page2 = this.commentService.listCommentThreads(CREDENTIALS, exercise.id, 2, 1);
+        final var page2 = this.commentService.listCommentThreads(CREDENTIALS, exercise.id, 2, 1, 10);
         assertEquals(List.of(deleted.publicId), page2.stream().map(t -> t.comment().publicId).toList());
         assertEquals(CommentStatus.DELETED, page2.get(0).comment().status);
-        assertTrue(this.commentService.listCommentThreads(CREDENTIALS, exercise.id, 3, 1).isEmpty());
+        assertTrue(this.commentService.listCommentThreads(CREDENTIALS, exercise.id, 3, 1, 10).isEmpty());
+    }
+
+    @SuppressWarnings("NullAway")
+    @Test
+    @DisplayName("listCommentThreads gives each thread its newest visible replies, oldest first, and says when older "
+            + "ones exist; equal creation times count the higher id as newer")
+    @TestTransaction
+    void testListCommentThreads_newestRepliesPerThread() {
+        final var exercise = this.commentableExercise();
+        final var student = this.userRepository.findByUsername("student1");
+        final var teacher = this.userRepository.findByUsername("teacher");
+        final var now = LocalDateTime.now(ZoneId.systemDefault());
+        final var many = this.persistComment(exercise, student, null, "many", CommentStatus.VISIBLE, now.minusHours(9));
+        final var exact =
+                this.persistComment(exercise, student, null, "exact", CommentStatus.VISIBLE, now.minusHours(8));
+        this.persistComment(exercise, student, null, "none", CommentStatus.VISIBLE, now.minusHours(7));
+        final var tie = this.persistComment(exercise, student, null, "tie", CommentStatus.VISIBLE, now.minusHours(6));
+        for (int i = 1; i <= 4; i++) {
+            this.persistComment(exercise, teacher, many, "m" + i, CommentStatus.VISIBLE, now.minusMinutes(60 - i));
+        }
+        this.persistComment(exercise, teacher, many, "newer hidden", CommentStatus.HIDDEN, now.minusMinutes(1));
+        this.persistComment(exercise, teacher, exact, "e1", CommentStatus.VISIBLE, now.minusMinutes(30));
+        this.persistComment(exercise, teacher, exact, "e2", CommentStatus.VISIBLE, now.minusMinutes(29));
+        final var same = now.minusMinutes(20);
+        for (int i = 1; i <= 3; i++) {
+            this.persistComment(exercise, teacher, tie, "t" + i, CommentStatus.VISIBLE, same);
+        }
+        this.entityManager.flush();
+        this.entityManager.clear();
+
+        final var byHead = new HashMap<String, CommentThreadDto>();
+        this.commentService.listCommentThreads(CREDENTIALS, exercise.id, 0, 10, 2)
+                .forEach(t -> byHead.put(t.comment().content, t));
+
+        assertEquals(4, byHead.size());
+        assertEquals(List.of("m3", "m4"), byHead.get("many").replies().stream().map(r -> r.content).toList());
+        assertTrue(byHead.get("many").hasEarlierReplies());
+        assertEquals(List.of("e1", "e2"), byHead.get("exact").replies().stream().map(r -> r.content).toList());
+        assertFalse(byHead.get("exact").hasEarlierReplies());
+        assertTrue(byHead.get("none").replies().isEmpty());
+        assertFalse(byHead.get("none").hasEarlierReplies());
+        assertEquals(List.of("t2", "t3"), byHead.get("tie").replies().stream().map(r -> r.content).toList());
+        assertTrue(byHead.get("tie").hasEarlierReplies());
+    }
+
+    @SuppressWarnings("NullAway")
+    @Test
+    @DisplayName("listReplies returns every visible reply of a visible or deleted top-level comment, oldest first, "
+            + "and refuses a hidden one, an unknown id and a reply")
+    @TestTransaction
+    void testListReplies_visibilityAndOrder() {
+        final var exercise = this.commentableExercise();
+        final var student = this.userRepository.findByUsername("student1");
+        final var teacher = this.userRepository.findByUsername("teacher");
+        final var now = LocalDateTime.now(ZoneId.systemDefault());
+        final var visible =
+                this.persistComment(exercise, student, null, "visible", CommentStatus.VISIBLE, now.minusHours(3));
+        final var deleted =
+                this.persistComment(exercise, student, null, "deleted", CommentStatus.DELETED, now.minusHours(2));
+        final var hidden =
+                this.persistComment(exercise, student, null, "hidden", CommentStatus.HIDDEN, now.minusHours(1));
+        final var reply =
+                this.persistComment(exercise, teacher, visible, "b", CommentStatus.VISIBLE, now.minusMinutes(5));
+        this.persistComment(exercise, teacher, visible, "a", CommentStatus.VISIBLE, now.minusMinutes(9));
+        this.persistComment(exercise, teacher, visible, "c hidden", CommentStatus.HIDDEN, now.minusMinutes(1));
+        this.persistComment(exercise, teacher, deleted, "d2", CommentStatus.VISIBLE, now.minusMinutes(4));
+        this.persistComment(exercise, teacher, deleted, "d1", CommentStatus.VISIBLE, now.minusMinutes(6));
+        this.persistComment(exercise, teacher, hidden, "h", CommentStatus.VISIBLE, now.minusMinutes(3));
+        this.entityManager.flush();
+        this.entityManager.clear();
+
+        assertEquals(List.of("a", "b"),
+                this.commentService.listReplies(CREDENTIALS, visible.publicId).stream().map(r -> r.content).toList());
+        assertEquals(List.of("d1", "d2"),
+                this.commentService.listReplies(CREDENTIALS, deleted.publicId).stream().map(r -> r.content).toList());
+        for (final String id : List.of(hidden.publicId, UlidUtil.generate(), reply.publicId)) {
+            final var e =
+                    assertThrows(ValidationException.class, () -> this.commentService.listReplies(CREDENTIALS, id));
+            assertEquals(AppConstants.COMMENT_UNAVAILABLE_MESSAGE, e.getMessage());
+        }
+    }
+
+    @SuppressWarnings("NullAway")
+    @Test
+    @DisplayName("listReplies refuses an ended or missing session")
+    @TestTransaction
+    void testListReplies_sessionChecked() {
+        final var headId =
+                this.persistComment(this.commentableExercise(), this.userRepository.findByUsername("student1"), null,
+                        "head", CommentStatus.VISIBLE, LocalDateTime.now(ZoneId.systemDefault())).publicId;
+        this.assertSessionChecked(credentials -> this.commentService.listReplies(credentials, headId));
     }
 
     @SuppressWarnings("NullAway")
@@ -522,6 +619,13 @@ class CommentServiceTest {
     @TestTransaction
     void testListCommentThreads_sessionChecked() {
         final var exerciseId = this.createCommentableExercise().id;
+        this.assertSessionChecked(
+                credentials -> this.commentService.listCommentThreads(credentials, exerciseId, 0, 10, 10));
+    }
+
+    /** Runs a read with no, an ended and a valid session: the first two are refused, the last passes the check. */
+    @SuppressWarnings("NullAway")
+    private void assertSessionChecked(final Consumer<SessionCredentials> read) {
         final var stale = new SessionCredentials("stale-public-id", "old-stamp", "session-key");
         when(this.authService.requireSessionUser(null))
                 .thenThrow(new ValidationException(AppConstants.SESSION_ENDED_MESSAGE));
@@ -529,11 +633,10 @@ class CommentServiceTest {
                 .thenThrow(new ValidationException(AppConstants.SESSION_ENDED_MESSAGE));
 
         for (final SessionCredentials credentials : new SessionCredentials[] { null, stale }) {
-            final var e = assertThrows(ValidationException.class,
-                    () -> this.commentService.listCommentThreads(credentials, exerciseId, 0, 10));
+            final var e = assertThrows(ValidationException.class, () -> read.accept(credentials));
             assertEquals(AppConstants.SESSION_ENDED_MESSAGE, e.getMessage());
         }
-        this.commentService.listCommentThreads(CREDENTIALS, exerciseId, 0, 10);
+        read.accept(CREDENTIALS);
         verify(this.authService).requireSessionUser(CREDENTIALS);
     }
 
@@ -583,24 +686,33 @@ class CommentServiceTest {
         // AuthService is mocked in this class, so a passing session check issues no SQL
         assertEquals(0,
                 statementsOf.applyAsLong(() -> assertThrows(ValidationException.class,
-                        () -> this.commentService.listCommentThreads(stale, exercise.id, 0, 10))),
+                        () -> this.commentService.listCommentThreads(stale, exercise.id, 0, 10, 10))),
                 "a refused session reads nothing: the check runs before any query");
         assertEquals(1,
                 statementsOf.applyAsLong(() -> assertTrue(
-                        this.commentService.listCommentThreads(CREDENTIALS, emptyExerciseId, 0, 10).isEmpty())),
+                        this.commentService.listCommentThreads(CREDENTIALS, emptyExerciseId, 0, 10, 10).isEmpty())),
                 "an empty page costs only the page query, no reply query");
         assertEquals(2,
                 statementsOf.applyAsLong(() -> assertEquals(2,
-                        this.commentService.listCommentThreads(CREDENTIALS, noRepliesExercise.id, 0, 10).size())),
+                        this.commentService.listCommentThreads(CREDENTIALS, noRepliesExercise.id, 0, 10, 10).size())),
                 "page query (top-level comments with authors and exercise fetched) + reply query finding nothing");
         final var threads = new ArrayList<CommentThreadDto>();
-        assertEquals(2,
-                statementsOf.applyAsLong(
-                        () -> threads.addAll(this.commentService.listCommentThreads(CREDENTIALS, exercise.id, 0, 10))),
+        assertEquals(2, statementsOf.applyAsLong(
+                () -> threads.addAll(this.commentService.listCommentThreads(CREDENTIALS, exercise.id, 0, 10, 10))),
                 "page query + reply query, no per-comment or per-author lookups");
         assertEquals(3, threads.size());
         assertEquals(List.of(2, 1, 0), List.of(threads.get(2).replies().size(), threads.get(1).replies().size(),
                 threads.get(0).replies().size()));
+        assertEquals(2,
+                statementsOf.applyAsLong(() -> assertTrue(this.commentService
+                        .listCommentThreads(CREDENTIALS, exercise.id, 0, 10, 1).get(2).hasEarlierReplies())),
+                "a bound of 1 with a thread over it is still the same two statements");
+        assertEquals(0, statementsOf.applyAsLong(() -> assertThrows(ValidationException.class,
+                () -> this.commentService.listReplies(stale, a.publicId))), "a refused session reads nothing");
+        assertEquals(2,
+                statementsOf.applyAsLong(
+                        () -> assertEquals(2, this.commentService.listReplies(CREDENTIALS, a.publicId).size())),
+                "the thread's head + its replies");
     }
 
     @SuppressWarnings("NullAway")

@@ -171,6 +171,32 @@ public class CommentRepository extends AbstractRepository {
     }
 
     /**
+     * Retrieves, for each of the given parent comments, its newest visible replies (at most {@code perParent}), oldest
+     * first (ties: lower id first), with related entities eagerly loaded, in one query.
+     *
+     * @param parentIds
+     *            the IDs of the parent comments; null or empty returns an empty list without a query
+     * @param perParent
+     *            the most replies to return per parent; at least 1
+     * @return the {@link CommentEntity} replies, all parents together, oldest first
+     * @throws IllegalArgumentException
+     *             if {@code perParent} is less than 1
+     */
+    public List<CommentEntity> findNewestRepliesWithRelations(@Nullable final Collection<Long> parentIds,
+            final int perParent) {
+        if (perParent < 1) {
+            throw new IllegalArgumentException("perParent must be > 0");
+        }
+        if (parentIds == null || parentIds.isEmpty()) {
+            return List.of();
+        }
+        final var q = this.em.createNamedQuery("Comment.findNewestRepliesWithRelations", CommentEntity.class);
+        q.setParameter("p", parentIds);
+        q.setParameter("n", perParent);
+        return q.getResultList();
+    }
+
+    /**
      * Retrieves the top-level (non-reply) comments of a specific exercise with pagination, newest first (ties: higher
      * id first), with author and exercise fetched in the same query. Besides the VISIBLE ones it returns a DELETED one
      * that has at least one VISIBLE reply, so those replies stay reachable; a HIDDEN one, and a DELETED one without a
