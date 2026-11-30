@@ -17,7 +17,9 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
 @ApplicationScoped
 public class DateTimeFormatterUtil {
 
-    @ConfigProperty(name = "app.date.format", defaultValue = "yyyy-MM-dd")
+    private static final String DEFAULT_DATE_FORMAT = "yyyy-MM-dd";
+
+    @ConfigProperty(name = "app.date.format", defaultValue = DEFAULT_DATE_FORMAT)
     @Nullable
     String dateFormat;
 
@@ -30,7 +32,7 @@ public class DateTimeFormatterUtil {
 
     @PostConstruct
     void init() {
-        this.dateFormatter = DateTimeFormatter.ofPattern(this.dateFormat != null ? this.dateFormat : "yyyy-MM-dd");
+        this.dateFormatter = DateTimeFormatter.ofPattern(this.getDateFormat());
         this.dateTimeFormatter =
                 DateTimeFormatter.ofPattern(this.dateTimeFormat != null ? this.dateTimeFormat : "yyyy-MM-dd HH:mm:ss");
     }
@@ -68,9 +70,8 @@ public class DateTimeFormatterUtil {
     /**
      * Get the configured date format pattern
      */
-    @Nullable
     public String getDateFormat() {
-        return this.dateFormat;
+        return this.dateFormat != null ? this.dateFormat : DEFAULT_DATE_FORMAT;
     }
 
     /**

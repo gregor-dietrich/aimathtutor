@@ -3,6 +3,9 @@ package de.vptr.aimathtutor.component.dashboard;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.stream.Stream;
 
@@ -18,13 +21,14 @@ class RecentActivityFeedTest {
 
     private static final String HOSTILE = "<img src=x onerror=alert(1)>\"&";
     private static final String SINK = "innerHTML";
+    private static final String DATE_PATTERN = "dd.MM.yyyy";
 
     private static Stream<Element> descendants(final Element root) {
         return Stream.concat(Stream.of(root), root.getChildren().flatMap(RecentActivityFeedTest::descendants));
     }
 
     private static String sinkValue(final StudentSessionViewDto session) {
-        final var feed = new RecentActivityFeed(List.of(session));
+        final var feed = new RecentActivityFeed(List.of(session), DATE_PATTERN);
         final var sink = descendants(feed.getElement()).filter(e -> e.hasProperty(SINK)).findFirst();
         assertTrue(sink.isPresent(), "no element carries the innerHTML property");
         return sink.get().getProperty(SINK);
@@ -53,5 +57,14 @@ class RecentActivityFeedTest {
         final var html = sinkValue(session(null, null));
         assertTrue(html.contains("<strong>Unknown</strong>"));
         assertTrue(html.contains(" — Unknown — "));
+    }
+
+    @Test
+    @DisplayName("A session 30 days or older shows its date in the given pattern")
+    void testConstructor_oldSessionShowsDate() {
+        final var dto = session("alice", "Fractions");
+        dto.endTime = LocalDateTime.now(ZoneId.systemDefault()).minusDays(40);
+        final var html = sinkValue(dto);
+        assertTrue(html.endsWith(" — " + dto.endTime.format(DateTimeFormatter.ofPattern(DATE_PATTERN))));
     }
 }

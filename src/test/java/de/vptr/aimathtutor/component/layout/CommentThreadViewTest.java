@@ -6,6 +6,9 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -31,6 +34,7 @@ class CommentThreadViewTest {
 
     private static final Long ME = 1L;
     private static final Long OTHER = 2L;
+    private static final String DATE_PATTERN = "dd.MM.yyyy";
 
     private final List<String> calls = new ArrayList<>();
     private final List<CommentThreadView> threads = new ArrayList<>();
@@ -90,7 +94,7 @@ class CommentThreadViewTest {
     }
 
     private CommentThreadView view(final CommentThreadDto thread) {
-        return new CommentThreadView(thread, ME, this.actions);
+        return new CommentThreadView(thread, ME, DATE_PATTERN, this.actions);
     }
 
     @Test
@@ -169,5 +173,18 @@ class CommentThreadViewTest {
         all(view, EditButton.class).getFirst().click();
         all(view, ReplyButton.class).getLast().click();
         assertEquals(List.of("edit own", "reply theirs"), this.calls);
+    }
+
+    @Test
+    @DisplayName("The header shows a short relative time, and the configured date from 30 days on")
+    void testHeaderTime() {
+        final var recent = comment("recent", OTHER, CommentStatus.VISIBLE, "x");
+        recent.created = LocalDateTime.now(ZoneId.systemDefault()).minusMinutes(5);
+        assertEquals("[user2 · 5m ago]",
+                texts(this.view(new CommentThreadDto(recent, List.of(), false)), "comment-header"));
+        final var old = comment("old", OTHER, CommentStatus.VISIBLE, "x");
+        old.created = LocalDateTime.now(ZoneId.systemDefault()).minusDays(40);
+        assertEquals("[user2 · " + old.created.format(DateTimeFormatter.ofPattern(DATE_PATTERN)) + "]",
+                texts(this.view(new CommentThreadDto(old, List.of(), false)), "comment-header"));
     }
 }
