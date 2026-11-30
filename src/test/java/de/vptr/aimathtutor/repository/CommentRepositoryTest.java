@@ -165,6 +165,10 @@ class CommentRepositoryTest {
         assertTrue(this.commentRepository.findByUserIdWithRelations(null).isEmpty());
         assertTrue(this.commentRepository.findRepliesWithRelations(null).isEmpty());
         assertTrue(this.commentRepository.findRepliesWithRelations(List.of()).isEmpty());
+        assertTrue(this.commentRepository.findNewestRepliesWithRelations(null, 1).isEmpty());
+        assertTrue(this.commentRepository.findNewestRepliesWithRelations(List.of(), 1).isEmpty());
+        assertThrows(IllegalArgumentException.class,
+                () -> this.commentRepository.findNewestRepliesWithRelations(List.of(1L), 0));
     }
 
     @SuppressWarnings("NullAway")

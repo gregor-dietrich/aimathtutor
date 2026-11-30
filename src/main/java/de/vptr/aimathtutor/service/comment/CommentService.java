@@ -40,6 +40,7 @@ import de.vptr.aimathtutor.repository.CommentRepository;
 import de.vptr.aimathtutor.repository.ExerciseRepository;
 import de.vptr.aimathtutor.service.security.AuthService;
 import de.vptr.aimathtutor.service.security.PermissionService;
+import de.vptr.aimathtutor.util.AppConstants;
 import de.vptr.aimathtutor.util.LogUtil;
 import de.vptr.aimathtutor.util.SearchPatternUtil;
 
@@ -429,7 +430,8 @@ public class CommentService {
      * Delete a comment (soft or hard) as the signed-in user.
      *
      * @throws ValidationException
-     *             if the session has ended
+     *             if the session has ended, the comment does not exist, or its author soft-deletes it while it is not
+     *             visible
      * @throws PermissionDeniedException
      *             if the caller deletes another user's comment, or hard-deletes one, without permission to delete
      *             comments
@@ -441,19 +443,10 @@ public class CommentService {
         LOG.infof("Attempting to delete comment: commentPublicId=%s, requesterId=%s, softDelete=%s",
                 LogUtil.safe(commentPublicId), requesterId, softDelete);
 
-        final CommentEntity comment = this.commentRepository.findByPublicId(commentPublicId).orElse(null);
-        if (comment == null) {
-            LOG.warnf("Delete comment failed: comment not found commentPublicId=%s, requesterId=%s",
-                    LogUtil.safe(commentPublicId), LogUtil.safe(requesterId));
-            throw new WebApplicationException("Comment not found", Response.Status.NOT_FOUND);
-        }
-
-        final boolean isAuthor = this.commentPermissionService.isAuthor(comment, requester);
+        final CommentEntity comment = this.requireExistingComment(commentPublicId, "Delete", requesterId);
 
         if (softDelete) {
-            if (!isAuthor) {
-                this.permissionService.requireCommentDelete();
-            }
+            this.commentPermissionService.requireMaySoftDelete(comment, requester);
             comment.status = CommentStatus.DELETED;
             comment.deletedAt = LocalDateTime.now(ZoneId.systemDefault());
             comment.deletedBy = requester;
@@ -471,7 +464,8 @@ public class CommentService {
      * Edit a comment as the signed-in user, with permission check
      *
      * @throws ValidationException
-     *             if the session has ended or the input is invalid
+     *             if the session has ended, the input is invalid, the comment does not exist, or its author edits it
+     *             while it is not visible or its thread's first comment is hidden
      * @throws PermissionDeniedException
      *             if the caller may not edit other users' comments
      */
@@ -482,35 +476,36 @@ public class CommentService {
         LOG.infof("Attempting to edit comment: commentPublicId=%s, editorId=%s", LogUtil.safe(commentPublicId),
                 editorId);
 
-        final CommentEntity comment = this.commentRepository.findByPublicId(commentPublicId).orElse(null);
-        if (comment == null) {
-            LOG.warnf("Edit comment failed: comment not found commentPublicId=%s, editorId=%s",
-                    LogUtil.safe(commentPublicId), LogUtil.safe(editorId));
-            throw new WebApplicationException("Comment not found", Response.Status.NOT_FOUND);
-        }
+        final CommentEntity comment = this.requireExistingComment(commentPublicId, "Edit", editorId);
 
-        // Authors can always edit their own comments; non-authors need explicit
-        // permission
-        if (!this.commentPermissionService.isAuthor(comment, editor)) {
-            this.permissionService.requireCommentEdit();
-        }
+        this.commentPermissionService.requireMayEdit(comment, editor);
+        final boolean isAuthor = this.commentPermissionService.isAuthor(comment, editor);
         // Update content
         if (dto.content != null && !dto.content.isBlank()) {
             comment.content = this.sanitizeCommentContent(dto.content);
             this.commentRepository.persist(comment);
             LOG.infof("Comment edited successfully: commentPublicId=%s, editorId=%s, isAuthor=%s",
-                    LogUtil.safe(commentPublicId), LogUtil.safe(editorId),
-                    Objects.equals(comment.user != null ? comment.user.publicId : null, editor.publicId));
+                    LogUtil.safe(commentPublicId), LogUtil.safe(editorId), isAuthor);
         }
 
         return new CommentViewDto(comment);
+    }
+
+    private CommentEntity requireExistingComment(final String commentPublicId, final String action,
+            @Nullable final Long actorId) {
+        return this.commentRepository.findByPublicId(commentPublicId).orElseThrow(() -> {
+            LOG.warnf("%s comment failed: comment not found commentPublicId=%s, actorId=%s", LogUtil.safe(action),
+                    LogUtil.safe(commentPublicId), LogUtil.safe(actorId));
+            return new ValidationException(AppConstants.COMMENT_UNAVAILABLE_MESSAGE);
+        });
     }
 
     /**
      * Flag a comment for moderation review as the signed-in user
      *
      * @throws ValidationException
-     *             if the session has ended
+     *             if the session has ended, the comment does not exist or is not visible, it is the caller's own, or
+     *             the caller has flagged it already
      */
     @Transactional
     public void flagComment(final String commentPublicId, final String reason) {
@@ -518,8 +513,8 @@ public class CommentService {
     }
 
     /**
-     * Lists one page of an exercise's top-level comments, newest first, each with its visible replies, oldest first. A
-     * deleted top-level comment with at least one visible reply is listed as a placeholder: its status is
+     * Lists one page of an exercise's top-level comments, newest first, each with its newest visible replies, oldest
+     * first. A deleted top-level comment with at least one visible reply is listed as a placeholder: its status is
      * {@code DELETED}, and its content, last edit and author name are {@code null}. Issues a fixed number of queries
      * however many comments, replies and authors the page has.
      *
@@ -531,23 +526,56 @@ public class CommentService {
      *            the page number (0-indexed)
      * @param pageSize
      *            the number of top-level comments per page
+     * @param repliesPerThread
+     *            the most replies each thread carries, at least 1; a thread with more has its newest ones and
+     *            {@code hasEarlierReplies}
      * @return the threads of the page, in top-level order; a comment without replies has an empty reply list; the
      *         comment of a thread whose head was deleted has no content, last edit or author name
      * @throws ValidationException
      *             if the session has ended
+     * @throws IllegalArgumentException
+     *             if {@code repliesPerThread} is below 1
      */
     @Transactional
     public List<CommentThreadDto> listCommentThreads(@Nullable final SessionCredentials credentials,
-            final Long exerciseId, final int page, final int pageSize) {
+            final Long exerciseId, final int page, final int pageSize, final int repliesPerThread) {
+        if (repliesPerThread < 1) {
+            throw new IllegalArgumentException("repliesPerThread must be > 0");
+        }
         this.authService.requireSessionUser(credentials);
         final List<CommentEntity> topLevel = this.commentRepository.findTopLevelByExercise(exerciseId, page, pageSize);
-        final Map<Long, List<CommentViewDto>> repliesByParent =
-                this.commentRepository.findRepliesWithRelations(topLevel.stream().map(c -> c.id).toList()).stream()
-                        .collect(Collectors.groupingBy(r -> Objects.requireNonNull(r.parentComment).id,
+        final Map<Long,
+                List<CommentViewDto>> repliesByParent = this.commentRepository
+                        .findNewestRepliesWithRelations(topLevel.stream().map(c -> c.id).toList(), repliesPerThread + 1)
+                        .stream().collect(Collectors.groupingBy(r -> Objects.requireNonNull(r.parentComment).id,
                                 Collectors.mapping(CommentViewDto::new, Collectors.toList())));
-        return topLevel.stream()
-                .map(c -> new CommentThreadDto(toThreadHead(c), repliesByParent.getOrDefault(c.id, List.of())))
-                .toList();
+        return topLevel.stream().map(c -> {
+            final var replies = repliesByParent.getOrDefault(c.id, List.of());
+            final boolean more = replies.size() > repliesPerThread;
+            return new CommentThreadDto(toThreadHead(c),
+                    more ? replies.subList(replies.size() - repliesPerThread, replies.size()) : replies, more);
+        }).toList();
+    }
+
+    /**
+     * Lists every visible reply of a visible or deleted top-level comment, oldest first.
+     *
+     * @param credentials
+     *            the credentials of the calling session, captured on the UI thread
+     * @param headPublicId
+     *            the public ID of the thread's top-level comment
+     * @return its visible replies, oldest first
+     * @throws ValidationException
+     *             if the session has ended, or the comment does not exist, is a reply or is hidden
+     */
+    @Transactional
+    public List<CommentViewDto> listReplies(@Nullable final SessionCredentials credentials, final String headPublicId) {
+        this.authService.requireSessionUser(credentials);
+        final var head = this.commentRepository.findByPublicId(headPublicId)
+                .filter(c -> c.parentComment == null && c.status != CommentStatus.HIDDEN)
+                .orElseThrow(() -> new ValidationException(AppConstants.COMMENT_UNAVAILABLE_MESSAGE));
+        return this.commentRepository.findRepliesWithRelations(List.of(Objects.requireNonNull(head.id))).stream()
+                .map(CommentViewDto::new).toList();
     }
 
     /**
@@ -568,7 +596,7 @@ public class CommentService {
      * Moderate a comment (hide/unhide/delete) as the signed-in user. Requires the {@code commentEdit} permission.
      *
      * @throws ValidationException
-     *             if the session has ended or the input is invalid
+     *             if the session has ended, the input is invalid or the comment does not exist
      * @throws PermissionDeniedException
      *             if the caller may not edit comments
      */

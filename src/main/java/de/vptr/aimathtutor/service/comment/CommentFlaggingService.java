@@ -7,8 +7,7 @@ import java.util.stream.Collectors;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
-import jakarta.ws.rs.WebApplicationException;
-import jakarta.ws.rs.core.Response;
+import jakarta.validation.ValidationException;
 
 import org.jboss.logging.Logger;
 
@@ -44,6 +43,9 @@ public class CommentFlaggingService {
      *            the flagging user, resolved from the session by the caller
      * @param reason
      *            the reason for flagging
+     * @throws ValidationException
+     *             if the comment does not exist or is not visible, it is the flagger's own, or the flagger has flagged
+     *             it already
      */
     @Transactional
     void flagComment(final String commentPublicId, final UserEntity flagger, final String reason) {
@@ -55,14 +57,20 @@ public class CommentFlaggingService {
         if (comment == null) {
             LOG.warnf("Flag comment failed: comment not found commentPublicId=%s, flaggerId=%s",
                     LogUtil.safe(commentPublicId), LogUtil.safe(flaggerId));
-            throw new WebApplicationException("Comment not found", Response.Status.NOT_FOUND);
+            throw new ValidationException(AppConstants.COMMENT_UNAVAILABLE_MESSAGE);
+        }
+
+        if (comment.status != CommentStatus.VISIBLE) {
+            LOG.warnf("Flag comment refused: comment not visible commentPublicId=%s, flaggerId=%s",
+                    LogUtil.safe(commentPublicId), LogUtil.safe(flaggerId));
+            throw new ValidationException(AppConstants.COMMENT_UNAVAILABLE_MESSAGE);
         }
 
         // Prevent self-flagging
         if (comment.user != null && Objects.equals(comment.user.id, flaggerId)) {
             LOG.warnf("Self-flag attempt: commentPublicId=%s, flaggerId=%s", LogUtil.safe(commentPublicId),
                     LogUtil.safe(flaggerId));
-            throw new WebApplicationException("Cannot flag your own comment", Response.Status.BAD_REQUEST);
+            throw new ValidationException("Cannot flag your own comment");
         }
 
         // Create flag record via repository (repository handles duplicate-check)

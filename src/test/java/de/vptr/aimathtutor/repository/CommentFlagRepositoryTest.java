@@ -10,8 +10,8 @@ import static org.mockito.Mockito.doReturn;
 
 import jakarta.inject.Inject;
 import jakarta.persistence.PersistenceException;
+import jakarta.validation.ValidationException;
 import jakarta.ws.rs.WebApplicationException;
-import jakarta.ws.rs.core.Response;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -103,12 +103,12 @@ class CommentFlagRepositoryTest {
 
         this.commentFlagRepository.createFlag(comment, student2);
 
-        assertThrows(WebApplicationException.class, () -> this.commentFlagRepository.createFlag(comment, student2));
+        assertThrows(ValidationException.class, () -> this.commentFlagRepository.createFlag(comment, student2));
     }
 
     @SuppressWarnings("NullAway")
     @Test
-    @DisplayName("createFlag maps the unique constraint on persist to BAD_REQUEST with the cause kept")
+    @DisplayName("createFlag maps the unique constraint on persist to a ValidationException with the cause kept")
     @TestTransaction
     void testCreateFlag_constraintViolation_mapped() {
         final var exercise = this.exerciseRepository.findAllOrdered().get(0);
@@ -125,10 +125,9 @@ class CommentFlagRepositoryTest {
         // The pre-check loses the race: it sees no flag although the row exists
         doReturn(false).when(this.commentFlagRepository).hasUserFlaggedComment(comment.id, student2.id);
 
-        final var ex = assertThrows(WebApplicationException.class,
-                () -> this.commentFlagRepository.createFlag(comment, student2));
+        final var ex =
+                assertThrows(ValidationException.class, () -> this.commentFlagRepository.createFlag(comment, student2));
 
-        assertEquals(Response.Status.BAD_REQUEST.getStatusCode(), ex.getResponse().getStatus());
         assertEquals("You have already flagged this comment", ex.getMessage());
         assertInstanceOf(PersistenceException.class, ex.getCause());
     }

@@ -1,8 +1,8 @@
 package de.vptr.aimathtutor.view.admin;
 
 import java.util.Collections;
+import java.util.List;
 import java.util.Objects;
-import java.util.function.Consumer;
 
 import jakarta.annotation.Nullable;
 import jakarta.inject.Inject;
@@ -28,6 +28,8 @@ import com.vaadin.flow.component.textfield.TextArea;
 import com.vaadin.flow.component.textfield.TextField;
 import com.vaadin.flow.data.binder.Binder;
 import com.vaadin.flow.data.binder.ValidationException;
+import com.vaadin.flow.function.SerializableFunction;
+import com.vaadin.flow.function.SerializablePredicate;
 import com.vaadin.flow.router.BeforeEnterEvent;
 import com.vaadin.flow.router.Route;
 
@@ -44,6 +46,7 @@ import de.vptr.aimathtutor.component.layout.SearchLayout;
 import de.vptr.aimathtutor.dto.CommentDto;
 import de.vptr.aimathtutor.dto.CommentDto.CommentStatus;
 import de.vptr.aimathtutor.dto.CommentViewDto;
+import de.vptr.aimathtutor.dto.SessionCredentials;
 import de.vptr.aimathtutor.exception.PermissionDeniedException;
 import de.vptr.aimathtutor.service.ExerciseService;
 import de.vptr.aimathtutor.service.comment.CommentService;
@@ -52,6 +55,7 @@ import de.vptr.aimathtutor.util.AppConstants;
 import de.vptr.aimathtutor.util.AppStyles;
 import de.vptr.aimathtutor.util.AsyncDataLoader;
 import de.vptr.aimathtutor.util.DateTimeFormatterUtil;
+import de.vptr.aimathtutor.util.LogUtil;
 import de.vptr.aimathtutor.util.NotificationUtil;
 import de.vptr.aimathtutor.util.ServiceRejectionUtil;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
@@ -67,6 +71,8 @@ import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 public class AdminCommentsView extends AbstractAdminView {
 
     private static final Logger LOG = Logger.getLogger(AdminCommentsView.class);
+    private static final String LOAD_ERROR = "Failed to load comments. Please try again.";
+    private static final String FILTER_ERROR = "An error occurred while filtering comments. Please try again.";
 
     @Inject
     private transient CommentService commentService;
@@ -104,6 +110,10 @@ public class AdminCommentsView extends AbstractAdminView {
     @Nullable
     private transient String queryExercisePublicId;
 
+    /** The query that produced the grid's rows, re-run after a write so the list keeps its filter. */
+    private SerializableFunction<SessionCredentials, List<CommentViewDto>> currentQuery =
+            credentials -> this.commentService.getAllComments(credentials);
+
     /**
      * Construct the admin comments view and initialize layout properties.
      */
@@ -130,14 +140,13 @@ public class AdminCommentsView extends AbstractAdminView {
         super.onAttach(event);
         final var publicId = this.queryExercisePublicId;
         if (publicId != null && !publicId.isBlank()) {
-            final var credentials = this.authService.currentSessionCredentials();
-            AsyncDataLoader.load(() -> {
+            this.loadComments(credentials -> {
                 final var exercise = this.exerciseService.findByPublicId(publicId).orElse(null);
                 if (exercise == null) {
                     return Collections.<CommentViewDto>emptyList();
                 }
                 return this.commentService.findByExerciseId(credentials, exercise.id);
-            }, this, comments -> this.grid.setItems(comments), "Failed to load comments. Please try again.");
+            }, LOAD_ERROR);
             this.queryExercisePublicId = null; // Clear it so it doesn't reload on every re-attach
         } else {
             this.loadCommentsAsync();
@@ -146,10 +155,20 @@ public class AdminCommentsView extends AbstractAdminView {
 
     private void loadCommentsAsync() {
         LOG.info("Loading comments");
+        this.loadComments(credentials -> this.commentService.getAllComments(credentials), LOAD_ERROR);
+    }
 
+    /** Re-runs the query that produced the grid's rows, keeping the active filter or search. */
+    private void reloadComments() {
+        this.loadComments(this.currentQuery, LOAD_ERROR);
+    }
+
+    private void loadComments(final SerializableFunction<SessionCredentials, List<CommentViewDto>> query,
+            final String errorMessage) {
+        this.currentQuery = query;
         final var credentials = this.authService.currentSessionCredentials();
-        AsyncDataLoader.load(() -> this.commentService.getAllComments(credentials), this,
-                data -> this.grid.setItems(data), "Failed to load comments. Please try again.");
+        AsyncDataLoader.load(() -> query.apply(credentials), this, comments -> this.grid.setItems(comments),
+                errorMessage);
     }
 
     /**
@@ -338,6 +357,7 @@ public class AdminCommentsView extends AbstractAdminView {
         // Form fields
         final var contentField = new TextArea("Content");
         contentField.setRequired(true);
+        contentField.setMaxLength(AppConstants.COMMENT_CONTENT_MAX_LENGTH);
         contentField.setWidthFull();
         contentField.setHeight("200px");
         contentField.setInvalid(false); // Clear any previous validation state
@@ -381,8 +401,9 @@ public class AdminCommentsView extends AbstractAdminView {
             if (saved) {
                 NotificationUtil.showSuccess("Comment updated successfully");
                 this.commentDialog.close();
-                this.loadCommentsAsync();
             }
+            // A refusal keeps the dialog open with its text; the list behind it is reloaded either way
+            this.reloadComments();
 
         } catch (final ValidationException e) {
             NotificationUtil.showError("Please check the form for errors");
@@ -399,8 +420,8 @@ public class AdminCommentsView extends AbstractAdminView {
             if (ServiceRejectionUtil.runOrShowRejection(
                     () -> this.commentService.deleteComment(Objects.requireNonNull(comment.publicId), true))) {
                 NotificationUtil.showSuccess("Comment deleted successfully");
-                this.loadCommentsAsync();
             }
+            this.reloadComments();
         } catch (final PermissionDeniedException e) {
             NotificationUtil.showError(e.getMessage() != null ? e.getMessage() : "Permission denied");
         } catch (final Exception e) {
@@ -417,12 +438,14 @@ public class AdminCommentsView extends AbstractAdminView {
         }
 
         LOG.infof("Searching comments with query length: %s", query.length());
+        final SerializableFunction<SessionCredentials, List<CommentViewDto>> search =
+                credentials -> this.commentService.searchComments(credentials, query.trim());
+        this.currentQuery = search;
         final var credentials = this.authService.currentSessionCredentials();
-        this.loadSearch(this.searchButton, () -> this.commentService.searchComments(credentials, query.trim()),
-                comments -> {
-                    LOG.infof("Successfully found %s comments", comments.size());
-                    this.grid.setItems(comments);
-                }, "An error occurred while searching comments. Please try again.");
+        this.loadSearch(this.searchButton, () -> search.apply(credentials), comments -> {
+            LOG.infof("Successfully found %s comments", comments.size());
+            this.grid.setItems(comments);
+        }, "An error occurred while searching comments. Please try again.");
     }
 
     private void filterByDateRange() {
@@ -431,12 +454,9 @@ public class AdminCommentsView extends AbstractAdminView {
             return;
         }
 
-        final var credentials = this.authService.currentSessionCredentials();
-        AsyncDataLoader.load(
-                () -> this.commentService.findByDateRange(credentials, range.get().start().toString(),
-                        range.get().end().toString()),
-                this, comments -> this.grid.setItems(comments),
-                "An error occurred while filtering comments. Please try again.");
+        final var start = range.get().start().toString();
+        final var end = range.get().end().toString();
+        this.loadComments(credentials -> this.commentService.findByDateRange(credentials, start, end), FILTER_ERROR);
     }
 
     private void filterByUser() {
@@ -446,10 +466,8 @@ public class AdminCommentsView extends AbstractAdminView {
             return;
         }
 
-        final var credentials = this.authService.currentSessionCredentials();
-        AsyncDataLoader.load(() -> this.commentService.findByUserId(credentials, userId.longValue()), this,
-                comments -> this.grid.setItems(comments),
-                "An error occurred while filtering comments. Please try again.");
+        this.loadComments(credentials -> this.commentService.findByUserId(credentials, userId.longValue()),
+                FILTER_ERROR);
     }
 
     private void filterByExerciseId() {
@@ -459,10 +477,8 @@ public class AdminCommentsView extends AbstractAdminView {
             return;
         }
 
-        final var credentials = this.authService.currentSessionCredentials();
-        AsyncDataLoader.load(() -> this.commentService.findByExerciseId(credentials, exerciseId.longValue()), this,
-                comments -> this.grid.setItems(comments),
-                "An error occurred while filtering comments. Please try again.");
+        this.loadComments(credentials -> this.commentService.findByExerciseId(credentials, exerciseId.longValue()),
+                FILTER_ERROR);
     }
 
     private void filterByStatus() {
@@ -472,10 +488,9 @@ public class AdminCommentsView extends AbstractAdminView {
             return;
         }
 
-        final var credentials = this.authService.currentSessionCredentials();
-        AsyncDataLoader.load(() -> this.commentService.findByStatus(credentials, CommentStatus.fromString(status)),
-                this, comments -> this.grid.setItems(comments),
-                "An error occurred while filtering comments. Please try again.");
+        this.loadComments(
+                credentials -> this.commentService.findByStatus(credentials, CommentStatus.fromString(status)),
+                FILTER_ERROR);
     }
 
     private void filterByFlags() {
@@ -485,78 +500,56 @@ public class AdminCommentsView extends AbstractAdminView {
             return;
         }
 
-        final var credentials = this.authService.currentSessionCredentials();
-        AsyncDataLoader.load(() -> this.commentService.findFlaggedComments(credentials, minFlags), this,
-                comments -> this.grid.setItems(comments),
-                "An error occurred while filtering comments. Please try again.");
+        this.loadComments(credentials -> this.commentService.findFlaggedComments(credentials, minFlags), FILTER_ERROR);
     }
 
     private void hideComment(final CommentViewDto comment) {
-        this.showModerationReasonDialog("Hide Comment", "Why are you hiding this comment?", reason -> {
-            try {
-                if (comment.publicId == null) {
-                    NotificationUtil.showError("Comment public ID is missing");
-                    return;
-                }
-                if (ServiceRejectionUtil.runOrShowRejection(
-                        () -> this.commentService.moderateComment(comment.publicId, "HIDE", reason))) {
-                    NotificationUtil.showSuccess("Comment hidden successfully");
-                    this.loadCommentsAsync();
-                }
-            } catch (final PermissionDeniedException e) {
-                NotificationUtil.showError(e.getMessage() != null ? e.getMessage() : "Permission denied");
-            } catch (final Exception e) {
-                LOG.error("Error hiding comment", e);
-                NotificationUtil.showError("An error occurred while hiding the comment. Please try again.");
-            }
-        });
+        this.showModerationReasonDialog("Hide Comment", "Why are you hiding this comment?",
+                reason -> this.moderate(comment, "HIDE", reason, "hidden", "hiding"));
     }
 
     private void showComment(final CommentViewDto comment) {
-        this.showModerationReasonDialog("Show Comment", "Why are you showing this comment again?", reason -> {
-            try {
-                if (comment.publicId == null) {
-                    NotificationUtil.showError("Comment public ID is missing");
-                    return;
-                }
-                if (ServiceRejectionUtil.runOrShowRejection(
-                        () -> this.commentService.moderateComment(comment.publicId, "SHOW", reason))) {
-                    NotificationUtil.showSuccess("Comment shown successfully");
-                    this.loadCommentsAsync();
-                }
-            } catch (final PermissionDeniedException e) {
-                NotificationUtil.showError(e.getMessage() != null ? e.getMessage() : "Permission denied");
-            } catch (final Exception e) {
-                LOG.error("Error showing comment", e);
-                NotificationUtil.showError("An error occurred while showing the comment. Please try again.");
-            }
-        });
+        this.showModerationReasonDialog("Show Comment", "Why are you showing this comment again?",
+                reason -> this.moderate(comment, "SHOW", reason, "shown", "showing"));
     }
 
     private void restoreComment(final CommentViewDto comment) {
-        this.showModerationReasonDialog("Restore Comment", "Why are you restoring this comment?", reason -> {
-            try {
-                if (comment.publicId == null) {
-                    NotificationUtil.showError("Comment public ID is missing");
-                    return;
-                }
-                if (ServiceRejectionUtil.runOrShowRejection(
-                        () -> this.commentService.moderateComment(comment.publicId, "RESTORE", reason))) {
-                    NotificationUtil.showSuccess("Comment restored successfully");
-                    this.loadCommentsAsync();
-                }
-            } catch (final PermissionDeniedException e) {
-                NotificationUtil.showError(e.getMessage() != null ? e.getMessage() : "Permission denied");
-            } catch (final Exception e) {
-                LOG.error("Error restoring comment", e);
-                NotificationUtil.showError("An error occurred while restoring the comment. Please try again.");
-            }
-        });
+        this.showModerationReasonDialog("Restore Comment", "Why are you restoring this comment?",
+                reason -> this.moderate(comment, "RESTORE", reason, "restored", "restoring"));
     }
 
-    private void showModerationReasonDialog(final String title, final String label, final Consumer<String> onConfirm) {
+    /**
+     * Moderates a comment and tells the reason dialog whether to close.
+     *
+     * @return true if the moderation completed; false if it was refused or failed, with the reason shown, so the dialog
+     *         stays open with the typed reason. A shown service rejection also reloads the list behind it.
+     */
+    private boolean moderate(final CommentViewDto comment, final String action, final String reason,
+            final String pastTense, final String gerund) {
+        try {
+            final var publicId = Objects.requireNonNull(comment.publicId);
+            final boolean done = ServiceRejectionUtil
+                    .runOrShowRejection(() -> this.commentService.moderateComment(publicId, action, reason));
+            if (done) {
+                NotificationUtil.showSuccess("Comment " + pastTense + " successfully");
+            }
+            this.reloadComments();
+            return done;
+        } catch (final PermissionDeniedException e) {
+            NotificationUtil.showError(e.getMessage() != null ? e.getMessage() : "Permission denied");
+        } catch (final Exception e) {
+            LOG.errorf(e, "Error %s comment", LogUtil.safe(gerund));
+            NotificationUtil.showError("An error occurred while " + gerund + " the comment. Please try again.");
+        }
+        return false;
+    }
+
+    private void showModerationReasonDialog(final String title, final String label,
+            final SerializablePredicate<String> onConfirm) {
         final var dialog = new Dialog();
         dialog.setHeaderTitle(title);
+        // Only Confirm or Cancel closes it, so a stray click does not lose the typed reason
+        dialog.setCloseOnOutsideClick(false);
 
         final var reasonField = new TextArea();
         reasonField.setLabel(label);
@@ -568,8 +561,10 @@ public class AdminCommentsView extends AbstractAdminView {
         buttonLayout.setSpacing(true);
 
         final var confirmButton = new Button("Confirm", ignored -> {
-            onConfirm.accept(reasonField.getValue());
-            dialog.close();
+            // A refusal keeps the dialog open, so the typed reason is not lost
+            if (onConfirm.test(reasonField.getValue())) {
+                dialog.close();
+            }
         });
         confirmButton.addThemeVariants(ButtonVariant.PRIMARY);
 

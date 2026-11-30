@@ -284,6 +284,31 @@ public class CommentRepositoryIT extends AbstractRepositoryIT {
 
     @Test
     @TestTransaction
+    public void testFindNewestRepliesWithRelations_cutsEachParentToItsNewestVisible() {
+        final CommentEntity parent = this.createComment("newrplpar");
+        final CommentEntity otherParent = this.createComment("newrplother");
+        final LocalDateTime now = LocalDateTime.now(ZoneId.systemDefault());
+        final ExerciseEntity exercise = Objects.requireNonNull(parent.exercise);
+        final UserEntity author = Objects.requireNonNull(parent.user);
+        this.persistComment(exercise, author, parent, "oldest", CommentStatus.VISIBLE, now.minusMinutes(9));
+        final CommentEntity middle =
+                this.persistComment(exercise, author, parent, "middle", CommentStatus.VISIBLE, now.minusMinutes(5));
+        final CommentEntity newest =
+                this.persistComment(exercise, author, parent, "newest", CommentStatus.VISIBLE, now.minusMinutes(2));
+        this.persistComment(exercise, author, parent, "hidden", CommentStatus.HIDDEN, now.minusMinutes(1));
+        final CommentEntity otherReply = this.persistComment(Objects.requireNonNull(otherParent.exercise),
+                Objects.requireNonNull(otherParent.user), otherParent, "other", CommentStatus.VISIBLE, now);
+
+        final List<CommentEntity> replies = this.commentRepository.findNewestRepliesWithRelations(
+                List.of(Objects.requireNonNull(parent.id), Objects.requireNonNull(otherParent.id)), 2);
+
+        Assertions.assertEquals(List.of(middle.publicId, newest.publicId, otherReply.publicId),
+                replies.stream().map(r -> r.publicId).toList(),
+                "the two newest visible replies of the first parent and the only one of the second, oldest first");
+    }
+
+    @Test
+    @TestTransaction
     public void testFindTopLevelByExercise_excludesRepliesHiddenAndDeletedWithoutVisibleReply() {
         final UserEntity author = this.createUser("toplvlvis", "cmtuser_");
         final ExerciseEntity exercise = this.createExercise(author, "TopLevelExercise", "x + 1");

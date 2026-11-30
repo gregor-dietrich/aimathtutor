@@ -154,8 +154,8 @@ public class CommentRepository extends AbstractRepository {
     }
 
     /**
-     * Retrieves the visible replies to any of the given parent comments, oldest first, with related entities eagerly
-     * loaded, in one query.
+     * Retrieves the visible replies to any of the given parent comments, oldest first (ties: lower id first), with
+     * related entities eagerly loaded, in one query.
      *
      * @param parentIds
      *            the IDs of the parent comments; null or empty returns an empty list without a query
@@ -167,6 +167,32 @@ public class CommentRepository extends AbstractRepository {
         }
         final var q = this.em.createNamedQuery("Comment.findRepliesWithRelations", CommentEntity.class);
         q.setParameter("p", parentIds);
+        return q.getResultList();
+    }
+
+    /**
+     * Retrieves, for each of the given parent comments, its newest visible replies (at most {@code perParent}), oldest
+     * first (ties: lower id first), with related entities eagerly loaded, in one query.
+     *
+     * @param parentIds
+     *            the IDs of the parent comments; null or empty returns an empty list without a query
+     * @param perParent
+     *            the most replies to return per parent; at least 1
+     * @return the {@link CommentEntity} replies, all parents together, oldest first
+     * @throws IllegalArgumentException
+     *             if {@code perParent} is less than 1
+     */
+    public List<CommentEntity> findNewestRepliesWithRelations(@Nullable final Collection<Long> parentIds,
+            final int perParent) {
+        if (perParent < 1) {
+            throw new IllegalArgumentException("perParent must be > 0");
+        }
+        if (parentIds == null || parentIds.isEmpty()) {
+            return List.of();
+        }
+        final var q = this.em.createNamedQuery("Comment.findNewestRepliesWithRelations", CommentEntity.class);
+        q.setParameter("p", parentIds);
+        q.setParameter("n", perParent);
         return q.getResultList();
     }
 

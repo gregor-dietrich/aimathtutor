@@ -39,7 +39,14 @@ import de.vptr.aimathtutor.dto.CommentDto.CommentStatus;
         @NamedQuery(name = "Comment.findRepliesWithRelations",
                 query = "SELECT c FROM CommentEntity c "
                         + "LEFT JOIN FETCH c.user LEFT JOIN FETCH c.exercise LEFT JOIN FETCH c.parentComment "
-                        + "WHERE c.parentComment.id IN :p AND c.status = 'VISIBLE' ORDER BY c.created ASC"),
+                        + "WHERE c.parentComment.id IN :p AND c.status = 'VISIBLE' ORDER BY c.created ASC, c.id ASC"),
+        @NamedQuery(name = "Comment.findNewestRepliesWithRelations",
+                query = "SELECT c FROM CommentEntity c "
+                        + "LEFT JOIN FETCH c.user LEFT JOIN FETCH c.exercise LEFT JOIN FETCH c.parentComment "
+                        + "WHERE c.id IN (SELECT r.id FROM (SELECT x.id AS id, ROW_NUMBER() OVER "
+                        + "(PARTITION BY x.parentComment.id ORDER BY x.created DESC, x.id DESC) AS rn "
+                        + "FROM CommentEntity x WHERE x.parentComment.id IN :p AND x.status = 'VISIBLE') r "
+                        + "WHERE r.rn <= :n) ORDER BY c.created ASC, c.id ASC"),
         @NamedQuery(name = "Comment.findTopLevelByExercise",
                 query = "SELECT c FROM CommentEntity c LEFT JOIN FETCH c.user LEFT JOIN FETCH c.exercise "
                         + "WHERE c.exercise.id = :e AND c.parentComment IS NULL AND (c.status = 'VISIBLE' "

@@ -10,8 +10,6 @@ import java.time.ZoneId;
 
 import jakarta.inject.Inject;
 import jakarta.validation.ValidationException;
-import jakarta.ws.rs.WebApplicationException;
-import jakarta.ws.rs.core.Response;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -26,6 +24,7 @@ import de.vptr.aimathtutor.repository.CommentRepository;
 import de.vptr.aimathtutor.repository.ExerciseRepository;
 import de.vptr.aimathtutor.repository.UserRepository;
 import de.vptr.aimathtutor.service.security.PermissionService;
+import de.vptr.aimathtutor.util.AppConstants;
 import de.vptr.aimathtutor.util.TestCommentFactory;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.TestTransaction;
@@ -51,13 +50,13 @@ class CommentModerationServiceTest {
 
     @SuppressWarnings("NullAway")
     @Test
-    @DisplayName("Should throw NOT_FOUND for non-existent comment")
+    @DisplayName("Should refuse a non-existent comment as unavailable")
     @TestTransaction
-    void shouldThrowNotFoundForNonExistentComment() {
+    void shouldRefuseNonExistentComment() {
         final UserEntity moderator = this.userRepository.findById(1L);
-        final var ex = assertThrows(WebApplicationException.class, () -> this.moderationService
+        final var ex = assertThrows(ValidationException.class, () -> this.moderationService
                 .moderateComment("00000000000000000000000000", "HIDE", moderator, "reason"));
-        assertEquals(Response.Status.NOT_FOUND.getStatusCode(), ex.getResponse().getStatus());
+        assertEquals(AppConstants.COMMENT_UNAVAILABLE_MESSAGE, ex.getMessage());
     }
 
     @SuppressWarnings("NullAway")

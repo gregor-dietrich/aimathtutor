@@ -151,6 +151,11 @@ public final class AppConstants {
     public static final String OWN_PASSWORD_MESSAGE = "Change your own password on the Settings page";
 
     /**
+     * Refuses an action on a comment that is gone, deleted or hidden since the page loaded.
+     */
+    public static final String COMMENT_UNAVAILABLE_MESSAGE = "This comment is no longer available.";
+
+    /**
      * Rejection message for a write to a user or rank that changed after the caller loaded it (the version the caller
      * sent no longer matches the stored one).
      */
