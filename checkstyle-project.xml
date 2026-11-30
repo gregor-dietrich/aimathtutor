@@ -26,7 +26,7 @@
             <property name="id" value="IllegalImport.ManagedExecutor" />
             <property name="illegalClasses" value="org.eclipse.microprofile.context.ManagedExecutor" />
             <message key="import.illegal"
-                value="Importing ManagedExecutor is not allowed — run async work on a VirtualThreads.perTask executor instead." />
+                value="Importing ManagedExecutor is not allowed — use AsyncDataLoader, or a service's VirtualThreads.perTask executor, instead." />
         </module>
         <!-- REST Assured is centralised behind TestUtil so that base URI, auth and
              content-type defaults cannot drift per test class. -->

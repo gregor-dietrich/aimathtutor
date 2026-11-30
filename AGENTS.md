@@ -240,8 +240,8 @@ however.
   message (an ended session returns to login), a timeout says the outcome is
   unknown, and any other error is logged once. The loader runs each call, and
   then its UI callback, on a virtual thread of its own
-  (`VirtualThreads.perTask`), with no request, transaction or servlet context,
-  so its loads stay off Quarkus's shared worker pool. Never use the common
+  (`VirtualThreads.perTask`), off Quarkus's shared worker pool, with no
+  request, transaction or servlet context. Never use the common
   ForkJoinPool directly: its parallelism is the CPU count minus one (at least
   one), and under `make dev` its threads lack the app's class loader, so a bean
   first created there cannot read its config. The call's thread inherits the
