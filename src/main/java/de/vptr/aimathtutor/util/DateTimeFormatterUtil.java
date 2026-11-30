@@ -1,8 +1,10 @@
 package de.vptr.aimathtutor.util;
 
+import java.time.DateTimeException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.TemporalAccessor;
 
 import jakarta.annotation.Nullable;
 import jakarta.annotation.PostConstruct;
@@ -10,10 +12,16 @@ import jakarta.enterprise.context.ApplicationScoped;
 
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
+import io.quarkus.runtime.Startup;
+
 /**
  * Utility class for formatting dates and datetimes according to application configuration. Configurable via
  * application.properties properties.
+ * <p>
+ * Both patterns are checked when the application starts: a pattern that is invalid, or that holds a field its value
+ * type lacks (a zone or offset, or a time in the date format), refuses startup instead of failing on a page later.
  */
+@Startup
 @ApplicationScoped
 public class DateTimeFormatterUtil {
 
@@ -27,14 +35,28 @@ public class DateTimeFormatterUtil {
     @Nullable
     String dateTimeFormat;
 
+    private static final LocalDate DATE_SAMPLE = LocalDate.of(2000, 1, 31);
+    private static final LocalDateTime DATE_TIME_SAMPLE = DATE_SAMPLE.atTime(23, 59, 59);
+
     private DateTimeFormatter dateFormatter;
     private DateTimeFormatter dateTimeFormatter;
 
     @PostConstruct
     void init() {
-        this.dateFormatter = DateTimeFormatter.ofPattern(this.getDateFormat());
-        this.dateTimeFormatter =
-                DateTimeFormatter.ofPattern(this.dateTimeFormat != null ? this.dateTimeFormat : "yyyy-MM-dd HH:mm:ss");
+        this.dateFormatter = checkedFormatter("app.date.format", this.getDateFormat(), DATE_SAMPLE);
+        this.dateTimeFormatter = checkedFormatter("app.datetime.format",
+                this.dateTimeFormat != null ? this.dateTimeFormat : "yyyy-MM-dd HH:mm:ss", DATE_TIME_SAMPLE);
+    }
+
+    private static DateTimeFormatter checkedFormatter(final String property, final String pattern,
+            final TemporalAccessor sample) {
+        try {
+            final var formatter = DateTimeFormatter.ofPattern(pattern);
+            formatter.formatTo(sample, new StringBuilder());
+            return formatter;
+        } catch (final IllegalArgumentException | DateTimeException e) {
+            throw new IllegalStateException("Invalid %s '%s': %s".formatted(property, pattern, e.getMessage()), e);
+        }
     }
 
     /**
