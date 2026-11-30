@@ -58,7 +58,7 @@ class OpenAiServiceTest extends AbstractJaxRsAiServiceTest {
 
     @Test
     @DisplayName("generateContent should succeed on a bare virtual thread without a request context")
-    void testGenerateContentWithoutRequestContext() throws InterruptedException {
+    void testGenerateContentWithoutRequestContext() {
         this.stubSuccessResponse();
 
         assertEquals("Test response", callOnBareVirtualThread(() -> this.openAiService.generateContent("Test prompt")));

@@ -58,7 +58,7 @@ class GoogleServiceTest extends AbstractJaxRsAiServiceTest {
 
     @Test
     @DisplayName("generateContent should succeed on a bare virtual thread without a request context")
-    void testGenerateContentWithoutRequestContext() throws InterruptedException {
+    void testGenerateContentWithoutRequestContext() {
         this.stubSuccessResponse();
 
         assertEquals("Google response",

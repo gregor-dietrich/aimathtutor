@@ -31,7 +31,8 @@ public final class AsyncDataLoader {
      * Runs each load, and its UI callback, on a virtual thread of its own. The suppliers block on the database, and the
      * common pool's parallelism (the CPU count minus one, at least one) would run every user's loads one at a time on a
      * small host. A virtual thread inherits the creating thread's context class loader, the app's in dev mode, so a
-     * bean first created in the supplier can read its config. It gets no request, transaction or servlet context.
+     * bean first created in the supplier can read its config, and its inheritable thread-locals. It gets no request,
+     * transaction or servlet context.
      */
     private static final Executor LOAD_EXECUTOR = VirtualThreads.perTask("async-load-");
 

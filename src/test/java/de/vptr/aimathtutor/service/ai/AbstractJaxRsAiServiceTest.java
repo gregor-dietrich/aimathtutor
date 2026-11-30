@@ -1,7 +1,6 @@
 package de.vptr.aimathtutor.service.ai;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrowsExactly;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -14,7 +13,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.Objects;
-import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.Supplier;
 
 import jakarta.ws.rs.client.Client;
@@ -66,18 +65,8 @@ public abstract class AbstractJaxRsAiServiceTest extends AbstractAiServiceTest {
      * Runs the call on a bare virtual thread, which has no request, transaction or servlet context, as the AI service
      * runs it.
      */
-    protected static <T> T callOnBareVirtualThread(final Supplier<T> call) throws InterruptedException {
-        final var result = new AtomicReference<T>();
-        final var failure = new AtomicReference<Throwable>();
-        Thread.ofVirtual().start(() -> {
-            try {
-                result.set(call.get());
-            } catch (final RuntimeException | Error e) {
-                failure.set(e);
-            }
-        }).join();
-        assertNull(failure.get(), () -> String.valueOf(failure.get()));
-        return Objects.requireNonNull(result.get());
+    protected static <T> T callOnBareVirtualThread(final Supplier<T> call) {
+        return CompletableFuture.supplyAsync(call, task -> Thread.ofVirtual().start(task)).join();
     }
 
     /** Makes the SSRF validator refuse every URL of the provider. */

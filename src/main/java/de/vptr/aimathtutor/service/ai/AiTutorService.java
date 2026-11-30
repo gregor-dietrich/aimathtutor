@@ -353,7 +353,7 @@ public class AiTutorService {
      *            The problem category (type of math problem)
      * @return A new Graspable Math problem
      */
-    public GraspableProblemDto generateProblem(final DifficultyLevel difficulty,
+    GraspableProblemDto generateProblem(final DifficultyLevel difficulty,
             final GraspableProblemDto.ProblemCategory category) {
         return this.problemGeneratorService.generateProblem(difficulty, category);
     }

@@ -1,5 +1,6 @@
 package de.vptr.aimathtutor.service.ai;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -21,7 +22,6 @@ import jakarta.annotation.Nullable;
 import jakarta.enterprise.context.control.ActivateRequestContext;
 import jakarta.inject.Inject;
 import jakarta.transaction.Status;
-import jakarta.transaction.TransactionSynchronizationRegistry;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -77,8 +77,7 @@ class AiTutorServiceConfigTest {
     ProblemGeneratorService problemGeneratorService;
 
     private static boolean inTransaction() {
-        return Arc.container().instance(TransactionSynchronizationRegistry.class).get()
-                .getTransactionStatus() != Status.STATUS_NO_TRANSACTION;
+        return QuarkusTransaction.getStatus() != Status.STATUS_NO_TRANSACTION;
     }
 
     private record Seen(Thread thread, boolean requestContextActive, boolean transactionActive) {
@@ -313,10 +312,10 @@ class AiTutorServiceConfigTest {
 
     private void assertDetached(final AtomicReference<Seen> captured) {
         final var seen = Objects.requireNonNull(captured.get());
-        assertFalse(seen.requestContextActive());
-        assertFalse(seen.transactionActive());
-        assertTrue(seen.thread().isVirtual());
-        assertTrue(seen.thread().getName().startsWith("ai-call-"), seen.thread().getName());
+        assertAll(() -> assertFalse(seen.requestContextActive(), "request context"),
+                () -> assertFalse(seen.transactionActive(), "transaction"),
+                () -> assertTrue(seen.thread().isVirtual(), "virtual"),
+                () -> assertTrue(seen.thread().getName().startsWith("ai-call-"), seen.thread().getName()));
     }
 
     @SuppressWarnings("NullAway")
