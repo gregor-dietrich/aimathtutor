@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 
 import jakarta.inject.Inject;
 
@@ -25,6 +26,8 @@ import de.vptr.aimathtutor.service.ExerciseService;
 import de.vptr.aimathtutor.service.security.AuthService;
 import de.vptr.aimathtutor.service.security.PermissionService;
 import de.vptr.aimathtutor.util.TestExerciseFactory;
+import de.vptr.aimathtutor.util.VirtualThreads;
+import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.TestTransaction;
 import io.quarkus.test.junit.QuarkusTest;
@@ -270,5 +273,26 @@ class AiInteractionLoggerTest {
             assertEquals(5, json.get("questionLength").asInt(), eventType);
             assertEquals(16, json.get("answerLength").asInt(), eventType);
         }
+    }
+
+    @SuppressWarnings("NullAway")
+    @Test
+    @DisplayName("Both logs commit from a virtual thread that has no request context or transaction")
+    void testLogsCommitFromBareVirtualThread() {
+        final String sessionId = "vt-session-" + UUID.randomUUID();
+        final Long userId = QuarkusTransaction.requiringNew().call(this::teacherId);
+        final var event = new GraspableEventDto();
+        event.sessionId = sessionId;
+        event.eventType = "simplify";
+        event.studentId = userId;
+
+        CompletableFuture.runAsync(() -> {
+            this.aiInteractionLogger.logInteraction(event, AiFeedbackDto.positive("Correct!"));
+            this.aiInteractionLogger.logQuestionInteraction(sessionId, userId, null, "Q?", "A.");
+        }, VirtualThreads.perTask("log-test-")).join();
+
+        final var users = QuarkusTransaction.requiringNew().call(() -> this.aiInteractionRepository
+                .findBySessionId(sessionId).stream().map(r -> r.user != null ? r.user.id : null).toList());
+        assertEquals(List.of(userId, userId, userId), users, "three rows, each linked to the user");
     }
 }

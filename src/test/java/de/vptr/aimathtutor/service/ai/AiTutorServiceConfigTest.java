@@ -1,6 +1,8 @@
 package de.vptr.aimathtutor.service.ai;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -8,10 +10,13 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import java.io.IOException;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
@@ -31,6 +36,7 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import de.vptr.aimathtutor.dto.AiFeedbackDto;
+import de.vptr.aimathtutor.dto.ChatMessageDto;
 import de.vptr.aimathtutor.dto.ConversationContextDto;
 import de.vptr.aimathtutor.dto.ExerciseDto.DifficultyLevel;
 import de.vptr.aimathtutor.dto.GraspableEventDto;
@@ -75,6 +81,10 @@ class AiTutorServiceConfigTest {
     @Nullable
     @InjectMock
     ProblemGeneratorService problemGeneratorService;
+
+    @Nullable
+    @InjectMock
+    AiInteractionLogger aiInteractionLogger;
 
     private static boolean inTransaction() {
         return QuarkusTransaction.getStatus() != Status.STATUS_NO_TRANSACTION;
@@ -340,8 +350,8 @@ class AiTutorServiceConfigTest {
     }
 
     private CompletableFuture<?> submitAnalysis() {
-        return this.aiTutorService.analyzeMathActionAsync(this.buildSignificantEvent(), new ConversationContextDto(),
-                "u1");
+        return this.aiTutorService.analyzeMathActionAndLogAsync(this.buildSignificantEvent(),
+                new ConversationContextDto(), "u1");
     }
 
     @Test
@@ -356,8 +366,8 @@ class AiTutorServiceConfigTest {
 
     @Test
     @ActivateRequestContext
-    @DisplayName("analyzeMathActionAsync runs on an ai-call virtual thread without the submitter's request context")
-    void analyzeMathActionAsync_carriesNoRequestContext() {
+    @DisplayName("analyzeMathActionAndLogAsync runs on an ai-call thread without the submitter's request context")
+    void analyzeMathActionAndLogAsync_carriesNoRequestContext() {
         final var seen = this.captureProviderThread();
         assertTrue(Arc.container().requestContext().isActive());
         this.submitAnalysis().join();
@@ -376,8 +386,8 @@ class AiTutorServiceConfigTest {
     }
 
     @Test
-    @DisplayName("analyzeMathActionAsync runs without the submitter's transaction")
-    void analyzeMathActionAsync_carriesNoTransaction() {
+    @DisplayName("analyzeMathActionAndLogAsync runs without the submitter's transaction")
+    void analyzeMathActionAndLogAsync_carriesNoTransaction() {
         final var seen = this.captureProviderThread();
         QuarkusTransaction.requiringNew().run(() -> {
             assertTrue(inTransaction());
@@ -403,5 +413,97 @@ class AiTutorServiceConfigTest {
         final var generator = Objects.requireNonNull(thread.get());
         assertTrue(generator.isVirtual());
         assertTrue(generator.getName().startsWith("ai-call-"), generator.getName());
+    }
+
+    private AtomicReference<Seen> captureLoggerThread() {
+        final var seen = new AtomicReference<Seen>();
+        doAnswer(invocation -> {
+            seen.set(Seen.capture());
+            return null;
+        }).when(this.aiInteractionLogger).logInteraction(any(), any());
+        doAnswer(invocation -> {
+            seen.set(Seen.capture());
+            return null;
+        }).when(this.aiInteractionLogger).logQuestionInteraction(any(), any(), any(), any(), any());
+        return seen;
+    }
+
+    private CompletableFuture<ChatMessageDto> submitAnswerAndLog() {
+        return this.aiTutorService.answerQuestionAndLogAsync("What is x?", null, null, null, "sid",
+                new ConversationContextDto(), 7L, 9L);
+    }
+
+    @Test
+    @ActivateRequestContext
+    @DisplayName("analyzeMathActionAndLogAsync logs the feedback on an ai-call thread without the request context")
+    void analyzeMathActionAndLogAsync_logsFeedbackDetached() {
+        final var seen = this.captureLoggerThread();
+        assertTrue(Arc.container().requestContext().isActive());
+        final var event = this.buildSignificantEvent();
+        final var feedback =
+                this.aiTutorService.analyzeMathActionAndLogAsync(event, new ConversationContextDto(), "u1").join();
+        assertNotNull(feedback);
+        verify(this.aiInteractionLogger).logInteraction(event, feedback);
+        this.assertDetached(seen);
+    }
+
+    @SuppressWarnings("NullAway")
+    @Test
+    @DisplayName("analyzeMathActionAndLogAsync logs nothing for a null feedback")
+    void analyzeMathActionAndLogAsync_logsNothingForNullFeedback() {
+        when(this.aiConfigService.getConfigValueAsBoolean(AiConfigKeys.AI_TUTOR_ENABLED, true)).thenReturn(false);
+        assertNull(this.submitAnalysis().join());
+        verifyNoInteractions(this.aiInteractionLogger);
+    }
+
+    @Test
+    @ActivateRequestContext
+    @DisplayName("answerQuestionAndLogAsync logs the question and answer on an ai-call thread without request context")
+    void answerQuestionAndLogAsync_logsQuestionDetached() {
+        final var seen = this.captureLoggerThread();
+        assertTrue(Arc.container().requestContext().isActive());
+        final var answer = this.submitAnswerAndLog().join();
+        assertNotNull(answer);
+        verify(this.aiInteractionLogger).logQuestionInteraction("sid", 7L, 9L, "What is x?",
+                Objects.requireNonNull(answer.message));
+        this.assertDetached(seen);
+    }
+
+    @SuppressWarnings("NullAway")
+    @Test
+    @DisplayName("answerQuestionAndLogAsync logs an empty answer when the provider returns none")
+    void answerQuestionAndLogAsync_logsEmptyForNullAnswer() {
+        configureProvider("google", true);
+        when(this.googleAiProvider.isAvailable()).thenReturn(true);
+        when(this.googleAiProvider.answerQuestion(any(), any(), any(), any(), any())).thenReturn(null);
+        assertEquals("", this.submitAnswerAndLog().join().message);
+        verify(this.aiInteractionLogger).logQuestionInteraction("sid", 7L, 9L, "What is x?", "");
+    }
+
+    @Test
+    @DisplayName("answerQuestionAsync logs nothing")
+    void answerQuestionAsync_logsNothing() {
+        this.submitAnswer().join();
+        verifyNoInteractions(this.aiInteractionLogger);
+    }
+
+    @Test
+    @DisplayName("a failing log does not fail the feedback or the answer")
+    void failingLogDoesNotFailFutures() {
+        doThrow(new IllegalStateException("commit failed")).when(this.aiInteractionLogger).logInteraction(any(), any());
+        doThrow(new IllegalStateException("commit failed")).when(this.aiInteractionLogger).logQuestionInteraction(any(),
+                any(), any(), any(), any());
+        assertNotNull(this.submitAnalysis().join());
+        assertNotNull(this.submitAnswerAndLog().join());
+    }
+
+    @Test
+    @DisplayName("a checked exception from the log does not fail the feedback")
+    void checkedLogExceptionDoesNotFailFeedback() {
+        doAnswer(invocation -> {
+            throw new IOException("checked");
+        }).when(this.aiInteractionLogger).logInteraction(any(), any());
+        assertNotNull(assertDoesNotThrow(() -> this.submitAnalysis().join()));
+        verify(this.aiInteractionLogger).logInteraction(any(), any());
     }
 }

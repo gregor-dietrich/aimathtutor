@@ -104,9 +104,10 @@
 
   <!--
     DLS_DEAD_LOCAL_STORE:
-    Futures returned by ui.access() and async chains are assigned to locals named
-    `ignored` to satisfy Error Prone's FutureReturnValueIgnored check. The assignment
-    signals fire-and-forget intent. Scoped per class to the methods that do this.
+    Futures returned by ui.access(), async chains and scheduled tasks are assigned
+    to unnamed locals (`final var _`) to satisfy Error Prone's FutureReturnValueIgnored
+    check. The assignment signals fire-and-forget intent. Scoped to the classes that
+    do this.
   -->
   <Match>
     <Bug pattern="DLS_DEAD_LOCAL_STORE" />
