@@ -269,7 +269,7 @@ public class CommentsPanel extends VerticalLayout {
         final Button saveButton = new Button("Save", e -> {
             final CommentDto dto = new CommentDto();
             dto.content = editArea.getValue();
-            final WriteResult result = this.runWrite(() -> this.getCommentService().editComment(commentPublicId, dto),
+            final WriteResult result = runWrite(() -> this.getCommentService().editComment(commentPublicId, dto),
                     "Failed to edit comment.");
             // A refusal never closes the dialog, so the typed text is not lost
             if (result == WriteResult.DONE) {
@@ -292,7 +292,7 @@ public class CommentsPanel extends VerticalLayout {
 
     private void onDeleteClicked(final String commentPublicId) {
         // soft delete
-        final WriteResult result = this.runWrite(() -> this.getCommentService().deleteComment(commentPublicId, true),
+        final WriteResult result = runWrite(() -> this.getCommentService().deleteComment(commentPublicId, true),
                 "Failed to delete comment.");
         if (result == WriteResult.DONE) {
             // The panel offers no reply to a deleted comment
@@ -306,7 +306,7 @@ public class CommentsPanel extends VerticalLayout {
 
     private void onReportClicked(final String commentPublicId) {
         final WriteResult result =
-                this.runWrite(() -> this.getCommentService().flagComment(commentPublicId, "Comment reported"),
+                runWrite(() -> this.getCommentService().flagComment(commentPublicId, "Comment reported"),
                         "Failed to flag comment.");
         if (result == WriteResult.DONE) {
             NotificationUtil.showSuccess("Comment flagged for review");
@@ -316,7 +316,7 @@ public class CommentsPanel extends VerticalLayout {
     }
 
     /** How a write ended; every failure has been shown, and logged when unexpected, by then. */
-    private enum WriteResult {
+    enum WriteResult {
         DONE,
         /** Refused because the comment is no longer available: the list on screen is stale. */
         UNAVAILABLE,
@@ -329,7 +329,7 @@ public class CommentsPanel extends VerticalLayout {
      * wrapped so that a refusal with exactly {@link AppConstants#COMMENT_UNAVAILABLE_MESSAGE} is noted before it
      * propagates to be shown.
      */
-    private WriteResult runWrite(final Runnable write, final String failureMessage) {
+    static WriteResult runWrite(final Runnable write, final String failureMessage) {
         final boolean[] unavailable = new boolean[1];
         return ServiceRejectionUtil.runWrite(() -> {
             try {
