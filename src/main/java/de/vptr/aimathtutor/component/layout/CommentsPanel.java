@@ -5,6 +5,7 @@ import java.util.function.Consumer;
 
 import jakarta.annotation.Nullable;
 import jakarta.enterprise.inject.spi.CDI;
+import jakarta.validation.ValidationException;
 
 import org.jboss.logging.Logger;
 
@@ -25,6 +26,7 @@ import de.vptr.aimathtutor.event.CommentCreatedEventBridge;
 import de.vptr.aimathtutor.exception.PermissionDeniedException;
 import de.vptr.aimathtutor.service.comment.CommentService;
 import de.vptr.aimathtutor.service.security.AuthService;
+import de.vptr.aimathtutor.util.AppConstants;
 import de.vptr.aimathtutor.util.AsyncDataLoader;
 import de.vptr.aimathtutor.util.LogUtil;
 import de.vptr.aimathtutor.util.NotificationUtil;
@@ -134,9 +136,9 @@ public class CommentsPanel extends VerticalLayout {
     }
 
     /**
-     * Loads one page of top-level comments with their replies off the UI thread. Must run on the UI thread: the session
-     * credentials are captured here, since the worker thread has no session. While a load is in flight the request only
-     * queues a reload of the first page.
+     * Loads one page of top-level comments with their newest replies off the UI thread. Must run on the UI thread: the
+     * session credentials are captured here, since the worker thread has no session. While a load is in flight the
+     * request only queues a reload of the first page.
      */
     private void loadPage(final int page) {
         if (!this.isAttached()) {
@@ -266,11 +268,14 @@ public class CommentsPanel extends VerticalLayout {
         final Button saveButton = new Button("Save", e -> {
             final CommentDto dto = new CommentDto();
             dto.content = editArea.getValue();
-            if (this.runWrite(() -> this.getCommentService().editComment(commentPublicId, dto),
-                    "Failed to edit comment.")) {
+            final WriteResult result = this.runWrite(() -> this.getCommentService().editComment(commentPublicId, dto),
+                    "Failed to edit comment.");
+            if (result != WriteResult.REFUSED) {
                 dialog.close();
                 this.refresh();
-                NotificationUtil.showSuccess("Comment updated!");
+                if (result == WriteResult.DONE) {
+                    NotificationUtil.showSuccess("Comment updated!");
+                }
             }
         });
 
@@ -283,36 +288,61 @@ public class CommentsPanel extends VerticalLayout {
 
     private void onDeleteClicked(final String commentPublicId) {
         // soft delete
-        if (this.runWrite(() -> this.getCommentService().deleteComment(commentPublicId, true),
-                "Failed to delete comment.")) {
+        final WriteResult result = this.runWrite(() -> this.getCommentService().deleteComment(commentPublicId, true),
+                "Failed to delete comment.");
+        if (result == WriteResult.DONE) {
             // The panel offers no reply to a deleted comment
             this.form.cancelReplyTo(commentPublicId);
             this.refresh();
             NotificationUtil.showSuccess("Comment deleted!");
+        } else if (result == WriteResult.UNAVAILABLE) {
+            this.refresh();
         }
     }
 
     private void onReportClicked(final String commentPublicId) {
-        if (this.runWrite(() -> this.getCommentService().flagComment(commentPublicId, "Comment reported"),
-                "Failed to flag comment.")) {
+        final WriteResult result =
+                this.runWrite(() -> this.getCommentService().flagComment(commentPublicId, "Comment reported"),
+                        "Failed to flag comment.");
+        if (result == WriteResult.DONE) {
             NotificationUtil.showSuccess("Comment flagged for review");
+        } else if (result == WriteResult.UNAVAILABLE) {
+            this.refresh();
         }
     }
 
+    /** How a write ended; every failure has been shown, and logged when unexpected, by then. */
+    private enum WriteResult {
+        DONE,
+        /** Refused because the comment is no longer available: the list on screen is stale. */
+        UNAVAILABLE,
+        /** Refused or failed for any other reason; the list is still right. */
+        REFUSED
+    }
+
     /**
-     * Runs a write whose refusal is shown. Returns whether it completed; any failure has been shown, and logged when
-     * unexpected, by then.
+     * Runs a write whose refusal is shown through {@link ServiceRejectionUtil}. The write is wrapped so that a refusal
+     * with exactly {@link AppConstants#COMMENT_UNAVAILABLE_MESSAGE} is noted before it propagates to be shown.
      */
-    private boolean runWrite(final Runnable write, final String failureMessage) {
+    private WriteResult runWrite(final Runnable write, final String failureMessage) {
+        final boolean[] unavailable = new boolean[1];
         try {
-            return ServiceRejectionUtil.runOrShowRejection(write);
+            return ServiceRejectionUtil.runOrShowRejection(() -> {
+                try {
+                    write.run();
+                } catch (final ValidationException e) {
+                    unavailable[0] = e.getClass() == ValidationException.class
+                            && AppConstants.COMMENT_UNAVAILABLE_MESSAGE.equals(e.getMessage());
+                    throw e;
+                }
+            }) ? WriteResult.DONE : unavailable[0] ? WriteResult.UNAVAILABLE : WriteResult.REFUSED;
         } catch (final PermissionDeniedException e) {
             NotificationUtil.showError(e, "Permission denied");
         } catch (final Exception e) {
             LOG.errorf(e, "%s", LogUtil.safe(failureMessage));
             NotificationUtil.showError(failureMessage + " Please try again.");
         }
-        return false;
+        return WriteResult.REFUSED;
     }
 
     /** Loads every reply of a thread whose earlier ones were left out; a reload that removed it drops the result. */
@@ -320,7 +350,7 @@ public class CommentsPanel extends VerticalLayout {
         final var credentials = this.getAuthService().currentSessionCredentials();
         final var commentService = this.getCommentService();
         AsyncDataLoader.load(() -> commentService.listReplies(credentials, headPublicId), thread,
-                thread::showAllReplies, thread::earlierRepliesFailed, "Failed to load replies");
+                thread::showAllReplies, this::refresh, "Failed to load replies");
     }
 
     @Override
@@ -377,7 +407,8 @@ public class CommentsPanel extends VerticalLayout {
     }
 
     /**
-     * The buttons of a thread, each handled by the panel; a static class, so that it serializes with the panel alone.
+     * The buttons of a thread, each handled by the panel; a static nested class, because SpotBugs refuses a
+     * serializable anonymous class here (SE_INNER_CLASS).
      */
     private static final class ThreadActions implements CommentThreadView.Actions {
         private final CommentsPanel panel;

@@ -8,9 +8,11 @@ import static org.mockito.Mockito.mockStatic;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.stream.Stream;
 
 import jakarta.annotation.Nullable;
+import jakarta.validation.ValidationException;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Response;
 
@@ -22,6 +24,7 @@ import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.textfield.TextArea;
 
+import de.vptr.aimathtutor.exception.PermissionDeniedException;
 import de.vptr.aimathtutor.util.NotificationUtil;
 
 @DisplayName("CommentForm - posting, reply mode and refusals")
@@ -41,11 +44,11 @@ class CommentFormTest {
     }, () -> this.changed++);
 
     private <T extends Component> Stream<T> all(final Class<T> type) {
-        return this.form.getChildren().flatMap(CommentFormTest::flatten).filter(type::isInstance).map(type::cast);
+        return ComponentTrees.descendants(this.form, type);
     }
 
-    private static Stream<Component> flatten(final Component c) {
-        return Stream.concat(Stream.of(c), c.getChildren().flatMap(CommentFormTest::flatten));
+    private String postButtonText() {
+        return this.all(Button.class).findFirst().orElseThrow().getText();
     }
 
     private TextArea text() {
@@ -78,35 +81,81 @@ class CommentFormTest {
         }
         assertEquals(List.of("hello|" + PARENT), this.posted);
         assertEquals("", this.text().getValue());
-        assertEquals("Post Comment", this.all(Button.class).findFirst().orElseThrow().getText());
+        assertEquals("Post Comment", this.postButtonText());
         assertEquals(1, this.changed);
     }
 
-    /** Submits "hello" in reply mode against a refusal of the given status; checks the reason is shown. */
-    private void submitRefused(final Response.Status status) {
-        this.refusal = new WebApplicationException("refused", status);
+    /** Submits "hello", in reply mode or not, against the given refusal; the check sees the notifications. */
+    private void submitRefusedBy(final RuntimeException thrown, final boolean replyMode,
+            final Consumer<MockedStatic<NotificationUtil>> check) {
+        this.refusal = thrown;
         try (MockedStatic<NotificationUtil> notifications = mockStatic(NotificationUtil.class)) {
-            this.form.replyTo(PARENT);
+            if (replyMode) {
+                this.form.replyTo(PARENT);
+            }
             this.submit("hello");
-            notifications.verify(() -> NotificationUtil.showError(any(WebApplicationException.class), anyString()));
+            check.accept(notifications);
         }
         assertEquals("hello", this.text().getValue());
+    }
+
+    /** Submits "hello" in reply mode against a refusal of the given status; checks the reason is shown. */
+    private void submitRefused(final Response.Status status, final boolean replyMode) {
+        this.submitRefusedBy(new WebApplicationException("refused", status), replyMode, notifications -> notifications
+                .verify(() -> NotificationUtil.showError(any(WebApplicationException.class), anyString())));
     }
 
     @Test
     @DisplayName("A bad request in reply mode leaves reply mode, keeps the text and refreshes")
     void testSubmit_badRequestInReplyMode() {
-        this.submitRefused(Response.Status.BAD_REQUEST);
-        assertEquals("Post Comment", this.all(Button.class).findFirst().orElseThrow().getText());
+        this.submitRefused(Response.Status.BAD_REQUEST, true);
+        assertEquals("Post Comment", this.postButtonText());
         assertEquals(1, this.changed);
     }
 
     @Test
     @DisplayName("A rate limit in reply mode keeps reply mode and does not refresh")
     void testSubmit_rateLimitInReplyMode() {
-        this.submitRefused(Response.Status.TOO_MANY_REQUESTS);
-        assertEquals("Post Reply", this.all(Button.class).findFirst().orElseThrow().getText());
+        this.submitRefused(Response.Status.TOO_MANY_REQUESTS, true);
+        assertEquals("Post Reply", this.postButtonText());
         assertEquals(0, this.changed);
+    }
+
+    @Test
+    @DisplayName("A bad request outside reply mode keeps the text and does not refresh")
+    void testSubmit_badRequestOutsideReplyMode() {
+        this.submitRefused(Response.Status.BAD_REQUEST, false);
+        assertEquals("Post Comment", this.postButtonText());
+        assertEquals(0, this.changed);
+    }
+
+    @Test
+    @DisplayName("A plain rejection keeps the text and reply mode, shows its message and does not refresh")
+    void testSubmit_plainRejection() {
+        this.submitRefusedBy(new ValidationException("refused"), true,
+                notifications -> notifications.verify(() -> NotificationUtil.showError("refused")));
+        assertEquals("Post Reply", this.postButtonText());
+        assertEquals(0, this.changed);
+    }
+
+    @Test
+    @DisplayName("A permission refusal keeps the text and reply mode and changes nothing")
+    void testSubmit_permissionDenied() {
+        final var denied = new PermissionDeniedException("no");
+        this.submitRefusedBy(denied, true,
+                notifications -> notifications.verify(() -> NotificationUtil.showError(denied, "Permission denied")));
+        assertEquals("Post Reply", this.postButtonText());
+        assertEquals(0, this.changed);
+        assertTrue(this.posted.isEmpty());
+    }
+
+    @Test
+    @DisplayName("The Cancel button leaves reply mode")
+    void testCancelButton() {
+        this.form.replyTo(PARENT);
+        assertEquals("Post Reply", this.postButtonText());
+        this.all(Button.class).filter(b -> "Cancel".equals(b.getText())).findFirst().orElseThrow().click();
+        assertEquals("Post Comment", this.postButtonText());
     }
 
     @Test
@@ -114,8 +163,8 @@ class CommentFormTest {
     void testCancelReplyTo() {
         this.form.replyTo(PARENT);
         this.form.cancelReplyTo("other");
-        assertEquals("Post Reply", this.all(Button.class).findFirst().orElseThrow().getText());
+        assertEquals("Post Reply", this.postButtonText());
         this.form.cancelReplyTo(PARENT);
-        assertEquals("Post Comment", this.all(Button.class).findFirst().orElseThrow().getText());
+        assertEquals("Post Comment", this.postButtonText());
     }
 }

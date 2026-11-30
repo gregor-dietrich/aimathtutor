@@ -1,14 +1,12 @@
 package de.vptr.aimathtutor.component.layout;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.stream.Stream;
 
 import jakarta.annotation.Nullable;
 
@@ -17,6 +15,7 @@ import org.junit.jupiter.api.Test;
 
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.button.Button;
+import com.vaadin.flow.component.html.Div;
 
 import de.vptr.aimathtutor.component.button.DeleteButton;
 import de.vptr.aimathtutor.component.button.EditButton;
@@ -73,12 +72,8 @@ class CommentThreadViewTest {
         return dto;
     }
 
-    private static Stream<Component> flatten(final Component c) {
-        return Stream.concat(Stream.of(c), c.getChildren().flatMap(CommentThreadViewTest::flatten));
-    }
-
     private static <T extends Component> List<T> all(final Component root, final Class<T> type) {
-        return flatten(root).filter(type::isInstance).map(type::cast).toList();
+        return ComponentTrees.descendants(root, type).toList();
     }
 
     @Nullable
@@ -88,8 +83,9 @@ class CommentThreadViewTest {
     }
 
     private static String texts(final Component root, final String className) {
-        return flatten(root).filter(c -> c.getElement().getClassList().contains(className))
-                .map(c -> c.getElement().getText()).reduce("", (a, b) -> a + "[" + b + "]");
+        return ComponentTrees.descendants(root, Component.class)
+                .filter(c -> c.getElement().getClassList().contains(className)).map(c -> c.getElement().getText())
+                .reduce("", (a, b) -> a + "[" + b + "]");
     }
 
     private CommentThreadView view(final CommentThreadDto thread) {
@@ -125,17 +121,27 @@ class CommentThreadViewTest {
     }
 
     @Test
-    @DisplayName("earlierRepliesFailed re-enables the button")
-    void testEarlierRepliesFailed() {
+    @DisplayName("showAllReplies with no replies removes the replies and the button")
+    void testShowAllReplies_empty() {
         final var head = comment("h1", OTHER, CommentStatus.VISIBLE, "head");
+        final var view =
+                this.view(new CommentThreadDto(head, List.of(comment("r1", OTHER, CommentStatus.VISIBLE, "x")), true));
+        view.showAllReplies(List.of());
+        assertNull(earlierButton(view));
+        assertTrue(all(view, Div.class).stream().noneMatch(d -> d.hasClassName("comment-replies")));
+        assertEquals("[head]", texts(view, "comment-content"));
+    }
+
+    @Test
+    @DisplayName("A deleted head with earlier replies still offers the button and passes its id")
+    void testDeletedHeadEarlierButton() {
+        final var head = comment("h1", OTHER, CommentStatus.DELETED, "secret");
         final var view =
                 this.view(new CommentThreadDto(head, List.of(comment("r1", OTHER, CommentStatus.VISIBLE, "x")), true));
         final var button = earlierButton(view);
         assertNotNull(button);
         button.click();
-        assertFalse(button.isEnabled());
-        view.earlierRepliesFailed();
-        assertTrue(button.isEnabled());
+        assertEquals(List.of("earlier h1"), this.calls);
     }
 
     @Test

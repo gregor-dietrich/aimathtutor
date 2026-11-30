@@ -38,7 +38,10 @@ final class CommentThreadView extends Div {
 
         void delete(String commentPublicId);
 
-        /** Loads every reply of the thread; the panel reports back through {@code showAllReplies} or a failure. */
+        /**
+         * Loads every reply of the thread; the panel reports back through {@code showAllReplies}, or reloads the
+         * discussion on failure.
+         */
         void showEarlierReplies(String headPublicId, CommentThreadView thread);
     }
 
@@ -46,8 +49,6 @@ final class CommentThreadView extends Div {
     private final Actions actions;
     @Nullable
     private Div repliesContainer;
-    @Nullable
-    private Button earlierRepliesButton;
 
     /**
      * Shows a comment with its replies.
@@ -72,21 +73,12 @@ final class CommentThreadView extends Div {
         this.setReplies(replies, null);
     }
 
-    /** Re-enables the Show earlier replies button after its load failed. */
-    void earlierRepliesFailed() {
-        final Button button = this.earlierRepliesButton;
-        if (button != null) {
-            button.setEnabled(true);
-        }
-    }
-
-    private void setReplies(final List<CommentViewDto> replies, @Nullable final String earlierOfHeadPublicId) {
+    private void setReplies(final List<CommentViewDto> replies, @Nullable final String showEarlierForHeadId) {
         final Div old = this.repliesContainer;
         if (old != null) {
             this.remove(old);
         }
         this.repliesContainer = null;
-        this.earlierRepliesButton = null;
         if (replies.isEmpty()) {
             return;
         }
@@ -94,12 +86,11 @@ final class CommentThreadView extends Div {
         container.addClassName("comment-replies");
         container.getStyle().set("margin-left", "2rem").set("margin-top", "0.5rem").set("padding-left", "1rem")
                 .set("border-left", "2px solid var(--vaadin-border-color)");
-        if (earlierOfHeadPublicId != null) {
+        if (showEarlierForHeadId != null) {
             final Button button = new Button("Show earlier replies");
             button.addThemeVariants(ButtonVariant.TERTIARY);
             button.setDisableOnClick(true);
-            button.addClickListener(e -> this.actions.showEarlierReplies(earlierOfHeadPublicId, this));
-            this.earlierRepliesButton = button;
+            button.addClickListener(e -> this.actions.showEarlierReplies(showEarlierForHeadId, this));
             container.add(button);
         }
         for (final CommentViewDto reply : replies) {
@@ -118,7 +109,6 @@ final class CommentThreadView extends Div {
 
         commentDiv.add(createHeader(comment));
 
-        // Add edit timestamp if applicable
         if (comment.lastEdit != null) {
             final Span editedNote = new Span("(edited)");
             editedNote.addClassName("comment-edited");
