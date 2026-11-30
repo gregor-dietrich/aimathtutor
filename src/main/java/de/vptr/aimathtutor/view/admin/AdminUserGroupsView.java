@@ -25,7 +25,6 @@ import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.textfield.TextField;
 import com.vaadin.flow.data.binder.Binder;
-import com.vaadin.flow.data.binder.ValidationException;
 import com.vaadin.flow.data.provider.Query;
 import com.vaadin.flow.router.Route;
 
@@ -40,7 +39,6 @@ import de.vptr.aimathtutor.component.layout.SearchLayout;
 import de.vptr.aimathtutor.dto.UserGroupDto;
 import de.vptr.aimathtutor.dto.UserGroupViewDto;
 import de.vptr.aimathtutor.dto.UserViewDto;
-import de.vptr.aimathtutor.exception.PermissionDeniedException;
 import de.vptr.aimathtutor.service.UserGroupService;
 import de.vptr.aimathtutor.service.UserService;
 import de.vptr.aimathtutor.util.AppStyles;
@@ -234,55 +232,31 @@ public class AdminUserGroupsView extends AbstractAdminView {
     }
 
     private void saveGroup() {
-        try {
-            // Validate the form before attempting to save
-            if (!this.binder.validate().isOk()) {
-                NotificationUtil.showError("Please check the form for errors");
-                return;
-            }
-
-            this.binder.writeBean(this.currentGroup);
-
-            final var saved = ServiceRejectionUtil.runOrShowRejection(() -> {
-                if (this.currentGroup.publicId == null) {
-                    this.groupService.createGroup(this.currentGroup);
-                    NotificationUtil.showSuccess("Group created successfully");
-                } else {
-                    this.groupService.updateGroup(this.currentGroup.publicId, this.currentGroup);
-                    NotificationUtil.showSuccess("Group updated successfully");
-                }
-            });
-            if (saved) {
-                this.groupDialog.close();
-                this.loadGroupsAsync();
-            }
-
-        } catch (final ValidationException e) {
-            NotificationUtil.showError("Please check the form for errors");
-        } catch (final PermissionDeniedException e) {
-            NotificationUtil.showError(e.getMessage());
-        } catch (final Exception e) {
-            LOG.error("Unexpected error saving group", e);
-            NotificationUtil.showError("Unexpected error occurred");
+        if (!writeForm(this.binder, this.currentGroup)) {
+            return;
         }
+        ServiceRejectionUtil.runWrite(() -> {
+            if (this.currentGroup.publicId == null) {
+                this.groupService.createGroup(this.currentGroup);
+                NotificationUtil.showSuccess("Group created successfully");
+            } else {
+                this.groupService.updateGroup(this.currentGroup.publicId, this.currentGroup);
+                NotificationUtil.showSuccess("Group updated successfully");
+            }
+            this.groupDialog.close();
+            this.loadGroupsAsync();
+        }, "Failed to save group.");
     }
 
     private void deleteGroup(final UserGroupViewDto group) {
-        try {
-            ServiceRejectionUtil.runOrShowRejection(() -> {
-                if (this.groupService.deleteGroup(group.publicId)) {
-                    NotificationUtil.showSuccess("Group deleted successfully");
-                    this.loadGroupsAsync();
-                } else {
-                    NotificationUtil.showError("Failed to delete group");
-                }
-            });
-        } catch (final PermissionDeniedException e) {
-            NotificationUtil.showError(e.getMessage());
-        } catch (final Exception e) {
-            LOG.error("Unexpected error deleting group", e);
-            NotificationUtil.showError("Unexpected error occurred");
-        }
+        ServiceRejectionUtil.runWrite(() -> {
+            if (this.groupService.deleteGroup(group.publicId)) {
+                NotificationUtil.showSuccess("Group deleted successfully");
+                this.loadGroupsAsync();
+            } else {
+                NotificationUtil.showError("Failed to delete group");
+            }
+        }, "Failed to delete group.");
     }
 
     private void searchGroups() {
@@ -372,7 +346,7 @@ public class AdminUserGroupsView extends AbstractAdminView {
         }, this, result -> {
             this.userGrid.setItems(result.members());
             this.availableUsersCombo.setItems(result.available());
-        }, "Unexpected error occurred");
+        }, "Failed to load group members. Please try again.");
     }
 
     private void addUserToGroup() {
@@ -393,8 +367,8 @@ public class AdminUserGroupsView extends AbstractAdminView {
             return;
         }
 
-        try {
-            ServiceRejectionUtil.runOrShowRejection(() -> {
+        ServiceRejectionUtil.runWrite(() -> {
+            try {
                 this.groupService.addUserToGroup(selectedUser.publicId, this.selectedGroup.publicId);
                 NotificationUtil.showSuccess("User added to group successfully");
                 // Refresh user lists for the dialog
@@ -402,43 +376,29 @@ public class AdminUserGroupsView extends AbstractAdminView {
                 // Also refresh the main groups grid so computed columns (user count) update
                 this.loadGroupsAsync();
                 this.availableUsersCombo.clear();
-            });
-        } catch (final PermissionDeniedException e) {
-            NotificationUtil.showError(e.getMessage());
-        } catch (final WebApplicationException e) {
-            // CONFLICT carries a user-facing reason (already in the group); other statuses are unexpected
-            final String reason = e.getMessage();
-            if (e.getResponse().getStatus() == Response.Status.CONFLICT.getStatusCode() && reason != null) {
+            } catch (final WebApplicationException e) {
+                // CONFLICT carries a user-facing reason (already in the group); other statuses are unexpected
+                final String reason = e.getMessage();
+                if (e.getResponse().getStatus() != Response.Status.CONFLICT.getStatusCode() || reason == null) {
+                    throw e;
+                }
                 NotificationUtil.showError(reason);
-            } else {
-                LOG.error("Unexpected error adding user to group", e);
-                NotificationUtil.showError("Unexpected error occurred");
             }
-        } catch (final Exception e) {
-            LOG.error("Unexpected error adding user to group", e);
-            NotificationUtil.showError("Unexpected error occurred");
-        }
+        }, "Failed to add user to group.");
     }
 
     private void removeUserFromGroup(final UserViewDto user) {
-        try {
-            ServiceRejectionUtil.runOrShowRejection(() -> {
-                if (this.groupService.removeUserFromGroup(user.publicId, this.selectedGroup.publicId)) {
-                    NotificationUtil.showSuccess("User removed from group successfully");
-                    // Refresh user lists for the dialog
-                    this.loadGroupUsers();
-                    // Also refresh the main groups grid so computed columns (user count) update
-                    this.loadGroupsAsync();
-                } else {
-                    NotificationUtil.showError("Failed to remove user from group");
-                }
-            });
-        } catch (final PermissionDeniedException e) {
-            NotificationUtil.showError(e.getMessage());
-        } catch (final Exception e) {
-            LOG.error("Unexpected error removing user from group", e);
-            NotificationUtil.showError("Unexpected error occurred");
-        }
+        ServiceRejectionUtil.runWrite(() -> {
+            if (this.groupService.removeUserFromGroup(user.publicId, this.selectedGroup.publicId)) {
+                NotificationUtil.showSuccess("User removed from group successfully");
+                // Refresh user lists for the dialog
+                this.loadGroupUsers();
+                // Also refresh the main groups grid so computed columns (user count) update
+                this.loadGroupsAsync();
+            } else {
+                NotificationUtil.showError("Failed to remove user from group");
+            }
+        }, "Failed to remove user from group.");
     }
 
     private void filterByUser() {

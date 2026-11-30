@@ -11,19 +11,22 @@ import org.jboss.logging.Logger;
 
 import com.vaadin.flow.component.UI;
 
+import de.vptr.aimathtutor.exception.PermissionDeniedException;
 import de.vptr.aimathtutor.view.LoginView;
 
 /**
  * Shows why a service rejected a call, such as a save or delete. Services reject invalid input with
- * {@link ValidationException}, which shares its simple name with the binder's exception that the views import, so the
- * views catch it through this helper. The message mapping is shared with {@link AsyncDataLoader}, which shows the same
- * text for a rejection thrown inside an asynchronous load.
+ * {@link ValidationException}. For a write that runs on the UI thread, {@link #runWrite} and {@link #callWrite} also
+ * show a permission refusal and an unexpected failure. The message mapping is shared with {@link AsyncDataLoader},
+ * which shows the same text for a rejection thrown inside an asynchronous load.
  */
 public final class ServiceRejectionUtil {
 
     private static final Logger LOG = Logger.getLogger(ServiceRejectionUtil.class);
 
     private static final String INVALID_INPUT = "Invalid input";
+
+    private static final String PERMISSION_DENIED = "Permission denied";
 
     private ServiceRejectionUtil() {
     }
@@ -65,6 +68,54 @@ public final class ServiceRejectionUtil {
             showRejection(UI.getCurrent(), rejectionMessage(e));
             return null;
         }
+    }
+
+    /**
+     * Runs a write the user started and shows why it did not complete: a service rejection as
+     * {@link #runOrShowRejection} shows it; a {@link PermissionDeniedException} with its message, logged at WARN
+     * without a stack trace; and any other exception, a {@link ValidationException} that is no rejection included, as
+     * the failure message followed by "Please try again.", logged at ERROR. Call it on the UI thread, where the
+     * notifications show.
+     *
+     * @param write
+     *            the write, followed by what the caller does once it completed, such as closing the dialog
+     * @param failureMessage
+     *            one sentence saying what failed, such as "Failed to save lesson.": logged on a permission refusal,
+     *            shown and logged on an unexpected failure
+     * @return true if the write ran to its end, a case it handled itself included; false if it was refused or failed,
+     *         which has been shown by then
+     */
+    public static boolean runWrite(final Runnable write, final String failureMessage) {
+        return callWrite(() -> {
+            write.run();
+            return Boolean.TRUE;
+        }, failureMessage) != null;
+    }
+
+    /**
+     * Like {@link #runWrite}, for a write that returns a value.
+     *
+     * @param <T>
+     *            the type of the write's result
+     * @param write
+     *            the write, which must not return null
+     * @param failureMessage
+     *            one sentence saying what failed: logged on a permission refusal, shown and logged on an unexpected
+     *            failure
+     * @return the write's result, or null if it was refused or failed, which has been shown by then
+     */
+    @Nullable
+    public static <T> T callWrite(final Supplier<T> write, final String failureMessage) {
+        try {
+            return callOrShowRejection(write);
+        } catch (final PermissionDeniedException e) {
+            LOG.warnf("%s Permission denied: %s", LogUtil.safe(failureMessage), LogUtil.safe(e.getMessage()));
+            NotificationUtil.showError(e, PERMISSION_DENIED);
+        } catch (final Exception e) {
+            LOG.errorf(e, "%s", LogUtil.safe(failureMessage));
+            NotificationUtil.showError(failureMessage + " Please try again.");
+        }
+        return null;
     }
 
     /**

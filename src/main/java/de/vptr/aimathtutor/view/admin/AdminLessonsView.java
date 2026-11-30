@@ -24,7 +24,6 @@ import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.textfield.TextField;
 import com.vaadin.flow.component.treegrid.TreeGrid;
 import com.vaadin.flow.data.binder.Binder;
-import com.vaadin.flow.data.binder.ValidationException;
 import com.vaadin.flow.data.provider.hierarchy.HierarchicalDataProvider.HierarchyFormat;
 import com.vaadin.flow.data.provider.hierarchy.TreeData;
 import com.vaadin.flow.data.provider.hierarchy.TreeDataProvider;
@@ -40,7 +39,6 @@ import de.vptr.aimathtutor.component.layout.SearchLayout;
 import de.vptr.aimathtutor.dto.LessonDto;
 import de.vptr.aimathtutor.dto.LessonViewDto;
 import de.vptr.aimathtutor.entity.LessonEntity;
-import de.vptr.aimathtutor.exception.PermissionDeniedException;
 import de.vptr.aimathtutor.service.LessonService;
 import de.vptr.aimathtutor.util.AppConstants;
 import de.vptr.aimathtutor.util.AsyncDataLoader;
@@ -348,9 +346,10 @@ public class AdminLessonsView extends AbstractAdminView {
     }
 
     private void saveLesson() {
-        try {
-            this.binder.writeBean(this.currentLesson);
-
+        if (!writeForm(this.binder, this.currentLesson)) {
+            return;
+        }
+        ServiceRejectionUtil.runWrite(() -> {
             // Sync parent field
             this.currentLesson.syncParent();
 
@@ -366,28 +365,16 @@ public class AdminLessonsView extends AbstractAdminView {
                 lessonEntity.parent = parentEntity;
             }
 
-            final var saved = ServiceRejectionUtil.runOrShowRejection(() -> {
-                if (this.currentLesson.publicId == null) {
-                    this.lessonService.createLesson(lessonEntity);
-                    NotificationUtil.showSuccess("Lesson created successfully");
-                } else {
-                    this.lessonService.updateLesson(lessonEntity);
-                    NotificationUtil.showSuccess("Lesson updated successfully");
-                }
-            });
-            if (saved) {
-                this.lessonDialog.close();
-                this.loadLessonsAsync();
+            if (this.currentLesson.publicId == null) {
+                this.lessonService.createLesson(lessonEntity);
+                NotificationUtil.showSuccess("Lesson created successfully");
+            } else {
+                this.lessonService.updateLesson(lessonEntity);
+                NotificationUtil.showSuccess("Lesson updated successfully");
             }
-
-        } catch (final ValidationException e) {
-            NotificationUtil.showError("Please check the form for errors");
-        } catch (final PermissionDeniedException e) {
-            NotificationUtil.showError(e.getMessage());
-        } catch (final Exception e) {
-            LOG.error("Unexpected error saving lesson", e);
-            NotificationUtil.showError("Unexpected error occurred");
-        }
+            this.lessonDialog.close();
+            this.loadLessonsAsync();
+        }, "Failed to save lesson.");
     }
 
     private void deleteLesson(final LessonDto lesson) {
@@ -401,21 +388,14 @@ public class AdminLessonsView extends AbstractAdminView {
             return;
         }
 
-        try {
-            ServiceRejectionUtil.runOrShowRejection(() -> {
-                if (this.lessonService.deleteLesson(lesson.publicId)) {
-                    NotificationUtil.showSuccess("Lesson deleted successfully");
-                    this.loadLessonsAsync();
-                } else {
-                    NotificationUtil.showError("Failed to delete lesson");
-                }
-            });
-        } catch (final PermissionDeniedException e) {
-            NotificationUtil.showError(e.getMessage());
-        } catch (final Exception e) {
-            LOG.error("Unexpected error deleting lesson", e);
-            NotificationUtil.showError("Unexpected error occurred");
-        }
+        ServiceRejectionUtil.runWrite(() -> {
+            if (this.lessonService.deleteLesson(lesson.publicId)) {
+                NotificationUtil.showSuccess("Lesson deleted successfully");
+                this.loadLessonsAsync();
+            } else {
+                NotificationUtil.showError("Failed to delete lesson");
+            }
+        }, "Failed to delete lesson.");
     }
 
     private void searchLessons() {
