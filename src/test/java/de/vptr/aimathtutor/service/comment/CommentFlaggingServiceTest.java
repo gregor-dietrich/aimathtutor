@@ -88,7 +88,7 @@ class CommentFlaggingServiceTest {
     }
 
     @Test
-    @DisplayName("Should auto-hide comment when flags reach threshold")
+    @DisplayName("Should auto-hide comment when flags reach threshold, without marking it edited")
     @TestTransaction
     void shouldAutoHideWhenFlagsReachThreshold() {
         final UserEntity author = this.userRepository.findByUsername("admin");

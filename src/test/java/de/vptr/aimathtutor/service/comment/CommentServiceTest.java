@@ -300,7 +300,7 @@ class CommentServiceTest {
 
     @SuppressWarnings("NullAway")
     @Test
-    @DisplayName("editComment updates content for the author")
+    @DisplayName("editComment updates content for the author and marks it edited")
     @TestTransaction
     void testEditComment_authorCanEdit() {
         final ExerciseViewDto exercise = this.createCommentableExercise();
@@ -319,6 +319,7 @@ class CommentServiceTest {
         final var persisted = this.commentRepository.findByPublicId(created.publicId);
         assertTrue(persisted.isPresent());
         assertEquals("edited content", persisted.get().content, "Edited content should be persisted in the database");
+        assertNotNull(persisted.get().lastEdit, "a change of the text marks the comment edited");
         verify(this.permissionService, never()).requireCommentEdit();
     }
 

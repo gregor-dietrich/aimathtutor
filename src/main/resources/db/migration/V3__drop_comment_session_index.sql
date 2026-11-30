@@ -1,8 +1,8 @@
 -- V3: no query filters comments by session_id any more, so the index V2 created for that
 -- only adds a write to every comment insert. The session_id column itself stays. V3 also
--- stamps a comment's last_edit only when its text changes (second section), and moves each
--- reply stored below another reply up to the top-level comment of its thread (last section),
--- since threads are one level deep and deeper replies were never shown.
+-- makes the comments trigger stamp last_edit only when the text changes (second section), and
+-- moves each reply stored below another reply up to the top-level comment of its thread (last
+-- section), since threads are one level deep and deeper replies were never shown.
 --
 -- IF EXISTS: indexes on adopted databases may have been managed by hand (see V2), so it
 -- may already be gone.
@@ -10,10 +10,12 @@
 DROP INDEX IF EXISTS idx_comment_session_created;
 
 -- The UI shows "(edited)" whenever last_edit is set, and V1's trigger stamps it on every UPDATE,
--- so a report (flags_count), a moderation (status) or a re-parenting read as an edit. Stamp it
--- only when the text changes. V1 is not run on a database adopted from 4.0.x, which already has
--- the unconditional trigger, so the trigger is replaced here rather than in V1. Rows stamped
--- before this migration keep their value: nothing tells a report's stamp from an edit's.
+-- so any UPDATE that leaves the text alone reads as an edit: a report (flags_count), a moderation
+-- or soft delete (status), the deletion of an account the comment references (ON DELETE SET
+-- NULL), and the re-parenting below. Stamp it only when the text changes. V1 is not run on a
+-- database adopted from 4.0.x, which already has the unconditional trigger, so the trigger is
+-- replaced here rather than in V1. Rows stamped before this migration keep their value: nothing
+-- reliably tells such a stamp from an edit's.
 CREATE OR REPLACE TRIGGER comments_set_last_edit
     BEFORE UPDATE ON comments
     FOR EACH ROW
