@@ -459,8 +459,7 @@ public class AdminExercisesView extends AbstractAdminView {
      * Save the current exercise being edited in the dialog.
      */
     private void saveExercise() {
-        if (!this.binder.writeBeanIfValid(this.currentExercise)) {
-            NotificationUtil.showError("Please check the form for errors");
+        if (!writeForm(this.binder, this.currentExercise)) {
             return;
         }
         ServiceRejectionUtil.runWrite(() -> {

@@ -16,10 +16,10 @@ import de.vptr.aimathtutor.view.LoginView;
 
 /**
  * Shows why a service rejected a call, such as a save or delete. Services reject invalid input with
- * {@link ValidationException}, which shares its simple name with the binder's exception that the views import, so the
- * views catch it through this helper. A write the user started goes through {@link #runWrite} or {@link #callWrite},
- * which also show a permission refusal and an unexpected failure. The message mapping is shared with
- * {@link AsyncDataLoader}, which shows the same text for a rejection thrown inside an asynchronous load.
+ * {@link ValidationException}. A write the user starts on the UI thread goes through {@link #runWrite} or
+ * {@link #callWrite}, which also show a permission refusal and an unexpected failure; a write run through
+ * {@link AsyncDataLoader} is handled there instead. The message mapping is shared with {@link AsyncDataLoader}, which
+ * shows the same text for a rejection thrown inside an asynchronous load.
  */
 public final class ServiceRejectionUtil {
 
@@ -75,13 +75,14 @@ public final class ServiceRejectionUtil {
      * Runs a write the user started and shows why it did not complete: a service rejection as
      * {@link #runOrShowRejection} shows it; a {@link PermissionDeniedException} with its message, logged at WARN
      * without a stack trace; and any other exception, a {@link ValidationException} that is no rejection included, as
-     * the failure message followed by "Please try again.", logged at ERROR.
+     * the failure message followed by "Please try again.", logged at ERROR. Call it on the UI thread, where the
+     * notifications show.
      *
      * @param write
      *            the write, followed by what the caller does once it completed, such as closing the dialog
      * @param failureMessage
-     *            one sentence saying what failed, such as "Failed to save lesson.", shown and logged on a permission
-     *            refusal or an unexpected failure
+     *            one sentence saying what failed, such as "Failed to save lesson.": logged on a permission refusal,
+     *            shown and logged on an unexpected failure
      * @return true if the write completed, false if it was refused or failed, which has been shown by then
      */
     public static boolean runWrite(final Runnable write, final String failureMessage) {
@@ -99,7 +100,8 @@ public final class ServiceRejectionUtil {
      * @param write
      *            the write, which must not return null
      * @param failureMessage
-     *            one sentence saying what failed, shown and logged on a permission refusal or an unexpected failure
+     *            one sentence saying what failed: logged on a permission refusal, shown and logged on an unexpected
+     *            failure
      * @return the write's result, or null if it was refused or failed, which has been shown by then
      */
     @Nullable

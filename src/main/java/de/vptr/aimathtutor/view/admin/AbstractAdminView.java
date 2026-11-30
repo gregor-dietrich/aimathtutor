@@ -23,6 +23,7 @@ import de.vptr.aimathtutor.dto.UserRankViewDto;
 import de.vptr.aimathtutor.service.UserRankService;
 import de.vptr.aimathtutor.service.security.AuthService;
 import de.vptr.aimathtutor.util.AsyncDataLoader;
+import de.vptr.aimathtutor.util.NotificationUtil;
 import de.vptr.aimathtutor.view.LoginView;
 
 /**
@@ -173,6 +174,26 @@ public abstract class AbstractAdminView extends VerticalLayout implements Before
         binder.forField(nameField).withValidator(value -> value != null && !value.isBlank(), "Name is required")
                 .bind(getter, setter);
         return nameField;
+    }
+
+    /**
+     * Writes a dialog's form into its bean if every field is valid; otherwise writes nothing, so the fields show what
+     * to correct, and says so.
+     *
+     * @param <T>
+     *            the bound bean type
+     * @param binder
+     *            the dialog's binder
+     * @param bean
+     *            the bean to write into
+     * @return true if the form was written, false if it was not valid
+     */
+    protected static <T> boolean writeForm(final Binder<T> binder, final T bean) {
+        if (binder.writeBeanIfValid(bean)) {
+            return true;
+        }
+        NotificationUtil.showError("Please check the form for errors");
+        return false;
     }
 
     /**

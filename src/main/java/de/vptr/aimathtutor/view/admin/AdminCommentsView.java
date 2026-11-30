@@ -390,8 +390,7 @@ public class AdminCommentsView extends AbstractAdminView {
     }
 
     private void saveComment() {
-        if (!this.binder.writeBeanIfValid(this.currentComment)) {
-            NotificationUtil.showError("Please check the form for errors");
+        if (!writeForm(this.binder, this.currentComment)) {
             return;
         }
         if (ServiceRejectionUtil.runWrite(() -> this.commentService

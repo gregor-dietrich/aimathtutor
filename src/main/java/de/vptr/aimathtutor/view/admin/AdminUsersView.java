@@ -453,8 +453,7 @@ public class AdminUsersView extends AbstractAdminView {
     }
 
     private void saveUser() {
-        if (!this.binder.writeBeanIfValid(this.currentUser)) {
-            NotificationUtil.showError("Please check the form for errors");
+        if (!writeForm(this.binder, this.currentUser)) {
             return;
         }
 

@@ -274,8 +274,7 @@ public class AdminUserRanksView extends AbstractAdminView {
     }
 
     private void saveRank() {
-        if (!this.binder.writeBeanIfValid(this.currentRank)) {
-            NotificationUtil.showError("Please check the form for errors");
+        if (!writeForm(this.binder, this.currentRank)) {
             return;
         }
         ServiceRejectionUtil.runWrite(() -> {

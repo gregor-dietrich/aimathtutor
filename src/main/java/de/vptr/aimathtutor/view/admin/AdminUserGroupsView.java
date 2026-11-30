@@ -232,8 +232,7 @@ public class AdminUserGroupsView extends AbstractAdminView {
     }
 
     private void saveGroup() {
-        if (!this.binder.writeBeanIfValid(this.currentGroup)) {
-            NotificationUtil.showError("Please check the form for errors");
+        if (!writeForm(this.binder, this.currentGroup)) {
             return;
         }
         ServiceRejectionUtil.runWrite(() -> {

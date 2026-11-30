@@ -6,7 +6,10 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mockStatic;
 
+import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.logging.Level;
+import java.util.logging.LogRecord;
 
 import jakarta.validation.UnexpectedTypeException;
 import jakarta.validation.ValidationException;
@@ -25,6 +28,10 @@ class ServiceRejectionUtilWriteTest {
 
     private final AtomicInteger before = new AtomicInteger();
     private final AtomicInteger after = new AtomicInteger();
+
+    private static List<LogRecord> atLeast(final Level level, final List<LogRecord> records) {
+        return records.stream().filter(r -> r.getLevel().intValue() >= level.intValue()).toList();
+    }
 
     private Runnable throwing(final RuntimeException e) {
         return () -> {
@@ -69,27 +76,34 @@ class ServiceRejectionUtilWriteTest {
     }
 
     @Test
-    @DisplayName("A permission refusal shows its message, with \"Permission denied\" when it has none")
+    @DisplayName("A permission refusal is shown through its exception and logged at WARN without a stack trace")
     void testRunWrite_permissionDenied() {
         try (MockedStatic<NotificationUtil> notifications = mockStatic(NotificationUtil.class)) {
             final var refusal = new PermissionDeniedException("Missing permission");
-            assertFalse(ServiceRejectionUtil.runWrite(this.throwing(refusal), FAILURE));
+            final var warnings = atLeast(Level.WARNING, TestLogCapture.capture(ServiceRejectionUtil.class,
+                    () -> assertFalse(ServiceRejectionUtil.runWrite(this.throwing(refusal), FAILURE))));
             notifications.verify(() -> NotificationUtil.showError(refusal, "Permission denied"));
             notifications.verifyNoMoreInteractions();
+            assertEquals(1, warnings.size());
+            assertEquals(Level.WARNING.intValue(), warnings.getFirst().getLevel().intValue());
+            assertNull(warnings.getFirst().getThrown());
         }
     }
 
     @Test
-    @DisplayName("An unexpected failure shows the failure message and skips what follows in the write")
+    @DisplayName("An unexpected failure shows the failure message, is logged at ERROR and skips what follows")
     void testRunWrite_unexpectedFailure() {
         try (MockedStatic<NotificationUtil> notifications = mockStatic(NotificationUtil.class)) {
             final var failure = new IllegalStateException("db down");
-            assertFalse(ServiceRejectionUtil.runWrite(() -> {
-                this.throwing(failure).run();
-                this.after.incrementAndGet();
-            }, FAILURE));
+            final var errors = atLeast(Level.SEVERE, TestLogCapture.capture(ServiceRejectionUtil.class,
+                    () -> assertFalse(ServiceRejectionUtil.runWrite(() -> {
+                        this.throwing(failure).run();
+                        this.after.incrementAndGet();
+                    }, FAILURE))));
             notifications.verify(() -> NotificationUtil.showError(FAILURE_SHOWN));
             notifications.verifyNoMoreInteractions();
+            assertEquals(1, errors.size());
+            assertEquals(failure, errors.getFirst().getThrown());
         }
         assertEquals(0, this.after.get());
     }

@@ -346,8 +346,7 @@ public class AdminLessonsView extends AbstractAdminView {
     }
 
     private void saveLesson() {
-        if (!this.binder.writeBeanIfValid(this.currentLesson)) {
-            NotificationUtil.showError("Please check the form for errors");
+        if (!writeForm(this.binder, this.currentLesson)) {
             return;
         }
         ServiceRejectionUtil.runWrite(() -> {

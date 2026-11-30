@@ -22,14 +22,17 @@ This file adds how views are built here.
   `createNameField`.
 - **User messages** go through `NotificationUtil` (`showSuccess`,
   `showError`, `showWarning`, `showInfo`), not `Notification.show`.
-- **A write the user starts** runs through `ServiceRejectionUtil.runWrite`
-  (`callWrite` when it returns a result), which shows a service rejection, a
-  permission refusal or an unexpected failure; the view catches none of them
-  itself. A case it handles differently, such as a `WebApplicationException`
-  conflict whose reason it shows, is caught inside the write, rethrowing the
-  rest. A form checks its binder with `writeBeanIfValid` before the write.
-  `CommentForm` keeps its own handling, since a refused post may leave reply
-  mode.
+- **A write the user starts on the UI thread** runs through
+  `ServiceRejectionUtil.runWrite` (`callWrite` when it returns a result),
+  which shows a service rejection, a permission refusal or an unexpected
+  failure; the view catches none of them itself. A case it handles
+  differently, such as a `WebApplicationException` conflict whose reason it
+  shows, is caught inside the write, rethrowing the rest. An admin dialog
+  writes its form with `AbstractAdminView.writeForm` before the write. A
+  write that runs through `AsyncDataLoader` is handled there instead.
+  `CommentForm` and the workspace views keep their own handling: a refused
+  post may leave reply mode, a session that cannot start returns to the
+  lessons, and a hint shows even when recording it fails.
 - **Reuse components** before adding one: `component/button/`,
   `component/dialog/` (`FormDialog`, `ConfirmationDialog`),
   `component/layout/` (search and filter layouts, `CommentsPanel`,
