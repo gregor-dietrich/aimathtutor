@@ -3,6 +3,7 @@ package de.vptr.aimathtutor.util;
 import java.time.DateTimeException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.TemporalAccessor;
 
@@ -19,7 +20,7 @@ import io.quarkus.runtime.Startup;
  * application.properties properties.
  * <p>
  * Both patterns are checked when the application starts: a pattern that is invalid, or that holds a field its value
- * type lacks (a zone or offset, or a time in the date format), refuses startup instead of failing on a page later.
+ * type lacks (a zone or offset, or a time of day in the date format, which is for dates only), refuses startup.
  */
 @Startup
 @ApplicationScoped
@@ -35,8 +36,9 @@ public class DateTimeFormatterUtil {
     @Nullable
     String dateTimeFormat;
 
-    private static final LocalDate DATE_SAMPLE = LocalDate.of(2000, 1, 31);
-    private static final LocalDateTime DATE_TIME_SAMPLE = DATE_SAMPLE.atTime(23, 59, 59);
+    // The widest values, so that a pad width (p) only a later date or time would overflow fails at startup too
+    private static final LocalDate DATE_SAMPLE = LocalDate.of(2000, 12, 31);
+    private static final LocalDateTime DATE_TIME_SAMPLE = DATE_SAMPLE.atTime(LocalTime.MAX);
 
     private DateTimeFormatter dateFormatter;
     private DateTimeFormatter dateTimeFormatter;

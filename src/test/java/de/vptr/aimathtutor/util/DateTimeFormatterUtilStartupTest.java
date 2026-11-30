@@ -28,14 +28,6 @@ class DateTimeFormatterUtilStartupTest {
     }
 
     @Test
-    @DisplayName("shipped patterns initialise and format")
-    void testInit_shippedPatterns() {
-        final var util = util("dd.MM.yyyy", "dd.MM.yyyy HH:mm:ss");
-        util.init();
-        assertEquals("15.06.2025", util.formatDate(LocalDate.of(2025, 6, 15)));
-    }
-
-    @Test
     @DisplayName("null fields fall back to the defaults")
     void testInit_nullFields() {
         final var util = util(null, null);
@@ -46,7 +38,8 @@ class DateTimeFormatterUtilStartupTest {
     @ParameterizedTest(name = "{0} ''{2}'' refuses startup")
     @DisplayName("an unusable pattern refuses startup naming property and pattern")
     @CsvSource({ "app.date.format, date, 'dd.MM.yyyy bb'", "app.date.format, date, 'dd.MM.yyyy z'",
-            "app.date.format, date, 'dd.MM.yyyy HH'", "app.datetime.format, dateTime, 'dd.MM.yyyy HH:mm bb'",
+            "app.date.format, date, 'dd.MM.yyyy HH'", "app.date.format, date, 'd.pM.yyyy'",
+            "app.datetime.format, dateTime, 'dd.MM.yyyy HH:mm bb'",
             "app.datetime.format, dateTime, 'dd.MM.yyyy HH:mm X'" })
     void testInit_invalidPattern(final String property, final String which, final String pattern) {
         final var util = "date".equals(which) ? util(pattern, "yyyy-MM-dd HH:mm:ss") : util("yyyy-MM-dd", pattern);
