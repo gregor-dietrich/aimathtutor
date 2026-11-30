@@ -26,7 +26,7 @@ cd "$DIR/.."
 
 # --pulled is private to this script: the run below, with the scripts just pulled
 if [[ "$1" != --pulled ]]; then
-    git switch main
+    git switch release/4.0.x
     git pull
     exec scripts/release.sh --pulled
 fi

@@ -35,34 +35,34 @@
     LTS line only, and raise the Dependabot bound in the same change. -->
     <quarkus.platform.artifact-id>quarkus-bom</quarkus.platform.artifact-id>
     <quarkus.platform.group-id>io.quarkus.platform</quarkus.platform.group-id>
-    <quarkus.platform.version>3.40.1</quarkus.platform.version>
+    <quarkus.platform.version>3.40.1.2</quarkus.platform.version>
 
     <!-- Other Dependencies & Plugins -->
-    <checkstyle.version>14.3.0</checkstyle.version>
+    <checkstyle.version>14.5.0</checkstyle.version>
     <checkstyle-plugin.version>3.6.0</checkstyle-plugin.version>
     <compiler-plugin.version>3.16.0</compiler-plugin.version>
     <dependency-check-plugin.version>13.0.0</dependency-check-plugin.version>
-    <eclipse-formatter.version>4.40</eclipse-formatter.version>
-    <error-prone.version>2.50.0</error-prone.version>
-    <html-sanitizer.version>20260924.2</html-sanitizer.version>
+    <eclipse-formatter.version>4.41</eclipse-formatter.version>
+    <error-prone.version>2.53.0</error-prone.version>
+    <html-sanitizer.version>20261110.1</html-sanitizer.version>
     <!-- Also drives the org.jacoco artifacts quarkus-jacoco uses. See dependencyManagement. -->
-    <jacoco-plugin.version>0.8.15</jacoco-plugin.version>
-    <license-plugin.version>2.7.1</license-plugin.version>
+    <jacoco-plugin.version>0.8.16</jacoco-plugin.version>
+    <license-plugin.version>2.10.0</license-plugin.version>
     <line-awesome.version>2.1.0</line-awesome.version>
-    <nullaway.version>0.14.2</nullaway.version>
+    <nullaway.version>0.14.4</nullaway.version>
     <pmd-plugin.version>3.28.0</pmd-plugin.version>
-    <spotbugs-annotations.version>4.10.4</spotbugs-annotations.version>
-    <spotbugs-plugin.version>4.10.4.1</spotbugs-plugin.version>
-    <spotless-plugin.version>3.10.4</spotless-plugin.version>
-    <surefire-plugin.version>3.6.0</surefire-plugin.version>
+    <spotbugs-annotations.version>4.10.5</spotbugs-annotations.version>
+    <spotbugs-plugin.version>4.10.5.0</spotbugs-plugin.version>
+    <spotless-plugin.version>3.12.0</spotless-plugin.version>
+    <surefire-plugin.version>3.6.1</surefire-plugin.version>
     <ulid-creator.version>5.2.4</ulid-creator.version>
-    <vaadin.version>25.3.1</vaadin.version>
+    <vaadin.version>25.3.7</vaadin.version>
     <!-- Node.js for every Vaadin frontend build. vaadin-maven-plugin reads these two properties
     directly; quarkus-maven-plugin passes them to the Quarkus build step and to dev mode (see its
     systemProperties). Vaadin downloads this version to ~/.vaadin instead of using a node on PATH,
     so the npm bundled with it, and with that package-lock.json, is the same on every machine.
     Bump together with vaadin.version, to the new release's FrontendTools.DEFAULT_NODE_VERSION. -->
-    <vaadin.node.version>v24.21.0</vaadin.node.version>
+    <vaadin.node.version>v24.22.3</vaadin.node.version>
     <vaadin.require.home.node>true</vaadin.require.home.node>
     <!-- npm ci instead of npm install: installs exactly what package-lock.json records and fails
     the build when package.json and the lockfile disagree, instead of rewriting the lockfile.
