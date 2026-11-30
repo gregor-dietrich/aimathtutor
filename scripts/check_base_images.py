@@ -55,6 +55,8 @@ import stat
 import subprocess
 import sys
 import tempfile
+import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -191,9 +193,14 @@ def parse_reference(dockerfile: Path) -> tuple[str, str]:
 
 
 class DropAuthorizationOnRedirect(urllib.request.HTTPRedirectHandler):
-    """The registry redirects blob requests to a CDN, which must not see the token."""
+    """The registry redirects blob requests to a CDN, which must not see the token. A redirect must keep the
+    request's scheme (no https to http), and its body is never read: urllib would read all of it, past
+    MAX_DOCUMENT_BYTES, once this returns, and a closed response reads as empty."""
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):
+        fp.close()
+        if urllib.parse.urlsplit(newurl).scheme != urllib.parse.urlsplit(req.full_url).scheme:
+            raise urllib.error.URLError(f"refused a redirect to {newurl}, which changes the scheme")
         redirected = super().redirect_request(req, fp, code, msg, headers, newurl)
         if redirected is not None:
             redirected.remove_header("Authorization")

@@ -154,13 +154,15 @@ class CheckBaseImagesTest(unittest.TestCase):
         for name, source in (("docker", FAKE_DOCKER), ("keytool", FAKE_KEYTOOL)):
             (self.bin / name).write_text(source)
             (self.bin / name).chmod(0o755)
-        # What each distro's registry serves: index entries, or a bare image config for a single manifest, or
-        # raw bytes for an index that is not JSON. `tamper` and `skip` name the documents ("index", "manifest",
+        # What each distro's registry serves: index entries, or a bare image config for a single manifest (with
+        # `single_manifest_type` as its media type, if any), or raw bytes for an index that is not JSON. `tamper` and `skip` name the documents ("index", "manifest",
         # "config") served with other bytes under the same digest, or not served, for the alpine image.
         self.images = {"alpine": index(), "resolute": index()}
         self.tamper, self.skip = set(), set()
         self.manifests, self.blobs, self.requests = {}, {}, []
-        self.token_status, self.token_body, self.redirect_blobs = 200, None, False
+        self.token_status, self.token_body, self.single_manifest_type = 200, None, None
+        # The scheme a blob request is redirected to, if any, and the body length its redirect declares.
+        self.redirect_blobs, self.redirect_declares = None, 0
         self.state = {
             "build": {"alpine": {}, "resolute": {}},
             "keytool": {
@@ -177,9 +179,9 @@ class CheckBaseImagesTest(unittest.TestCase):
         test = self
 
         class Handler(http.server.BaseHTTPRequestHandler):
-            def reply(self, status: int, body: bytes = b"", location: str | None = None):
+            def reply(self, status: int, body: bytes = b"", location: str | None = None, declares: int | None = None):
                 self.send_response(status)
-                self.send_header("Content-Length", str(len(body)))
+                self.send_header("Content-Length", str(len(body) if declares is None else declares))
                 if location:
                     self.send_header("Location", location)
                 self.end_headers()
@@ -197,7 +199,8 @@ class CheckBaseImagesTest(unittest.TestCase):
                 elif not documents or authorization != f"Bearer {TOKEN}":
                     self.reply(401 if documents else 404, b"unauthorized")
                 elif documents[1] == "blobs" and test.redirect_blobs and documents[2] in test.blobs:
-                    self.reply(307, location=f"http://127.0.0.1:{self.server.server_port}/cdn/{documents[2]}")
+                    self.reply(307, location=f"{test.redirect_blobs}://127.0.0.1:{self.server.server_port}/cdn/{documents[2]}",
+                               declares=test.redirect_declares)
                 else:
                     data = (test.manifests if documents[1] == "manifests" else test.blobs).get(documents[2])
                     self.reply(404 if data is None else 200, b"manifest unknown" if data is None else data)
@@ -222,10 +225,11 @@ class CheckBaseImagesTest(unittest.TestCase):
             documents[digest] = data + b" " if distro == "alpine" and kind in self.tamper else data
             return digest
 
-        def image(config: object) -> str:
+        def image(config: object, media_type: str | None = None) -> str:
             config = {**config, "x-distro": distro} if isinstance(config, dict) else config  # keeps the distros' digests apart
             descriptor = {"digest": store(self.blobs, "config", config), "mediaType": "application/vnd.oci.image.config.v1+json"}
-            return store(self.manifests, "manifest", {"schemaVersion": 2, "config": descriptor, "layers": [], "annotations": {"distro": distro}})
+            typed = {"mediaType": media_type} if media_type else {}
+            return store(self.manifests, "manifest", {"schemaVersion": 2, **typed, "config": descriptor, "layers": [], "annotations": {"distro": distro}})
 
         spec = self.images[distro]
         if isinstance(spec, list):
@@ -246,7 +250,7 @@ class CheckBaseImagesTest(unittest.TestCase):
         elif isinstance(spec, bytes):
             top = store(self.manifests, "index", spec)
         else:
-            top = image(spec)
+            top = image(spec, self.single_manifest_type)
         path = self.root / relative
         if path.exists():
             path.write_bytes(re.sub(rb"(eclipse-temurin:[^\s@]+@sha256:)[0-9a-f]{64}", rb"\g<1>" + top.removeprefix("sha256:").encode(), path.read_bytes()))
@@ -581,12 +585,15 @@ class CheckBaseImagesTest(unittest.TestCase):
 
     def test_refuses_a_pinned_digest_that_is_not_an_index(self):
         self.images["alpine"] = image_config()
+        for media_type in (None, "application/vnd.oci.image.manifest.v1+json", "application/vnd.docker.distribution.manifest.v2+json"):
+            with self.subTest(media_type=media_type):
+                self.single_manifest_type = media_type
 
-        result = self.assert_fails(
-            f"{ALPINE}: the pinned digest is not an image index", "the check needs every release platform"
-        )
-        self.assertNotIn("linux/amd64", result.stderr)
-        self.assertIn(f"{UBUNTU}: linux/amd64: cacerts holds 4 certificates", result.stdout)
+                result = self.assert_fails(
+                    f"{ALPINE}: the pinned digest is not an image index", "the check needs every release platform"
+                )
+                self.assertNotIn("linux/amd64", result.stderr)
+                self.assertIn(f"{UBUNTU}: linux/amd64: cacerts holds 4 certificates", result.stdout)
 
     def test_fails_when_keytool_exits_non_zero(self):
         self.state["keytool"]["alpine"]["linux/amd64"] = {
@@ -661,12 +668,28 @@ class CheckBaseImagesTest(unittest.TestCase):
                 self.assertIn(media_type, accept)
 
     def test_does_not_send_the_token_to_the_host_a_blob_redirects_to(self):
-        self.redirect_blobs = True
+        self.redirect_blobs = "http"
 
         result = self.run_check()
 
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertTrue([request for request in self.requests if request[0].startswith("/cdn/")])
+
+    def test_does_not_read_the_body_of_a_redirect(self):
+        # The redirect declares a body it never sends, so reading it fails; following it must not.
+        self.redirect_blobs, self.redirect_declares = "http", 1024
+
+        result = self.run_check()
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertTrue([request for request in self.requests if request[0].startswith("/cdn/")])
+
+    def test_refuses_a_redirect_that_changes_the_scheme(self):
+        self.redirect_blobs = "https"
+
+        result = self.assert_fails(f"{ALPINE}: the config of the manifest of linux/amd64 could not be fetched from {self.url}",
+                                   "which changes the scheme")
+        self.assertFalse([request for request in self.requests if request[0].startswith("/cdn/")])
 
     def test_fails_for_a_duplicate_release_platform_entry(self):
         for duplicate in ("linux_arm64_v8", "linux_arm64"):
