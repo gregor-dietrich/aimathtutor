@@ -17,6 +17,7 @@ import com.vaadin.flow.component.textfield.TextArea;
 import com.vaadin.flow.function.SerializableRunnable;
 
 import de.vptr.aimathtutor.exception.PermissionDeniedException;
+import de.vptr.aimathtutor.util.AppConstants;
 import de.vptr.aimathtutor.util.AppStyles;
 import de.vptr.aimathtutor.util.NotificationUtil;
 import de.vptr.aimathtutor.util.ServiceRejectionUtil;
@@ -53,7 +54,7 @@ final class CommentForm extends Div {
 
         this.commentTextArea.setLabel("Your comment");
         this.commentTextArea.setPlaceholder("Write a comment...");
-        this.commentTextArea.setMaxLength(1000);
+        this.commentTextArea.setMaxLength(AppConstants.COMMENT_CONTENT_MAX_LENGTH);
         this.commentTextArea.setWidthFull();
 
         this.submitButton.addThemeVariants(ButtonVariant.PRIMARY);

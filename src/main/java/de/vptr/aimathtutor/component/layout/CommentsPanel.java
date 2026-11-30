@@ -264,18 +264,22 @@ public class CommentsPanel extends VerticalLayout {
         final TextArea editArea = new TextArea();
         editArea.setValue(currentContent);
         editArea.setWidthFull();
+        editArea.setMaxLength(AppConstants.COMMENT_CONTENT_MAX_LENGTH);
 
         final Button saveButton = new Button("Save", e -> {
             final CommentDto dto = new CommentDto();
             dto.content = editArea.getValue();
             final WriteResult result = this.runWrite(() -> this.getCommentService().editComment(commentPublicId, dto),
                     "Failed to edit comment.");
-            if (result != WriteResult.REFUSED) {
+            // A refusal never closes the dialog, so the typed text is not lost
+            if (result == WriteResult.DONE) {
                 dialog.close();
                 this.refresh();
-                if (result == WriteResult.DONE) {
-                    NotificationUtil.showSuccess("Comment updated!");
-                }
+                NotificationUtil.showSuccess("Comment updated!");
+            } else if (result == WriteResult.UNAVAILABLE) {
+                // The comment is gone: the text stays to copy, saving is pointless, the discussion behind reloads
+                e.getSource().setEnabled(false);
+                this.refresh();
             }
         });
 

@@ -2,7 +2,6 @@ package de.vptr.aimathtutor.view.admin;
 
 import java.util.Collections;
 import java.util.Objects;
-import java.util.function.Consumer;
 
 import jakarta.annotation.Nullable;
 import jakarta.inject.Inject;
@@ -28,6 +27,7 @@ import com.vaadin.flow.component.textfield.TextArea;
 import com.vaadin.flow.component.textfield.TextField;
 import com.vaadin.flow.data.binder.Binder;
 import com.vaadin.flow.data.binder.ValidationException;
+import com.vaadin.flow.function.SerializablePredicate;
 import com.vaadin.flow.router.BeforeEnterEvent;
 import com.vaadin.flow.router.Route;
 
@@ -52,6 +52,7 @@ import de.vptr.aimathtutor.util.AppConstants;
 import de.vptr.aimathtutor.util.AppStyles;
 import de.vptr.aimathtutor.util.AsyncDataLoader;
 import de.vptr.aimathtutor.util.DateTimeFormatterUtil;
+import de.vptr.aimathtutor.util.LogUtil;
 import de.vptr.aimathtutor.util.NotificationUtil;
 import de.vptr.aimathtutor.util.ServiceRejectionUtil;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
@@ -381,8 +382,9 @@ public class AdminCommentsView extends AbstractAdminView {
             if (saved) {
                 NotificationUtil.showSuccess("Comment updated successfully");
                 this.commentDialog.close();
-                this.loadCommentsAsync();
             }
+            // A refusal keeps the dialog open with its text; the list behind it is reloaded either way
+            this.loadCommentsAsync();
 
         } catch (final ValidationException e) {
             NotificationUtil.showError("Please check the form for errors");
@@ -399,8 +401,8 @@ public class AdminCommentsView extends AbstractAdminView {
             if (ServiceRejectionUtil.runOrShowRejection(
                     () -> this.commentService.deleteComment(Objects.requireNonNull(comment.publicId), true))) {
                 NotificationUtil.showSuccess("Comment deleted successfully");
-                this.loadCommentsAsync();
             }
+            this.loadCommentsAsync();
         } catch (final PermissionDeniedException e) {
             NotificationUtil.showError(e.getMessage() != null ? e.getMessage() : "Permission denied");
         } catch (final Exception e) {
@@ -492,69 +494,52 @@ public class AdminCommentsView extends AbstractAdminView {
     }
 
     private void hideComment(final CommentViewDto comment) {
-        this.showModerationReasonDialog("Hide Comment", "Why are you hiding this comment?", reason -> {
-            try {
-                if (comment.publicId == null) {
-                    NotificationUtil.showError("Comment public ID is missing");
-                    return;
-                }
-                if (ServiceRejectionUtil.runOrShowRejection(
-                        () -> this.commentService.moderateComment(comment.publicId, "HIDE", reason))) {
-                    NotificationUtil.showSuccess("Comment hidden successfully");
-                    this.loadCommentsAsync();
-                }
-            } catch (final PermissionDeniedException e) {
-                NotificationUtil.showError(e.getMessage() != null ? e.getMessage() : "Permission denied");
-            } catch (final Exception e) {
-                LOG.error("Error hiding comment", e);
-                NotificationUtil.showError("An error occurred while hiding the comment. Please try again.");
-            }
-        });
+        this.showModerationReasonDialog("Hide Comment", "Why are you hiding this comment?",
+                reason -> this.moderate(comment, "HIDE", reason, "hidden", "hiding"));
     }
 
     private void showComment(final CommentViewDto comment) {
-        this.showModerationReasonDialog("Show Comment", "Why are you showing this comment again?", reason -> {
-            try {
-                if (comment.publicId == null) {
-                    NotificationUtil.showError("Comment public ID is missing");
-                    return;
-                }
-                if (ServiceRejectionUtil.runOrShowRejection(
-                        () -> this.commentService.moderateComment(comment.publicId, "SHOW", reason))) {
-                    NotificationUtil.showSuccess("Comment shown successfully");
-                    this.loadCommentsAsync();
-                }
-            } catch (final PermissionDeniedException e) {
-                NotificationUtil.showError(e.getMessage() != null ? e.getMessage() : "Permission denied");
-            } catch (final Exception e) {
-                LOG.error("Error showing comment", e);
-                NotificationUtil.showError("An error occurred while showing the comment. Please try again.");
-            }
-        });
+        this.showModerationReasonDialog("Show Comment", "Why are you showing this comment again?",
+                reason -> this.moderate(comment, "SHOW", reason, "shown", "showing"));
     }
 
     private void restoreComment(final CommentViewDto comment) {
-        this.showModerationReasonDialog("Restore Comment", "Why are you restoring this comment?", reason -> {
-            try {
-                if (comment.publicId == null) {
-                    NotificationUtil.showError("Comment public ID is missing");
-                    return;
-                }
-                if (ServiceRejectionUtil.runOrShowRejection(
-                        () -> this.commentService.moderateComment(comment.publicId, "RESTORE", reason))) {
-                    NotificationUtil.showSuccess("Comment restored successfully");
-                    this.loadCommentsAsync();
-                }
-            } catch (final PermissionDeniedException e) {
-                NotificationUtil.showError(e.getMessage() != null ? e.getMessage() : "Permission denied");
-            } catch (final Exception e) {
-                LOG.error("Error restoring comment", e);
-                NotificationUtil.showError("An error occurred while restoring the comment. Please try again.");
-            }
-        });
+        this.showModerationReasonDialog("Restore Comment", "Why are you restoring this comment?",
+                reason -> this.moderate(comment, "RESTORE", reason, "restored", "restoring"));
     }
 
-    private void showModerationReasonDialog(final String title, final String label, final Consumer<String> onConfirm) {
+    /**
+     * Moderates a comment and tells the reason dialog whether to close.
+     *
+     * @return true if the moderation completed; false if it was refused or failed, with the reason shown, so the dialog
+     *         stays open with the typed reason. A shown service rejection also reloads the list behind it.
+     */
+    private boolean moderate(final CommentViewDto comment, final String action, final String reason,
+            final String pastTense, final String gerund) {
+        try {
+            final var publicId = comment.publicId;
+            if (publicId == null) {
+                NotificationUtil.showError("Comment public ID is missing");
+                return false;
+            }
+            if (ServiceRejectionUtil
+                    .runOrShowRejection(() -> this.commentService.moderateComment(publicId, action, reason))) {
+                NotificationUtil.showSuccess("Comment " + pastTense + " successfully");
+                this.loadCommentsAsync();
+                return true;
+            }
+            this.loadCommentsAsync();
+        } catch (final PermissionDeniedException e) {
+            NotificationUtil.showError(e.getMessage() != null ? e.getMessage() : "Permission denied");
+        } catch (final Exception e) {
+            LOG.errorf(e, "Error %s comment", LogUtil.safe(gerund));
+            NotificationUtil.showError("An error occurred while " + gerund + " the comment. Please try again.");
+        }
+        return false;
+    }
+
+    private void showModerationReasonDialog(final String title, final String label,
+            final SerializablePredicate<String> onConfirm) {
         final var dialog = new Dialog();
         dialog.setHeaderTitle(title);
 
@@ -568,8 +553,10 @@ public class AdminCommentsView extends AbstractAdminView {
         buttonLayout.setSpacing(true);
 
         final var confirmButton = new Button("Confirm", ignored -> {
-            onConfirm.accept(reasonField.getValue());
-            dialog.close();
+            // A refusal keeps the dialog open, so the typed reason is not lost
+            if (onConfirm.test(reasonField.getValue())) {
+                dialog.close();
+            }
         });
         confirmButton.addThemeVariants(ButtonVariant.PRIMARY);
 
