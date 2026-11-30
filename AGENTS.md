@@ -388,7 +388,16 @@ this.aiTutorService.answerQuestionAsync(/* ... */).thenAccept(result -> {
   EntityManager. Keep login synchronous.
 - **CommentsPanel must NOT have `@Observes` methods.** Instantiated with `new`,
   not CDI. Real-time refresh uses `CommentCreatedEventBridge` with programmatic
-  listeners.
+  listeners. Its parts, `CommentForm` and `CommentThreadView`, are built with
+  `new` and look nothing up: the panel alone resolves services and runs every
+  load, and hands them callbacks. A thread's Show earlier replies loads through
+  `AsyncDataLoader` with the thread view as the component, so a reload that
+  replaced it drops the result.
+- **Comment writes check status.** Reporting a comment, or editing one's own,
+  needs it VISIBLE; otherwise, as for a missing comment, the service refuses
+  with `AppConstants.COMMENT_UNAVAILABLE_MESSAGE` (a plain
+  `ValidationException`). A caller with `commentEdit` edits another user's
+  comment in any status.
 - **ConversationContextDto fields must stay `private final` with unmodifiable
   getters.**
 - **`VaadinSession.getCurrent()` can be null.** Always null-check. Applies to
@@ -502,8 +511,11 @@ this.aiTutorService.answerQuestionAsync(/* ... */).thenAccept(result -> {
   `PermissionService.requireAdminView(credentials)`; the dashboard's aggregate
   counts and charts do not, nor do lesson listings, which hold no user data and
   which the student lesson list shares. An exercise's discussion, open to every
-  signed-in user, is read through `CommentService.listCommentThreads`, which
-  verifies the credentials with `AuthService.requireSessionUser`. AI-config
+  signed-in user, is read through `CommentService.listCommentThreads` (a page of
+  threads, each with its newest replies) and `CommentService.listReplies` (every
+  reply of one thread), which verify the credentials with
+  `AuthService.requireSessionUser` and list only what a page lists: visible
+  replies of a visible or deleted top-level comment. AI-config
   writes and connection tests check the caller with
   `PermissionService.requireAiConfigEdit(credentials)`. An AI call or AI-config
   save already handed to its worker is not cancelled by a revocation during the
