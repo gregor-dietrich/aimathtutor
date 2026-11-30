@@ -346,7 +346,7 @@ public class AdminUserGroupsView extends AbstractAdminView {
         }, this, result -> {
             this.userGrid.setItems(result.members());
             this.availableUsersCombo.setItems(result.available());
-        }, "Unexpected error occurred");
+        }, "Failed to load group members. Please try again.");
     }
 
     private void addUserToGroup() {
