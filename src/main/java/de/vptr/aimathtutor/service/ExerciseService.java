@@ -15,8 +15,6 @@ import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import jakarta.validation.Valid;
 import jakarta.validation.ValidationException;
-import jakarta.ws.rs.WebApplicationException;
-import jakarta.ws.rs.core.Response;
 
 import org.owasp.html.HtmlPolicyBuilder;
 import org.owasp.html.PolicyFactory;
@@ -232,10 +230,9 @@ public class ExerciseService {
      * @param exerciseDto
      *            the new exercise data
      * @return the updated {@link ExerciseViewDto}
-     * @throws WebApplicationException
-     *             if exercise not found (NOT_FOUND status)
      * @throws ValidationException
-     *             if required fields are missing or references are invalid, or the session has ended
+     *             if the exercise is not found, required fields are missing or references are invalid, or the session
+     *             has ended
      * @throws PermissionDeniedException
      *             if the caller may not edit exercises
      */
@@ -272,10 +269,8 @@ public class ExerciseService {
      * @param exerciseDto
      *            the partial exercise data with selected fields to update
      * @return the updated {@link ExerciseViewDto}
-     * @throws WebApplicationException
-     *             if exercise not found (NOT_FOUND status)
      * @throws ValidationException
-     *             if provided references are invalid, or the session has ended
+     *             if the exercise is not found, provided references are invalid, or the session has ended
      * @throws PermissionDeniedException
      *             if the caller may not edit exercises
      */
@@ -445,7 +440,7 @@ public class ExerciseService {
     private ExerciseEntity requireExerciseFound(final String publicId) {
         final ExerciseEntity exercise = this.exerciseRepository.findByPublicId(publicId).orElse(null);
         if (exercise == null) {
-            throw new WebApplicationException("Exercise not found", Response.Status.NOT_FOUND);
+            throw new ValidationException("Exercise not found");
         }
         return exercise;
     }

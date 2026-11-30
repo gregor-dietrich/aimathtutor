@@ -13,8 +13,6 @@ import jakarta.persistence.PersistenceException;
 import jakarta.transaction.Transactional;
 import jakarta.validation.Valid;
 import jakarta.validation.ValidationException;
-import jakarta.ws.rs.WebApplicationException;
-import jakarta.ws.rs.core.Response;
 
 import de.vptr.aimathtutor.dto.Permission;
 import de.vptr.aimathtutor.dto.UserRankDto;
@@ -202,11 +200,10 @@ public class UserRankService {
      * @param rankDto
      *            the new rank data with updated permissions
      * @return the updated {@link UserRankViewDto}
-     * @throws WebApplicationException
-     *             if rank is not found (NOT_FOUND status)
      * @throws ValidationException
-     *             if the rank, before or after the change, grants a permission the caller's rank lacks, the change
-     *             would leave no active Administrator, or the DTO's version is stale, or the session has ended
+     *             if the rank is not found, the rank, before or after the change, grants a permission the caller's rank
+     *             lacks, the change would leave no active Administrator, or the DTO's version is stale, or the session
+     *             has ended
      * @throws PermissionDeniedException
      *             if the caller may not edit ranks
      */
@@ -240,11 +237,10 @@ public class UserRankService {
      * @param rankDto
      *            the partial rank data with selected permissions to update
      * @return the updated {@link UserRankViewDto}
-     * @throws WebApplicationException
-     *             if rank is not found (NOT_FOUND status)
      * @throws ValidationException
-     *             if the rank, before or after the change, grants a permission the caller's rank lacks, or the change
-     *             would leave no active Administrator, or the DTO's version is stale, or the session has ended
+     *             if the rank is not found, the rank, before or after the change, grants a permission the caller's rank
+     *             lacks, or the change would leave no active Administrator, or the DTO's version is stale, or the
+     *             session has ended
      * @throws PermissionDeniedException
      *             if the caller may not edit ranks
      */
@@ -277,10 +273,8 @@ public class UserRankService {
      * @param publicId
      *            the public ID of the rank to delete
      * @return {@code true} if deletion succeeded, {@code false} if rank not found
-     * @throws WebApplicationException
-     *             if rank has assigned users (CONFLICT status)
      * @throws ValidationException
-     *             if the rank grants a permission the caller's rank lacks, or the session has ended
+     *             if the rank has assigned users, grants a permission the caller's rank lacks, or the session has ended
      * @throws PermissionDeniedException
      *             if the caller may not delete ranks
      */
@@ -298,10 +292,9 @@ public class UserRankService {
         // Check if rank has associated users using COUNT query
         final long userCount = this.userRepository.countByRankPublicId(publicId);
         if (userCount > 0) {
-            throw new WebApplicationException(
+            throw new ValidationException(
                     "Cannot delete rank because " + userCount + " user(s) are assigned to this rank. "
-                            + "Please reassign these users to a different rank before deleting.",
-                    Response.Status.CONFLICT);
+                            + "Please reassign these users to a different rank before deleting.");
         }
 
         try {
@@ -309,10 +302,8 @@ public class UserRankService {
             this.userRankRepository.flush();
             return deleted;
         } catch (final PersistenceException e) {
-            throw new WebApplicationException(
-                    "Cannot delete rank because users are assigned to this rank. "
-                            + "Please reassign these users to a different rank before deleting.",
-                    e, Response.Status.CONFLICT);
+            throw new ValidationException("Cannot delete rank because users are assigned to this rank. "
+                    + "Please reassign these users to a different rank before deleting.", e);
         }
     }
 
@@ -556,7 +547,7 @@ public class UserRankService {
     private UserRankEntity requireRankFound(final String publicId) {
         final var existing = this.userRankRepository.findByPublicId(publicId).orElse(null);
         if (existing == null) {
-            throw new WebApplicationException("User rank not found", Response.Status.NOT_FOUND);
+            throw new ValidationException("User rank not found");
         }
         return existing;
     }

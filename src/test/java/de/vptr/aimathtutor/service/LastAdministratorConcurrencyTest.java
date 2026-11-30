@@ -21,7 +21,7 @@ import java.util.stream.Stream;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 import jakarta.transaction.Transactional;
-import jakarta.ws.rs.WebApplicationException;
+import jakarta.validation.ValidationException;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -117,15 +117,20 @@ class LastAdministratorConcurrencyTest {
         final var update = new UserDto();
         update.username = "unknown";
         switch (method) {
-            case "patchUser" -> assertThrows(WebApplicationException.class,
-                    () -> this.userService.patchUser(UNKNOWN_PUBLIC_ID, new UserDto()));
-            case "updateUser" -> assertThrows(WebApplicationException.class,
-                    () -> this.userService.updateUser(UNKNOWN_PUBLIC_ID, update));
+            case "patchUser" -> assertEquals("User not found", assertThrows(ValidationException.class,
+                    () -> this.userService.patchUser(UNKNOWN_PUBLIC_ID, new UserDto())).getMessage());
+            case "updateUser" -> assertEquals("User not found", assertThrows(ValidationException.class,
+                    () -> this.userService.updateUser(UNKNOWN_PUBLIC_ID, update)).getMessage());
             case "deleteUser" -> assertFalse(this.userService.deleteUser(UNKNOWN_PUBLIC_ID));
-            case "patchRank" -> assertThrows(WebApplicationException.class,
-                    () -> this.userRankService.patchRank(UNKNOWN_PUBLIC_ID, new UserRankDto()));
-            default -> assertThrows(WebApplicationException.class,
-                    () -> this.userRankService.updateRank(UNKNOWN_PUBLIC_ID, new UserRankDto("unknown")));
+            case "patchRank" ->
+                assertEquals("User rank not found",
+                        assertThrows(ValidationException.class,
+                                () -> this.userRankService.patchRank(UNKNOWN_PUBLIC_ID, new UserRankDto()))
+                                .getMessage());
+            default -> assertEquals("User rank not found",
+                    assertThrows(ValidationException.class,
+                            () -> this.userRankService.updateRank(UNKNOWN_PUBLIC_ID, new UserRankDto("unknown")))
+                            .getMessage());
         }
         order.verify(this.userRepository).lockAdministrators();
         switch (method) {

@@ -9,8 +9,6 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import jakarta.validation.ValidationException;
-import jakarta.ws.rs.WebApplicationException;
-import jakarta.ws.rs.core.Response;
 
 import org.owasp.html.HtmlPolicyBuilder;
 import org.owasp.html.PolicyFactory;
@@ -102,9 +100,7 @@ public class LessonService {
      *            the lesson entity with creation details
      * @return the created {@link LessonViewDto}
      * @throws ValidationException
-     *             if name is missing or empty, or the session has ended
-     * @throws WebApplicationException
-     *             if parent lesson not found (BAD_REQUEST)
+     *             if name is missing or empty, the parent lesson is not found, or the session has ended
      * @throws PermissionDeniedException
      *             if the caller may not add lessons
      */
@@ -123,7 +119,7 @@ public class LessonService {
         if (lesson.parent != null && lesson.parent.id != null) {
             final var existingParent = this.lessonRepository.findById(lesson.parent.id);
             if (existingParent == null) {
-                throw new WebApplicationException("Parent lesson not found", Response.Status.BAD_REQUEST);
+                throw new ValidationException("Parent lesson not found");
             }
             lesson.parent = existingParent;
         }
@@ -139,10 +135,9 @@ public class LessonService {
      * @param lesson
      *            the lesson entity with replacement details (must have its public ID set)
      * @return the updated {@link LessonViewDto}
-     * @throws WebApplicationException
-     *             if lesson/parent not found or circular reference (NOT_FOUND/BAD_REQUEST)
      * @throws ValidationException
-     *             if name is missing or empty, or the session has ended
+     *             if name is missing or empty, the lesson or its parent is not found, the parent would create a
+     *             circular reference, or the session has ended
      * @throws PermissionDeniedException
      *             if the caller may not edit lessons
      */
@@ -180,10 +175,9 @@ public class LessonService {
      * @param lesson
      *            the lesson entity with partial update details (must have its public ID set)
      * @return the updated {@link LessonViewDto}
-     * @throws WebApplicationException
-     *             if lesson/parent not found or circular reference (NOT_FOUND/BAD_REQUEST)
      * @throws ValidationException
-     *             if the session has ended
+     *             if the lesson or its parent is not found, the parent would create a circular reference, or the
+     *             session has ended
      * @throws PermissionDeniedException
      *             if the caller may not edit lessons
      */
@@ -216,17 +210,16 @@ public class LessonService {
     /**
      * Returns the given parent if it exists and is neither the lesson itself nor one of its descendants.
      *
-     * @throws WebApplicationException
-     *             with BAD_REQUEST if the parent is missing or would create a circular reference
+     * @throws ValidationException
+     *             if the parent is missing or would create a circular reference
      */
     private LessonEntity requireValidParent(@Nullable final LessonEntity newParent, final LessonEntity lesson) {
         if (newParent == null) {
-            throw new WebApplicationException("Parent lesson not found", Response.Status.BAD_REQUEST);
+            throw new ValidationException("Parent lesson not found");
         }
         // Prevent circular references
         if (this.isDescendantOf(newParent, lesson)) {
-            throw new WebApplicationException("Cannot set parent to the lesson itself or one of its descendants",
-                    Response.Status.BAD_REQUEST);
+            throw new ValidationException("Cannot set parent to the lesson itself or one of its descendants");
         }
         return newParent;
     }
@@ -264,9 +257,8 @@ public class LessonService {
             return false;
         }
         if (!this.lessonRepository.findByParentId(lesson.id).isEmpty()) {
-            throw new WebApplicationException(
-                    "Cannot delete lesson with sub-lessons. Please delete or move sub-lessons first.",
-                    Response.Status.BAD_REQUEST);
+            throw new ValidationException(
+                    "Cannot delete lesson with sub-lessons. Please delete or move sub-lessons first.");
         }
         return this.lessonRepository.deleteByPublicId(publicId);
     }
@@ -291,7 +283,7 @@ public class LessonService {
     private LessonEntity requireLessonFound(@Nullable final String publicId) {
         final var existing = this.lessonRepository.findByPublicId(publicId).orElse(null);
         if (existing == null) {
-            throw new WebApplicationException("Lesson not found", Response.Status.NOT_FOUND);
+            throw new ValidationException("Lesson not found");
         }
         return existing;
     }

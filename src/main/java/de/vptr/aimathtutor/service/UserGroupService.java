@@ -6,7 +6,6 @@ import java.util.Locale;
 import jakarta.annotation.Nullable;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
-import jakarta.persistence.PersistenceException;
 import jakarta.transaction.Transactional;
 import jakarta.validation.Valid;
 import jakarta.validation.ValidationException;
@@ -81,8 +80,8 @@ public class UserGroupService {
      *             if the session has ended
      * @throws PermissionDeniedException
      *             if the caller may not view the administration
-     * @throws WebApplicationException
-     *             if group not found (NOT_FOUND status)
+     * @throws ValidationException
+     *             if the group is not found
      */
     @Transactional
     public List<UserViewDto> getUsersInGroup(@Nullable final SessionCredentials credentials,
@@ -90,7 +89,7 @@ public class UserGroupService {
         this.permissionService.requireAdminView(credentials);
         final UserGroupEntity group = this.userGroupRepository.findByPublicId(groupPublicId).orElse(null);
         if (group == null) {
-            throw new WebApplicationException("Group not found", Response.Status.NOT_FOUND);
+            throw new ValidationException("Group not found");
         }
         final var metas = this.userGroupMetaRepository.findByGroupPublicIdWithUsers(groupPublicId);
         return metas.stream().map(meta -> new UserViewDto(meta.user)).toList();
@@ -154,10 +153,8 @@ public class UserGroupService {
      * @param groupDto
      *            the new group data with name
      * @return the updated {@link UserGroupViewDto}
-     * @throws WebApplicationException
-     *             if group not found (NOT_FOUND status)
      * @throws ValidationException
-     *             if name is missing or empty, or the session has ended
+     *             if the group is not found, name is missing or empty, or the session has ended
      * @throws PermissionDeniedException
      *             if the caller may not edit groups
      */
@@ -171,7 +168,7 @@ public class UserGroupService {
 
         final UserGroupEntity existingGroup = this.userGroupRepository.findByPublicId(publicId).orElse(null);
         if (existingGroup == null) {
-            throw new WebApplicationException("Group not found", Response.Status.NOT_FOUND);
+            throw new ValidationException("Group not found");
         }
 
         // Complete replacement (PUT semantics)
@@ -240,10 +237,8 @@ public class UserGroupService {
      * @param groupPublicId
      *            the group public ID to add user to
      * @return the created {@link UserGroupMetaEntity} membership record
-     * @throws WebApplicationException
-     *             if user/group not found or user already in group (CONFLICT)
      * @throws ValidationException
-     *             if the session has ended
+     *             if the user or group is not found, the user is already in the group, or the session has ended
      * @throws PermissionDeniedException
      *             if the caller may not edit groups
      */
@@ -255,10 +250,10 @@ public class UserGroupService {
         final UserGroupEntity group = this.userGroupRepository.findByPublicId(groupPublicId).orElse(null);
 
         if (user == null) {
-            throw new WebApplicationException("User not found", Response.Status.NOT_FOUND);
+            throw new ValidationException("User not found");
         }
         if (group == null) {
-            throw new WebApplicationException("Group not found", Response.Status.NOT_FOUND);
+            throw new ValidationException("Group not found");
         }
 
         final var meta = new UserGroupMetaEntity();
@@ -268,11 +263,8 @@ public class UserGroupService {
         try {
             this.userGroupMetaRepository.persist(meta);
             this.userGroupMetaRepository.flush();
-        } catch (final PersistenceException e) {
-            if (e.getCause() instanceof ConstraintViolationException) {
-                throw new WebApplicationException("User is already in this group", e, Response.Status.CONFLICT);
-            }
-            throw e;
+        } catch (final ConstraintViolationException e) {
+            throw new ValidationException("User is already in this group", e);
         }
 
         return meta;
