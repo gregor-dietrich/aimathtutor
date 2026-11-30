@@ -650,6 +650,18 @@ maintainer's approval.
 - Name files `V<n>__<snake_case>.sql`, with `n` = the next integer.
 - **Never edit a migration that has been merged to main**, because checksum
   validation fails on every deployed DB. Fix it with a new migration.
+  - **Exception until the first 5.x tag** (`5.0.0` or a release candidate):
+    schema changes go into the latest migration instead of a new one, since no
+    release carries V2 or later and the maintainers want few files in the first
+    5.x release. Never into V1: a database adopted from 4.0.x is baselined at
+    V1 without running it. A migration edited this way must stay safe to run
+    twice.
+  - A database that already ran the earlier version (a non-dev build of `main`
+    on a persistent volume, such as the root Compose stack) fails Flyway's
+    checksum validation at startup. Run the current migration by hand, then
+    start once with `QUARKUS_FLYWAY_REPAIR_AT_START=true`; a repair alone
+    leaves the changed statements unapplied.
+  - Once a 5.x tag exists, the rule binds as written.
 - Every entity change that alters the schema ships with its migration in the
   same PR.
 - Indexes and constraints are declared only in migrations, never via
