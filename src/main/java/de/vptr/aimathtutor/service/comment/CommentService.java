@@ -552,7 +552,7 @@ public class CommentService {
 
     /**
      * The view of a thread's top-level comment; a deleted one keeps its text on the server and shows no content, no
-     * author name and no last edit (it shows no text; an edit, or before 5.0.0 the delete itself, may have stamped it).
+     * author name and no last edit (it shows no text, and before 5.0.0 any update stamped it).
      */
     private static CommentViewDto toThreadHead(final CommentEntity head) {
         final var view = new CommentViewDto(head);
