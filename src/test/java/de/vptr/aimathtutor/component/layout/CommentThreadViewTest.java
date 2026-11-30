@@ -34,7 +34,8 @@ class CommentThreadViewTest {
 
     private static final Long ME = 1L;
     private static final Long OTHER = 2L;
-    private static final String DATE_PATTERN = "dd.MM.yyyy";
+    // Differs from the shipped app.date.format and from the bean default, so a hard-coded pattern fails
+    private static final String DATE_PATTERN = "yyyy/MM/dd";
 
     private final List<String> calls = new ArrayList<>();
     private final List<CommentThreadView> threads = new ArrayList<>();
@@ -176,7 +177,7 @@ class CommentThreadViewTest {
     }
 
     @Test
-    @DisplayName("The header shows a short relative time, and the configured date from 30 days on")
+    @DisplayName("The header shows a short relative time, and the date in the given pattern from 30 days on")
     void testHeaderTime() {
         final var recent = comment("recent", OTHER, CommentStatus.VISIBLE, "x");
         recent.created = LocalDateTime.now(ZoneId.systemDefault()).minusMinutes(5);

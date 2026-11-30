@@ -22,7 +22,7 @@ public class RecentActivityFeed extends VerticalLayout {
      * @param sessions
      *            the list of recent sessions (may be null or empty)
      * @param datePattern
-     *            the configured date pattern, shown for sessions 30 days or older
+     *            the configured date pattern, for sessions 30 days or older
      */
     public RecentActivityFeed(@Nullable final List<StudentSessionViewDto> sessions, final String datePattern) {
         setPadding(true);
@@ -50,8 +50,8 @@ public class RecentActivityFeed extends VerticalLayout {
             final var line = new Span();
             final var userName = ChartUtil.escapeXml(session.username != null ? session.username : "Unknown");
             final var exTitle = ChartUtil.escapeXml(session.exerciseTitle != null ? session.exerciseTitle : "Unknown");
-            final var time =
-                    RelativeTimeUtil.format(session.endTime != null ? session.endTime : session.startTime, datePattern);
+            final var time = ChartUtil.escapeXml(RelativeTimeUtil
+                    .format(session.endTime != null ? session.endTime : session.startTime, datePattern));
             line.getElement().setProperty("innerHTML", "<strong>" + userName + "</strong> — " + exTitle + " — " + time);
             line.getStyle().set("font-size", "13px").set("color", "var(--vaadin-text-color)");
 

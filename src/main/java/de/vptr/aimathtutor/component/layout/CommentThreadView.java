@@ -57,7 +57,7 @@ final class CommentThreadView extends Div {
      * @param currentUserId
      *            the viewer's id, for display only (edit and delete on their own comments)
      * @param datePattern
-     *            the configured date pattern, shown for comments 30 days or older
+     *            the configured date pattern, for comments 30 days or older
      * @param actions
      *            what the buttons do
      */

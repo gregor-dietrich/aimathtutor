@@ -16,19 +16,24 @@ import com.vaadin.flow.dom.Element;
 
 import de.vptr.aimathtutor.dto.StudentSessionViewDto;
 
-@DisplayName("RecentActivityFeed - escaping of user text in the innerHTML line")
+@DisplayName("RecentActivityFeed - the innerHTML line: escaping and time")
 class RecentActivityFeedTest {
 
     private static final String HOSTILE = "<img src=x onerror=alert(1)>\"&";
     private static final String SINK = "innerHTML";
-    private static final String DATE_PATTERN = "dd.MM.yyyy";
+    // Differs from the shipped app.date.format and from the bean default, so a hard-coded pattern fails
+    private static final String DATE_PATTERN = "yyyy/MM/dd";
 
     private static Stream<Element> descendants(final Element root) {
         return Stream.concat(Stream.of(root), root.getChildren().flatMap(RecentActivityFeedTest::descendants));
     }
 
     private static String sinkValue(final StudentSessionViewDto session) {
-        final var feed = new RecentActivityFeed(List.of(session), DATE_PATTERN);
+        return sinkValue(session, DATE_PATTERN);
+    }
+
+    private static String sinkValue(final StudentSessionViewDto session, final String datePattern) {
+        final var feed = new RecentActivityFeed(List.of(session), datePattern);
         final var sink = descendants(feed.getElement()).filter(e -> e.hasProperty(SINK)).findFirst();
         assertTrue(sink.isPresent(), "no element carries the innerHTML property");
         return sink.get().getProperty(SINK);
@@ -66,5 +71,15 @@ class RecentActivityFeedTest {
         dto.endTime = LocalDateTime.now(ZoneId.systemDefault()).minusDays(40);
         final var html = sinkValue(dto);
         assertTrue(html.endsWith(" — " + dto.endTime.format(DateTimeFormatter.ofPattern(DATE_PATTERN))));
+    }
+
+    @Test
+    @DisplayName("Markup in the date pattern is escaped")
+    void testConstructor_escapesDate() {
+        final var dto = session("alice", "Fractions");
+        dto.endTime = LocalDateTime.now(ZoneId.systemDefault()).minusDays(40);
+        final var html = sinkValue(dto, "'<img src=x onerror=alert(1)>'yyyy");
+        assertFalse(html.contains("<img"));
+        assertTrue(html.contains("&lt;img"));
     }
 }

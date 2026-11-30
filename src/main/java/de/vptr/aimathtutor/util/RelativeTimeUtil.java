@@ -10,7 +10,7 @@ import jakarta.annotation.Nullable;
 /**
  * Formats a point in time relative to now, in the short style used across the UI ("5m ago", "3h ago", "2d ago").
  * <p>
- * A time 30 days or older is shown as a date in the configured date pattern instead, and a time in the future counts as
+ * A time 30 days or older is shown as a date in the given date pattern instead, and a time in the future counts as
  * "just now".
  */
 public final class RelativeTimeUtil {
