@@ -1,6 +1,7 @@
 package de.vptr.aimathtutor.service.comment;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -8,16 +9,18 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import java.util.Objects;
 
 import jakarta.inject.Inject;
-import jakarta.ws.rs.WebApplicationException;
-import jakarta.ws.rs.core.Response;
+import jakarta.validation.ValidationException;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 import de.vptr.aimathtutor.dto.CommentDto.CommentStatus;
 import de.vptr.aimathtutor.entity.ExerciseEntity;
 import de.vptr.aimathtutor.entity.UserEntity;
 import de.vptr.aimathtutor.entity.UserRankEntity;
+import de.vptr.aimathtutor.repository.CommentFlagRepository;
 import de.vptr.aimathtutor.repository.CommentRepository;
 import de.vptr.aimathtutor.repository.ExerciseRepository;
 import de.vptr.aimathtutor.repository.UserRankRepository;
@@ -43,17 +46,42 @@ class CommentFlaggingServiceTest {
     ExerciseRepository exerciseRepository;
 
     @Inject
+    CommentFlagRepository commentFlagRepository;
+
+    @Inject
     UserRankRepository userRankRepository;
 
     @Test
-    @DisplayName("Should throw NOT_FOUND for non-existent comment")
+    @DisplayName("Should refuse a non-existent comment as unavailable")
     @TestTransaction
     void shouldThrowNotFoundForNonExistentComment() {
         final UserEntity user = this.userRepository.findByUsername("admin");
         assertNotNull(user, "Seeded admin user must exist");
-        final var ex = assertThrows(WebApplicationException.class,
+        final var ex = assertThrows(ValidationException.class,
                 () -> this.flaggingService.flagComment("00000000000000000000000000", user, "spam"));
-        assertEquals(Response.Status.NOT_FOUND.getStatusCode(), ex.getResponse().getStatus());
+        assertEquals(AppConstants.COMMENT_UNAVAILABLE_MESSAGE, ex.getMessage());
+    }
+
+    @SuppressWarnings("NullAway")
+    @ParameterizedTest
+    @EnumSource(names = { "HIDDEN", "DELETED" })
+    @DisplayName("Should refuse a comment that is not visible and change nothing")
+    @TestTransaction
+    void shouldRefuseCommentThatIsNotVisible(final CommentStatus status) {
+        final var flagger = this.userRepository.findByUsername("teacher");
+        final var comment = TestCommentFactory.createComment(this.commentRepository,
+                this.exerciseRepository.findById(1L), this.userRepository.findByUsername("admin"));
+        comment.status = status;
+        this.commentRepository.persist(comment);
+        final var publicId = Objects.requireNonNull(comment.publicId);
+
+        final var ex = assertThrows(ValidationException.class,
+                () -> this.flaggingService.flagComment(publicId, flagger, "spam"));
+
+        assertEquals(AppConstants.COMMENT_UNAVAILABLE_MESSAGE, ex.getMessage());
+        assertEquals(0, comment.flagsCount);
+        assertEquals(status, comment.status);
+        assertFalse(this.commentFlagRepository.hasUserFlaggedComment(comment.id, flagger.id));
     }
 
     @Test
@@ -66,9 +94,9 @@ class CommentFlaggingServiceTest {
         assertNotNull(exercise, "Seeded exercise must exist");
         final var comment = TestCommentFactory.createComment(this.commentRepository, exercise, author);
 
-        final var ex = assertThrows(WebApplicationException.class,
+        final var ex = assertThrows(ValidationException.class,
                 () -> this.flaggingService.flagComment(Objects.requireNonNull(comment.publicId), author, "spam"));
-        assertEquals(Response.Status.BAD_REQUEST.getStatusCode(), ex.getResponse().getStatus());
+        assertEquals("Cannot flag your own comment", ex.getMessage());
     }
 
     @Test

@@ -40,6 +40,7 @@ import de.vptr.aimathtutor.repository.CommentRepository;
 import de.vptr.aimathtutor.repository.ExerciseRepository;
 import de.vptr.aimathtutor.service.security.AuthService;
 import de.vptr.aimathtutor.service.security.PermissionService;
+import de.vptr.aimathtutor.util.AppConstants;
 import de.vptr.aimathtutor.util.LogUtil;
 import de.vptr.aimathtutor.util.SearchPatternUtil;
 
@@ -429,7 +430,7 @@ public class CommentService {
      * Delete a comment (soft or hard) as the signed-in user.
      *
      * @throws ValidationException
-     *             if the session has ended
+     *             if the session has ended or the comment does not exist
      * @throws PermissionDeniedException
      *             if the caller deletes another user's comment, or hard-deletes one, without permission to delete
      *             comments
@@ -441,12 +442,7 @@ public class CommentService {
         LOG.infof("Attempting to delete comment: commentPublicId=%s, requesterId=%s, softDelete=%s",
                 LogUtil.safe(commentPublicId), requesterId, softDelete);
 
-        final CommentEntity comment = this.commentRepository.findByPublicId(commentPublicId).orElse(null);
-        if (comment == null) {
-            LOG.warnf("Delete comment failed: comment not found commentPublicId=%s, requesterId=%s",
-                    LogUtil.safe(commentPublicId), LogUtil.safe(requesterId));
-            throw new WebApplicationException("Comment not found", Response.Status.NOT_FOUND);
-        }
+        final CommentEntity comment = this.requireExistingComment(commentPublicId, "Delete", requesterId);
 
         final boolean isAuthor = this.commentPermissionService.isAuthor(comment, requester);
 
@@ -471,7 +467,8 @@ public class CommentService {
      * Edit a comment as the signed-in user, with permission check
      *
      * @throws ValidationException
-     *             if the session has ended or the input is invalid
+     *             if the session has ended, the input is invalid, the comment does not exist, or its author edits it
+     *             while it is not visible
      * @throws PermissionDeniedException
      *             if the caller may not edit other users' comments
      */
@@ -482,35 +479,44 @@ public class CommentService {
         LOG.infof("Attempting to edit comment: commentPublicId=%s, editorId=%s", LogUtil.safe(commentPublicId),
                 editorId);
 
-        final CommentEntity comment = this.commentRepository.findByPublicId(commentPublicId).orElse(null);
-        if (comment == null) {
-            LOG.warnf("Edit comment failed: comment not found commentPublicId=%s, editorId=%s",
-                    LogUtil.safe(commentPublicId), LogUtil.safe(editorId));
-            throw new WebApplicationException("Comment not found", Response.Status.NOT_FOUND);
-        }
+        final CommentEntity comment = this.requireExistingComment(commentPublicId, "Edit", editorId);
 
-        // Authors can always edit their own comments; non-authors need explicit
-        // permission
-        if (!this.commentPermissionService.isAuthor(comment, editor)) {
+        // Authors edit their own comments while visible; non-authors need explicit
+        // permission and may edit any status
+        final boolean isAuthor = this.commentPermissionService.isAuthor(comment, editor);
+        if (!isAuthor) {
             this.permissionService.requireCommentEdit();
+        } else if (comment.status != CommentStatus.VISIBLE) {
+            LOG.warnf("Edit comment refused: comment not visible commentPublicId=%s, editorId=%s",
+                    LogUtil.safe(commentPublicId), LogUtil.safe(editorId));
+            throw new ValidationException(AppConstants.COMMENT_UNAVAILABLE_MESSAGE);
         }
         // Update content
         if (dto.content != null && !dto.content.isBlank()) {
             comment.content = this.sanitizeCommentContent(dto.content);
             this.commentRepository.persist(comment);
             LOG.infof("Comment edited successfully: commentPublicId=%s, editorId=%s, isAuthor=%s",
-                    LogUtil.safe(commentPublicId), LogUtil.safe(editorId),
-                    Objects.equals(comment.user != null ? comment.user.publicId : null, editor.publicId));
+                    LogUtil.safe(commentPublicId), LogUtil.safe(editorId), isAuthor);
         }
 
         return new CommentViewDto(comment);
+    }
+
+    private CommentEntity requireExistingComment(final String commentPublicId, final String action,
+            @Nullable final Long actorId) {
+        return this.commentRepository.findByPublicId(commentPublicId).orElseThrow(() -> {
+            LOG.warnf("%s comment failed: comment not found commentPublicId=%s, actorId=%s", LogUtil.safe(action),
+                    LogUtil.safe(commentPublicId), LogUtil.safe(actorId));
+            return new ValidationException(AppConstants.COMMENT_UNAVAILABLE_MESSAGE);
+        });
     }
 
     /**
      * Flag a comment for moderation review as the signed-in user
      *
      * @throws ValidationException
-     *             if the session has ended
+     *             if the session has ended, the comment does not exist or is not visible, it is the caller's own, or
+     *             the caller has flagged it already
      */
     @Transactional
     public void flagComment(final String commentPublicId, final String reason) {

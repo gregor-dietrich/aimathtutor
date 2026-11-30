@@ -3,6 +3,7 @@ package de.vptr.aimathtutor.repository;
 import java.util.Objects;
 
 import jakarta.inject.Inject;
+import jakarta.validation.ValidationException;
 import jakarta.ws.rs.WebApplicationException;
 
 import org.junit.jupiter.api.Assertions;
@@ -91,8 +92,7 @@ public class CommentFlagRepositoryIT extends AbstractRepositoryIT {
         final CommentEntity comment = this.createComment(user, ex, "Duplicate flag comment");
         this.commentFlagRepository.createFlag(comment, user);
 
-        Assertions.assertThrows(WebApplicationException.class,
-                () -> this.commentFlagRepository.createFlag(comment, user));
+        Assertions.assertThrows(ValidationException.class, () -> this.commentFlagRepository.createFlag(comment, user));
     }
 
     @SuppressWarnings("NullAway")

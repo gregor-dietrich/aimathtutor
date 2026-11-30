@@ -5,6 +5,7 @@ import java.util.Objects;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.persistence.PersistenceException;
 import jakarta.transaction.Transactional;
+import jakarta.validation.ValidationException;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Response;
 
@@ -41,8 +42,12 @@ public class CommentFlagRepository extends AbstractRepository {
     }
 
     /**
-     * Create and persist a new flag for a comment by a user. Throws WebApplicationException with BAD_REQUEST if the
-     * user already flagged the comment.
+     * Create and persist a new flag for a comment by a user.
+     *
+     * @throws ValidationException
+     *             if the user already flagged the comment
+     * @throws WebApplicationException
+     *             with BAD_REQUEST if the comment or the flagger is null
      */
     @Transactional
     public CommentFlagEntity createFlag(final CommentEntity comment, final UserEntity flagger) {
@@ -51,7 +56,7 @@ public class CommentFlagRepository extends AbstractRepository {
         }
 
         if (this.hasUserFlaggedComment(Objects.requireNonNull(comment.id), Objects.requireNonNull(flagger.id))) {
-            throw new WebApplicationException("You have already flagged this comment", Response.Status.BAD_REQUEST);
+            throw new ValidationException("You have already flagged this comment");
         }
 
         final var flag = new CommentFlagEntity();
@@ -68,8 +73,7 @@ public class CommentFlagRepository extends AbstractRepository {
             super.em.flush();
         } catch (final PersistenceException e) {
             if (isConstraintViolation(e)) {
-                throw new WebApplicationException("You have already flagged this comment", e,
-                        Response.Status.BAD_REQUEST);
+                throw new ValidationException("You have already flagged this comment", e);
             }
             throw e;
         }

@@ -65,6 +65,8 @@ import io.quarkus.test.TestTransaction;
 import io.quarkus.test.junit.QuarkusTest;
 
 @QuarkusTest
+// The rule measures the number of tests here, not their complexity
+@SuppressWarnings("PMD.TooManyMethods")
 class CommentServiceTest {
 
     // The mocked PermissionService and the mocked AuthService (requireSessionUser) accept any credentials; the
@@ -348,6 +350,50 @@ class CommentServiceTest {
 
         final var reloaded = this.commentRepository.findByPublicId(created.publicId).orElseThrow();
         assertEquals(created.content, reloaded.content, "Comment content should be unchanged after failed edit");
+        verify(this.permissionService).requireCommentEdit();
+    }
+
+    @SuppressWarnings("NullAway")
+    @ParameterizedTest
+    @EnumSource(names = { "HIDDEN", "DELETED" })
+    @DisplayName("editComment refuses the author of a comment that is not visible")
+    @TestTransaction
+    void testEditComment_authorRefusedUnlessVisible(final CommentStatus status) {
+        final var exercise = this.entityManager.find(ExerciseEntity.class, this.createCommentableExercise().id);
+        final var student = this.userRepository.findByUsername("student1");
+        final var comment = this.persistComment(exercise, student, null, "original content", status,
+                LocalDateTime.now(ZoneId.systemDefault()).minusHours(1));
+
+        final var editDto = new CommentDto();
+        editDto.content = "edited content";
+        final var ex =
+                assertThrows(ValidationException.class, () -> this.as(student).editComment(comment.publicId, editDto));
+
+        assertEquals(AppConstants.COMMENT_UNAVAILABLE_MESSAGE, ex.getMessage());
+        this.entityManager.flush();
+        this.entityManager.clear();
+        assertEquals("original content", this.commentRepository.findByPublicId(comment.publicId).orElseThrow().content);
+        verify(this.permissionService, never()).requireCommentEdit();
+    }
+
+    @SuppressWarnings("NullAway")
+    @ParameterizedTest
+    @EnumSource(CommentStatus.class)
+    @DisplayName("editComment lets a caller with the permission edit another user's comment in any status")
+    @TestTransaction
+    void testEditComment_moderatorEditsAnyStatus(final CommentStatus status) {
+        final var exercise = this.entityManager.find(ExerciseEntity.class, this.createCommentableExercise().id);
+        final var student = this.userRepository.findByUsername("student1");
+        final var moderator = this.userRepository.findByUsername("teacher");
+        final var comment = this.persistComment(exercise, student, null, "original content", status,
+                LocalDateTime.now(ZoneId.systemDefault()).minusHours(1));
+
+        final var editDto = new CommentDto();
+        editDto.content = "moderated content";
+        this.as(moderator).editComment(comment.publicId, editDto);
+
+        assertEquals("moderated content",
+                this.commentRepository.findByPublicId(comment.publicId).orElseThrow().content);
         verify(this.permissionService).requireCommentEdit();
     }
 
@@ -802,18 +848,18 @@ class CommentServiceTest {
 
     @SuppressWarnings("NullAway")
     @Test
-    @DisplayName("editComment and deleteComment throw NOT_FOUND for non-existent publicId")
+    @DisplayName("editComment and deleteComment refuse a non-existent publicId as unavailable")
     @TestTransaction
     void testEditAndDeleteComment_notFound() {
         final var student = this.userRepository.findByUsername("student1");
         final var editDto = new CommentDto();
         editDto.content = "edited content";
-        final var editEx = assertThrows(WebApplicationException.class,
+        final var editEx = assertThrows(ValidationException.class,
                 () -> this.as(student).editComment("00000000000000000000000000", editDto));
-        assertEquals(Response.Status.NOT_FOUND.getStatusCode(), editEx.getResponse().getStatus());
-        final var deleteEx = assertThrows(WebApplicationException.class,
+        assertEquals(AppConstants.COMMENT_UNAVAILABLE_MESSAGE, editEx.getMessage());
+        final var deleteEx = assertThrows(ValidationException.class,
                 () -> this.as(student).deleteComment("00000000000000000000000000", false));
-        assertEquals(Response.Status.NOT_FOUND.getStatusCode(), deleteEx.getResponse().getStatus());
+        assertEquals(AppConstants.COMMENT_UNAVAILABLE_MESSAGE, deleteEx.getMessage());
     }
 
     @SuppressWarnings("NullAway")
