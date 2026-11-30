@@ -1,3 +1,7 @@
+.devkit
+.env.build
+.plans/
+
 # Generated
 .antigravitycli
 .coverage
