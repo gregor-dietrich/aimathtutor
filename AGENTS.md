@@ -657,13 +657,16 @@ maintainer's approval.
     Never into V1: a database adopted from 4.0.x is baselined at V1 without
     running it. Keep the file name.
   - The edited migration must apply cleanly over every earlier merged version
-    of itself and reach the current schema: guard added statements
-    (`IF [NOT] EXISTS`), and drop and recreate an object whose definition
-    changed, since `IF NOT EXISTS` keeps the old one.
+    of itself and reach the current schema and data: guard added statements
+    (`IF [NOT] EXISTS`), drop and recreate an object whose definition changed,
+    since `IF NOT EXISTS` keeps the old one, and let a data change touch only
+    rows still in their old state, so it never applies twice.
   - A database that already ran an earlier version (any non-dev build on a
     persistent volume, such as the root Compose stack) fails Flyway's checksum
-    validation at startup. Run the current migration by hand in one
-    transaction (`psql -1 -v ON_ERROR_STOP=1 -f …`), then start once with
+    validation at startup. Check that the startup error names only that
+    migration: a repair realigns every mismatch it finds, and a migration it
+    realigns never runs its changes. Then run the current migration by hand in
+    one transaction (`psql -1 -v ON_ERROR_STOP=1 -f …`), start once with
     `QUARKUS_FLYWAY_REPAIR_AT_START=true` and remove it again: a repair alone
     leaves the changed statements unapplied, and a standing one hides every
     later checksum mismatch.
