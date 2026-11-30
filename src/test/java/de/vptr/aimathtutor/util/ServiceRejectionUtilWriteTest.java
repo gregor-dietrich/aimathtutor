@@ -103,6 +103,7 @@ class ServiceRejectionUtilWriteTest {
             notifications.verify(() -> NotificationUtil.showError(FAILURE_SHOWN));
             notifications.verifyNoMoreInteractions();
             assertEquals(1, errors.size());
+            assertEquals(Level.SEVERE.intValue(), errors.getFirst().getLevel().intValue());
             assertEquals(failure, errors.getFirst().getThrown());
         }
         assertEquals(0, this.after.get());

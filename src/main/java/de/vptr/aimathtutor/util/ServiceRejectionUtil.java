@@ -16,10 +16,9 @@ import de.vptr.aimathtutor.view.LoginView;
 
 /**
  * Shows why a service rejected a call, such as a save or delete. Services reject invalid input with
- * {@link ValidationException}. A write the user starts on the UI thread goes through {@link #runWrite} or
- * {@link #callWrite}, which also show a permission refusal and an unexpected failure; a write run through
- * {@link AsyncDataLoader} is handled there instead. The message mapping is shared with {@link AsyncDataLoader}, which
- * shows the same text for a rejection thrown inside an asynchronous load.
+ * {@link ValidationException}. For a write that runs on the UI thread, {@link #runWrite} and {@link #callWrite} also
+ * show a permission refusal and an unexpected failure. The message mapping is shared with {@link AsyncDataLoader},
+ * which shows the same text for a rejection thrown inside an asynchronous load.
  */
 public final class ServiceRejectionUtil {
 
@@ -83,7 +82,8 @@ public final class ServiceRejectionUtil {
      * @param failureMessage
      *            one sentence saying what failed, such as "Failed to save lesson.": logged on a permission refusal,
      *            shown and logged on an unexpected failure
-     * @return true if the write completed, false if it was refused or failed, which has been shown by then
+     * @return true if the write ran to its end, a case it handled itself included; false if it was refused or failed,
+     *         which has been shown by then
      */
     public static boolean runWrite(final Runnable write, final String failureMessage) {
         return callWrite(() -> {

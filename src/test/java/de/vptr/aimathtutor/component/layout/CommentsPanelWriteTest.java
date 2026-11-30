@@ -74,7 +74,7 @@ class CommentsPanelWriteTest {
     }
 
     @Test
-    @DisplayName("A constraint violation carrying the unavailable message is refused and shows its violations")
+    @DisplayName("A constraint violation with the unavailable message is refused, not unavailable")
     void testRunWrite_constraintViolationSubclass() {
         try (MockedStatic<NotificationUtil> notifications = mockStatic(NotificationUtil.class)) {
             assertEquals(WriteResult.REFUSED,

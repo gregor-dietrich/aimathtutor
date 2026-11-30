@@ -326,8 +326,8 @@ public class CommentsPanel extends VerticalLayout {
 
     /**
      * Runs a write through {@link ServiceRejectionUtil#runWrite}, which shows a refusal or failure. The write is
-     * wrapped so that a refusal with exactly {@link AppConstants#COMMENT_UNAVAILABLE_MESSAGE} is noted before it
-     * propagates to be shown.
+     * wrapped so that a refusal that is a plain {@link ValidationException} (no subclass) whose message is exactly
+     * {@link AppConstants#COMMENT_UNAVAILABLE_MESSAGE} is noted before it propagates to be shown.
      */
     static WriteResult runWrite(final Runnable write, final String failureMessage) {
         final boolean[] unavailable = new boolean[1];
