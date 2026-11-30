@@ -166,8 +166,8 @@ class CommentModerationServiceTest {
 
     @SuppressWarnings("NullAway")
     @ParameterizedTest
-    @ValueSource(strings = { "SHOW", "RESTORE", "DELETE" })
-    @DisplayName("Should record reason, moderator, upper-case action and time for every action")
+    @ValueSource(strings = { "HIDE", "SHOW", "RESTORE", "DELETE" })
+    @DisplayName("Should record reason, moderator, upper-case action and time for every action, but no edit")
     @TestTransaction
     void shouldRecordModerationFields(final String action) {
         final var fixture = this.createModerationFixture();
@@ -178,6 +178,8 @@ class CommentModerationServiceTest {
         assertEquals(fixture.moderator().id, fixture.comment().moderator.id);
         assertEquals(action, fixture.comment().moderationAction);
         assertNotNull(fixture.comment().moderatedAt);
+        this.commentRepository.flush();
+        assertNull(fixture.comment().lastEdit, "moderating a comment does not mark it edited");
     }
 
     @SuppressWarnings("NullAway")
