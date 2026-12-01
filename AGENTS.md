@@ -132,16 +132,18 @@ however.
 - **Minimum release age:** the project `.npmrc` sets `min-release-age=1` and
   `min-release-age-exclude=@vaadin/*`: npm resolves no version published less
   than a day ago (devkit's 24-hour rule, applied here), except `@vaadin/*`,
-  which the generated overrides pin exactly to the parent's Vaadin release.
+  which the generated manifest pins to the exact versions the parent's Vaadin
+  release sets.
   - npm keeps a version already in the lockfile, whatever its age, and a
-    regeneration starts from one: with no `package-lock.json`, Vaadin copies
-    the one in its dev bundle. The regenerated lockfile therefore carries the
+    regeneration starts from one: Vaadin copies the one in its dev bundle into
+    the emptied project. The regenerated lockfile therefore carries the
     versions Vaadin locked for its release, which arrive with the devkit pin.
   - The age bounds only what npm resolves beyond that lockfile, such as an
     `@NpmPackage` the bundle lacks; when only a younger version satisfies a
     range, the install fails.
   - Vaadin passes the same two values by default but keeps a configured age
-    instead, so the file holds them should a Vaadin release change its default.
+    instead, so the file holds one day whichever way a Vaadin release changes
+    its default.
 - **Versioning:** Maven property `${revision}` (default `1.0.0-SNAPSHOT`). Pass
   `-Drevision=X.Y.Z`.
 
