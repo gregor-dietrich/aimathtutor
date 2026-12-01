@@ -119,10 +119,9 @@ class UserRankServiceTest {
 
     @Test
     @DisplayName("Get all ranks")
-    @Transactional
+    @TestTransaction
     void testGetAllRanks() {
         // Setup: Create multiple ranks
-        // This test commits, so its names are unique: a fixed name would collide with the next run's ranks
         final String name1 = "AllRanks_" + UUID.randomUUID().toString().substring(0, 8);
         this.userRankService.createRank(new UserRankDto(name1));
 
@@ -200,10 +199,9 @@ class UserRankServiceTest {
     @SuppressWarnings("NullAway")
     @Test
     @DisplayName("Search with empty query returns all ranks")
-    @Transactional
+    @TestTransaction
     void testSearchWithEmptyQuery() {
         // Setup: Create a rank
-        // This test commits, so its name is unique: a fixed name would collide with the next run's ranks
         final String name = "EmptySearch_" + UUID.randomUUID().toString().substring(0, 8);
         this.userRankService.createRank(new UserRankDto(name));
 
