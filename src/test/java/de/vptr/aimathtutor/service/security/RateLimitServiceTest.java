@@ -1,6 +1,5 @@
 package de.vptr.aimathtutor.service.security;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -38,8 +37,6 @@ class RateLimitServiceTest {
 
         // 11th call should be rejected
         assertFalse(this.rateLimitService.tryConsume(userId), "Call 10 should be rejected");
-        assertTrue(this.rateLimitService.getRemainingCooldownSeconds(userId) > 0,
-                "Cooldown should be positive after limit exceeded");
     }
 
     @Test
@@ -49,25 +46,5 @@ class RateLimitServiceTest {
         assertFalse(this.rateLimitService.tryConsume(null));
         assertFalse(this.rateLimitService.tryConsume(""));
         assertFalse(this.rateLimitService.tryConsume("   "));
-    }
-
-    @Test
-    @DisplayName("Should return zero cooldown for unknown users")
-    @SuppressWarnings("NullAway")
-    void shouldReturnZeroCooldownForUnknownUsers() {
-        assertEquals(0, this.rateLimitService.getRemainingCooldownSeconds("unknown"));
-        assertEquals(0, this.rateLimitService.getRemainingCooldownSeconds(null));
-        assertEquals(0, this.rateLimitService.getRemainingCooldownSeconds(""));
-    }
-
-    @Test
-    @DisplayName("Should return zero cooldown when under the rate limit")
-    void shouldReturnZeroCooldownWhenUnderLimit() {
-        final String userId = UUID.randomUUID().toString();
-        for (int i = 0; i < 5; i++) {
-            assertTrue(this.rateLimitService.tryConsume(userId));
-        }
-        assertEquals(0, this.rateLimitService.getRemainingCooldownSeconds(userId),
-                "Cooldown should be zero when under the rate limit");
     }
 }

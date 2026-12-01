@@ -290,7 +290,9 @@ class ExerciseServiceTest {
     @DisplayName("findPublishedExercisesByLessonMap returns a non-null map")
     @TestTransaction
     void testFindPublishedExercisesByLessonMap() {
-        final var map = this.exerciseService.findPublishedExercisesByLessonMap();
+        final var teacher = this.userRepository.findByUsername("teacher");
+        assertNotNull(teacher, "Seeded teacher user should exist");
+        final var map = this.exerciseService.findPublishedExercisesByLessonMap(teacher.id);
         assertNotNull(map);
     }
 

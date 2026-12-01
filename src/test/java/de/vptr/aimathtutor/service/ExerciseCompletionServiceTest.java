@@ -122,10 +122,9 @@ class ExerciseCompletionServiceTest {
     @DisplayName("enrichListWithCompletionData returns list unchanged when user is not authenticated")
     @TestTransaction
     void testEnrichListWithCompletionData_unauthenticated() {
-        when(this.authService.getUserId()).thenReturn(null);
         final var dtos = List.of(this.createExercise(), this.createExercise());
 
-        final var result = this.exerciseCompletionService.enrichListWithCompletionData(dtos);
+        final var result = this.exerciseCompletionService.enrichListWithCompletionData(dtos, null);
 
         assertNotNull(result);
         result.forEach(dto -> assertNull(dto.userCompleted, "userCompleted should remain null when not authenticated"));
@@ -135,6 +134,6 @@ class ExerciseCompletionServiceTest {
     @DisplayName("enrichListWithCompletionData returns same list for null input")
     @SuppressWarnings("NullAway")
     void testEnrichListWithCompletionData_nullInput() {
-        assertNull(this.exerciseCompletionService.enrichListWithCompletionData(null));
+        assertNull(this.exerciseCompletionService.enrichListWithCompletionData(null, null));
     }
 }

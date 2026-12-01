@@ -13,7 +13,6 @@ import org.jboss.logging.Logger;
 
 import de.vptr.aimathtutor.dto.OllamaRequestDto;
 import de.vptr.aimathtutor.dto.OllamaResponseDto;
-import de.vptr.aimathtutor.dto.OllamaTagsResponseDto;
 import de.vptr.aimathtutor.exception.NonRetryableProviderException;
 import de.vptr.aimathtutor.exception.ProviderException;
 import de.vptr.aimathtutor.util.AppConstants;
@@ -197,34 +196,6 @@ public class OllamaService extends AbstractProviderService {
 
         } catch (final RuntimeException e) {
             LOG.debugf(e, "Ollama server not available at %s: %s", LogUtil.safe(apiUrl), LogUtil.safe(e.getMessage()));
-            return false;
-        }
-    }
-
-    /**
-     * Check if a specific model is installed
-     */
-    public boolean isModelInstalled(final String modelName) {
-        final String apiUrl = this.resolveValidatedApiUrl();
-        if (apiUrl == null) {
-            return false;
-        }
-        try {
-            try (Response response =
-                    this.getClient().target(apiUrl + "/api/tags").request(MediaType.APPLICATION_JSON).get()) {
-
-                if (response.getStatus() != Response.Status.OK.getStatusCode()) {
-                    return false;
-                }
-
-                final var tagsResponse = response.readEntity(OllamaTagsResponseDto.class);
-                return tagsResponse.models != null && tagsResponse.models.stream()
-                        .anyMatch(m -> modelName.equals(m.name) || modelName.equals(m.model));
-            }
-
-        } catch (final RuntimeException e) {
-            LOG.debugf("Error checking if model %s is installed: %s", LogUtil.safe(modelName),
-                    LogUtil.safe(e.getMessage()));
             return false;
         }
     }

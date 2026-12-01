@@ -7,8 +7,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.util.UUID;
-
 import jakarta.inject.Inject;
 import jakarta.validation.ValidationException;
 
@@ -76,7 +74,7 @@ class GraspableMathServiceTest {
 
         assertNotNull(sessionId);
         assertEquals(36, sessionId.length(), "UUID string should be 36 chars");
-        final var session = this.graspableMathService.getSession(sessionId);
+        final var session = this.studentSessionRepository.findBySessionId(sessionId);
         assertNotNull(session);
         assertEquals(0, session.actionsCount);
         assertFalse(session.completed);
@@ -118,7 +116,7 @@ class GraspableMathServiceTest {
                 .thenThrow(new ValidationException(AppConstants.SESSION_ENDED_MESSAGE));
         this.assertWritesRefused(sessionId, event);
 
-        final var session = this.graspableMathService.getSession(sessionId);
+        final var session = this.studentSessionRepository.findBySessionId(sessionId);
         assertEquals(0, session.actionsCount);
         assertEquals(0, session.correctActions);
         assertEquals(0, session.hintsUsed);
@@ -129,8 +127,7 @@ class GraspableMathServiceTest {
     private void assertWritesRefused(final String sessionId, final GraspableEventDto event) {
         for (final Executable write : new Executable[] { () -> this.graspableMathService.processEvent(event),
                 () -> this.graspableMathService.recordHintUsed(sessionId),
-                () -> this.graspableMathService.markSessionComplete(sessionId),
-                () -> this.graspableMathService.completeSession(sessionId) }) {
+                () -> this.graspableMathService.markSessionComplete(sessionId) }) {
             assertEquals(AppConstants.SESSION_ENDED_MESSAGE,
                     assertThrows(ValidationException.class, write).getMessage());
         }
@@ -145,8 +142,7 @@ class GraspableMathServiceTest {
         this.graspableMathService.processEvent(event);
         this.graspableMathService.recordHintUsed("not-a-session");
         this.graspableMathService.markSessionComplete("not-a-session");
-        this.graspableMathService.completeSession("not-a-session");
-        assertNull(this.graspableMathService.getSession("not-a-session"));
+        assertNull(this.studentSessionRepository.findBySessionId("not-a-session"));
     }
 
     @Test
@@ -172,16 +168,16 @@ class GraspableMathServiceTest {
 
         this.graspableMathService.processEvent(event);
 
-        final var session = this.graspableMathService.getSession(sessionId);
+        final var session = this.studentSessionRepository.findBySessionId(sessionId);
         assertEquals(1, session.actionsCount);
         assertEquals(1, session.correctActions);
         assertEquals("5x", session.finalExpression);
     }
 
     @Test
-    @DisplayName("Should compute accuracy from mixed correct/incorrect events")
+    @DisplayName("Should count all and only the correct actions of mixed events")
     @TestTransaction
-    void shouldComputeAccuracy() {
+    void shouldCountCorrectActionsOfMixedEvents() {
         final String sessionId = this.graspableMathService.createSession(this.createExercise());
 
         for (int i = 0; i < 4; i++) {
@@ -192,18 +188,10 @@ class GraspableMathServiceTest {
             this.graspableMathService.processEvent(event);
         }
 
-        final Double accuracy = this.graspableMathService.getSessionAccuracy(sessionId);
-        assertNotNull(accuracy);
-        assertEquals(75.0, accuracy, 0.01);
-    }
-
-    @Test
-    @DisplayName("Should return null accuracy for unknown or empty session")
-    @TestTransaction
-    void shouldReturnNullAccuracyWithoutEvents() {
-        final String sessionId = this.graspableMathService.createSession(this.createExercise());
-        assertNull(this.graspableMathService.getSessionAccuracy(sessionId));
-        assertNull(this.graspableMathService.getSessionAccuracy("not-a-session"));
+        final var session = this.studentSessionRepository.findBySessionId(sessionId);
+        assertNotNull(session);
+        assertEquals(4, session.actionsCount);
+        assertEquals(3, session.correctActions);
     }
 
     @SuppressWarnings("NullAway")
@@ -216,7 +204,7 @@ class GraspableMathServiceTest {
         this.graspableMathService.recordHintUsed(sessionId);
         this.graspableMathService.recordHintUsed(sessionId);
 
-        final var session = this.graspableMathService.getSession(sessionId);
+        final var session = this.studentSessionRepository.findBySessionId(sessionId);
         assertEquals(2, session.hintsUsed);
     }
 
@@ -229,7 +217,7 @@ class GraspableMathServiceTest {
 
         this.graspableMathService.markSessionComplete(sessionId);
 
-        final var session = this.graspableMathService.getSession(sessionId);
+        final var session = this.studentSessionRepository.findBySessionId(sessionId);
         assertTrue(session.completed);
         assertNotNull(session.endTime);
     }
@@ -261,26 +249,5 @@ class GraspableMathServiceTest {
     @DisplayName("checkCompletion returns false for both null inputs")
     void testCheckCompletion_bothNull() {
         assertFalse(this.graspableMathService.checkCompletion(null, null));
-    }
-
-    @Test
-    @DisplayName("completeSession marks session completed with endTime set")
-    @TestTransaction
-    void testCompleteSession() {
-        final String sessionId = this.graspableMathService.createSession(this.createExercise());
-
-        this.graspableMathService.completeSession(sessionId);
-
-        final var session = this.graspableMathService.getSession(sessionId);
-        assertNotNull(session);
-        assertTrue(session.completed);
-        assertNotNull(session.endTime);
-    }
-
-    @Test
-    @DisplayName("getSession returns null for unknown session id")
-    @TestTransaction
-    void testGetSession_notFound() {
-        assertNull(this.graspableMathService.getSession(UUID.randomUUID().toString()));
     }
 }
