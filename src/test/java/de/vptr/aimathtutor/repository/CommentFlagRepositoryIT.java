@@ -4,7 +4,6 @@ import java.util.Objects;
 
 import jakarta.inject.Inject;
 import jakarta.validation.ValidationException;
-import jakarta.ws.rs.WebApplicationException;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -103,8 +102,9 @@ public class CommentFlagRepositoryIT extends AbstractRepositoryIT {
         final ExerciseEntity ex = this.createExercise(user, "CFNullEx", "x + 1");
         final CommentEntity comment = this.createComment(user, ex, "Null params flag");
 
-        Assertions.assertThrows(WebApplicationException.class, () -> this.commentFlagRepository.createFlag(null, user));
-        Assertions.assertThrows(WebApplicationException.class,
+        Assertions.assertThrows(IllegalArgumentException.class,
+                () -> this.commentFlagRepository.createFlag(null, user));
+        Assertions.assertThrows(IllegalArgumentException.class,
                 () -> this.commentFlagRepository.createFlag(comment, null));
     }
 }

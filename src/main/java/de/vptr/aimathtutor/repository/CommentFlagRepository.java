@@ -5,8 +5,6 @@ import java.util.Objects;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
 import jakarta.validation.ValidationException;
-import jakarta.ws.rs.WebApplicationException;
-import jakarta.ws.rs.core.Response;
 
 import org.hibernate.exception.ConstraintViolationException;
 import org.hibernate.exception.ConstraintViolationException.ConstraintKind;
@@ -46,13 +44,13 @@ public class CommentFlagRepository extends AbstractRepository {
      *
      * @throws ValidationException
      *             if the user already flagged the comment
-     * @throws WebApplicationException
-     *             with BAD_REQUEST if the comment or the flagger is null
+     * @throws IllegalArgumentException
+     *             if the comment or the flagger is null
      */
     @Transactional
     public CommentFlagEntity createFlag(final CommentEntity comment, final UserEntity flagger) {
         if (comment == null || flagger == null) {
-            throw new WebApplicationException("Comment or flagger not provided", Response.Status.BAD_REQUEST);
+            throw new IllegalArgumentException("Comment or flagger not provided");
         }
 
         if (this.hasUserFlaggedComment(Objects.requireNonNull(comment.id), Objects.requireNonNull(flagger.id))) {

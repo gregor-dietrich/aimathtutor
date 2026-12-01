@@ -11,7 +11,6 @@ import static org.mockito.Mockito.doReturn;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 import jakarta.validation.ValidationException;
-import jakarta.ws.rs.WebApplicationException;
 
 import org.hibernate.exception.ConstraintViolationException;
 import org.hibernate.exception.ConstraintViolationException.ConstraintKind;
@@ -58,8 +57,8 @@ class CommentFlagRepositoryTest {
     @TestTransaction
     void testCreateFlag_nullArgs_throws() {
         final var user = this.userRepository.findByUsername("student1");
-        assertThrows(WebApplicationException.class, () -> this.commentFlagRepository.createFlag(null, user));
-        assertThrows(WebApplicationException.class,
+        assertThrows(IllegalArgumentException.class, () -> this.commentFlagRepository.createFlag(null, user));
+        assertThrows(IllegalArgumentException.class,
                 () -> this.commentFlagRepository.createFlag(new CommentEntity(), null));
     }
 

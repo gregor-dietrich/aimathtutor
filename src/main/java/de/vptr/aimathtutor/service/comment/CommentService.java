@@ -19,8 +19,6 @@ import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import jakarta.validation.Valid;
 import jakarta.validation.ValidationException;
-import jakarta.ws.rs.WebApplicationException;
-import jakarta.ws.rs.core.Response;
 
 import org.jboss.logging.Logger;
 import org.owasp.html.HtmlPolicyBuilder;
@@ -357,64 +355,6 @@ public class CommentService {
             throw new ValidationException("Comment content cannot be blank after sanitization");
         }
         return sanitized;
-    }
-
-    /**
-     * Completely replaces an existing comment (PUT semantics). Only content field is updated; exercise, user, and
-     * parent remain unchanged. Package-private to enforce permission checks through the public API.
-     *
-     * @param comment
-     *            the comment entity with id and updated content
-     * @return the updated {@link CommentViewDto}
-     * @throws WebApplicationException
-     *             if comment not found (NOT_FOUND status)
-     * @throws ValidationException
-     *             if content is missing or empty
-     */
-    @Transactional
-    CommentViewDto updateComment(final CommentEntity comment) {
-        final CommentEntity existingComment = this.commentRepository.findById(Objects.requireNonNull(comment.id));
-        if (existingComment == null) {
-            throw new WebApplicationException("Comment not found", Response.Status.NOT_FOUND);
-        }
-
-        // Validate content is provided for complete replacement (PUT)
-        if (comment.content == null || comment.content.isBlank()) {
-            throw new ValidationException("Content is required for updating a comment");
-        }
-
-        // Only update content field for PUT (since we only allow content in DTO)
-        existingComment.content = this.sanitizeCommentContent(comment.content);
-
-        this.commentRepository.persist(existingComment);
-        return new CommentViewDto(existingComment);
-    }
-
-    /**
-     * Partially updates an existing comment (PATCH semantics). Only updates comment properties that are explicitly
-     * provided in the entity; null values are ignored. Package-private to enforce permission checks through the public
-     * API.
-     *
-     * @param comment
-     *            the comment entity with id and partial fields to update
-     * @return the updated {@link CommentViewDto}
-     * @throws WebApplicationException
-     *             if comment not found (NOT_FOUND status)
-     */
-    @Transactional
-    CommentViewDto patchComment(final CommentEntity comment) {
-        final CommentEntity existingComment = this.commentRepository.findById(Objects.requireNonNull(comment.id));
-        if (existingComment == null) {
-            throw new WebApplicationException("Comment not found", Response.Status.NOT_FOUND);
-        }
-
-        // Partial update (PATCH semantics) - only update provided fields
-        if (comment.content != null) {
-            existingComment.content = this.sanitizeCommentContent(comment.content);
-        }
-
-        this.commentRepository.persist(existingComment);
-        return new CommentViewDto(existingComment);
     }
 
     /**
