@@ -20,21 +20,6 @@ import de.vptr.aimathtutor.util.SearchPatternUtil;
 public class LessonRepository extends AbstractRepository {
 
     /**
-     * Retrieves a lesson by its unique identifier.
-     *
-     * @param id
-     *            the lesson ID
-     * @return the {@link LessonEntity} if found, null otherwise
-     */
-    @Nullable
-    public LessonEntity findById(final Long id) {
-        if (id == null) {
-            return null;
-        }
-        return this.em.find(LessonEntity.class, id);
-    }
-
-    /**
      * Retrieves a lesson by its public identifier.
      *
      * @param publicId

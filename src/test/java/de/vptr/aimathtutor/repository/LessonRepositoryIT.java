@@ -36,28 +36,6 @@ public class LessonRepositoryIT {
 
     @Test
     @TestTransaction
-    public void testFindById_found() {
-        final LessonEntity lesson = this.createLesson("Algebra Basics");
-        final LessonEntity found = this.lessonRepository.findById(Objects.requireNonNull(lesson.id));
-        Assertions.assertNotNull(found);
-        Assertions.assertEquals("Algebra Basics", found.name);
-    }
-
-    @Test
-    @TestTransaction
-    @SuppressWarnings("NullAway")
-    public void testFindById_null() {
-        Assertions.assertNull(this.lessonRepository.findById(null));
-    }
-
-    @Test
-    @TestTransaction
-    public void testFindById_notFound() {
-        Assertions.assertNull(this.lessonRepository.findById(999_999L));
-    }
-
-    @Test
-    @TestTransaction
     public void testFindByPublicId_found() {
         final LessonEntity lesson = this.createLesson("Geometry");
         final var found = this.lessonRepository.findByPublicId(Objects.requireNonNull(lesson.publicId));

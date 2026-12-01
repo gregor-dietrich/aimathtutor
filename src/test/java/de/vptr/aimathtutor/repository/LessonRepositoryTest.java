@@ -25,7 +25,6 @@ class LessonRepositoryTest {
     @Test
     @DisplayName("Null handling for repository methods")
     void testNullHandling() {
-        assertNull(this.lessonRepository.findById(null));
         assertTrue(this.lessonRepository.findByPublicId(null).isEmpty());
         assertNull(this.lessonRepository.persist(null));
     }
