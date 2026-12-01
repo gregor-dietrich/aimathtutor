@@ -38,7 +38,7 @@
     "transform-ast": "2.4.4",
     "typescript": "npm:@typescript/typescript6@6.0.2",
     "vite": "8.3.8",
-    "vite-plugin-checker": "1.0.0"
+    "vite-plugin-checker": "1.1.0"
   },
   "vaadin": {
     "dependencies": {
@@ -77,9 +77,9 @@
       "transform-ast": "2.4.4",
       "typescript": "npm:@typescript/typescript6@6.0.2",
       "vite": "8.3.8",
-      "vite-plugin-checker": "1.0.0"
+      "vite-plugin-checker": "1.1.0"
     },
-    "hash": "29b1324b50f9211bd0aa9284370f688323d676b5b5a242972808144d7265d073"
+    "hash": "975ecb4b6db4ba5cebb30aaa5cbb20362952700a6ea6acc48d3bd8a30a7369c2"
   },
   "overrides": {
     "@vaadin/a11y-base": "25.3.7",
