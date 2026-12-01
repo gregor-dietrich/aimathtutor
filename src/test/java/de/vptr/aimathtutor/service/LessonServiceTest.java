@@ -385,6 +385,17 @@ class LessonServiceTest {
         assertEquals("Parent lesson not found", thrown.getMessage());
     }
 
+    @Test
+    @DisplayName("updateLesson refuses an unknown lesson publicId")
+    @TestTransaction
+    void updateLesson_unknownLesson_refused() {
+        final LessonEntity update = this.buildLesson("update_unknown");
+        update.publicId = "00000000000000000000nonexistent";
+
+        final var thrown = assertThrows(ValidationException.class, () -> this.lessonService.updateLesson(update));
+        assertEquals("Lesson not found", thrown.getMessage());
+    }
+
     @SuppressWarnings("NullAway")
     @Test
     @DisplayName("updateLesson clears parent when lesson.parent is null (PUT semantics)")

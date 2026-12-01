@@ -278,13 +278,15 @@ class UserRankServiceTest {
     }
 
     @Test
-    @DisplayName("Update non-existent rank throws exception")
+    @DisplayName("Update non-existent rank is refused")
     @Transactional
     void testUpdateNonExistentRank() {
         final UserRankDto updateDto = new UserRankDto();
         updateDto.name = "NonExistent";
 
-        assertThrows(Exception.class, () -> this.userRankService.updateRank("00000000000000000000000000", updateDto));
+        final var ex = assertThrows(ValidationException.class,
+                () -> this.userRankService.updateRank("00000000000000000000000000", updateDto));
+        assertEquals("User rank not found", ex.getMessage());
     }
 
     @Test

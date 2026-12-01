@@ -155,7 +155,7 @@ class UserGroupServiceTest {
     @Test
     @DisplayName("Should refuse an unknown group")
     @TestTransaction
-    void shouldThrowNotFoundForUnknownGroup() {
+    void shouldRefuseUnknownGroup() {
         final var thrown = assertThrows(ValidationException.class,
                 () -> this.userGroupService.getUsersInGroup(CREDENTIALS, "00000000000000000000000000"));
         assertEquals("Group not found", thrown.getMessage());
@@ -201,6 +201,18 @@ class UserGroupServiceTest {
         final UserGroupViewDto updated = this.userGroupService.updateGroup(created.publicId, update);
 
         assertEquals("Updated Group Name", updated.name);
+    }
+
+    @Test
+    @DisplayName("updateGroup refuses an unknown group publicId")
+    @TestTransaction
+    void testUpdateGroup_unknownGroup_refused() {
+        final UserGroupDto update = new UserGroupDto();
+        update.name = "Updated Group Name";
+
+        final var thrown = assertThrows(ValidationException.class,
+                () -> this.userGroupService.updateGroup("00000000000000000000nonexistent", update));
+        assertEquals("Group not found", thrown.getMessage());
     }
 
     @SuppressWarnings("NullAway")

@@ -245,7 +245,7 @@ public class LessonService {
      *            the lesson ID to delete
      * @return {@code true} if deletion succeeded, {@code false} if lesson not found
      * @throws ValidationException
-     *             if the session has ended
+     *             if the lesson has sub-lessons, or the session has ended
      * @throws PermissionDeniedException
      *             if the caller may not delete lessons
      */

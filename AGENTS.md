@@ -234,13 +234,15 @@ however.
 - **ULIDs:** Use `UlidUtil`, never import `com.github.f4b6a3.ulid.UlidCreator`
   directly. Enforced by Checkstyle `IllegalImport`.
 - **A service refuses with a plain `ValidationException`** whose message the
-  user reads (a missing permission: `PermissionDeniedException`);
-  `ServiceRejectionUtil` and `AsyncDataLoader` show it and log it at DEBUG.
-  Any other exception is a defect, shown as a failure and logged at ERROR, so
-  a check only a defect can fail throws `IllegalArgumentException` or
-  `IllegalStateException`. Do not throw `WebApplicationException`: the app has
-  no REST endpoints, and no handler shows one as a refusal. The few left are
-  in methods without a caller and in defect checks (#364).
+  user reads (a missing permission: `PermissionDeniedException`).
+  `ServiceRejectionUtil.runWrite`/`callWrite` and `AsyncDataLoader` show both;
+  a refusal is logged at DEBUG, a permission refusal at WARN in a write and at
+  DEBUG in a load. Anything else is an unexpected failure, shown as one and
+  logged at ERROR, so a check only a defect can fail throws
+  `IllegalArgumentException` or `IllegalStateException`. Do not throw
+  `WebApplicationException`: the app has no REST endpoints, and no handler
+  shows one as a refusal. The few left are in methods without a caller and in
+  defect checks (#364).
 - **Vaadin UI threading:** Never block the UI thread. Load view data through
   `AsyncDataLoader.load(...)` (`util/`), which runs the call off the UI thread
   with a timeout and applies the result or the error in `ui.access()`: a
@@ -417,11 +419,11 @@ this.aiTutorService.answerQuestionAsync(/* ... */).thenAccept(result -> {
   needs it VISIBLE; a reply and an author's edit also need its thread's first
   comment not HIDDEN. Otherwise, as for a missing comment (also in
   moderation), the service refuses with
-  `AppConstants.COMMENT_UNAVAILABLE_MESSAGE` (a plain `ValidationException`),
-  which `CommentsPanel.runWrite` reports as `UNAVAILABLE`: the discussion
-  reloads, and a refused reply leaves reply mode and keeps its text. A caller
-  with `commentEdit` edits, and one with `commentDelete` deletes,
-  another user's comment in any status.
+  `AppConstants.COMMENT_UNAVAILABLE_MESSAGE` (a plain `ValidationException`).
+  In the discussion, `CommentsPanel.runWrite` reports it as `UNAVAILABLE`: the
+  discussion reloads, and a refused reply leaves reply mode and keeps its
+  text. A caller with `commentEdit` edits, and one with `commentDelete`
+  deletes, another user's comment in any status.
 - **ConversationContextDto fields must stay `private final` with unmodifiable
   getters.**
 - **`VaadinSession.getCurrent()` can be null.** Always null-check. Applies to

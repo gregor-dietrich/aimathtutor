@@ -2,6 +2,7 @@ package de.vptr.aimathtutor.service;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 
 import jakarta.annotation.Nullable;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -11,8 +12,6 @@ import jakarta.validation.Valid;
 import jakarta.validation.ValidationException;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Response;
-
-import org.hibernate.exception.ConstraintViolationException;
 
 import de.vptr.aimathtutor.dto.SessionCredentials;
 import de.vptr.aimathtutor.dto.UserGroupDto;
@@ -77,11 +76,9 @@ public class UserGroupService {
      *            the group public ID
      * @return a list of {@link UserViewDto}s in the group
      * @throws ValidationException
-     *             if the session has ended
+     *             if the session has ended or the group is not found
      * @throws PermissionDeniedException
      *             if the caller may not view the administration
-     * @throws ValidationException
-     *             if the group is not found
      */
     @Transactional
     public List<UserViewDto> getUsersInGroup(@Nullable final SessionCredentials credentials,
@@ -255,18 +252,16 @@ public class UserGroupService {
         if (group == null) {
             throw new ValidationException("Group not found");
         }
+        if (this.userGroupMetaRepository.isUserInGroup(Objects.requireNonNull(user.id),
+                Objects.requireNonNull(group.id))) {
+            throw new ValidationException("User is already in this group");
+        }
 
         final var meta = new UserGroupMetaEntity();
         meta.user = user;
         meta.group = group;
-
-        try {
-            this.userGroupMetaRepository.persist(meta);
-            this.userGroupMetaRepository.flush();
-        } catch (final ConstraintViolationException e) {
-            throw new ValidationException("User is already in this group", e);
-        }
-
+        this.userGroupMetaRepository.persist(meta);
+        this.userGroupMetaRepository.flush();
         return meta;
     }
 
