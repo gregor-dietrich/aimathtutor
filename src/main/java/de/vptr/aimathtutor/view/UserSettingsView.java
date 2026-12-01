@@ -99,16 +99,16 @@ public class UserSettingsView extends VerticalLayout implements BeforeEnterObser
     public void beforeEnter(final BeforeEnterEvent event) {
         // Check authentication
         if (!this.authService.isAuthenticated()) {
-            event.rerouteTo(LoginView.class);
+            event.forwardTo(LoginView.class);
             return;
         }
 
-        // Accepted risk: this lookup does not check ban or activation. The check above refuses such an account, and the
-        // settings load in onAttach refuses one banned since, so the page shows only the account's own username and
-        // email until that load returns to the sign-in page.
+        // Accepted risk: this lookup does not check ban or activation. The settings load in onAttach refuses such an
+        // account, so the page shows only the account's own username and email until that load returns to the sign-in
+        // page.
         final var user = this.authService.getCurrentUserEntity();
         if (user == null) {
-            // The account was deleted or its password changed since the check above: the session has ended.
+            // The account was deleted or its password changed: the session has ended.
             NotificationUtil.showError(AppConstants.SESSION_ENDED_MESSAGE);
             event.forwardTo(LoginView.class);
             return;

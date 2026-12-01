@@ -13,9 +13,7 @@ import java.util.List;
 import java.util.UUID;
 
 import jakarta.inject.Inject;
-import jakarta.transaction.Transactional;
 
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -72,15 +70,6 @@ class AnalyticsServiceTest {
 
     @Inject
     AiInteractionRepository aiInteractionRepository;
-
-    @BeforeEach
-    @Transactional
-    void setUpAuthMock() {
-        final var teacher = this.userRepository.findByUsername("teacher");
-        if (teacher != null) {
-            when(this.authService.getUserId()).thenReturn(teacher.id);
-        }
-    }
 
     @SuppressWarnings("NullAway")
     private Long studentId() {
