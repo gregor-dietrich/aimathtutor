@@ -96,4 +96,17 @@ class PendingFuturesTest {
 
         assertEquals(1, future.cancels.get());
     }
+
+    @Test
+    @DisplayName("stillCurrent holds until cancelAll, and a check taken after it holds again")
+    void stillCurrentEndsAtCancelAll() {
+        final var before = this.pendingFutures.stillCurrent();
+        assertTrue(before.getAsBoolean());
+
+        this.pendingFutures.cancelAll();
+        final var after = this.pendingFutures.stillCurrent();
+
+        assertFalse(before.getAsBoolean());
+        assertTrue(after.getAsBoolean());
+    }
 }

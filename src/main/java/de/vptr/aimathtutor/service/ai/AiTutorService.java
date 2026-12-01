@@ -315,14 +315,17 @@ public class AiTutorService {
      * while waiting for the response. Runs on this service's virtual threads ({@code ai-call-}), which carry no
      * request, transaction or servlet context; the call may outlive the request that started it. Cancelling the
      * returned future does not stop the provider call. It does not log the interaction; see
-     * {@link #answerQuestionAndLogAsync}.
+     * {@link #answerQuestionAndLogAsync}. The context is copied when the call starts, so a later change to it does not
+     * reach this call. If a cancelled call then fails, the failure is logged only where a provider throws it; any other
+     * failure is dropped with the future.
      */
     public CompletableFuture<ChatMessageDto> answerQuestionAsync(final String question,
             @Nullable final String currentExpression, @Nullable final String initialExpression,
             @Nullable final String targetExpression, final String sessionId, final ConversationContextDto context,
             final String userIdStr) {
+        final var snapshot = snapshot(context);
         return CompletableFuture.supplyAsync(() -> this.answerQuestion(question, currentExpression, initialExpression,
-                targetExpression, sessionId, context, userIdStr), AI_EXECUTOR);
+                targetExpression, sessionId, snapshot, userIdStr), AI_EXECUTOR);
     }
 
     /**
@@ -330,15 +333,18 @@ public class AiTutorService {
      * details. The log is written on the same virtual thread ({@code ai-call-}) right after the answer, in a
      * transaction of its own, so the caller's continuation never writes to the database. A failure to log is logged and
      * does not fail the future. Cancelling the returned future does not stop the call or its log once they have
-     * started.
+     * started. The context is copied when the call starts, so a later change to it does not reach this call. If a
+     * cancelled call then fails, the failure is logged only where a provider throws it; any other failure is dropped
+     * with the future.
      */
     public CompletableFuture<ChatMessageDto> answerQuestionAndLogAsync(final String question,
             @Nullable final String currentExpression, @Nullable final String initialExpression,
             @Nullable final String targetExpression, final String sessionId, final ConversationContextDto context,
             final Long userId, final Long exerciseId) {
+        final var snapshot = snapshot(context);
         return CompletableFuture.supplyAsync(() -> {
             final var answer = this.answerQuestion(question, currentExpression, initialExpression, targetExpression,
-                    sessionId, context, String.valueOf(userId));
+                    sessionId, snapshot, String.valueOf(userId));
             this.logQuietly(() -> this.aiInteractionLogger.logQuestionInteraction(sessionId, userId, exerciseId,
                     question, answer.message != null ? answer.message : ""));
             return answer;
@@ -350,17 +356,26 @@ public class AiTutorService {
      * threads ({@code ai-call-}), which carry no request, transaction or servlet context; the call may outlive the
      * request that started it. A feedback that is not null is logged on the same thread right after it was produced, in
      * a transaction of its own; a failure to log is logged and does not fail the future. Cancelling the returned future
-     * does not stop the call or its log once they have started.
+     * does not stop the call or its log once they have started. The context is copied when the call starts, so a later
+     * change to it does not reach this call. If a cancelled call then fails, the failure is logged only where a
+     * provider throws it; any other failure is dropped with the future.
      */
     public CompletableFuture<AiFeedbackDto> analyzeMathActionAndLogAsync(final GraspableEventDto event,
             final ConversationContextDto context, final String userIdStr) {
+        final var snapshot = snapshot(context);
         return CompletableFuture.supplyAsync(() -> {
-            final var feedback = this.analyzeMathAction(event, context, userIdStr);
+            final var feedback = this.analyzeMathAction(event, snapshot, userIdStr);
             if (feedback != null) {
                 this.logQuietly(() -> this.aiInteractionLogger.logInteraction(event, feedback));
             }
             return feedback;
         }, AI_EXECUTOR);
+    }
+
+    /** Copies the context on the caller's thread, where it is consistent. */
+    private static ConversationContextDto snapshot(final ConversationContextDto context) {
+        return new ConversationContextDto(context.getRecentActions(), context.getRecentQuestions(),
+                context.getRecentAiMessages());
     }
 
     /** Runs a log write; a failure must not fail the future of an AI call that succeeded. */

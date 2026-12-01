@@ -20,7 +20,10 @@ import java.io.IOException;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BiConsumer;
 import java.util.stream.Stream;
 
 import jakarta.annotation.Nullable;
@@ -34,6 +37,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.invocation.InvocationOnMock;
 
 import de.vptr.aimathtutor.dto.AiFeedbackDto;
 import de.vptr.aimathtutor.dto.ChatMessageDto;
@@ -352,6 +357,52 @@ class AiTutorServiceConfigTest {
     private CompletableFuture<?> submitAnalysis() {
         return this.aiTutorService.analyzeMathActionAndLogAsync(this.buildSignificantEvent(),
                 new ConversationContextDto(), "u1");
+    }
+
+    /**
+     * Starts the async call with a context holding one question and one action, clears that context before the provider
+     * reads it, and checks that the provider still saw both: the call copied the context when it started.
+     */
+    @SuppressWarnings("NullAway")
+    @ParameterizedTest
+    @ValueSource(strings = { "answerQuestionAsync", "answerQuestionAndLogAsync", "analyzeMathActionAndLogAsync" })
+    @DisplayName("Each async AI call hands the provider the context as it was when the call started")
+    void asyncCall_snapshotsContext(final String method) throws Exception {
+        configureProvider("google", true);
+        when(this.googleAiProvider.isAvailable()).thenReturn(true);
+        final var release = new CountDownLatch(1);
+        final var seenItems = new AtomicReference<Integer>();
+        final BiConsumer<InvocationOnMock, Integer> recordAfterRelease = (invocation, index) -> {
+            assertDoesNotThrow(() -> assertTrue(release.await(10, TimeUnit.SECONDS)));
+            final ConversationContextDto seen = invocation.getArgument(index);
+            seenItems.set(seen.getRecentQuestions().size() + seen.getRecentActions().size());
+        };
+        when(this.googleAiProvider.answerQuestion(any(), any(), any(), any(), any())).thenAnswer(invocation -> {
+            recordAfterRelease.accept(invocation, 4);
+            return "answer";
+        });
+        when(this.googleAiProvider.analyzeMathAction(any(), any())).thenAnswer(invocation -> {
+            recordAfterRelease.accept(invocation, 1);
+            return AiFeedbackDto.positive("ok");
+        });
+        final var context = new ConversationContextDto();
+        context.addQuestion(ChatMessageDto.userQuestion("What is x?"));
+        context.addAction(this.buildSignificantEvent());
+
+        final CompletableFuture<?> future = switch (method) {
+            case "answerQuestionAsync" ->
+                this.aiTutorService.answerQuestionAsync("What is x?", null, null, null, "sid", context, "u1");
+            case "answerQuestionAndLogAsync" ->
+                this.aiTutorService.answerQuestionAndLogAsync("What is x?", null, null, null, "sid", context, 7L, 9L);
+            case "analyzeMathActionAndLogAsync" ->
+                this.aiTutorService.analyzeMathActionAndLogAsync(this.buildSignificantEvent(), context, "u1");
+            default -> throw new IllegalArgumentException(method);
+        };
+        context.clear();
+        release.countDown();
+        future.get(10, TimeUnit.SECONDS);
+
+        assertEquals(2, seenItems.get());
     }
 
     @Test

@@ -256,9 +256,13 @@ however.
   thread when the future is already complete, so it touches the UI only inside
   `ui.access()` and never writes to the database: a service that records a
   call's result does so in its own task, as `AiTutorService` logs the AI
-  interactions. A view keeps each such future in a `PendingFutures` (`util/`)
-  and calls its `cancelAll()` in `onDetach`; `AiChatUtil.handleAsyncAnswer` and
-  `handleAsyncFeedback` build the chains for the AI calls. Never inject
+  interactions. A view cancels each such future in `onDetach`. It hands an AI
+  answer or feedback future, with its `PendingFutures` (`util/`), to
+  `AiChatUtil.handleAsyncAnswer` or `handleAsyncFeedback`, which keep it there
+  and build its chain; `cancelAll()` then cancels it. Where the view starts its
+  chat afresh, it calls `cancelAll()` and clears its conversation context too:
+  a result already handed to `ui.access()` then shows nothing
+  (`PendingFutures.stillCurrent()`). Never inject
   `ManagedExecutor` (enforced by Checkstyle `IllegalImport`): its default
   propagation shares the starting request's context with a task that can
   outlive the request, leaving the finished request's servlet context attached,
@@ -267,7 +271,7 @@ however.
 ```java
 final var ui = getUI().orElse(null);
 if (ui == null) return;
-this.aiTutorService.answerQuestionAsync(/* ... */).thenAccept(result -> {
+this.someService.loadAsync(/* ... */).thenAccept(result -> {
     final var _ = ui.access(() -> { /* update UI */ });
 }).exceptionally(ex -> {
     final var _ = ui.access(() -> { /* show error */ });

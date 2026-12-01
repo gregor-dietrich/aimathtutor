@@ -7,12 +7,18 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
+import java.util.logging.Level;
+import java.util.logging.LogRecord;
+import java.util.logging.SimpleFormatter;
+
 import jakarta.inject.Inject;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import de.vptr.aimathtutor.exception.NonRetryableProviderException;
+import de.vptr.aimathtutor.util.TestLogCapture;
 import io.quarkus.test.junit.QuarkusTest;
 
 @QuarkusTest
@@ -54,6 +60,16 @@ class AbstractProviderServiceTest {
     }
 
     private static final TestProvider PROVIDER = new TestProvider();
+
+    private static void assertOneWarning(final List<LogRecord> records, final String... expectedParts) {
+        assertEquals(1, records.size());
+        final var record = records.get(0);
+        assertEquals(Level.WARNING, record.getLevel());
+        final var text = new SimpleFormatter().formatMessage(record);
+        for (final var part : expectedParts) {
+            assertTrue(text.contains(part), text);
+        }
+    }
 
     @Test
     @DisplayName("isApiKeyConfigured returns false for null")
@@ -130,6 +146,45 @@ class AbstractProviderServiceTest {
     @DisplayName("requireConfigured throws NonRetryableProviderException for blank value")
     void testRequireConfigured_throwsWhenBlank() {
         assertThrows(NonRetryableProviderException.class, () -> PROVIDER.callRequireConfigured("", "model setting"));
+    }
+
+    @Test
+    @DisplayName("requireApiKey logs one warning naming the provider and the property, never the key")
+    void testRequireApiKey_logsWarning() {
+        final var records = TestLogCapture.capture(AbstractProviderService.class,
+                () -> assertThrows(NonRetryableProviderException.class,
+                        () -> PROVIDER.callRequireApiKey("${SECRET_KEY_VALUE}", "app.test.api.key")));
+        assertOneWarning(records, "Test Provider", "API key not configured", "app.test.api.key");
+        final var text = new SimpleFormatter().formatMessage(records.get(0));
+        assertFalse(text.contains("SECRET_KEY_VALUE"), text);
+    }
+
+    @Test
+    @DisplayName("requireNonEmptyContent logs one warning naming the provider")
+    void testRequireNonEmptyContent_logsWarning() {
+        final var records = TestLogCapture.capture(AbstractProviderService.class,
+                () -> assertThrows(NonRetryableProviderException.class,
+                        () -> PROVIDER.callRequireNonEmptyContent(" ")));
+        assertOneWarning(records, "Test Provider", "Empty response");
+    }
+
+    @Test
+    @DisplayName("requireConfigured logs one warning naming the provider and the setting")
+    void testRequireConfigured_logsWarning() {
+        final var records = TestLogCapture.capture(AbstractProviderService.class,
+                () -> assertThrows(NonRetryableProviderException.class,
+                        () -> PROVIDER.callRequireConfigured("", "model setting")));
+        assertOneWarning(records, "Test Provider", "model setting not configured");
+    }
+
+    @Test
+    @DisplayName("requireSafeProviderUrl logs one warning naming the provider, the host and the validator's message")
+    void testRequireSafeProviderUrl_logsWarning() {
+        final var url = "http://example.invalid/v1";
+        final var records = TestLogCapture.capture(AbstractProviderService.class,
+                () -> assertThrows(NonRetryableProviderException.class,
+                        () -> this.googleService.requireSafeProviderUrl(url, AiConfigService.ProviderType.GOOGLE)));
+        assertOneWarning(records, "Google", "SSRF guard", "example.invalid");
     }
 
     @Test
