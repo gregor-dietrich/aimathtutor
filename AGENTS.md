@@ -146,10 +146,12 @@ however.
   runs Vaadin's frontend build), and Vaadin's opt-outs (`-Xlint:-serial`,
   `-Xlint:-this-escape`, a SpotBugs filter and a PMD ruleset). Dependabot
   therefore proposes no Quarkus or Vaadin versions. A Quarkus or Vaadin fix
-  arrives with a devkit release; ahead of one, only through the command-line
-  overrides `.devkit/docs/contract.md` describes (`-Dquarkus.platform.version=…`
-  or `-Dvaadin.version=…`, also through `MAVEN_ARGS`), which are unrecorded and
-  unchecked; a Vaadin override also needs `make regen-frontend`. `./devkitw`
+  arrives with a devkit release. Ahead of one, a Quarkus fix comes only through
+  the command-line override `.devkit/docs/contract.md` describes
+  (`-Dquarkus.platform.version=…`, also through `MAVEN_ARGS`), which is
+  unrecorded and unchecked. A Vaadin fix has no such route: `make lint` and
+  `make install`, and with them `make release` and CI, fail on any
+  `vaadin.version` but the parent's. `./devkitw`
   fetches the `devkit.toml` pin into a read-only per-user cache, after verifying
   the release tag's SSH signature and that the commit is on devkit's `main`, and
   links it as `.devkit`. Any `make` target creates the link; a bare `./mvnw` or
