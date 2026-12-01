@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
@@ -18,6 +19,7 @@ import static org.mockito.Mockito.when;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Stream;
 
@@ -50,6 +52,7 @@ import de.vptr.aimathtutor.dto.UserDto;
 import de.vptr.aimathtutor.dto.UserRankDto;
 import de.vptr.aimathtutor.dto.UserRankViewDto;
 import de.vptr.aimathtutor.entity.UserEntity;
+import de.vptr.aimathtutor.entity.UserRankEntity;
 import de.vptr.aimathtutor.repository.UserRankRepository;
 import de.vptr.aimathtutor.repository.UserRepository;
 import de.vptr.aimathtutor.service.security.AuthService;
@@ -69,6 +72,8 @@ import io.quarkus.test.junit.mockito.InjectSpy;
 @QuarkusTest
 @DisplayName("UserRankService Tests")
 class UserRankServiceTest {
+
+    private static final String NAME_TAKEN = "A rank with this name already exists";
 
     private static final String ADMIN_RANK_PUBLIC_ID = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
 
@@ -406,7 +411,7 @@ class UserRankServiceTest {
 
     @SuppressWarnings("NullAway")
     @ParameterizedTest(name = "{0}")
-    @MethodSource("failuresOtherThanForeignKey")
+    @MethodSource("failuresOtherThanForeignKeyOrUnique")
     @DisplayName("deleteRank lets a persistence failure other than a foreign-key violation through unchanged")
     @TestTransaction
     void testDeleteRank_otherPersistenceFailure(final PersistenceException failure) {
@@ -415,6 +420,95 @@ class UserRankServiceTest {
 
         assertSame(failure,
                 assertThrows(PersistenceException.class, () -> this.userRankService.deleteRank(rank.publicId)));
+    }
+
+    @SuppressWarnings("NullAway")
+    @Test
+    @DisplayName("createRank refuses a name another rank holds, however its whitespace differs")
+    @TestTransaction
+    void testCreateRank_nameTaken() {
+        final String suffix = UUID.randomUUID().toString().substring(0, 8);
+        this.userRankService.createRank(new UserRankDto("Dup Rank " + suffix));
+
+        final var ex = assertThrows(ValidationException.class,
+                () -> this.userRankService.createRank(new UserRankDto("  Dup   Rank " + suffix + " ")));
+
+        assertEquals(NAME_TAKEN, ex.getMessage());
+        assertNull(ex.getCause());
+    }
+
+    @SuppressWarnings("NullAway")
+    @Test
+    @DisplayName("updateRank refuses a rename to a name another rank holds")
+    @TestTransaction
+    void testUpdateRank_nameTaken() {
+        final UserRankViewDto a = this.createRank("TakenA_");
+        final UserRankViewDto b = this.createRank("TakenB_");
+
+        final var ex = assertThrows(ValidationException.class,
+                () -> this.userRankService.updateRank(b.publicId, new UserRankDto(a.name)));
+
+        assertEquals(NAME_TAKEN, ex.getMessage());
+        assertNull(ex.getCause());
+    }
+
+    @SuppressWarnings("NullAway")
+    @Test
+    @DisplayName("createRank refuses a name taken after the check, through the unique constraint")
+    @TestTransaction
+    void testCreateRank_uniqueViolation() {
+        final UserRankViewDto a = this.createRank("RaceA_");
+        // As when another administrator saves the name between the check and the insert
+        doReturn(Optional.empty()).when(this.userRankRepository).findByName(a.name);
+
+        final var ex =
+                assertThrows(ValidationException.class, () -> this.userRankService.createRank(new UserRankDto(a.name)));
+
+        assertEquals(NAME_TAKEN, ex.getMessage());
+        assertEquals(ConstraintKind.UNIQUE,
+                assertInstanceOf(ConstraintViolationException.class, ex.getCause()).getKind());
+    }
+
+    @SuppressWarnings("NullAway")
+    @Test
+    @DisplayName("updateRank refuses a rename to a name taken after the check, through the unique constraint")
+    @TestTransaction
+    void testUpdateRank_uniqueViolation() {
+        final UserRankViewDto a = this.createRank("RaceA_");
+        final UserRankViewDto b = this.createRank("RaceB_");
+        doReturn(Optional.empty()).when(this.userRankRepository).findByName(a.name);
+
+        final var ex = assertThrows(ValidationException.class,
+                () -> this.userRankService.updateRank(b.publicId, new UserRankDto(a.name)));
+
+        assertEquals(NAME_TAKEN, ex.getMessage());
+        assertEquals(ConstraintKind.UNIQUE,
+                assertInstanceOf(ConstraintViolationException.class, ex.getCause()).getKind());
+    }
+
+    @SuppressWarnings("NullAway")
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("failuresOtherThanForeignKeyOrUnique")
+    @DisplayName("createRank lets a persistence failure other than a unique violation through unchanged")
+    @TestTransaction
+    void testCreateRank_otherPersistenceFailure(final PersistenceException failure) {
+        doThrow(failure).when(this.userRankRepository).persist(any(UserRankEntity.class));
+
+        assertSame(failure, assertThrows(PersistenceException.class,
+                () -> this.userRankService.createRank(new UserRankDto("Failing_" + UUID.randomUUID()))));
+    }
+
+    @SuppressWarnings("NullAway")
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("failuresOtherThanForeignKeyOrUnique")
+    @DisplayName("updateRank lets a persistence failure other than a unique violation through unchanged")
+    @TestTransaction
+    void testUpdateRank_otherPersistenceFailure(final PersistenceException failure) {
+        final UserRankViewDto rank = this.createRank("FailingRename_");
+        doThrow(failure).when(this.userRankRepository).flush();
+
+        assertSame(failure, assertThrows(PersistenceException.class,
+                () -> this.userRankService.updateRank(rank.publicId, new UserRankDto(rank.name))));
     }
 
     @ParameterizedTest(name = "without {0}")
@@ -464,8 +558,10 @@ class UserRankServiceTest {
                 .grantsAdministration(this.userRankRepository.findByPublicId(rank.publicId).orElseThrow()));
     }
 
-    /** Persistence failures of a rank's delete that are not a foreign-key violation. */
-    static Stream<Arguments> failuresOtherThanForeignKey() {
+    /**
+     * Persistence failures of a rank's delete, create or rename that are neither a foreign-key nor a unique violation.
+     */
+    static Stream<Arguments> failuresOtherThanForeignKeyOrUnique() {
         return Stream.of(Arguments.of(Named.of("plain", new PersistenceException("Connection lost"))),
                 Arguments.of(Named.of("check constraint", new ConstraintViolationException("Check failed",
                         new SQLException("Check failed", "23514"), ConstraintKind.CHECK, "rank_check"))));
