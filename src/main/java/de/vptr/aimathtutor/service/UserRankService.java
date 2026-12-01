@@ -9,10 +9,12 @@ import java.util.regex.Pattern;
 import jakarta.annotation.Nullable;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
-import jakarta.persistence.PersistenceException;
 import jakarta.transaction.Transactional;
 import jakarta.validation.Valid;
 import jakarta.validation.ValidationException;
+
+import org.hibernate.exception.ConstraintViolationException;
+import org.hibernate.exception.ConstraintViolationException.ConstraintKind;
 
 import de.vptr.aimathtutor.dto.Permission;
 import de.vptr.aimathtutor.dto.UserRankDto;
@@ -301,9 +303,12 @@ public class UserRankService {
             final boolean deleted = this.userRankRepository.deleteByPublicId(publicId);
             this.userRankRepository.flush();
             return deleted;
-        } catch (final PersistenceException e) {
-            throw new ValidationException("Cannot delete rank because users are assigned to this rank. "
-                    + "Please reassign these users to a different rank before deleting.", e);
+        } catch (final ConstraintViolationException e) {
+            // users_rank_id_fkey is the only constraint the delete can violate: a user assigned after the count
+            throw e.getKind() == ConstraintKind.FOREIGN_KEY
+                    ? new ValidationException("Cannot delete rank because users are assigned to this rank. "
+                            + "Please reassign these users to a different rank before deleting.", e)
+                    : e;
         }
     }
 

@@ -3,10 +3,14 @@ package de.vptr.aimathtutor.service;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
@@ -20,9 +24,13 @@ import java.util.stream.Stream;
 
 import jakarta.annotation.Nullable;
 import jakarta.inject.Inject;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceException;
 import jakarta.transaction.Transactional;
 import jakarta.validation.ValidationException;
 
+import org.hibernate.exception.ConstraintViolationException;
+import org.hibernate.exception.ConstraintViolationException.ConstraintKind;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -51,6 +59,7 @@ import de.vptr.aimathtutor.util.TestUserRankFactory;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.TestTransaction;
 import io.quarkus.test.junit.QuarkusTest;
+import io.quarkus.test.junit.mockito.InjectSpy;
 
 /**
  * Integration tests for UserRankService. Tests CRUD operations, searching, and permission management for user ranks.
@@ -64,14 +73,17 @@ class UserRankServiceTest {
     @Inject
     UserRankService userRankService;
 
-    @Inject
+    @InjectSpy
     UserRankRepository userRankRepository;
 
-    @Inject
+    @InjectSpy
     UserRepository userRepository;
 
     @Inject
     UserService userService;
+
+    @Inject
+    EntityManager em;
 
     @InjectMock
     PermissionService permissionService;
@@ -80,9 +92,10 @@ class UserRankServiceTest {
     @BeforeEach
     @Transactional
     void setUp() {
-        // The caller is an administrator unless a test says otherwise, so the privilege ceiling never applies
-        when(this.permissionService.findCurrentUserRank())
-                .thenReturn(this.userRankRepository.findByPublicId(ADMIN_RANK_PUBLIC_ID).orElseThrow());
+        // The caller is an administrator unless a test says otherwise, so the privilege ceiling never applies. The
+        // rank is read first: a call on a spy inside when() leaves the stubbing unfinished.
+        final var adminRank = this.userRankRepository.findByPublicId(ADMIN_RANK_PUBLIC_ID).orElseThrow();
+        when(this.permissionService.findCurrentUserRank()).thenReturn(adminRank);
         // Clean up test ranks from previous runs
         final List<String> testRankNames =
                 List.of("TestRank", "TestRankToUpdate", "TestRankToDelete", "TestAdminRank123", "TestUserRank456");
@@ -457,15 +470,46 @@ class UserRankServiceTest {
     @DisplayName("deleteRank refuses when users are assigned to the rank")
     @TestTransaction
     void testDeleteRank_withAssignedUsers() {
-        final UserRankDto rankDto = new UserRankDto();
-        rankDto.name = "ConflictRank_" + UUID.randomUUID().toString().substring(0, 8);
-        rankDto.set(Permission.COMMENT_ADD, true);
-        final UserRankViewDto rank = this.userRankService.createRank(rankDto);
+        final UserRankViewDto rank = this.createRank("ConflictRank_");
         this.createActiveUser(rank.publicId);
 
         final var ex = assertThrows(ValidationException.class, () -> this.userRankService.deleteRank(rank.publicId));
         assertEquals("Cannot delete rank because 1 user(s) are assigned to this rank. "
                 + "Please reassign these users to a different rank before deleting.", ex.getMessage());
+    }
+
+    @SuppressWarnings("NullAway")
+    @Test
+    @DisplayName("deleteRank refuses when a user assigned after its count fails the foreign key")
+    @TestTransaction
+    void testDeleteRank_foreignKeyViolation() {
+        final UserRankViewDto rank = this.createRank("FkRank_");
+        this.createActiveUser(rank.publicId);
+        // As when another transaction assigns the user between the count and the delete: the count misses the user,
+        // and the session does not hold it
+        this.userRepository.flush();
+        this.em.clear();
+        doReturn(0L).when(this.userRepository).countByRankPublicId(rank.publicId);
+
+        final var ex = assertThrows(ValidationException.class, () -> this.userRankService.deleteRank(rank.publicId));
+
+        assertEquals("Cannot delete rank because users are assigned to this rank. "
+                + "Please reassign these users to a different rank before deleting.", ex.getMessage());
+        final var cause = assertInstanceOf(ConstraintViolationException.class, ex.getCause());
+        assertEquals(ConstraintKind.FOREIGN_KEY, cause.getKind());
+    }
+
+    @SuppressWarnings("NullAway")
+    @Test
+    @DisplayName("deleteRank lets a persistence failure other than a foreign key through unchanged")
+    @TestTransaction
+    void testDeleteRank_otherPersistenceFailure() {
+        final UserRankViewDto rank = this.createRank("LockedRank_");
+        final var failure = new PersistenceException("Lock timeout");
+        doThrow(failure).when(this.userRankRepository).flush();
+
+        assertSame(failure,
+                assertThrows(PersistenceException.class, () -> this.userRankService.deleteRank(rank.publicId)));
     }
 
     @ParameterizedTest(name = "{0} without {1}")
@@ -541,6 +585,13 @@ class UserRankServiceTest {
         this.userRepository.findAll().stream().filter(
                 u -> UserRepository.isActiveAdministrator(u) && !Objects.equals(keptRankPublicId, u.rank.publicId))
                 .forEach(u -> u.banned = true);
+    }
+
+    private UserRankViewDto createRank(final String namePrefix) {
+        final UserRankDto rankDto = new UserRankDto();
+        rankDto.name = namePrefix + UUID.randomUUID().toString().substring(0, 8);
+        rankDto.set(Permission.COMMENT_ADD, true);
+        return this.userRankService.createRank(rankDto);
     }
 
     @SuppressWarnings("NullAway")
