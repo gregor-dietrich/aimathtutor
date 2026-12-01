@@ -180,7 +180,7 @@ public class UserRankService {
         // Complete replacement (PUT semantics)
         // The name is assigned only after the lookup: a query run while the rank is dirty would flush its UPDATE first
         final String name = this.normalizeAndValidateRankName(rankDto.name);
-        this.requireNameFree(name, existingRank);
+        this.requireNameFree(name, existingRank.publicId);
         existingRank.name = name;
         applyPermissions(existingRank, rankDto);
         requireWithin(existingRank, ceiling);
@@ -238,14 +238,14 @@ public class UserRankService {
      *
      * @param normalized
      *            the normalized name to write
-     * @param edited
-     *            the rank being renamed, or null when creating one
+     * @param targetPublicId
+     *            the public ID of the rank being saved; null when creating one
      * @throws ValidationException
      *             if another rank holds the name
      */
-    private void requireNameFree(final String normalized, @Nullable final UserRankEntity edited) {
-        final var holder = this.userRankRepository.findByName(normalized).orElse(null);
-        if (holder != null && (edited == null || !Objects.equals(holder.publicId, edited.publicId))) {
+    private void requireNameFree(final String normalized, @Nullable final String targetPublicId) {
+        if (this.userRankRepository.findByName(normalized)
+                .filter(holder -> !Objects.equals(holder.publicId, targetPublicId)).isPresent()) {
             throw new ValidationException(NAME_TAKEN_MESSAGE);
         }
     }

@@ -424,7 +424,7 @@ class UserRankServiceTest {
 
     @SuppressWarnings("NullAway")
     @Test
-    @DisplayName("createRank refuses a name another rank holds, however its whitespace differs")
+    @DisplayName("createRank refuses a name another rank holds, written with extra spaces")
     @TestTransaction
     void testCreateRank_nameTaken() {
         final String suffix = UUID.randomUUID().toString().substring(0, 8);
@@ -563,8 +563,11 @@ class UserRankServiceTest {
      */
     static Stream<Arguments> failuresOtherThanForeignKeyOrUnique() {
         return Stream.of(Arguments.of(Named.of("plain", new PersistenceException("Connection lost"))),
-                Arguments.of(Named.of("check constraint", new ConstraintViolationException("Check failed",
-                        new SQLException("Check failed", "23514"), ConstraintKind.CHECK, "rank_check"))));
+                Arguments.of(Named.of("check constraint",
+                        new ConstraintViolationException("Check failed", new SQLException("Check failed", "23514"),
+                                ConstraintKind.CHECK, "rank_check"))),
+                Arguments.of(Named.of("not-null constraint", new ConstraintViolationException("Not null failed",
+                        new SQLException("Not null failed", "23502"), ConstraintKind.NOT_NULL, "rank_not_null"))));
     }
 
     /**
