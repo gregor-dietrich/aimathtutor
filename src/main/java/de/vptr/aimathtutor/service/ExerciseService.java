@@ -246,39 +246,7 @@ public class ExerciseService {
         // The owner is kept; ownership changes would need a dedicated admin method.
 
         // Set lesson if provided
-        this.applyLessonToExercise(existingExercise, exerciseDto.lessonPublicId, true);
-
-        this.exerciseRepository.persist(existingExercise);
-        return new ExerciseViewDto(existingExercise);
-    }
-
-    /**
-     * Partially updates an existing exercise (PATCH semantics). Only updates exercise properties that are explicitly
-     * provided in the DTO; null values are ignored. Validates the lesson reference if provided.
-     *
-     * @param publicId
-     *            the public ID of the exercise to update
-     * @param exerciseDto
-     *            the partial exercise data with selected fields to update
-     * @return the updated {@link ExerciseViewDto}
-     * @throws ValidationException
-     *             if the exercise is not found, provided references are invalid, or the session has ended
-     * @throws PermissionDeniedException
-     *             if the caller may not edit exercises
-     */
-    @Transactional
-    public ExerciseViewDto patchExercise(final String publicId, final @Valid ExerciseDto exerciseDto) {
-        this.permissionService.requireExerciseEdit();
-
-        final ExerciseEntity existingExercise = this.requireExerciseFound(publicId);
-
-        // Partial update (PATCH semantics) - only update provided fields
-        patchFields(existingExercise, exerciseDto);
-
-        // Set lesson if provided (PATCH: null keeps existing)
-        if (exerciseDto.lessonPublicId != null) {
-            this.applyLessonToExercise(existingExercise, exerciseDto.lessonPublicId, false);
-        }
+        this.applyLessonToExercise(existingExercise, exerciseDto.lessonPublicId);
 
         this.exerciseRepository.persist(existingExercise);
         return new ExerciseViewDto(existingExercise);
@@ -394,41 +362,6 @@ public class ExerciseService {
         exercise.graspableHints = exerciseDto.graspableHints;
     }
 
-    /** Overwrites only the exercise fields the DTO provides (PATCH). */
-    private static void patchFields(final ExerciseEntity exercise, final ExerciseDto exerciseDto) {
-        if (exerciseDto.title != null && !exerciseDto.title.isBlank()) {
-            exercise.title = exerciseDto.title;
-        }
-        if (exerciseDto.content != null && !exerciseDto.content.isBlank()) {
-            exercise.content = STRICT_HTML_POLICY.sanitize(exerciseDto.content);
-        }
-        if (exerciseDto.published != null) {
-            exercise.published = exerciseDto.published;
-        }
-        if (exerciseDto.commentable != null) {
-            exercise.commentable = exerciseDto.commentable;
-        }
-        patchGraspableFields(exercise, exerciseDto);
-    }
-
-    private static void patchGraspableFields(final ExerciseEntity exercise, final ExerciseDto exerciseDto) {
-        if (exerciseDto.graspableEnabled != null) {
-            exercise.graspableEnabled = exerciseDto.graspableEnabled;
-        }
-        if (exerciseDto.graspableInitialExpression != null) {
-            exercise.graspableInitialExpression = exerciseDto.graspableInitialExpression;
-        }
-        if (exerciseDto.graspableTargetExpression != null) {
-            exercise.graspableTargetExpression = exerciseDto.graspableTargetExpression;
-        }
-        if (exerciseDto.graspableDifficulty != null) {
-            exercise.graspableDifficulty = exerciseDto.graspableDifficulty;
-        }
-        if (exerciseDto.graspableHints != null) {
-            exercise.graspableHints = exerciseDto.graspableHints;
-        }
-    }
-
     private ExerciseEntity requireExerciseFound(final String publicId) {
         final ExerciseEntity exercise = this.exerciseRepository.findByPublicId(publicId).orElse(null);
         if (exercise == null) {
@@ -441,24 +374,17 @@ public class ExerciseService {
      * Applies a lesson reference to an exercise.
      *
      * <p>
-     * When {@code lessonPublicId} is null or blank, the lesson is cleared (set to null) only if {@code clearIfMissing}
-     * is true; otherwise the existing lesson is preserved. When {@code lessonPublicId} is non-blank and cannot be
-     * resolved, a {@link ValidationException} is thrown.
+     * When {@code lessonPublicId} is null or blank, the lesson is cleared (set to null). When it is non-blank and
+     * cannot be resolved, a {@link ValidationException} is thrown.
      *
      * @param exercise
      *            the exercise to update
      * @param lessonPublicId
-     *            the lesson public ID (null/blank clears the lesson when clearIfMissing is true)
-     * @param clearIfMissing
-     *            if true, clears the lesson when lessonPublicId is null/blank; if false, preserves the existing lesson
-     *            for null/blank
+     *            the lesson public ID (null/blank clears the lesson)
      */
-    private void applyLessonToExercise(final ExerciseEntity exercise, @Nullable final String lessonPublicId,
-            final boolean clearIfMissing) {
+    private void applyLessonToExercise(final ExerciseEntity exercise, @Nullable final String lessonPublicId) {
         if (lessonPublicId == null || lessonPublicId.isBlank()) {
-            if (clearIfMissing) {
-                exercise.lesson = null;
-            }
+            exercise.lesson = null;
             return;
         }
         final LessonEntity lesson = this.lessonRepository.findByPublicId(lessonPublicId).orElse(null);

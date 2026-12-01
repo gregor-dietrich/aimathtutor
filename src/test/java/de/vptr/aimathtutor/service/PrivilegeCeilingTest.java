@@ -175,7 +175,7 @@ class PrivilegeCeilingTest {
 
     @SuppressWarnings("NullAway")
     @Test
-    @DisplayName("Granting the caller's own rank a permission it lacks is refused (update)")
+    @DisplayName("Granting the caller's own rank a permission it lacks is refused")
     @TestTransaction
     void updateOwnRankBeyondCallerIsRefused() {
         this.actAsManager();
@@ -186,47 +186,17 @@ class PrivilegeCeilingTest {
         assertRefused(() -> this.userRankService.updateRank(this.callerRank.publicId, dto));
     }
 
-    @SuppressWarnings("NullAway")
     @Test
-    @DisplayName("Granting the caller's own rank a permission it lacks is refused (patch)")
-    @TestTransaction
-    void patchOwnRankBeyondCallerIsRefused() {
-        this.actAsManager();
-        final UserRankDto dto = new UserRankDto();
-        dto.set(Permission.LESSON_ADD, true);
-
-        assertRefused(() -> this.userRankService.patchRank(this.callerRank.publicId, dto));
-    }
-
-    @Test
-    @DisplayName("Editing a higher rank is refused, even without granting anything")
-    @TestTransaction
-    void editHigherRankIsRefused() {
-        this.actAsManager();
-        final UserRankDto strip = new UserRankDto();
-        strip.set(Permission.AI_CONFIG_EDIT, false);
-
-        assertRefused(() -> this.userRankService.patchRank(ADMIN_RANK_PUBLIC_ID, strip));
-    }
-
-    @ParameterizedTest(name = "{0}")
-    @ValueSource(strings = { "updateRank", "patchRank" })
     @DisplayName("Lowering a higher rank to exactly the caller's permissions is refused")
     @TestTransaction
-    void lowerHigherRankToCallerLevelIsRefused(final String method) {
+    void lowerHigherRankToCallerLevelIsRefused() {
         this.actAsManager();
-        // After either edit the Admin rank holds exactly the caller's permissions, so only the check of the rank
+        // After the edit the Admin rank holds exactly the caller's permissions, so only the check of the rank
         // before the edit can refuse
-        final UserRankDto dto;
-        if ("updateRank".equals(method)) {
-            dto = rankDto(true);
-            dto.name = this.userRankRepository.findByPublicId(ADMIN_RANK_PUBLIC_ID).orElseThrow().name;
-        } else {
-            dto = withoutPermissionsBeyondCaller();
-        }
+        final UserRankDto dto = rankDto(true);
+        dto.name = this.userRankRepository.findByPublicId(ADMIN_RANK_PUBLIC_ID).orElseThrow().name;
 
-        assertRefused("updateRank".equals(method) ? () -> this.userRankService.updateRank(ADMIN_RANK_PUBLIC_ID, dto)
-                : () -> this.userRankService.patchRank(ADMIN_RANK_PUBLIC_ID, dto));
+        assertRefused(() -> this.userRankService.updateRank(ADMIN_RANK_PUBLIC_ID, dto));
     }
 
     @SuppressWarnings("NullAway")
@@ -307,12 +277,11 @@ class PrivilegeCeilingTest {
         this.actAsManager();
         final UserRankViewDto same = this.userRankService.createRank(rankDto(true));
         final UserRankViewDto lower = this.userRankService.createRank(rankDto(false));
-        final UserRankDto rename = new UserRankDto();
-        rename.name = "Renamed_" + UUID.randomUUID().toString().substring(0, 8);
+        final UserRankDto rename = rankDto(true);
         final UserRankDto narrow = rankDto(false);
         narrow.name = same.name;
 
-        assertDoesNotThrow(() -> this.userRankService.patchRank(this.callerRank.publicId, rename));
+        assertDoesNotThrow(() -> this.userRankService.updateRank(this.callerRank.publicId, rename));
         assertDoesNotThrow(() -> this.userRankService.updateRank(same.publicId, narrow));
         assertDoesNotThrow(() -> this.userRankService.deleteRank(lower.publicId));
     }
@@ -338,15 +307,6 @@ class PrivilegeCeilingTest {
         dto.name = "Rank_" + UUID.randomUUID().toString().substring(0, 8);
         for (final var permission : MANAGER) {
             dto.set(permission, manager || permission == Permission.ADMIN_VIEW || permission == Permission.USER_EDIT);
-        }
-        return dto;
-    }
-
-    /** A PATCH that switches off every permission the seeded Admin rank holds beyond the caller's rank. */
-    private static UserRankDto withoutPermissionsBeyondCaller() {
-        final UserRankDto dto = new UserRankDto();
-        for (final var permission : EnumSet.complementOf(MANAGER)) {
-            dto.set(permission, false);
         }
         return dto;
     }

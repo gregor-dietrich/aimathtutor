@@ -88,8 +88,7 @@ public class UserRankService {
 
     /**
      * Retrieves all available user ranks in the system. Result is cached because ranks are read on most admin requests
-     * but rarely written; cache is invalidated by {@link #createRank}, {@link #updateRank}, {@link #patchRank}, and
-     * {@link #deleteRank}.
+     * but rarely written; cache is invalidated by {@link #createRank}, {@link #updateRank}, and {@link #deleteRank}.
      *
      * @return a list of all {@link UserRankViewDto} objects
      */
@@ -184,7 +183,7 @@ public class UserRankService {
         // would corrupt those lookups and the displayed value.
         rank.name = this.normalizeAndValidateRankName(rankDto.name);
 
-        applyPermissions(rank, rankDto, false);
+        applyPermissions(rank, rankDto);
         requireWithin(rank, ceiling);
 
         this.userRankRepository.persist(rank);
@@ -219,47 +218,7 @@ public class UserRankService {
 
         // Complete replacement (PUT semantics)
         existingRank.name = this.normalizeAndValidateRankName(rankDto.name);
-        applyPermissions(existingRank, rankDto, false);
-        requireWithin(existingRank, ceiling);
-        requireAdministrationKept(existingRank, holdsLastAdministrators);
-
-        this.userRankRepository.persist(existingRank);
-        // @Version advances at flush: flush so the returned DTO carries the new version
-        this.userRankRepository.flush();
-        return new UserRankViewDto(existingRank);
-    }
-
-    /**
-     * Partially updates an existing user rank (PATCH semantics). Only updates permissions that are explicitly provided
-     * in the DTO; null values are ignored. A non-null {@code rankDto.version} is checked like a full update's; null
-     * skips the check.
-     *
-     * @param publicId
-     *            the public ID of the rank to update
-     * @param rankDto
-     *            the partial rank data with selected permissions to update
-     * @return the updated {@link UserRankViewDto}
-     * @throws ValidationException
-     *             if the rank is not found, the rank, before or after the change, grants a permission the caller's rank
-     *             lacks, or the change would leave no active Administrator, or the DTO's version is stale, or the
-     *             session has ended
-     * @throws PermissionDeniedException
-     *             if the caller may not edit ranks
-     */
-    @Transactional
-    @CacheInvalidateAll(cacheName = RANK_CACHE)
-    public UserRankViewDto patchRank(final String publicId, final @Valid UserRankDto rankDto) {
-        final var target = this.loadRankForEdit(publicId, rankDto.version);
-        final UserRankEntity existingRank = target.rank();
-        final Set<Permission> ceiling = target.ceiling();
-        final boolean holdsLastAdministrators = this.holdsLastAdministrators(existingRank);
-
-        // Partial update (PATCH semantics) - only update provided fields. A provided name is still
-        // normalized and rejected when blank; a null name leaves the existing value untouched.
-        if (rankDto.name != null) {
-            existingRank.name = this.normalizeAndValidateRankName(rankDto.name);
-        }
-        applyPermissions(existingRank, rankDto, true);
+        applyPermissions(existingRank, rankDto);
         requireWithin(existingRank, ceiling);
         requireAdministrationKept(existingRank, holdsLastAdministrators);
 
@@ -470,21 +429,16 @@ public class UserRankService {
     }
 
     /**
-     * Applies the DTO's permissions to the entity. A permission the DTO does not provide becomes false in a full update
-     * and stays as it is in a partial one.
+     * Applies the DTO's permissions to the entity. A permission the DTO does not provide becomes false.
      *
      * @param target
      *            the entity to update
      * @param source
      *            the DTO to read from
-     * @param patch
-     *            true for PATCH semantics
      */
-    private static void applyPermissions(final UserRankEntity target, final UserRankDto source, final boolean patch) {
+    private static void applyPermissions(final UserRankEntity target, final UserRankDto source) {
         for (final var permission : Permission.values()) {
-            if (!patch || source.get(permission) != null) {
-                setPermission(target, permission, source.has(permission));
-            }
+            setPermission(target, permission, source.has(permission));
         }
     }
 

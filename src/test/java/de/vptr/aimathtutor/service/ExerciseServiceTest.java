@@ -248,22 +248,6 @@ class ExerciseServiceTest {
         assertTrue(updated.commentable);
     }
 
-    @SuppressWarnings("NullAway")
-    @Test
-    @DisplayName("patchExercise updates only the provided field")
-    @TestTransaction
-    void testPatchExercise_updatesProvidedField() {
-        final ExerciseViewDto created = this.exerciseService.createExercise(this.buildDto(false));
-
-        final ExerciseDto patch = new ExerciseDto();
-        patch.published = true;
-
-        final ExerciseViewDto patched = this.exerciseService.patchExercise(created.publicId, patch);
-
-        assertEquals(created.title, patched.title, "Title should be unchanged after patch");
-        assertTrue(patched.published);
-    }
-
     @Test
     @DisplayName("searchExercises with blank query returns all exercises")
     @TestTransaction
@@ -363,76 +347,12 @@ class ExerciseServiceTest {
     }
 
     @Test
-    @DisplayName("patchExercise refuses an unknown publicId")
-    @TestTransaction
-    void patchExercise_notFound_refused() {
-        final ExerciseDto patch = new ExerciseDto();
-        patch.published = true;
-
-        final var thrown = assertThrows(ValidationException.class,
-                () -> this.exerciseService.patchExercise("00000000000000000000nonexistent", patch));
-        assertEquals("Exercise not found", thrown.getMessage());
-    }
-
-    @Test
     @DisplayName("findByDateRange with invalid date format returns empty list")
     @TestTransaction
     void findByDateRange_invalidFormat_returnsEmpty() {
         final var results = this.exerciseService.findByDateRange(CREDENTIALS, "not-a-date", "also-not-a-date");
         assertNotNull(results);
         assertTrue(results.isEmpty());
-    }
-
-    @SuppressWarnings("NullAway")
-    @Test
-    @DisplayName("patchExercise updates graspable fields when provided")
-    @TestTransaction
-    void patchExercise_updatesGraspableFields() {
-        final ExerciseViewDto created = this.exerciseService.createExercise(this.buildDto(false));
-
-        final ExerciseDto patch = new ExerciseDto();
-        patch.graspableEnabled = Boolean.TRUE;
-        patch.graspableTargetExpression = "x = 5";
-        patch.graspableInitialExpression = "x + 1 = 6";
-
-        final ExerciseViewDto patched = this.exerciseService.patchExercise(created.publicId, patch);
-
-        assertEquals(true, patched.graspableEnabled);
-        assertEquals("x = 5", patched.graspableTargetExpression);
-    }
-
-    @SuppressWarnings("NullAway")
-    @Test
-    @DisplayName("patchExercise attaches lesson when lessonPublicId provided")
-    @TestTransaction
-    void patchExercise_attachesLesson() {
-        final var lessonEntity = new LessonEntity();
-        lessonEntity.name = "patch_lesson_" + UUID.randomUUID().toString().substring(0, 8);
-        final LessonViewDto lesson = this.lessonService.createLesson(lessonEntity);
-        final ExerciseViewDto created = this.exerciseService.createExercise(this.buildDto(true));
-
-        final ExerciseDto patch = new ExerciseDto();
-        patch.lessonPublicId = lesson.publicId;
-        final ExerciseViewDto patched = this.exerciseService.patchExercise(created.publicId, patch);
-
-        assertEquals(lesson.publicId, patched.lessonPublicId);
-    }
-
-    @SuppressWarnings("NullAway")
-    @Test
-    @DisplayName("patchExercise updates title and content when provided as non-blank values")
-    @TestTransaction
-    void testPatchExercise_updatesTitleAndContent() {
-        final ExerciseViewDto created = this.exerciseService.createExercise(this.buildDto(false));
-
-        final ExerciseDto patch = new ExerciseDto();
-        patch.title = "Patched Title";
-        patch.content = "Patched content text";
-
-        final ExerciseViewDto patched = this.exerciseService.patchExercise(created.publicId, patch);
-
-        assertEquals("Patched Title", patched.title);
-        assertEquals("Patched content text", patched.content);
     }
 
     @SuppressWarnings("NullAway")
@@ -487,26 +407,6 @@ class ExerciseServiceTest {
         update.lessonPublicId = "00000000000000000000nonexistent";
 
         assertThrows(ValidationException.class, () -> this.exerciseService.updateExercise(created.publicId, update));
-    }
-
-    @SuppressWarnings("NullAway")
-    @Test
-    @DisplayName("patchExercise with blank lessonPublicId keeps the existing lesson (clearIfMissing=false)")
-    @TestTransaction
-    void testPatchExercise_withBlankLessonPublicId_keepsExistingLesson() {
-        final var lessonEntity = new LessonEntity();
-        lessonEntity.name = "pk_lesson_" + UUID.randomUUID().toString().substring(0, 8);
-        final LessonViewDto lesson = this.lessonService.createLesson(lessonEntity);
-
-        final ExerciseDto dto = this.buildDto(true);
-        dto.lessonPublicId = lesson.publicId;
-        final ExerciseViewDto created = this.exerciseService.createExercise(dto);
-
-        final ExerciseDto patch = new ExerciseDto();
-        patch.lessonPublicId = "";
-        final ExerciseViewDto patched = this.exerciseService.patchExercise(created.publicId, patch);
-
-        assertEquals(lesson.publicId, patched.lessonPublicId);
     }
 
 }

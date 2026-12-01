@@ -389,7 +389,7 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
   without a case for every constant. `UserRankService.setPermission` writes
   them; its switch needs a `default` (Checkstyle and PMD), so `PermissionTest`
   catches a missing case there. The DTOs hold them in an `EnumMap`, where a
-  missing key means "not provided" for a PATCH; the privilege ceiling compares
+  missing key is not granted; the privilege ceiling compares
   `Set<Permission>`s, and `UserRankEntity.granted()` returns a snapshot. A new
   permission needs its constant, its entity field, a migration that adds the
   column and sets it on every rank holding all the others (otherwise no
@@ -604,7 +604,7 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
 - **Every user or rank write path a caller triggers must keep an active
   administrator** (activated, unbanned, rank holding every permission;
   `UserRepository.isActiveAdministrator`). A path that can remove one
-  (`updateUser`, `patchUser`, `deleteUser`, `updateRank`, `patchRank`) calls
+  (`updateUser`, `patchUser`, `deleteUser`, `updateRank`) calls
   `UserRepository.lockAdministrators()` first, before its permission check loads
   the caller and before it loads the target, so concurrent writes can't each
   count the other's administrator; this relies on READ COMMITTED, which

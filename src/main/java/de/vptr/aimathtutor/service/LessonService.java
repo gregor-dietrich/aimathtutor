@@ -163,45 +163,6 @@ public class LessonService {
     }
 
     /**
-     * Partially updates an existing lesson (PATCH semantics). Only updates lesson properties that are explicitly
-     * provided; null values are ignored. Validates parent if being changed and prevents circular references.
-     *
-     * @param lesson
-     *            the lesson entity with partial update details (must have its public ID set)
-     * @return the updated {@link LessonViewDto}
-     * @throws ValidationException
-     *             if the lesson or its parent is not found, the parent would create a circular reference, or the
-     *             session has ended
-     * @throws PermissionDeniedException
-     *             if the caller may not edit lessons
-     */
-    @Transactional
-    public LessonViewDto patchLesson(final LessonEntity lesson) {
-        this.permissionService.requireLessonEdit();
-
-        final var existingLesson = this.requireLessonFound(lesson.publicId);
-
-        // Partial update (PATCH semantics) - only update provided fields
-        if (lesson.name != null) {
-            existingLesson.name = STRICT_HTML_POLICY.sanitize(lesson.name);
-        }
-
-        // Handle parent change if provided
-        if (lesson.parent != null) {
-            if (lesson.parent.id != null) {
-                existingLesson.parent =
-                        this.requireValidParent(this.lessonRepository.findById(lesson.parent.id), existingLesson);
-            } else {
-                // Set to null if parent ID is null (making it a root lesson)
-                existingLesson.parent = null;
-            }
-        }
-
-        final LessonEntity persisted = this.lessonRepository.persist(existingLesson);
-        return new LessonViewDto(persisted);
-    }
-
-    /**
      * Returns the given parent if it exists and is neither the lesson itself nor one of its descendants.
      *
      * @throws ValidationException

@@ -83,8 +83,7 @@ class LastAdministratorConcurrencyTest {
 
     @SuppressWarnings("NullAway")
     @ParameterizedTest(name = "{0}")
-    @ValueSource(
-            strings = { "patchUser", "updateUser", "deleteUser", "patchRank", "updateRank", "patchUser+patchRank" })
+    @ValueSource(strings = { "patchUser", "updateUser", "deleteUser", "updateRank", "patchUser+updateRank" })
     @DisplayName("Concurrent removals of the last two active administrators leave one")
     void concurrentRemovalsLeaveOneAdministrator(final String methods) throws InterruptedException {
         final var banned = new ArrayList<String>();
@@ -110,7 +109,7 @@ class LastAdministratorConcurrencyTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @ValueSource(strings = { "patchUser", "updateUser", "deleteUser", "patchRank", "updateRank" })
+    @ValueSource(strings = { "patchUser", "updateUser", "deleteUser", "updateRank" })
     @DisplayName("Every write path that can remove an administrator locks before its permission check")
     @TestTransaction
     void locksBeforePermissionCheck(final String method) {
@@ -123,8 +122,6 @@ class LastAdministratorConcurrencyTest {
             case "updateUser" ->
                 assertRefused("User not found", () -> this.userService.updateUser(UNKNOWN_PUBLIC_ID, update));
             case "deleteUser" -> assertFalse(this.userService.deleteUser(UNKNOWN_PUBLIC_ID));
-            case "patchRank" -> assertRefused("User rank not found",
-                    () -> this.userRankService.patchRank(UNKNOWN_PUBLIC_ID, new UserRankDto()));
             default -> assertRefused("User rank not found",
                     () -> this.userRankService.updateRank(UNKNOWN_PUBLIC_ID, new UserRankDto("unknown")));
         }
@@ -155,11 +152,6 @@ class LastAdministratorConcurrencyTest {
                 this.userService.updateUser(admin.publicId, deactivate);
             };
             case "deleteUser" -> (admin, rank) -> this.userService.deleteUser(admin.publicId);
-            case "patchRank" -> (admin, rank) -> {
-                final var strip = new UserRankDto();
-                strip.set(Permission.USER_RANK_EDIT, false);
-                this.userRankService.patchRank(rank, strip);
-            };
             default -> (admin, rank) -> this.userRankService.updateRank(rank,
                     TestUserRankFactory.rankWithout(Permission.USER_RANK_EDIT));
         };
