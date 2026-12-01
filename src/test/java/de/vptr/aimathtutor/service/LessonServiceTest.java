@@ -111,7 +111,6 @@ class LessonServiceTest {
         assertEquals(0, created.childrenCount);
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @DisplayName("Should create child lesson with parent reference")
     @TestTransaction
@@ -156,7 +155,6 @@ class LessonServiceTest {
         assertEquals(created.publicId, children.get(0).publicId);
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @DisplayName("Should reject circular parent reference")
     @TestTransaction
@@ -356,17 +354,19 @@ class LessonServiceTest {
         assertFalse(deleted);
     }
 
-    @Test
-    @DisplayName("updateLesson refuses when parent publicId does not exist")
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = "00000000000000000000nonexistent")
+    @DisplayName("updateLesson refuses when the parent's publicId is missing or does not exist")
     @TestTransaction
-    void updateLesson_parentNotFound_refused() {
+    void updateLesson_parentNotFound_refused(@Nullable final String parentPublicId) {
         final LessonViewDto created = this.lessonService.createLesson(this.buildLesson("update_parent_missing"));
 
         final LessonEntity update = new LessonEntity();
         update.publicId = created.publicId;
         update.name = "Updated Name";
         final LessonEntity nonExistentParent = new LessonEntity();
-        nonExistentParent.publicId = "00000000000000000000nonexistent";
+        nonExistentParent.publicId = parentPublicId;
         update.parent = nonExistentParent;
 
         final var thrown = assertThrows(ValidationException.class, () -> this.lessonService.updateLesson(update));
@@ -384,7 +384,6 @@ class LessonServiceTest {
         assertEquals("Lesson not found", thrown.getMessage());
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @DisplayName("updateLesson clears parent when lesson.parent is null (PUT semantics)")
     @TestTransaction
@@ -402,7 +401,6 @@ class LessonServiceTest {
         assertTrue(updated.isRootLesson);
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @DisplayName("patchLesson clears parent when parent.id is null")
     @TestTransaction
@@ -455,7 +453,6 @@ class LessonServiceTest {
         return ref;
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @DisplayName("patchLesson refuses an unknown parent id with 'Parent lesson not found'")
     @TestTransaction
@@ -472,7 +469,6 @@ class LessonServiceTest {
         assertEquals("Parent lesson not found", thrown.getMessage());
     }
 
-    @SuppressWarnings("NullAway")
     @ParameterizedTest
     @ValueSource(booleans = { false, true })
     @DisplayName("patchLesson refuses the lesson itself or a descendant as parent")
@@ -492,7 +488,6 @@ class LessonServiceTest {
         assertEquals("Cannot set parent to the lesson itself or one of its descendants", thrown.getMessage());
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @DisplayName("patchLesson sets an existing lesson as parent")
     @TestTransaction

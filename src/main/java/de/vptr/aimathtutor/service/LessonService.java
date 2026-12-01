@@ -100,8 +100,8 @@ public class LessonService {
      *            the lesson entity with creation details; its parent, if any, is identified by its public ID
      * @return the created {@link LessonViewDto}
      * @throws ValidationException
-     *             if name is missing or empty, a parent is given and no lesson has its public ID, or the session
-     *             has ended
+     *             if name is missing or empty, a parent is given without a public ID or with one no lesson has, or the
+     *             session has ended
      * @throws PermissionDeniedException
      *             if the caller may not add lessons
      */
@@ -153,14 +153,9 @@ public class LessonService {
         // Complete replacement (PUT semantics) - update name and parent
         existingLesson.name = STRICT_HTML_POLICY.sanitize(lesson.name);
 
-        // Handle parent change - validate if parent is provided
-        if (lesson.parent != null && lesson.parent.publicId != null) {
-            existingLesson.parent = this.requireValidParent(
-                    this.lessonRepository.findByPublicId(lesson.parent.publicId).orElse(null), existingLesson);
-        } else if (lesson.parent == null) {
-            // Explicitly set to null if parent is null (making it a root lesson)
-            existingLesson.parent = null;
-        }
+        // A null parent makes it a root lesson; a given one carries only its public ID
+        existingLesson.parent = lesson.parent == null ? null : this.requireValidParent(
+                this.lessonRepository.findByPublicId(lesson.parent.publicId).orElse(null), existingLesson);
 
         final LessonEntity persisted = this.lessonRepository.persist(existingLesson);
         return new LessonViewDto(persisted);
