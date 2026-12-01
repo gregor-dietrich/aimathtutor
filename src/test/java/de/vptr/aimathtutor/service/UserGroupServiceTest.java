@@ -35,6 +35,7 @@ import org.mockito.Mockito;
 import de.vptr.aimathtutor.dto.SessionCredentials;
 import de.vptr.aimathtutor.dto.UserGroupDto;
 import de.vptr.aimathtutor.dto.UserGroupViewDto;
+import de.vptr.aimathtutor.entity.UserGroupMetaEntity;
 import de.vptr.aimathtutor.exception.PermissionDeniedException;
 import de.vptr.aimathtutor.repository.UserGroupMetaRepository;
 import de.vptr.aimathtutor.repository.UserGroupRepository;
@@ -351,8 +352,7 @@ class UserGroupServiceTest {
     void addUserToGroup_otherPersistenceFailure(final PersistenceException failure) {
         final UserGroupViewDto group = this.userGroupService.createGroup(this.buildDto());
         final var student = this.userRepository.findByUsername("student1");
-        // Stubbing the flush also pins that it runs inside the try; a real failure of this insert arises at persist
-        Mockito.doThrow(failure).when(this.userGroupMetaRepository).flush();
+        Mockito.doThrow(failure).when(this.userGroupMetaRepository).persist(Mockito.any(UserGroupMetaEntity.class));
 
         assertSame(failure, assertThrows(PersistenceException.class,
                 () -> this.userGroupService.addUserToGroup(student.publicId, group.publicId)));
