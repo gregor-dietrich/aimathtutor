@@ -202,11 +202,7 @@ public class ExerciseService {
         replaceFields(exercise, exerciseDto);
 
         // Set user - resolve from session to prevent impersonation
-        final UserEntity user = this.authService.getCurrentUserEntity();
-        if (user == null) {
-            throw new ValidationException("User not authenticated or not found");
-        }
-        exercise.user = user;
+        exercise.user = this.authService.requireCurrentUser();
 
         // Set lesson if provided
         if (exerciseDto.lessonPublicId != null) {
