@@ -538,23 +538,6 @@ public class UserService {
     }
 
     /**
-     * Returns the user the current session belongs to.
-     *
-     * @return the current user as a {@link UserViewDto}
-     * @throws ValidationException
-     *             if there is no current user: the session's credentials were revoked, the user is gone, or there is no
-     *             session
-     */
-    @Transactional
-    public UserViewDto getCurrentUser() {
-        final var user = this.authService.getCurrentUserEntity();
-        if (user == null) {
-            throw new ValidationException(AppConstants.SESSION_ENDED_MESSAGE);
-        }
-        return new UserViewDto(user);
-    }
-
-    /**
      * Change user password after verifying current password. The caller's session is verified inside the transaction
      * (the user still exists, is active and the session's credential stamp is current), so a session revoked while a
      * page stayed open cannot change the password. The current-password check is throttled per session, apart from the

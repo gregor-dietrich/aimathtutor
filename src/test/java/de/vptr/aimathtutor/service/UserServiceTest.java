@@ -1294,50 +1294,6 @@ class UserServiceTest {
         assertThrows(ValidationException.class, () -> this.userService.createUser(userDto));
     }
 
-    @Test
-    @DisplayName("getCurrentUser refuses with the session-ended message when no active session exists")
-    void testGetCurrentUser_noSession_refused() {
-        try (MockedStatic<VaadinSession> mockedSession = mockStatic(VaadinSession.class)) {
-            mockedSession.when(VaadinSession::getCurrent).thenReturn(null);
-            final var ex = assertThrows(ValidationException.class, () -> this.userService.getCurrentUser());
-            assertEquals(AppConstants.SESSION_ENDED_MESSAGE, ex.getMessage());
-        }
-    }
-
-    @Test
-    @DisplayName("getCurrentUser refuses with the session-ended message when session has no user public ID attribute")
-    void testGetCurrentUser_nullPublicId_refused() {
-        this.assertGetCurrentUserRefusedForPublicId(null);
-    }
-
-    @SuppressWarnings("NullAway")
-    @Test
-    @DisplayName("getCurrentUser returns user DTO when session has a valid user public ID and stamp")
-    @TestTransaction
-    void testGetCurrentUser_validSession_returnsUser() {
-        try (var _ = signedInAs(this.userRepository.findByUsername("admin"))) {
-            final UserViewDto result = this.userService.getCurrentUser();
-            assertNotNull(result);
-            assertEquals("admin", result.username);
-        }
-    }
-
-    @Test
-    @DisplayName("getCurrentUser refuses with the session-ended message when no user has the session's public ID")
-    void testGetCurrentUser_userNotFound_refused() {
-        this.assertGetCurrentUserRefusedForPublicId("no-such-public-id");
-    }
-
-    private void assertGetCurrentUserRefusedForPublicId(@Nullable final String publicId) {
-        try (MockedStatic<VaadinSession> mockedSession = mockStatic(VaadinSession.class)) {
-            final VaadinSession mockSess = mock(VaadinSession.class);
-            when(mockSess.getAttribute(AppConstants.SESSION_KEY_USER_PUBLIC_ID)).thenReturn(publicId);
-            mockedSession.when(VaadinSession::getCurrent).thenReturn(mockSess);
-            final var ex = assertThrows(ValidationException.class, () -> this.userService.getCurrentUser());
-            assertEquals(AppConstants.SESSION_ENDED_MESSAGE, ex.getMessage());
-        }
-    }
-
     @SuppressWarnings("NullAway")
     @Test
     @DisplayName("updateUser throws ValidationException when new email is already in use")

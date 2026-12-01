@@ -54,8 +54,6 @@ class GraspableMathServiceTest {
     @BeforeEach
     void setUp() {
         Mockito.doNothing().when(this.permissionService).requireExerciseAdd();
-        final var teacher = this.userRepository.findByUsername("teacher");
-        Mockito.when(this.authService.getCurrentUserEntity()).thenReturn(teacher);
         Mockito.when(this.authService.requireCurrentUser()).thenReturn(this.student());
     }
 
@@ -67,7 +65,7 @@ class GraspableMathServiceTest {
 
     @SuppressWarnings("NullAway")
     private Long createExercise() {
-        return TestExerciseFactory.createExercise(this.userRepository, this.exerciseService).id;
+        return TestExerciseFactory.createExercise(this.exerciseService).id;
     }
 
     @Test

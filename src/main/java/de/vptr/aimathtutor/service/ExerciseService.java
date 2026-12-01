@@ -28,7 +28,6 @@ import de.vptr.aimathtutor.entity.UserEntity;
 import de.vptr.aimathtutor.exception.PermissionDeniedException;
 import de.vptr.aimathtutor.repository.ExerciseRepository;
 import de.vptr.aimathtutor.repository.LessonRepository;
-import de.vptr.aimathtutor.repository.UserRepository;
 import de.vptr.aimathtutor.service.security.AuthService;
 import de.vptr.aimathtutor.service.security.PermissionService;
 
@@ -47,9 +46,6 @@ public class ExerciseService {
 
     @Inject
     ExerciseRepository exerciseRepository;
-
-    @Inject
-    UserRepository userRepository;
 
     @Inject
     LessonRepository lessonRepository;
@@ -202,11 +198,7 @@ public class ExerciseService {
         replaceFields(exercise, exerciseDto);
 
         // Set user - resolve from session to prevent impersonation
-        final UserEntity user = this.authService.getCurrentUserEntity();
-        if (user == null) {
-            throw new ValidationException("User not authenticated or not found");
-        }
-        exercise.user = user;
+        exercise.user = this.authService.requireCurrentUser();
 
         // Set lesson if provided
         if (exerciseDto.lessonPublicId != null) {

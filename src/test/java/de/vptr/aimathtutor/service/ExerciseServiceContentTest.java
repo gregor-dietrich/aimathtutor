@@ -49,7 +49,7 @@ class ExerciseServiceContentTest {
     void setUpMocks() {
         Mockito.doNothing().when(this.permissionService).requireExerciseAdd();
         Mockito.doNothing().when(this.permissionService).requireExerciseEdit();
-        Mockito.when(this.authService.getCurrentUserEntity()).thenReturn(this.userRepository.findByUsername("teacher"));
+        Mockito.when(this.authService.requireCurrentUser()).thenReturn(this.userRepository.findByUsername("teacher"));
     }
 
     private ExerciseDto buildDto(final boolean published) {

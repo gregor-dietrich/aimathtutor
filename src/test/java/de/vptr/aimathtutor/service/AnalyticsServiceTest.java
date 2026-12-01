@@ -13,9 +13,7 @@ import java.util.List;
 import java.util.UUID;
 
 import jakarta.inject.Inject;
-import jakarta.transaction.Transactional;
 
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -73,16 +71,6 @@ class AnalyticsServiceTest {
     @Inject
     AiInteractionRepository aiInteractionRepository;
 
-    @BeforeEach
-    @Transactional
-    void setUpAuthMock() {
-        final var teacher = this.userRepository.findByUsername("teacher");
-        if (teacher != null) {
-            when(this.authService.getUserId()).thenReturn(teacher.id);
-            when(this.authService.getCurrentUserEntity()).thenReturn(teacher);
-        }
-    }
-
     @SuppressWarnings("NullAway")
     private Long studentId() {
         final var user = this.userRepository.findByUsername("student1");
@@ -90,8 +78,10 @@ class AnalyticsServiceTest {
         return user.id;
     }
 
+    /** Creates an exercise owned by the teacher; {@link #createSessionFor} then switches the current user. */
     @SuppressWarnings("NullAway")
     private Long createExercise() {
+        when(this.authService.requireCurrentUser()).thenReturn(this.userRepository.findByUsername("teacher"));
         final var suffix = UUID.randomUUID().toString().substring(0, 8);
         final var dto = new ExerciseDto("analytics_ex_" + suffix, "content " + suffix, null, true, false);
         final ExerciseViewDto created = this.exerciseService.createExercise(dto);
