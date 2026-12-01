@@ -233,6 +233,14 @@ however.
     exception type.
 - **ULIDs:** Use `UlidUtil`, never import `com.github.f4b6a3.ulid.UlidCreator`
   directly. Enforced by Checkstyle `IllegalImport`.
+- **A service refuses with a plain `ValidationException`** whose message the
+  user reads (a missing permission: `PermissionDeniedException`);
+  `ServiceRejectionUtil` and `AsyncDataLoader` show it and log it at DEBUG.
+  Any other exception is a defect, shown as a failure and logged at ERROR, so
+  a check only a defect can fail throws `IllegalArgumentException` or
+  `IllegalStateException`. Do not throw `WebApplicationException`: the app has
+  no REST endpoints, and no handler shows one as a refusal. The few left are
+  in methods without a caller and in defect checks (#364).
 - **Vaadin UI threading:** Never block the UI thread. Load view data through
   `AsyncDataLoader.load(...)` (`util/`), which runs the call off the UI thread
   with a timeout and applies the result or the error in `ui.access()`: a
@@ -400,15 +408,19 @@ this.aiTutorService.answerQuestionAsync(/* ... */).thenAccept(result -> {
   not CDI. Real-time refresh uses `CommentCreatedEventBridge` with programmatic
   listeners. Its parts, `CommentForm` and `CommentThreadView`, are built with
   `new` and look nothing up: the panel alone resolves services and runs every
-  load, and hands them callbacks. A thread's Show earlier replies loads through
+  load and write, and hands them callbacks; the form's post callback returns
+  how the write ended. A thread's Show earlier replies loads through
   `AsyncDataLoader` with the thread view as the component, so a reload that
   replaced it drops the result.
-- **Reports and authors' own edits and deletes check status.** Reporting a
-  comment, or editing or soft-deleting one's own, needs it VISIBLE, and an
-  author's edit also needs its thread's first comment not HIDDEN. Otherwise,
-  as for a missing comment (also in moderation), the service refuses with
-  `AppConstants.COMMENT_UNAVAILABLE_MESSAGE` (a plain `ValidationException`).
-  A caller with `commentEdit` edits, and one with `commentDelete` deletes,
+- **Reports, replies and authors' own edits and deletes check status.**
+  Reporting a comment, replying to it, or editing or soft-deleting one's own,
+  needs it VISIBLE; a reply and an author's edit also need its thread's first
+  comment not HIDDEN. Otherwise, as for a missing comment (also in
+  moderation), the service refuses with
+  `AppConstants.COMMENT_UNAVAILABLE_MESSAGE` (a plain `ValidationException`),
+  which `CommentsPanel.runWrite` reports as `UNAVAILABLE`: the discussion
+  reloads, and a refused reply leaves reply mode and keeps its text. A caller
+  with `commentEdit` edits, and one with `commentDelete` deletes,
   another user's comment in any status.
 - **ConversationContextDto fields must stay `private final` with unmodifiable
   getters.**
