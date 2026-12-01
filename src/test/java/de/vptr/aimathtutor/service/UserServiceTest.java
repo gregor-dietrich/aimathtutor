@@ -30,8 +30,6 @@ import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 import jakarta.transaction.Transactional;
 import jakarta.validation.ValidationException;
-import jakarta.ws.rs.WebApplicationException;
-import jakarta.ws.rs.core.Response;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -1123,15 +1121,16 @@ class UserServiceTest {
     }
 
     @Test
-    @DisplayName("updateUser throws WebApplicationException for unknown publicId")
+    @DisplayName("updateUser refuses an unknown publicId")
     @TestTransaction
     void testUpdateUser_notFound() {
         final UserDto update = new UserDto();
         update.username = "nobody";
         update.password = VALID_PASSWORD;
 
-        assertThrows(WebApplicationException.class,
+        final var ex = assertThrows(ValidationException.class,
                 () -> this.userService.updateUser("00000000000000000000000000", update));
+        assertEquals("User not found", ex.getMessage());
     }
 
     @SuppressWarnings("NullAway")
@@ -1153,14 +1152,15 @@ class UserServiceTest {
     }
 
     @Test
-    @DisplayName("patchUser throws WebApplicationException for unknown publicId")
+    @DisplayName("patchUser refuses an unknown publicId")
     @TestTransaction
     void testPatchUser_notFound() {
         final UserDto patch = new UserDto();
         patch.email = "test@example.com";
 
-        assertThrows(WebApplicationException.class,
+        final var ex = assertThrows(ValidationException.class,
                 () -> this.userService.patchUser("00000000000000000000000000", patch));
+        assertEquals("User not found", ex.getMessage());
     }
 
     @SuppressWarnings("NullAway")
@@ -1295,19 +1295,19 @@ class UserServiceTest {
     }
 
     @Test
-    @DisplayName("getCurrentUser throws UNAUTHORIZED when no active session exists")
-    void testGetCurrentUser_noSession_throwsUnauthorized() {
+    @DisplayName("getCurrentUser refuses with the session-ended message when no active session exists")
+    void testGetCurrentUser_noSession_refused() {
         try (MockedStatic<VaadinSession> mockedSession = mockStatic(VaadinSession.class)) {
             mockedSession.when(VaadinSession::getCurrent).thenReturn(null);
-            final var ex = assertThrows(WebApplicationException.class, () -> this.userService.getCurrentUser());
-            assertEquals(Response.Status.UNAUTHORIZED.getStatusCode(), ex.getResponse().getStatus());
+            final var ex = assertThrows(ValidationException.class, () -> this.userService.getCurrentUser());
+            assertEquals(AppConstants.SESSION_ENDED_MESSAGE, ex.getMessage());
         }
     }
 
     @Test
-    @DisplayName("getCurrentUser throws UNAUTHORIZED when session has no user public ID attribute")
-    void testGetCurrentUser_nullPublicId_throwsUnauthorized() {
-        this.assertGetCurrentUserUnauthorizedForPublicId(null);
+    @DisplayName("getCurrentUser refuses with the session-ended message when session has no user public ID attribute")
+    void testGetCurrentUser_nullPublicId_refused() {
+        this.assertGetCurrentUserRefusedForPublicId(null);
     }
 
     @SuppressWarnings("NullAway")
@@ -1323,18 +1323,18 @@ class UserServiceTest {
     }
 
     @Test
-    @DisplayName("getCurrentUser throws UNAUTHORIZED when the session's public ID has no matching user")
-    void testGetCurrentUser_userNotFound_throwsUnauthorized() {
-        this.assertGetCurrentUserUnauthorizedForPublicId("no-such-public-id");
+    @DisplayName("getCurrentUser refuses with the session-ended message when no user has the session's public ID")
+    void testGetCurrentUser_userNotFound_refused() {
+        this.assertGetCurrentUserRefusedForPublicId("no-such-public-id");
     }
 
-    private void assertGetCurrentUserUnauthorizedForPublicId(@Nullable final String publicId) {
+    private void assertGetCurrentUserRefusedForPublicId(@Nullable final String publicId) {
         try (MockedStatic<VaadinSession> mockedSession = mockStatic(VaadinSession.class)) {
             final VaadinSession mockSess = mock(VaadinSession.class);
             when(mockSess.getAttribute(AppConstants.SESSION_KEY_USER_PUBLIC_ID)).thenReturn(publicId);
             mockedSession.when(VaadinSession::getCurrent).thenReturn(mockSess);
-            final var ex = assertThrows(WebApplicationException.class, () -> this.userService.getCurrentUser());
-            assertEquals(Response.Status.UNAUTHORIZED.getStatusCode(), ex.getResponse().getStatus());
+            final var ex = assertThrows(ValidationException.class, () -> this.userService.getCurrentUser());
+            assertEquals(AppConstants.SESSION_ENDED_MESSAGE, ex.getMessage());
         }
     }
 

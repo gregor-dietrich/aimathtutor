@@ -13,8 +13,6 @@ import java.util.UUID;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import jakarta.validation.ValidationException;
-import jakarta.ws.rs.WebApplicationException;
-import jakarta.ws.rs.core.Response;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -364,15 +362,15 @@ class ExerciseServiceTest {
     }
 
     @Test
-    @DisplayName("patchExercise throws NOT_FOUND for unknown publicId")
+    @DisplayName("patchExercise refuses an unknown publicId")
     @TestTransaction
-    void patchExercise_notFound_throwsNotFound() {
+    void patchExercise_notFound_refused() {
         final ExerciseDto patch = new ExerciseDto();
         patch.published = true;
 
-        final var thrown = assertThrows(WebApplicationException.class,
+        final var thrown = assertThrows(ValidationException.class,
                 () -> this.exerciseService.patchExercise("00000000000000000000nonexistent", patch));
-        assertEquals(Response.Status.NOT_FOUND.getStatusCode(), thrown.getResponse().getStatus());
+        assertEquals("Exercise not found", thrown.getMessage());
     }
 
     @Test

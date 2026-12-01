@@ -105,7 +105,7 @@ public class CommentsPanel extends VerticalLayout {
             dto.exercisePublicId = this.exercisePublicId;
             dto.parentCommentPublicId = parentPublicId;
             dto.sessionId = this.sessionId;
-            this.getCommentService().createComment(dto);
+            return runWrite(() -> this.getCommentService().createComment(dto), "Failed to post comment.");
         }, this::refresh);
         this.buildUi();
     }

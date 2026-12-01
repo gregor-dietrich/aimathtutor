@@ -1,8 +1,6 @@
 package de.vptr.aimathtutor.view.admin;
 
 import jakarta.annotation.Nullable;
-import jakarta.ws.rs.WebApplicationException;
-import jakarta.ws.rs.core.Response;
 
 import org.jboss.logging.Logger;
 import org.vaadin.lineawesome.LineAwesomeIcon;
@@ -294,20 +292,11 @@ public class AdminUserRanksView extends AbstractAdminView {
 
     private void deleteRank(final UserRankViewDto rank) {
         ServiceRejectionUtil.runWrite(() -> {
-            try {
-                if (rank.publicId != null && this.userRankService.deleteRank(rank.publicId)) {
-                    NotificationUtil.showSuccess("Rank deleted successfully");
-                    this.loadRanksAsync();
-                } else {
-                    NotificationUtil.showError("Failed to delete rank");
-                }
-            } catch (final WebApplicationException e) {
-                // CONFLICT carries a user-facing reason (users still assigned); other statuses are unexpected
-                final String reason = e.getMessage();
-                if (e.getResponse().getStatus() != Response.Status.CONFLICT.getStatusCode() || reason == null) {
-                    throw e;
-                }
-                NotificationUtil.showError(reason);
+            if (rank.publicId != null && this.userRankService.deleteRank(rank.publicId)) {
+                NotificationUtil.showSuccess("Rank deleted successfully");
+                this.loadRanksAsync();
+            } else {
+                NotificationUtil.showError("Failed to delete rank");
             }
         }, "Failed to delete rank.");
     }

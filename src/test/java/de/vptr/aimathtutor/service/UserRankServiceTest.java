@@ -22,8 +22,6 @@ import jakarta.annotation.Nullable;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import jakarta.validation.ValidationException;
-import jakarta.ws.rs.WebApplicationException;
-import jakarta.ws.rs.core.Response;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -280,13 +278,15 @@ class UserRankServiceTest {
     }
 
     @Test
-    @DisplayName("Update non-existent rank throws exception")
+    @DisplayName("Update non-existent rank is refused")
     @Transactional
     void testUpdateNonExistentRank() {
         final UserRankDto updateDto = new UserRankDto();
         updateDto.name = "NonExistent";
 
-        assertThrows(Exception.class, () -> this.userRankService.updateRank("00000000000000000000000000", updateDto));
+        final var ex = assertThrows(ValidationException.class,
+                () -> this.userRankService.updateRank("00000000000000000000000000", updateDto));
+        assertEquals("User rank not found", ex.getMessage());
     }
 
     @Test
@@ -296,7 +296,7 @@ class UserRankServiceTest {
         final UserRankDto rankDto = new UserRankDto();
         rankDto.name = null;
 
-        assertThrows(Exception.class, () -> this.userRankService.createRank(rankDto));
+        assertThrows(ValidationException.class, () -> this.userRankService.createRank(rankDto));
     }
 
     @Test
@@ -306,7 +306,7 @@ class UserRankServiceTest {
         final UserRankDto rankDto = new UserRankDto();
         rankDto.name = "";
 
-        assertThrows(Exception.class, () -> this.userRankService.createRank(rankDto));
+        assertThrows(ValidationException.class, () -> this.userRankService.createRank(rankDto));
     }
 
     @Test
@@ -316,7 +316,7 @@ class UserRankServiceTest {
         final UserRankDto rankDto = new UserRankDto();
         rankDto.name = "   ";
 
-        assertThrows(Exception.class, () -> this.userRankService.createRank(rankDto));
+        assertThrows(ValidationException.class, () -> this.userRankService.createRank(rankDto));
     }
 
     @Test
@@ -454,7 +454,7 @@ class UserRankServiceTest {
 
     @SuppressWarnings("NullAway")
     @Test
-    @DisplayName("deleteRank throws CONFLICT when users are assigned to the rank")
+    @DisplayName("deleteRank refuses when users are assigned to the rank")
     @TestTransaction
     void testDeleteRank_withAssignedUsers() {
         final UserRankDto rankDto = new UserRankDto();
@@ -463,9 +463,9 @@ class UserRankServiceTest {
         final UserRankViewDto rank = this.userRankService.createRank(rankDto);
         this.createActiveUser(rank.publicId);
 
-        final var ex =
-                assertThrows(WebApplicationException.class, () -> this.userRankService.deleteRank(rank.publicId));
-        assertEquals(Response.Status.CONFLICT.getStatusCode(), ex.getResponse().getStatus());
+        final var ex = assertThrows(ValidationException.class, () -> this.userRankService.deleteRank(rank.publicId));
+        assertEquals("Cannot delete rank because 1 user(s) are assigned to this rank. "
+                + "Please reassign these users to a different rank before deleting.", ex.getMessage());
     }
 
     @ParameterizedTest(name = "{0} without {1}")

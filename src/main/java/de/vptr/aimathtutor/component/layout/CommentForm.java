@@ -3,10 +3,6 @@ package de.vptr.aimathtutor.component.layout;
 import java.io.Serializable;
 
 import jakarta.annotation.Nullable;
-import jakarta.ws.rs.WebApplicationException;
-import jakarta.ws.rs.core.Response;
-
-import org.jboss.logging.Logger;
 
 import com.vaadin.flow.component.Key;
 import com.vaadin.flow.component.KeyModifier;
@@ -16,11 +12,9 @@ import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.textfield.TextArea;
 import com.vaadin.flow.function.SerializableRunnable;
 
-import de.vptr.aimathtutor.exception.PermissionDeniedException;
 import de.vptr.aimathtutor.util.AppConstants;
 import de.vptr.aimathtutor.util.AppStyles;
 import de.vptr.aimathtutor.util.NotificationUtil;
-import de.vptr.aimathtutor.util.ServiceRejectionUtil;
 
 /**
  * The form of {@link CommentsPanel} for writing a comment or a reply. Built with {@code new}; it looks nothing up: the
@@ -28,12 +22,10 @@ import de.vptr.aimathtutor.util.ServiceRejectionUtil;
  */
 final class CommentForm extends Div {
 
-    private static final Logger LOG = Logger.getLogger(CommentForm.class);
-
-    /** Posts a comment on the UI thread; throws the service's refusal. */
+    /** Posts a comment on the UI thread and returns how the write ended, the refusal or failure already shown. */
     @FunctionalInterface
     interface CommentPoster extends Serializable {
-        void post(String content, @Nullable String parentPublicId);
+        CommentsPanel.WriteResult post(String content, @Nullable String parentPublicId);
     }
 
     private final CommentPoster poster;
@@ -102,32 +94,16 @@ final class CommentForm extends Div {
             return;
         }
 
-        final String parentPublicId = this.currentParentPublicId;
-        try {
-            if (!ServiceRejectionUtil.runOrShowRejection(() -> this.poster.post(text, parentPublicId))) {
-                return;
-            }
-
+        final var result = this.poster.post(text, this.currentParentPublicId);
+        if (result == CommentsPanel.WriteResult.DONE) {
             this.commentTextArea.clear();
             this.exitReplyMode();
             this.onDiscussionChanged.run();
-
             NotificationUtil.showSuccess("Comment posted!");
-        } catch (final PermissionDeniedException e) {
-            NotificationUtil.showError(e, "Permission denied");
-        } catch (final WebApplicationException e) {
-            // A refusal with a reason. A bad request in reply mode means the comment being replied to was deleted or
-            // hidden meanwhile: leave reply mode, so the kept text can be posted as a new comment. A rate limit keeps
-            // it.
-            LOG.debug("Comment refused", e);
-            NotificationUtil.showError(e, "Failed to post comment.");
-            if (parentPublicId != null && e.getResponse().getStatus() == Response.Status.BAD_REQUEST.getStatusCode()) {
-                this.exitReplyMode();
-                this.onDiscussionChanged.run();
-            }
-        } catch (final Exception e) {
-            LOG.error("Failed to create comment", e);
-            NotificationUtil.showError("Failed to post comment. Please try again.");
+        } else if (result == CommentsPanel.WriteResult.UNAVAILABLE) {
+            // The comment replied to is gone: leave reply mode, so the kept text can be posted as a new comment
+            this.exitReplyMode();
+            this.onDiscussionChanged.run();
         }
     }
 }

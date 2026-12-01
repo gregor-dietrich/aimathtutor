@@ -194,7 +194,11 @@ public class CommentService {
      * comment of its thread, so the returned {@code parentPublicId} is that comment's.
      *
      * @throws ValidationException
-     *             if the session has ended or the input is invalid
+     *             if the session has ended, the input is invalid, the exercise is missing, unpublished or closed to
+     *             comments, the user is posting too often, or the comment replied to is no longer available
+     *             ({@link AppConstants#COMMENT_UNAVAILABLE_MESSAGE})
+     * @throws IllegalArgumentException
+     *             if the comment replied to belongs to another exercise
      * @throws PermissionDeniedException
      *             if the caller may not add comments
      */
@@ -265,17 +269,17 @@ public class CommentService {
         if (exercise == null) {
             LOG.warnf("Comment creation failed: exercise not found for exercisePublicId=%s, authorId=%s",
                     LogUtil.safe(exercisePublicId), LogUtil.safe(authorId));
-            throw new WebApplicationException("Exercise not found", Response.Status.NOT_FOUND);
+            throw new ValidationException("Exercise not found");
         }
         if (!exercise.published) {
             LOG.warnf("Comment creation failed: exercise not published for exercisePublicId=%s, authorId=%s",
                     LogUtil.safe(exercisePublicId), LogUtil.safe(authorId));
-            throw new WebApplicationException("Cannot comment on unpublished exercise", Response.Status.BAD_REQUEST);
+            throw new ValidationException("Cannot comment on unpublished exercise");
         }
         if (!exercise.commentable) {
             LOG.warnf("Comment creation failed: comments not allowed for exercisePublicId=%s, authorId=%s",
                     LogUtil.safe(exercisePublicId), LogUtil.safe(authorId));
-            throw new WebApplicationException("Comments not allowed on this exercise", Response.Status.BAD_REQUEST);
+            throw new ValidationException("Comments not allowed on this exercise");
         }
         return exercise;
     }
@@ -292,12 +296,12 @@ public class CommentService {
         if (parentComment == null) {
             LOG.warnf("Comment creation failed: parent comment not found for parentPublicId=%s, authorId=%s",
                     LogUtil.safe(parentPublicId), LogUtil.safe(authorId));
-            throw new WebApplicationException("Parent comment not found", Response.Status.BAD_REQUEST);
+            throw new ValidationException(AppConstants.COMMENT_UNAVAILABLE_MESSAGE);
         }
         if (parentComment.status != CommentStatus.VISIBLE) {
             LOG.warnf("Comment creation failed: cannot reply to hidden/deleted comment "
                     + "parentPublicId=%s, authorId=%s", LogUtil.safe(parentPublicId), LogUtil.safe(authorId));
-            throw new WebApplicationException("Cannot reply to deleted/hidden comment", Response.Status.BAD_REQUEST);
+            throw new ValidationException(AppConstants.COMMENT_UNAVAILABLE_MESSAGE);
         }
         final String parentExercisePublicId =
                 Optional.ofNullable(parentComment.exercise).map(e -> e.publicId).orElse(null);
@@ -307,14 +311,13 @@ public class CommentService {
                             + "parentPublicId=%s, parentExercisePublicId=%s, dto.exercisePublicId=%s, authorId=%s",
                     LogUtil.safe(parentPublicId), LogUtil.safe(parentExercisePublicId), LogUtil.safe(exercisePublicId),
                     LogUtil.safe(authorId));
-            throw new WebApplicationException("Parent comment belongs to a different exercise",
-                    Response.Status.BAD_REQUEST);
+            throw new IllegalArgumentException("Parent comment belongs to a different exercise");
         }
         final CommentEntity head = parentComment.topLevelAncestor();
         if (head.status == CommentStatus.HIDDEN) {
             LOG.warnf("Comment creation failed: cannot reply into a hidden thread parentPublicId=%s, authorId=%s",
                     LogUtil.safe(parentPublicId), LogUtil.safe(authorId));
-            throw new WebApplicationException("Cannot reply to deleted/hidden comment", Response.Status.BAD_REQUEST);
+            throw new ValidationException(AppConstants.COMMENT_UNAVAILABLE_MESSAGE);
         }
         return head;
     }

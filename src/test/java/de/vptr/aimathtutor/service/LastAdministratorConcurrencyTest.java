@@ -21,10 +21,11 @@ import java.util.stream.Stream;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 import jakarta.transaction.Transactional;
-import jakarta.ws.rs.WebApplicationException;
+import jakarta.validation.ValidationException;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -117,14 +118,14 @@ class LastAdministratorConcurrencyTest {
         final var update = new UserDto();
         update.username = "unknown";
         switch (method) {
-            case "patchUser" -> assertThrows(WebApplicationException.class,
-                    () -> this.userService.patchUser(UNKNOWN_PUBLIC_ID, new UserDto()));
-            case "updateUser" -> assertThrows(WebApplicationException.class,
-                    () -> this.userService.updateUser(UNKNOWN_PUBLIC_ID, update));
+            case "patchUser" ->
+                assertRefused("User not found", () -> this.userService.patchUser(UNKNOWN_PUBLIC_ID, new UserDto()));
+            case "updateUser" ->
+                assertRefused("User not found", () -> this.userService.updateUser(UNKNOWN_PUBLIC_ID, update));
             case "deleteUser" -> assertFalse(this.userService.deleteUser(UNKNOWN_PUBLIC_ID));
-            case "patchRank" -> assertThrows(WebApplicationException.class,
+            case "patchRank" -> assertRefused("User rank not found",
                     () -> this.userRankService.patchRank(UNKNOWN_PUBLIC_ID, new UserRankDto()));
-            default -> assertThrows(WebApplicationException.class,
+            default -> assertRefused("User rank not found",
                     () -> this.userRankService.updateRank(UNKNOWN_PUBLIC_ID, new UserRankDto("unknown")));
         }
         order.verify(this.userRepository).lockAdministrators();
@@ -235,5 +236,9 @@ class LastAdministratorConcurrencyTest {
         dto.rankPublicId = rankPublicId;
         dto.activated = true;
         return this.userService.createUser(dto);
+    }
+
+    private static void assertRefused(final String message, final Executable write) {
+        assertEquals(message, assertThrows(ValidationException.class, write).getMessage());
     }
 }

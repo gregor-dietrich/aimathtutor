@@ -16,8 +16,6 @@ import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Valid;
 import jakarta.validation.ValidationException;
 import jakarta.validation.Validator;
-import jakarta.ws.rs.WebApplicationException;
-import jakarta.ws.rs.core.Response;
 
 import org.jboss.logging.Logger;
 
@@ -130,8 +128,6 @@ public class UserService {
      * @throws ValidationException
      *             if username/email is duplicate, required fields are missing, or the rank grants a permission the
      *             caller's rank lacks, or the session has ended
-     * @throws WebApplicationException
-     *             if password hashing fails
      * @throws PermissionDeniedException
      *             if the caller may not add users
      */
@@ -310,7 +306,7 @@ public class UserService {
 
     private UserEntity loadUser(final String publicId) {
         return this.userRepository.findByPublicId(publicId)
-                .orElseThrow(() -> new WebApplicationException("User not found", Response.Status.NOT_FOUND));
+                .orElseThrow(() -> new ValidationException("User not found"));
     }
 
     /**
@@ -327,12 +323,10 @@ public class UserService {
      * @param userDto
      *            the new user data
      * @return the updated {@link UserViewDto}
-     * @throws WebApplicationException
-     *             if user not found (NOT_FOUND status)
      * @throws ValidationException
-     *             if username/email is duplicate, required fields missing, the user's current or new rank grants a
-     *             permission the caller's rank lacks, the change would leave no active Administrator, it sets the
-     *             caller's own password, or the DTO's version is stale, or the session has ended
+     *             if the user is not found, username/email is duplicate, required fields missing, the user's current or
+     *             new rank grants a permission the caller's rank lacks, the change would leave no active Administrator,
+     *             it sets the caller's own password, or the DTO's version is stale, or the session has ended
      * @throws PermissionDeniedException
      *             if the caller may not edit users
      */
@@ -385,12 +379,10 @@ public class UserService {
      * @param userDto
      *            the partial user data with selected fields to update
      * @return the updated {@link UserViewDto}
-     * @throws WebApplicationException
-     *             if user not found (NOT_FOUND status)
      * @throws ValidationException
-     *             if username/email is duplicate, the user's current or new rank grants a permission the caller's rank
-     *             lacks, the change would leave no active Administrator, it sets the caller's own password, or the
-     *             DTO's version is stale, or the session has ended
+     *             if the user is not found, username/email is duplicate, the user's current or new rank grants a
+     *             permission the caller's rank lacks, the change would leave no active Administrator, it sets the
+     *             caller's own password, or the DTO's version is stale, or the session has ended
      * @throws PermissionDeniedException
      *             if the caller may not edit users
      */
@@ -549,15 +541,15 @@ public class UserService {
      * Returns the user the current session belongs to.
      *
      * @return the current user as a {@link UserViewDto}
-     * @throws WebApplicationException
-     *             with status UNAUTHORIZED if there is no current user: the session's credentials were revoked, the
-     *             user is gone, or there is no session
+     * @throws ValidationException
+     *             if there is no current user: the session's credentials were revoked, the user is gone, or there is no
+     *             session
      */
     @Transactional
     public UserViewDto getCurrentUser() {
         final var user = this.authService.getCurrentUserEntity();
         if (user == null) {
-            throw new WebApplicationException("User not authenticated", Response.Status.UNAUTHORIZED);
+            throw new ValidationException(AppConstants.SESSION_ENDED_MESSAGE);
         }
         return new UserViewDto(user);
     }

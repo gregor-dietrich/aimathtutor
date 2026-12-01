@@ -153,12 +153,12 @@ class UserGroupServiceTest {
     }
 
     @Test
-    @DisplayName("Should throw NOT_FOUND for unknown group")
+    @DisplayName("Should refuse an unknown group")
     @TestTransaction
-    void shouldThrowNotFoundForUnknownGroup() {
-        final var thrown = assertThrows(WebApplicationException.class,
+    void shouldRefuseUnknownGroup() {
+        final var thrown = assertThrows(ValidationException.class,
                 () -> this.userGroupService.getUsersInGroup(CREDENTIALS, "00000000000000000000000000"));
-        assertEquals(Response.Status.NOT_FOUND.getStatusCode(), thrown.getResponse().getStatus());
+        assertEquals("Group not found", thrown.getMessage());
     }
 
     @SuppressWarnings("NullAway")
@@ -201,6 +201,18 @@ class UserGroupServiceTest {
         final UserGroupViewDto updated = this.userGroupService.updateGroup(created.publicId, update);
 
         assertEquals("Updated Group Name", updated.name);
+    }
+
+    @Test
+    @DisplayName("updateGroup refuses an unknown group publicId")
+    @TestTransaction
+    void testUpdateGroup_unknownGroup_refused() {
+        final UserGroupDto update = new UserGroupDto();
+        update.name = "Updated Group Name";
+
+        final var thrown = assertThrows(ValidationException.class,
+                () -> this.userGroupService.updateGroup("00000000000000000000nonexistent", update));
+        assertEquals("Group not found", thrown.getMessage());
     }
 
     @SuppressWarnings("NullAway")
@@ -264,25 +276,39 @@ class UserGroupServiceTest {
 
     @SuppressWarnings("NullAway")
     @Test
-    @DisplayName("addUserToGroup throws NOT_FOUND for unknown userPublicId")
+    @DisplayName("addUserToGroup refuses an unknown userPublicId")
     @TestTransaction
-    void addUserToGroup_userNotFound_throwsNotFound() {
+    void addUserToGroup_userNotFound_refused() {
         final UserGroupViewDto group = this.userGroupService.createGroup(this.buildDto());
-        final var thrown = assertThrows(WebApplicationException.class,
+        final var thrown = assertThrows(ValidationException.class,
                 () -> this.userGroupService.addUserToGroup("00000000000000000000nonexistent", group.publicId));
-        assertEquals(Response.Status.NOT_FOUND.getStatusCode(), thrown.getResponse().getStatus());
+        assertEquals("User not found", thrown.getMessage());
     }
 
     @SuppressWarnings("NullAway")
     @Test
-    @DisplayName("addUserToGroup throws NOT_FOUND for unknown groupPublicId")
+    @DisplayName("addUserToGroup refuses an unknown groupPublicId")
     @TestTransaction
-    void addUserToGroup_groupNotFound_throwsNotFound() {
+    void addUserToGroup_groupNotFound_refused() {
         final var student = this.userRepository.findByUsername("student1");
         assertNotNull(student, "Seeded student1 should exist");
-        final var thrown = assertThrows(WebApplicationException.class,
+        final var thrown = assertThrows(ValidationException.class,
                 () -> this.userGroupService.addUserToGroup(student.publicId, "00000000000000000000nonexistent"));
-        assertEquals(Response.Status.NOT_FOUND.getStatusCode(), thrown.getResponse().getStatus());
+        assertEquals("Group not found", thrown.getMessage());
+    }
+
+    @SuppressWarnings("NullAway")
+    @Test
+    @DisplayName("addUserToGroup refuses a user who is already a member")
+    @TestTransaction
+    void addUserToGroup_alreadyMember_refused() {
+        final UserGroupViewDto group = this.userGroupService.createGroup(this.buildDto());
+        final var student = this.userRepository.findByUsername("student1");
+        assertNotNull(student, "Seeded student1 should exist");
+        this.userGroupService.addUserToGroup(student.publicId, group.publicId);
+        final var thrown = assertThrows(ValidationException.class,
+                () -> this.userGroupService.addUserToGroup(student.publicId, group.publicId));
+        assertEquals("User is already in this group", thrown.getMessage());
     }
 
     @SuppressWarnings("NullAway")

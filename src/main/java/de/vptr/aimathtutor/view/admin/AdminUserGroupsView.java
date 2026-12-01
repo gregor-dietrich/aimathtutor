@@ -5,8 +5,6 @@ import java.util.Objects;
 import java.util.stream.Collectors;
 
 import jakarta.inject.Inject;
-import jakarta.ws.rs.WebApplicationException;
-import jakarta.ws.rs.core.Response;
 
 import org.jboss.logging.Logger;
 
@@ -368,22 +366,13 @@ public class AdminUserGroupsView extends AbstractAdminView {
         }
 
         ServiceRejectionUtil.runWrite(() -> {
-            try {
-                this.groupService.addUserToGroup(selectedUser.publicId, this.selectedGroup.publicId);
-                NotificationUtil.showSuccess("User added to group successfully");
-                // Refresh user lists for the dialog
-                this.loadGroupUsers();
-                // Also refresh the main groups grid so computed columns (user count) update
-                this.loadGroupsAsync();
-                this.availableUsersCombo.clear();
-            } catch (final WebApplicationException e) {
-                // CONFLICT carries a user-facing reason (already in the group); other statuses are unexpected
-                final String reason = e.getMessage();
-                if (e.getResponse().getStatus() != Response.Status.CONFLICT.getStatusCode() || reason == null) {
-                    throw e;
-                }
-                NotificationUtil.showError(reason);
-            }
+            this.groupService.addUserToGroup(selectedUser.publicId, this.selectedGroup.publicId);
+            NotificationUtil.showSuccess("User added to group successfully");
+            // Refresh user lists for the dialog
+            this.loadGroupUsers();
+            // Also refresh the main groups grid so computed columns (user count) update
+            this.loadGroupsAsync();
+            this.availableUsersCombo.clear();
         }, "Failed to add user to group.");
     }
 

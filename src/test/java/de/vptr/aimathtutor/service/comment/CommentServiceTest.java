@@ -32,8 +32,6 @@ import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 import jakarta.transaction.Transactional;
 import jakarta.validation.ValidationException;
-import jakarta.ws.rs.WebApplicationException;
-import jakarta.ws.rs.core.Response;
 
 import org.hibernate.SessionFactory;
 import org.junit.jupiter.api.BeforeEach;
@@ -54,6 +52,7 @@ import de.vptr.aimathtutor.entity.CommentEntity;
 import de.vptr.aimathtutor.entity.ExerciseEntity;
 import de.vptr.aimathtutor.entity.UserEntity;
 import de.vptr.aimathtutor.event.CommentCreatedEvent;
+import de.vptr.aimathtutor.exception.PermissionDeniedException;
 import de.vptr.aimathtutor.repository.CommentFlagRepository;
 import de.vptr.aimathtutor.repository.CommentRepository;
 import de.vptr.aimathtutor.repository.UserRepository;
@@ -237,9 +236,9 @@ class CommentServiceTest {
         dto.content = "hi";
         dto.exercisePublicId = ex.publicId;
 
-        final var thrown = assertThrows(WebApplicationException.class,
+        final var thrown = assertThrows(ValidationException.class,
                 () -> this.as(this.userRepository.findByUsername("student1")).createComment(dto));
-        assertEquals(Response.Status.BAD_REQUEST.getStatusCode(), thrown.getResponse().getStatus());
+        assertEquals("Comments not allowed on this exercise", thrown.getMessage());
         verify(this.permissionService).requireCommentAdd();
     }
 
@@ -383,15 +382,14 @@ class CommentServiceTest {
         dto.exercisePublicId = exercise.publicId;
         final CommentViewDto created = this.as(student1).createComment(dto);
 
-        doThrow(new WebApplicationException("Forbidden", Response.Status.FORBIDDEN)).when(this.permissionService)
-                .requireCommentEdit();
+        doThrow(new PermissionDeniedException("Forbidden")).when(this.permissionService).requireCommentEdit();
 
         final var editDto = new CommentDto();
         editDto.content = "student2 sneaking in";
 
-        final var ex = assertThrows(WebApplicationException.class,
+        final var ex = assertThrows(PermissionDeniedException.class,
                 () -> this.as(student2).editComment(created.publicId, editDto));
-        assertEquals(Response.Status.FORBIDDEN.getStatusCode(), ex.getResponse().getStatus());
+        assertEquals("Forbidden", ex.getMessage());
 
         final var reloaded = this.commentRepository.findByPublicId(created.publicId).orElseThrow();
         assertEquals(created.content, reloaded.content, "Comment content should be unchanged after failed edit");
@@ -508,9 +506,8 @@ class CommentServiceTest {
         dto.parentCommentPublicId = reply.publicId;
 
         if (headStatus == CommentStatus.HIDDEN) {
-            final var ex = assertThrows(WebApplicationException.class, () -> this.as(student).createComment(dto));
-            assertEquals(Response.Status.BAD_REQUEST.getStatusCode(), ex.getResponse().getStatus());
-            assertEquals("Cannot reply to deleted/hidden comment", ex.getMessage());
+            final var ex = assertThrows(ValidationException.class, () -> this.as(student).createComment(dto));
+            assertEquals(AppConstants.COMMENT_UNAVAILABLE_MESSAGE, ex.getMessage());
             assertEquals(2L,
                     this.entityManager
                             .createQuery("SELECT COUNT(c) FROM CommentEntity c WHERE c.exercise.id = ?1", Long.class)
@@ -912,9 +909,9 @@ class CommentServiceTest {
         dto.content = "test";
         dto.exercisePublicId = ex.publicId;
 
-        final var thrown = assertThrows(WebApplicationException.class,
+        final var thrown = assertThrows(ValidationException.class,
                 () -> this.as(this.userRepository.findByUsername("student1")).createComment(dto));
-        assertEquals(Response.Status.BAD_REQUEST.getStatusCode(), thrown.getResponse().getStatus());
+        assertEquals("Cannot comment on unpublished exercise", thrown.getMessage());
     }
 
     @Test
@@ -932,7 +929,7 @@ class CommentServiceTest {
 
     @SuppressWarnings("NullAway")
     @Test
-    @DisplayName("createComment with non-existent parent publicId throws BAD_REQUEST")
+    @DisplayName("createComment with non-existent parent publicId is refused")
     @TestTransaction
     void testCreateComment_nonexistentParent() {
         final var exercise = this.createCommentableExercise();
@@ -942,14 +939,13 @@ class CommentServiceTest {
         dto.exercisePublicId = exercise.publicId;
         dto.parentCommentPublicId = "00000000000000000000000000";
 
-        final var ex = assertThrows(WebApplicationException.class, () -> this.as(student).createComment(dto));
-        assertEquals(Response.Status.BAD_REQUEST.getStatusCode(), ex.getResponse().getStatus());
-        assertEquals("Parent comment not found", ex.getMessage());
+        final var ex = assertThrows(ValidationException.class, () -> this.as(student).createComment(dto));
+        assertEquals(AppConstants.COMMENT_UNAVAILABLE_MESSAGE, ex.getMessage());
     }
 
     @SuppressWarnings("NullAway")
     @Test
-    @DisplayName("createComment with parent from different exercise throws BAD_REQUEST")
+    @DisplayName("createComment with parent from different exercise throws IllegalArgumentException")
     @TestTransaction
     void testCreateComment_parentDifferentExercise() {
         final var exercise1 = this.createCommentableExercise();
@@ -966,8 +962,7 @@ class CommentServiceTest {
         replyDto.exercisePublicId = exercise2.publicId;
         replyDto.parentCommentPublicId = parent.publicId;
 
-        final var ex = assertThrows(WebApplicationException.class, () -> this.as(student).createComment(replyDto));
-        assertEquals(Response.Status.BAD_REQUEST.getStatusCode(), ex.getResponse().getStatus());
+        final var ex = assertThrows(IllegalArgumentException.class, () -> this.as(student).createComment(replyDto));
         assertEquals("Parent comment belongs to a different exercise", ex.getMessage());
     }
 
@@ -1121,14 +1116,13 @@ class CommentServiceTest {
         replyDto.exercisePublicId = exercise.publicId;
         replyDto.parentCommentPublicId = parent.publicId;
 
-        final var ex = assertThrows(WebApplicationException.class, () -> this.as(student).createComment(replyDto));
-        assertEquals(Response.Status.BAD_REQUEST.getStatusCode(), ex.getResponse().getStatus());
-        assertEquals("Cannot reply to deleted/hidden comment", ex.getMessage());
+        final var ex = assertThrows(ValidationException.class, () -> this.as(student).createComment(replyDto));
+        assertEquals(AppConstants.COMMENT_UNAVAILABLE_MESSAGE, ex.getMessage());
     }
 
     @SuppressWarnings("NullAway")
     @Test
-    @DisplayName("createComment with an unknown exercise publicId throws NOT_FOUND")
+    @DisplayName("createComment with an unknown exercise publicId is refused")
     @TestTransaction
     void testCreateComment_unknownExercise() {
         final var student = this.userRepository.findByUsername("student1");
@@ -1136,8 +1130,7 @@ class CommentServiceTest {
         dto.content = "nowhere";
         dto.exercisePublicId = UlidUtil.generate();
 
-        final var ex = assertThrows(WebApplicationException.class, () -> this.as(student).createComment(dto));
-        assertEquals(Response.Status.NOT_FOUND.getStatusCode(), ex.getResponse().getStatus());
+        final var ex = assertThrows(ValidationException.class, () -> this.as(student).createComment(dto));
         assertEquals("Exercise not found", ex.getMessage());
     }
 

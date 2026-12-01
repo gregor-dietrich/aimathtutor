@@ -14,8 +14,6 @@ import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 import jakarta.transaction.Transactional;
 import jakarta.validation.ValidationException;
-import jakarta.ws.rs.WebApplicationException;
-import jakarta.ws.rs.core.Response;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -140,8 +138,8 @@ class LessonServiceTest {
         parentRef.id = 999_999L;
         child.parent = parentRef;
 
-        final var thrown = assertThrows(WebApplicationException.class, () -> this.lessonService.createLesson(child));
-        assertEquals(Response.Status.BAD_REQUEST.getStatusCode(), thrown.getResponse().getStatus());
+        final var thrown = assertThrows(ValidationException.class, () -> this.lessonService.createLesson(child));
+        assertEquals("Parent lesson not found", thrown.getMessage());
     }
 
     @SuppressWarnings("NullAway")
@@ -181,8 +179,7 @@ class LessonServiceTest {
         newParent.publicId = child.publicId;
         update.parent = newParent;
 
-        final var thrown = assertThrows(WebApplicationException.class, () -> this.lessonService.updateLesson(update));
-        assertEquals(Response.Status.BAD_REQUEST.getStatusCode(), thrown.getResponse().getStatus());
+        final var thrown = assertThrows(ValidationException.class, () -> this.lessonService.updateLesson(update));
         assertEquals("Cannot set parent to the lesson itself or one of its descendants", thrown.getMessage());
     }
 
@@ -201,8 +198,7 @@ class LessonServiceTest {
         selfParent.publicId = lesson.publicId;
         update.parent = selfParent;
 
-        final var thrown = assertThrows(WebApplicationException.class, () -> this.lessonService.updateLesson(update));
-        assertEquals(Response.Status.BAD_REQUEST.getStatusCode(), thrown.getResponse().getStatus());
+        final var thrown = assertThrows(ValidationException.class, () -> this.lessonService.updateLesson(update));
         assertEquals("Cannot set parent to the lesson itself or one of its descendants", thrown.getMessage());
     }
 
@@ -373,9 +369,9 @@ class LessonServiceTest {
     }
 
     @Test
-    @DisplayName("updateLesson throws BAD_REQUEST when parent publicId does not exist")
+    @DisplayName("updateLesson refuses when parent publicId does not exist")
     @TestTransaction
-    void updateLesson_parentNotFound_throwsBadRequest() {
+    void updateLesson_parentNotFound_refused() {
         final LessonViewDto created = this.lessonService.createLesson(this.buildLesson("update_parent_missing"));
 
         final LessonEntity update = new LessonEntity();
@@ -385,9 +381,19 @@ class LessonServiceTest {
         nonExistentParent.publicId = "00000000000000000000nonexistent";
         update.parent = nonExistentParent;
 
-        final var thrown = assertThrows(WebApplicationException.class, () -> this.lessonService.updateLesson(update));
-        assertEquals(Response.Status.BAD_REQUEST.getStatusCode(), thrown.getResponse().getStatus());
+        final var thrown = assertThrows(ValidationException.class, () -> this.lessonService.updateLesson(update));
         assertEquals("Parent lesson not found", thrown.getMessage());
+    }
+
+    @Test
+    @DisplayName("updateLesson refuses an unknown lesson publicId")
+    @TestTransaction
+    void updateLesson_unknownLesson_refused() {
+        final LessonEntity update = this.buildLesson("update_unknown");
+        update.publicId = "00000000000000000000nonexistent";
+
+        final var thrown = assertThrows(ValidationException.class, () -> this.lessonService.updateLesson(update));
+        assertEquals("Lesson not found", thrown.getMessage());
     }
 
     @SuppressWarnings("NullAway")
@@ -436,9 +442,9 @@ class LessonServiceTest {
 
     @SuppressWarnings("NullAway")
     @Test
-    @DisplayName("deleteLesson throws BAD_REQUEST when lesson has children")
+    @DisplayName("deleteLesson refuses when lesson has children")
     @TestTransaction
-    void deleteLesson_withChildren_throwsBadRequest() {
+    void deleteLesson_withChildren_refused() {
         final LessonViewDto parent = this.lessonService.createLesson(this.buildLesson("del_parent"));
         final LessonEntity childEntity = this.buildLesson("del_child");
         final LessonEntity parentRef = new LessonEntity();
@@ -447,8 +453,9 @@ class LessonServiceTest {
         this.lessonService.createLesson(childEntity);
 
         final var thrown =
-                assertThrows(WebApplicationException.class, () -> this.lessonService.deleteLesson(parent.publicId));
-        assertEquals(Response.Status.BAD_REQUEST.getStatusCode(), thrown.getResponse().getStatus());
+                assertThrows(ValidationException.class, () -> this.lessonService.deleteLesson(parent.publicId));
+        assertEquals("Cannot delete lesson with sub-lessons. Please delete or move sub-lessons first.",
+                thrown.getMessage());
     }
 
     /** Creates a lesson under the given parent, or a root lesson when the parent is null. */
@@ -471,9 +478,9 @@ class LessonServiceTest {
 
     @SuppressWarnings("NullAway")
     @Test
-    @DisplayName("patchLesson throws BAD_REQUEST 'Parent lesson not found' for an unknown parent id")
+    @DisplayName("patchLesson refuses an unknown parent id with 'Parent lesson not found'")
     @TestTransaction
-    void patchLesson_unknownParentId_throwsBadRequest() {
+    void patchLesson_unknownParentId_refused() {
         final LessonViewDto lesson = this.createLessonUnder("patch_unknown_parent", null);
         final LessonEntity patch = new LessonEntity();
         patch.publicId = lesson.publicId;
@@ -481,9 +488,8 @@ class LessonServiceTest {
         missingParent.id = Long.MAX_VALUE;
         patch.parent = missingParent;
 
-        final var thrown = assertThrows(WebApplicationException.class, () -> this.lessonService.patchLesson(patch));
+        final var thrown = assertThrows(ValidationException.class, () -> this.lessonService.patchLesson(patch));
 
-        assertEquals(Response.Status.BAD_REQUEST.getStatusCode(), thrown.getResponse().getStatus());
         assertEquals("Parent lesson not found", thrown.getMessage());
     }
 
@@ -492,7 +498,7 @@ class LessonServiceTest {
     @ValueSource(booleans = { false, true })
     @DisplayName("patchLesson refuses the lesson itself or a descendant as parent")
     @TestTransaction
-    void patchLesson_selfOrDescendantAsParent_throwsBadRequest(final boolean descendant) {
+    void patchLesson_selfOrDescendantAsParent_refused(final boolean descendant) {
         final LessonViewDto root = this.createLessonUnder("cycle_root", null);
         final LessonViewDto child = this.createLessonUnder("cycle_child", root);
         final LessonViewDto grandchild = this.createLessonUnder("cycle_grandchild", child);
@@ -502,9 +508,8 @@ class LessonServiceTest {
         patch.publicId = root.publicId;
         patch.parent = this.parentRefTo(newParent);
 
-        final var thrown = assertThrows(WebApplicationException.class, () -> this.lessonService.patchLesson(patch));
+        final var thrown = assertThrows(ValidationException.class, () -> this.lessonService.patchLesson(patch));
 
-        assertEquals(Response.Status.BAD_REQUEST.getStatusCode(), thrown.getResponse().getStatus());
         assertEquals("Cannot set parent to the lesson itself or one of its descendants", thrown.getMessage());
     }
 

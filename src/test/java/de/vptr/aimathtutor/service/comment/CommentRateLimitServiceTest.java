@@ -6,8 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
-import jakarta.ws.rs.WebApplicationException;
-import jakarta.ws.rs.core.Response;
+import jakarta.validation.ValidationException;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -44,8 +43,8 @@ class CommentRateLimitServiceTest {
     @Test
     @DisplayName("Should reject null user ID")
     void shouldRejectNullUserId() {
-        final var ex = assertThrows(WebApplicationException.class, () -> this.rateLimitService.checkRateLimit(null));
-        assertEquals(Response.Status.BAD_REQUEST.getStatusCode(), ex.getResponse().getStatus());
+        final var ex = assertThrows(IllegalArgumentException.class, () -> this.rateLimitService.checkRateLimit(null));
+        assertEquals("User ID is required", ex.getMessage());
     }
 
     @SuppressWarnings("NullAway")
@@ -73,8 +72,8 @@ class CommentRateLimitServiceTest {
         this.commentRepository.persist(comment);
         this.em.flush();
 
-        final var ex = assertThrows(WebApplicationException.class, () -> this.rateLimitService.checkRateLimit(user.id));
-        assertRateLimited(ex);
+        final var ex = assertThrows(ValidationException.class, () -> this.rateLimitService.checkRateLimit(user.id));
+        assertEquals("Please wait before posting another comment", ex.getMessage());
     }
 
     @SuppressWarnings("NullAway")
@@ -101,11 +100,7 @@ class CommentRateLimitServiceTest {
                 .setParameter(1, user.id).executeUpdate();
         this.em.flush();
 
-        final var ex = assertThrows(WebApplicationException.class, () -> this.rateLimitService.checkRateLimit(user.id));
-        assertRateLimited(ex);
-    }
-
-    private void assertRateLimited(final WebApplicationException ex) {
-        assertEquals(Response.Status.TOO_MANY_REQUESTS.getStatusCode(), ex.getResponse().getStatus());
+        final var ex = assertThrows(ValidationException.class, () -> this.rateLimitService.checkRateLimit(user.id));
+        assertEquals("Daily comment limit exceeded", ex.getMessage());
     }
 }

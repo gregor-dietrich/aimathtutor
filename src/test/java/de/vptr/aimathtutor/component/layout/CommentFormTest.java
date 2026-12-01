@@ -2,19 +2,12 @@ package de.vptr.aimathtutor.component.layout;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mockStatic;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
-
-import jakarta.annotation.Nullable;
-import jakarta.validation.ValidationException;
-import jakarta.ws.rs.WebApplicationException;
-import jakarta.ws.rs.core.Response;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -24,7 +17,6 @@ import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.textfield.TextArea;
 
-import de.vptr.aimathtutor.exception.PermissionDeniedException;
 import de.vptr.aimathtutor.util.AppConstants;
 import de.vptr.aimathtutor.util.NotificationUtil;
 
@@ -35,13 +27,10 @@ class CommentFormTest {
 
     private final List<String> posted = new ArrayList<>();
     private int changed;
-    @Nullable
-    private RuntimeException refusal;
+    private CommentsPanel.WriteResult result = CommentsPanel.WriteResult.DONE;
     private final CommentForm form = new CommentForm((content, parent) -> {
-        if (this.refusal != null) {
-            throw this.refusal;
-        }
         this.posted.add(content + "|" + parent);
+        return this.result;
     }, () -> this.changed++);
 
     private <T extends Component> Stream<T> all(final Class<T> type) {
@@ -72,82 +61,57 @@ class CommentFormTest {
         assertEquals(0, this.changed);
     }
 
-    @Test
-    @DisplayName("A posted reply clears the text, leaves reply mode and refreshes once")
-    void testSubmit_success() {
+    /** Submits " hello " (posted trimmed) with the poster returning the given result; the check sees notifications. */
+    private void submitWith(final CommentsPanel.WriteResult outcome, final boolean replyMode,
+            final Consumer<MockedStatic<NotificationUtil>> check) {
+        this.result = outcome;
         try (MockedStatic<NotificationUtil> notifications = mockStatic(NotificationUtil.class)) {
-            this.form.replyTo(PARENT);
+            if (replyMode) {
+                this.form.replyTo(PARENT);
+            }
             this.submit("  hello ");
-            notifications.verify(() -> NotificationUtil.showSuccess("Comment posted!"));
+            check.accept(notifications);
         }
+    }
+
+    @Test
+    @DisplayName("A posted reply clears the text, leaves reply mode, refreshes once and says so")
+    void testSubmit_done() {
+        this.submitWith(CommentsPanel.WriteResult.DONE, true,
+                notifications -> notifications.verify(() -> NotificationUtil.showSuccess("Comment posted!")));
         assertEquals(List.of("hello|" + PARENT), this.posted);
         assertEquals("", this.text().getValue());
         assertEquals("Post Comment", this.postButtonText());
         assertEquals(1, this.changed);
     }
 
-    /** Submits "hello", in reply mode or not, against the given refusal; the check sees the notifications. */
-    private void submitRefusedBy(final RuntimeException thrown, final boolean replyMode,
-            final Consumer<MockedStatic<NotificationUtil>> check) {
-        this.refusal = thrown;
-        try (MockedStatic<NotificationUtil> notifications = mockStatic(NotificationUtil.class)) {
-            if (replyMode) {
-                this.form.replyTo(PARENT);
-            }
-            this.submit("hello");
-            check.accept(notifications);
-        }
-        assertEquals("hello", this.text().getValue());
-    }
-
-    /** Submits "hello" against a refusal of the given status; checks the reason is shown. */
-    private void submitRefused(final Response.Status status, final boolean replyMode) {
-        this.submitRefusedBy(new WebApplicationException("refused", status), replyMode, notifications -> notifications
-                .verify(() -> NotificationUtil.showError(any(WebApplicationException.class), anyString())));
-    }
-
     @Test
-    @DisplayName("A bad request in reply mode leaves reply mode, keeps the text and refreshes")
-    void testSubmit_badRequestInReplyMode() {
-        this.submitRefused(Response.Status.BAD_REQUEST, true);
+    @DisplayName("An unavailable reply target leaves reply mode, keeps the text and refreshes once, silently")
+    void testSubmit_unavailableInReplyMode() {
+        this.submitWith(CommentsPanel.WriteResult.UNAVAILABLE, true,
+                notifications -> notifications.verifyNoInteractions());
+        assertEquals("  hello ", this.text().getValue());
         assertEquals("Post Comment", this.postButtonText());
         assertEquals(1, this.changed);
     }
 
     @Test
-    @DisplayName("A rate limit in reply mode keeps reply mode and does not refresh")
-    void testSubmit_rateLimitInReplyMode() {
-        this.submitRefused(Response.Status.TOO_MANY_REQUESTS, true);
+    @DisplayName("A refusal in reply mode keeps the text and reply mode and does not refresh")
+    void testSubmit_refusedInReplyMode() {
+        this.submitWith(CommentsPanel.WriteResult.REFUSED, true, notifications -> notifications.verifyNoInteractions());
+        assertEquals("  hello ", this.text().getValue());
         assertEquals("Post Reply", this.postButtonText());
         assertEquals(0, this.changed);
     }
 
     @Test
-    @DisplayName("A bad request outside reply mode keeps the text and does not refresh")
-    void testSubmit_badRequestOutsideReplyMode() {
-        this.submitRefused(Response.Status.BAD_REQUEST, false);
+    @DisplayName("A refusal outside reply mode keeps the text and does not refresh")
+    void testSubmit_refusedOutsideReplyMode() {
+        this.submitWith(CommentsPanel.WriteResult.REFUSED, false,
+                notifications -> notifications.verifyNoInteractions());
+        assertEquals("  hello ", this.text().getValue());
         assertEquals("Post Comment", this.postButtonText());
         assertEquals(0, this.changed);
-    }
-
-    @Test
-    @DisplayName("A plain rejection keeps the text and reply mode, shows its message and does not refresh")
-    void testSubmit_plainRejection() {
-        this.submitRefusedBy(new ValidationException("refused"), true,
-                notifications -> notifications.verify(() -> NotificationUtil.showError("refused")));
-        assertEquals("Post Reply", this.postButtonText());
-        assertEquals(0, this.changed);
-    }
-
-    @Test
-    @DisplayName("A permission refusal keeps the text and reply mode and changes nothing")
-    void testSubmit_permissionDenied() {
-        final var denied = new PermissionDeniedException("no");
-        this.submitRefusedBy(denied, true,
-                notifications -> notifications.verify(() -> NotificationUtil.showError(denied, "Permission denied")));
-        assertEquals("Post Reply", this.postButtonText());
-        assertEquals(0, this.changed);
-        assertTrue(this.posted.isEmpty());
     }
 
     @Test

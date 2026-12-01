@@ -52,7 +52,7 @@ public class GraspableMathService {
      *            The exercise ID
      * @return The session ID
      * @throws ValidationException
-     *             if the user's session has ended
+     *             if the user's session has ended, or the exercise is not found (deleted since the page loaded it)
      */
     @Transactional
     public String createSession(final Long exerciseId) {
@@ -61,8 +61,7 @@ public class GraspableMathService {
 
         final ExerciseEntity exercise = this.exerciseRepository.findById(exerciseId);
         if (exercise == null) {
-            LOG.errorf("Exercise not found: %s", LogUtil.safe(exerciseId));
-            throw new IllegalArgumentException("Exercise not found: " + exerciseId);
+            throw new ValidationException("Exercise not found");
         }
 
         final var session = new StudentSessionEntity();

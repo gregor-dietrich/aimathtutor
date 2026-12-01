@@ -2,8 +2,7 @@ package de.vptr.aimathtutor.service.comment;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
-import jakarta.ws.rs.WebApplicationException;
-import jakarta.ws.rs.core.Response;
+import jakarta.validation.ValidationException;
 
 import org.jboss.logging.Logger;
 
@@ -29,12 +28,14 @@ public class CommentRateLimitService {
      *
      * @param userId
      *            the user ID
-     * @throws WebApplicationException
-     *             if rate limit is exceeded
+     * @throws IllegalArgumentException
+     *             if the user ID is null
+     * @throws ValidationException
+     *             if the user posted within the last seconds or reached the daily limit
      */
     public void checkRateLimit(final Long userId) {
         if (userId == null) {
-            throw new WebApplicationException("User ID is required", Response.Status.BAD_REQUEST);
+            throw new IllegalArgumentException("User ID is required");
         }
         // Check 5-second window using DB time to avoid timezone mismatches
         final long recentCount =
@@ -43,8 +44,7 @@ public class CommentRateLimitService {
         if (recentCount > 0) {
             LOG.debugf("Rate limit exceeded (5-second window): userId=%s, recentCount=%s", LogUtil.safe(userId),
                     (Object) recentCount);
-            throw new WebApplicationException("Please wait before posting another comment",
-                    Response.Status.TOO_MANY_REQUESTS);
+            throw new ValidationException("Please wait before posting another comment");
         }
 
         // Check daily limit using DB time to avoid timezone mismatches
@@ -53,7 +53,7 @@ public class CommentRateLimitService {
         if (dailyCount >= RATE_LIMIT_DAILY) {
             LOG.warnf("Daily comment limit exceeded: userId=%s, dailyCount=%s, limit=%s", LogUtil.safe(userId),
                     LogUtil.safe(dailyCount), RATE_LIMIT_DAILY);
-            throw new WebApplicationException("Daily comment limit exceeded", Response.Status.TOO_MANY_REQUESTS);
+            throw new ValidationException("Daily comment limit exceeded");
         }
     }
 }
