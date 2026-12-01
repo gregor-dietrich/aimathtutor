@@ -1,0 +1,3 @@
+# Commits git blame skips: formatting-only changes; none on this branch. The file
+# exists so that git blame works here in a clone where main's `make hooks` set
+# blame.ignoreRevsFile, which makes git blame fail on a checkout without it.
