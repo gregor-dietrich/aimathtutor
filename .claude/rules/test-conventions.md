@@ -25,6 +25,9 @@ The test-specific rules in `AGENTS.md` (`RateLimitServiceTest`,
 
 - Replace a CDI bean with Quarkus's `@InjectMock` (`quarkus-junit-mockito`),
   and stub with `Mockito.when(...)`.
+- To keep a bean real and stub only some of its methods, use `@InjectSpy`, and
+  stub with `Mockito.doReturn(...)`/`doThrow(...)`: `Mockito.when(spy.m())`
+  runs the real `m()` while stubbing it.
 - Mock AI providers at the JAX-RS client (`AbstractJaxRsAiServiceTest` mocks
   `Client`, `WebTarget` and `Invocation.Builder`), or run with
   `ai.tutor.provider=mock` / `ai.tutor.enabled=false`; no test calls a real AI

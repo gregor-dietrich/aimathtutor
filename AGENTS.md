@@ -247,6 +247,15 @@ however.
   `WebApplicationException`: the app has no REST endpoints, and no handler
   shows one as a refusal. The few left are in methods without a caller and in
   defect checks (#364).
+- **A database constraint becomes a refusal only by its kind.** Write and flush
+  inside the `try`, catch Hibernate's `ConstraintViolationException`
+  (`org.hibernate.exception`, not Bean Validation's), refuse only when
+  `getKind()` is the kind the message describes (`UNIQUE` for a duplicate,
+  `FOREIGN_KEY` for a row still referenced) and no other constraint of that
+  kind can fail inside the `try`, and rethrow anything else. Never refuse on a
+  `PersistenceException` caught as such, or on a constraint violation found in
+  its cause chain: a lost connection, a failed version check or another
+  constraint would then show that refusal, logged at DEBUG instead of ERROR.
 - **Vaadin UI threading:** Never block the UI thread. Load view data through
   `AsyncDataLoader.load(...)` (`util/`), which runs the call off the UI thread
   with a timeout and applies the result or the error in `ui.access()`: a
