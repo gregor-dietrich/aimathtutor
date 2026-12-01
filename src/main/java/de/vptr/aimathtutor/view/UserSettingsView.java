@@ -90,7 +90,7 @@ public class UserSettingsView extends VerticalLayout implements BeforeEnterObser
 
     /**
      * Called before navigation occurs. Checks authentication, loads current user information, and builds the settings
-     * UI. Redirects to login if not authenticated.
+     * UI. Redirects to login if not authenticated or the session has ended.
      *
      * @param event
      *            the before enter navigation event
@@ -103,11 +103,14 @@ public class UserSettingsView extends VerticalLayout implements BeforeEnterObser
             return;
         }
 
-        // Get current user info
+        // Accepted risk: this lookup does not check ban or activation. The check above refuses such an account, and the
+        // settings load in onAttach refuses one banned since, so the page shows only the account's own username and
+        // email until that load returns to the sign-in page.
         final var user = this.authService.getCurrentUserEntity();
         if (user == null) {
-            NotificationUtil.showError("Could not load user information");
-            event.rerouteTo(LessonsView.class);
+            // The account was deleted or its password changed since the check above: the session has ended.
+            NotificationUtil.showError(AppConstants.SESSION_ENDED_MESSAGE);
+            event.forwardTo(LoginView.class);
             return;
         }
 

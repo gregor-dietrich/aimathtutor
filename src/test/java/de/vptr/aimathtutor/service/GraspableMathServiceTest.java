@@ -65,7 +65,7 @@ class GraspableMathServiceTest {
 
     @SuppressWarnings("NullAway")
     private Long createExercise() {
-        return TestExerciseFactory.createExercise(this.userRepository, this.exerciseService).id;
+        return TestExerciseFactory.createExercise(this.exerciseService).id;
     }
 
     @Test

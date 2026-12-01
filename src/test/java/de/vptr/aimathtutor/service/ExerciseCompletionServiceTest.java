@@ -54,7 +54,7 @@ class ExerciseCompletionServiceTest {
     }
 
     private ExerciseViewDto createExercise() {
-        return TestExerciseFactory.createExercise(this.userRepository, this.exerciseService);
+        return TestExerciseFactory.createExercise(this.exerciseService);
     }
 
     @Test
