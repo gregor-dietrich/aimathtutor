@@ -9,10 +9,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.doReturn;
 
 import jakarta.inject.Inject;
+import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceException;
 import jakarta.validation.ValidationException;
 import jakarta.ws.rs.WebApplicationException;
 
+import org.hibernate.exception.ConstraintViolationException;
+import org.hibernate.exception.ConstraintViolationException.ConstraintKind;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -37,6 +40,9 @@ class CommentFlagRepositoryTest {
 
     @Inject
     ExerciseRepository exerciseRepository;
+
+    @Inject
+    EntityManager em;
 
     @SuppressWarnings("NullAway")
     @Test
@@ -130,5 +136,29 @@ class CommentFlagRepositoryTest {
 
         assertEquals("You have already flagged this comment", ex.getMessage());
         assertInstanceOf(PersistenceException.class, ex.getCause());
+    }
+
+    @SuppressWarnings("NullAway")
+    @Test
+    @DisplayName("createFlag lets a foreign-key failure through instead of reporting it as a duplicate")
+    @TestTransaction
+    void testCreateFlag_foreignKeyViolation_notMapped() {
+        final var exercise = this.exerciseRepository.findAllOrdered().get(0);
+        final var student1 = this.userRepository.findByUsername("student1");
+        final var student2 = this.userRepository.findByUsername("student2");
+        final var comment = new CommentEntity();
+        comment.content = "Vanishing flag target";
+        comment.exercise = exercise;
+        comment.user = student1;
+        comment.publicId = UlidUtil.generate();
+        this.commentRepository.persist(comment);
+        this.commentRepository.flush();
+        // As when another transaction deletes the comment before the insert; the session still holds it
+        this.em.createNativeQuery("DELETE FROM comments WHERE id = :id").setParameter("id", comment.id).executeUpdate();
+
+        final var ex = assertThrows(ConstraintViolationException.class,
+                () -> this.commentFlagRepository.createFlag(comment, student2));
+
+        assertEquals(ConstraintKind.FOREIGN_KEY, ex.getKind());
     }
 }

@@ -3,13 +3,13 @@ package de.vptr.aimathtutor.repository;
 import java.util.Objects;
 
 import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.persistence.PersistenceException;
 import jakarta.transaction.Transactional;
 import jakarta.validation.ValidationException;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Response;
 
 import org.hibernate.exception.ConstraintViolationException;
+import org.hibernate.exception.ConstraintViolationException.ConstraintKind;
 
 import de.vptr.aimathtutor.entity.CommentEntity;
 import de.vptr.aimathtutor.entity.CommentFlagEntity;
@@ -71,20 +71,10 @@ public class CommentFlagRepository extends AbstractRepository {
         try {
             super.em.persist(flag);
             super.em.flush();
-        } catch (final PersistenceException e) {
-            if (isConstraintViolation(e)) {
-                throw new ValidationException("You have already flagged this comment", e);
-            }
-            throw e;
+        } catch (final ConstraintViolationException e) {
+            // A unique violation is a duplicate flag that got past hasUserFlaggedComment; a foreign key is not
+            throw e.getKind() == ConstraintKind.UNIQUE
+                    ? new ValidationException("You have already flagged this comment", e) : e;
         }
-    }
-
-    private static boolean isConstraintViolation(final Throwable e) {
-        for (Throwable cause = e; cause != null; cause = cause.getCause()) {
-            if (cause instanceof ConstraintViolationException) {
-                return true;
-            }
-        }
-        return false;
     }
 }
