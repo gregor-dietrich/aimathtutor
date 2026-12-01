@@ -41,4 +41,10 @@ class RelativeTimeUtilTest {
     void testFormat_pattern() {
         assertEquals("2026-10-31", RelativeTimeUtil.format(NOW.minusDays(30), NOW, "yyyy-MM-dd"));
     }
+
+    @Test
+    @DisplayName("an optional time of day in the date pattern is left out")
+    void testFormat_optionalTime() {
+        assertEquals("2026-10-31", RelativeTimeUtil.format(NOW.minusDays(30), NOW, "yyyy-MM-dd[ HH:mm]"));
+    }
 }

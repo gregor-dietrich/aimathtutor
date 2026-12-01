@@ -54,6 +54,6 @@ public final class RelativeTimeUtil {
         if (days < RELATIVE_DAYS_LIMIT) {
             return days + "d ago";
         }
-        return time.format(DateTimeFormatter.ofPattern(datePattern));
+        return time.toLocalDate().format(DateTimeFormatter.ofPattern(datePattern));
     }
 }

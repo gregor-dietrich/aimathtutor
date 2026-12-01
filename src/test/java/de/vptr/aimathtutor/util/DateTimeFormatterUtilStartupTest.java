@@ -35,12 +35,20 @@ class DateTimeFormatterUtilStartupTest {
         assertEquals("2025-06-15", util.formatDate(LocalDate.of(2025, 6, 15)));
     }
 
+    @Test
+    @DisplayName("month and weekday names and a day period start")
+    void testInit_textFields() {
+        assertDoesNotThrow(util("EEEE, d. MMMM yyyy", "EEEE, d. MMMM yyyy, h:mm a B")::init);
+    }
+
     @ParameterizedTest(name = "{0} ''{2}'' refuses startup")
     @DisplayName("an unusable pattern refuses startup naming property and pattern")
     @CsvSource({ "app.date.format, date, 'dd.MM.yyyy bb'", "app.date.format, date, 'dd.MM.yyyy z'",
             "app.date.format, date, 'dd.MM.yyyy HH'", "app.date.format, date, 'd.pM.yyyy'",
+            "app.date.format, date, 'dd ppppppppMMMM yyyy'", "app.date.format, date, 'ppppppppEEEE dd.MM.yyyy'",
             "app.datetime.format, dateTime, 'dd.MM.yyyy HH:mm bb'",
-            "app.datetime.format, dateTime, 'dd.MM.yyyy HH:mm X'" })
+            "app.datetime.format, dateTime, 'dd.MM.yyyy HH:mm X'",
+            "app.datetime.format, dateTime, 'dd.MM.yyyy ppppppppB'" })
     void testInit_invalidPattern(final String property, final String which, final String pattern) {
         final var util = "date".equals(which) ? util(pattern, "yyyy-MM-dd HH:mm:ss") : util("yyyy-MM-dd", pattern);
         final var e = assertThrows(IllegalStateException.class, util::init);

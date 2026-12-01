@@ -6,6 +6,9 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.TemporalAccessor;
+import java.util.List;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import jakarta.annotation.Nullable;
 import jakarta.annotation.PostConstruct;
@@ -19,8 +22,9 @@ import io.quarkus.runtime.Startup;
  * Utility class for formatting dates and datetimes according to application configuration. Configurable via
  * application.properties properties.
  * <p>
- * Both patterns are checked when the application starts: a pattern that is invalid, or that holds a field its value
- * type lacks (a zone or offset, or a time of day in the date format, which is for dates only), refuses startup.
+ * Both patterns are checked when the application starts: a pattern that is invalid, that holds a field its value type
+ * lacks (a zone or offset, or a time of day in the date format, which is for dates only), or whose pad width (p) a
+ * value overflows, refuses startup. Such a field in an optional section is left out instead.
  */
 @Startup
 @ApplicationScoped
@@ -36,25 +40,29 @@ public class DateTimeFormatterUtil {
     @Nullable
     String dateTimeFormat;
 
-    // The widest values, so that a pad width (p) only a later date or time would overflow fails at startup too
-    private static final LocalDate DATE_SAMPLE = LocalDate.of(2000, 12, 31);
-    private static final LocalDateTime DATE_TIME_SAMPLE = DATE_SAMPLE.atTime(LocalTime.MAX);
-
     private DateTimeFormatter dateFormatter;
     private DateTimeFormatter dateTimeFormatter;
 
     @PostConstruct
     void init() {
-        this.dateFormatter = checkedFormatter("app.date.format", this.getDateFormat(), DATE_SAMPLE);
+        // Every day of a leap year, and for the datetime format also the start and end of every hour of its last day,
+        // so that a pad width (p) only some month or weekday name, week, day of the year or time of day overflows fails
+        final var dates = LocalDate.of(2000, 1, 1).datesUntil(LocalDate.of(2001, 1, 1)).toList();
+        final var times = IntStream.range(0, 24).boxed()
+                .flatMap(hour -> Stream.of(LocalTime.of(hour, 0), LocalTime.of(hour, 59, 59, 999_999_999)));
+        this.dateFormatter = checkedFormatter("app.date.format", this.getDateFormat(), dates);
         this.dateTimeFormatter = checkedFormatter("app.datetime.format",
-                this.dateTimeFormat != null ? this.dateTimeFormat : "yyyy-MM-dd HH:mm:ss", DATE_TIME_SAMPLE);
+                this.dateTimeFormat != null ? this.dateTimeFormat : "yyyy-MM-dd HH:mm:ss",
+                Stream.concat(dates.stream().map(date -> date.atTime(LocalTime.MAX)),
+                        times.map(dates.getLast()::atTime)).toList());
     }
 
     private static DateTimeFormatter checkedFormatter(final String property, final String pattern,
-            final TemporalAccessor sample) {
+            final List<? extends TemporalAccessor> samples) {
         try {
             final var formatter = DateTimeFormatter.ofPattern(pattern);
-            formatter.formatTo(sample, new StringBuilder());
+            final var out = new StringBuilder();
+            samples.forEach(sample -> formatter.formatTo(sample, out));
             return formatter;
         } catch (final IllegalArgumentException | DateTimeException e) {
             throw new IllegalStateException("Invalid %s '%s': %s".formatted(property, pattern, e.getMessage()), e);
