@@ -178,7 +178,7 @@ class AbstractProviderServiceTest {
     }
 
     @Test
-    @DisplayName("requireSafeProviderUrl logs one warning naming the provider, the URL and the validator's message")
+    @DisplayName("requireSafeProviderUrl logs one warning naming the provider, the host and the validator's message")
     void testRequireSafeProviderUrl_logsWarning() {
         final var url = "http://example.invalid/v1";
         final var records = TestLogCapture.capture(AbstractProviderService.class,

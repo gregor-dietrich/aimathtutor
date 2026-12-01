@@ -239,10 +239,9 @@ public class AiChatPanel extends VerticalLayout {
     }
 
     /**
-     * Shows a typing indicator (simple version that doesn't require tracking the indicator). Increments the pending
-     * requests counter and only creates indicator if none exists. The row is added when the queued UI command runs, and
-     * only if it is still the tracked one: a {@link #clearMessages()} in between drops it. This method is synchronized
-     * to prevent race conditions when called from multiple async callbacks.
+     * Shows a typing indicator. Increments the pending requests counter and only creates indicator if none exists. The
+     * row is added when the queued UI command runs, and only if it is still the tracked one: a
+     * {@link #clearMessages()}, or a {@link #hideTypingIndicator()} that ends the count, in between drops it.
      */
     public synchronized void showTypingIndicator() {
         this.pendingRequestsCount.incrementAndGet();
@@ -297,9 +296,8 @@ public class AiChatPanel extends VerticalLayout {
     }
 
     /**
-     * Hides the typing indicator (simple version that uses tracked indicator). Decrements the pending requests counter
-     * and only removes indicator when counter reaches zero. This method is synchronized to prevent race conditions when
-     * called from multiple async callbacks.
+     * Hides the typing indicator. Decrements the pending requests counter and only removes indicator when counter
+     * reaches zero.
      */
     public synchronized void hideTypingIndicator() {
         // Decrement counter (ensure it doesn't go negative)

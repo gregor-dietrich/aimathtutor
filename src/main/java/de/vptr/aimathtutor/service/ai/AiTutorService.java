@@ -316,7 +316,8 @@ public class AiTutorService {
      * request, transaction or servlet context; the call may outlive the request that started it. Cancelling the
      * returned future does not stop the provider call. It does not log the interaction; see
      * {@link #answerQuestionAndLogAsync}. The context is copied when the call starts, so a later change to it does not
-     * reach this call.
+     * reach this call. If a cancelled call then fails, the failure is logged only where a provider throws it; any other
+     * failure is dropped with the future.
      */
     public CompletableFuture<ChatMessageDto> answerQuestionAsync(final String question,
             @Nullable final String currentExpression, @Nullable final String initialExpression,
@@ -332,7 +333,9 @@ public class AiTutorService {
      * details. The log is written on the same virtual thread ({@code ai-call-}) right after the answer, in a
      * transaction of its own, so the caller's continuation never writes to the database. A failure to log is logged and
      * does not fail the future. Cancelling the returned future does not stop the call or its log once they have
-     * started. The context is copied when the call starts, so a later change to it does not reach this call.
+     * started. The context is copied when the call starts, so a later change to it does not reach this call. If a
+     * cancelled call then fails, the failure is logged only where a provider throws it; any other failure is dropped
+     * with the future.
      */
     public CompletableFuture<ChatMessageDto> answerQuestionAndLogAsync(final String question,
             @Nullable final String currentExpression, @Nullable final String initialExpression,
@@ -354,7 +357,8 @@ public class AiTutorService {
      * request that started it. A feedback that is not null is logged on the same thread right after it was produced, in
      * a transaction of its own; a failure to log is logged and does not fail the future. Cancelling the returned future
      * does not stop the call or its log once they have started. The context is copied when the call starts, so a later
-     * change to it does not reach this call.
+     * change to it does not reach this call. If a cancelled call then fails, the failure is logged only where a
+     * provider throws it; any other failure is dropped with the future.
      */
     public CompletableFuture<AiFeedbackDto> analyzeMathActionAndLogAsync(final GraspableEventDto event,
             final ConversationContextDto context, final String userIdStr) {

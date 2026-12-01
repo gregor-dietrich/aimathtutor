@@ -90,4 +90,15 @@ class AiChatPanelTest {
 
         this.assertNextQuestionShowsOneIndicator();
     }
+
+    @Test
+    @DisplayName("a show and a hide in one request leave no indicator")
+    void showAndHideInOneRequestLeaveNoIndicator() {
+        this.panel.showTypingIndicator();
+        this.panel.hideTypingIndicator();
+        this.flush();
+        assertEquals(0, this.indicators());
+
+        this.assertNextQuestionShowsOneIndicator();
+    }
 }

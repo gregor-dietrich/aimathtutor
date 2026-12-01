@@ -182,7 +182,7 @@ public abstract class AbstractProviderService {
 
     /**
      * Logs the refusal as one warning (its message starts with the provider name), so a failure whose future was
-     * cancelled meanwhile is not lost.
+     * cancelled meanwhile is not lost. A refusal the chat then shows is logged there again.
      */
     private NonRetryableProviderException logged(final NonRetryableProviderException e) {
         LOG.warnf("%s", LogUtil.safe(e.getMessage()));
