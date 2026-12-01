@@ -39,43 +39,6 @@ public class UserRankRepositoryIT {
 
     @Test
     @TestTransaction
-    public void testFindById_found() {
-        final UserRankEntity rank = this.createRank("Rank_fid");
-        final UserRankEntity found = this.userRankRepository.findById(Objects.requireNonNull(rank.id));
-        Assertions.assertNotNull(found);
-        Assertions.assertEquals("Rank_fid", found.name);
-    }
-
-    @Test
-    @TestTransaction
-    @SuppressWarnings("NullAway")
-    public void testFindById_null() {
-        Assertions.assertNull(this.userRankRepository.findById(null));
-    }
-
-    @Test
-    @TestTransaction
-    public void testFindById_notFound() {
-        Assertions.assertNull(this.userRankRepository.findById(999_999L));
-    }
-
-    @Test
-    @TestTransaction
-    public void testFindByIdOptional_found() {
-        final UserRankEntity rank = this.createRank("Rank_fido");
-        final var found = this.userRankRepository.findByIdOptional(Objects.requireNonNull(rank.id));
-        Assertions.assertTrue(found.isPresent());
-        Assertions.assertEquals("Rank_fido", found.get().name);
-    }
-
-    @Test
-    @TestTransaction
-    public void testFindByIdOptional_notFound() {
-        Assertions.assertTrue(this.userRankRepository.findByIdOptional(999_999L).isEmpty());
-    }
-
-    @Test
-    @TestTransaction
     public void testFindByPublicId_found() {
         final UserRankEntity rank = this.createRank("Rank_fpub");
         final var found = this.userRankRepository.findByPublicId(Objects.requireNonNull(rank.publicId));
@@ -93,21 +56,6 @@ public class UserRankRepositoryIT {
     @TestTransaction
     public void testFindByPublicId_notFound() {
         Assertions.assertTrue(this.userRankRepository.findByPublicId("nonexistent-public-id").isEmpty());
-    }
-
-    @Test
-    @TestTransaction
-    public void testFindByName_found() {
-        final UserRankEntity rank = this.createRank("UniqueRankName_IT");
-        final var found = this.userRankRepository.findByName(Objects.requireNonNull(rank.name));
-        Assertions.assertTrue(found.isPresent());
-        Assertions.assertEquals("UniqueRankName_IT", found.get().name);
-    }
-
-    @Test
-    @TestTransaction
-    public void testFindByName_notFound() {
-        Assertions.assertTrue(this.userRankRepository.findByName("nonexistent_rank_xyz").isEmpty());
     }
 
     @Test

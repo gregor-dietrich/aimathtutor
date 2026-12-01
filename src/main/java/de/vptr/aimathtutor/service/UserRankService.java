@@ -2,7 +2,6 @@ package de.vptr.aimathtutor.service;
 
 import java.util.List;
 import java.util.Locale;
-import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -99,48 +98,6 @@ public class UserRankService {
     }
 
     /**
-     * Retrieves a user rank by its unique public identifier.
-     *
-     * @param publicId
-     *            the rank public ID to search for
-     * @return an {@link Optional} containing the rank if found, empty otherwise
-     */
-    @Transactional
-    public Optional<UserRankViewDto> findByPublicId(final String publicId) {
-        return this.userRankRepository.findByPublicId(publicId).map(UserRankViewDto::new);
-    }
-
-    /**
-     * Retrieves a user rank by its unique identifier.
-     *
-     * @param id
-     *            the rank ID to search for
-     * @return an {@link Optional} containing the rank if found, empty otherwise
-     */
-    @Transactional
-    public Optional<UserRankViewDto> findById(final Long id) {
-        return this.userRankRepository.findByIdOptional(id).map(UserRankViewDto::new);
-    }
-
-    /**
-     * Retrieves a user rank by its name. The query term is normalized with the same whitespace routine used when
-     * persisting ranks, so lookups match the canonical names stored in the database. A null/blank term cannot match any
-     * stored rank, so it yields an empty result rather than an error.
-     *
-     * @param name
-     *            the name of the rank to search for
-     * @return an {@link Optional} containing the rank if found, empty otherwise
-     */
-    @Transactional
-    public Optional<UserRankViewDto> findByName(@Nullable final String name) {
-        final String normalizedName = this.normalizeRankName(name);
-        if (normalizedName.isEmpty()) {
-            return Optional.empty();
-        }
-        return this.userRankRepository.findByName(normalizedName).map(UserRankViewDto::new);
-    }
-
-    /**
      * Searches for user ranks matching the given query term.
      *
      * @param query
@@ -178,9 +135,8 @@ public class UserRankService {
 
         final UserRankEntity rank = new UserRankEntity();
 
-        // Store the name as canonical plain text: it is used for equality lookups (findByName) and
-        // search, and is rendered as a Vaadin text node (escaped at output). HTML-encoding it here
-        // would corrupt those lookups and the displayed value.
+        // Store the name as canonical plain text: it is searched and is rendered as a Vaadin text node
+        // (escaped at output). HTML-encoding it here would corrupt both the search and the displayed value.
         rank.name = this.normalizeAndValidateRankName(rankDto.name);
 
         applyPermissions(rank, rankDto);

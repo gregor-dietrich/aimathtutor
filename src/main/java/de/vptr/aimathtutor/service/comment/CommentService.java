@@ -358,18 +358,6 @@ public class CommentService {
     }
 
     /**
-     * Deletes a comment by ID (basic overload). Package-private to enforce permission checks through the public API.
-     *
-     * @param id
-     *            the comment ID to delete
-     * @return {@code true} if deletion succeeded, {@code false} if comment not found
-     */
-    @Transactional
-    boolean deleteComment(final Long id) {
-        return this.commentRepository.deleteById(id);
-    }
-
-    /**
      * Delete a comment (soft or hard) as the signed-in user.
      *
      * @throws ValidationException

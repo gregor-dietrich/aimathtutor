@@ -17,8 +17,8 @@ import static org.mockito.Mockito.when;
 
 import java.sql.SQLException;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Stream;
 
@@ -100,9 +100,10 @@ class UserRankServiceTest {
         final List<String> testRankNames =
                 List.of("TestRank", "TestRankToUpdate", "TestRankToDelete", "TestAdminRank123", "TestUserRank456");
         for (final String name : testRankNames) {
-            final var existing = this.userRankRepository.findByName(name);
-            if (existing.isPresent()) {
-                this.userRankRepository.deleteByPublicId(existing.get().publicId);
+            for (final var existing : this.userRankRepository.search("%" + name.toLowerCase(Locale.ROOT) + "%")) {
+                if (name.equals(existing.name)) {
+                    this.userRankRepository.deleteByPublicId(existing.publicId);
+                }
             }
         }
     }
@@ -125,52 +126,6 @@ class UserRankServiceTest {
         assertTrue(created.has(Permission.ADMIN_VIEW));
         assertTrue(created.has(Permission.EXERCISE_ADD));
         assertFalse(created.has(Permission.USER_EDIT));
-    }
-
-    @SuppressWarnings("NullAway")
-    @Test
-    @DisplayName("Retrieve rank by ID")
-    @TestTransaction
-    void testFindById() {
-        // Setup: Create a rank
-        final UserRankDto rankDto = new UserRankDto();
-        rankDto.name = "TestRank";
-        rankDto.set(Permission.ADMIN_VIEW, true);
-        final UserRankViewDto created = this.userRankService.createRank(rankDto);
-
-        // Test: Find by ID
-        final var rankEntity = this.userRankRepository.findByPublicId(created.publicId).orElseThrow();
-        final Optional<UserRankViewDto> found = this.userRankService.findById(rankEntity.id);
-
-        assertTrue(found.isPresent());
-        assertEquals("TestRank", found.get().name);
-        assertTrue(found.get().has(Permission.ADMIN_VIEW));
-    }
-
-    @Test
-    @DisplayName("Find rank by name")
-    @TestTransaction
-    void testFindByName() {
-        // Setup: Create a rank
-        final UserRankDto rankDto = new UserRankDto();
-        rankDto.name = "TestRank";
-        this.userRankService.createRank(rankDto);
-
-        // Test: Find by name
-        final Optional<UserRankViewDto> found = this.userRankService.findByName("TestRank");
-
-        assertTrue(found.isPresent());
-        assertEquals("TestRank", found.get().name);
-    }
-
-    @Test
-    @DisplayName("findByName with a blank term returns empty instead of throwing")
-    @Transactional
-    void testFindByNameBlankReturnsEmpty() {
-        // A blank or whitespace-only term cannot match a stored rank, so the lookup yields an empty result
-        // rather than a ValidationException (which is reserved for the write paths).
-        assertTrue(this.userRankService.findByName("").isEmpty());
-        assertTrue(this.userRankService.findByName("   ").isEmpty());
     }
 
     @Test
@@ -314,14 +269,6 @@ class UserRankServiceTest {
         rankDto.name = "   ";
 
         assertThrows(ValidationException.class, () -> this.userRankService.createRank(rankDto));
-    }
-
-    @Test
-    @DisplayName("findByPublicId returns empty for unknown publicId")
-    @Transactional
-    void testFindByPublicId_notFound() {
-        final var result = this.userRankService.findByPublicId("00000000000000000000000000");
-        assertFalse(result.isPresent());
     }
 
     @Test

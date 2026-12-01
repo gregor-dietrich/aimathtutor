@@ -136,9 +136,8 @@ public class UserGroupService {
         }
 
         final UserGroupEntity group = new UserGroupEntity();
-        // Store the name as canonical plain text: it is used for equality lookups (findByName) and
-        // search, and is rendered as a Vaadin text node (escaped at output). HTML-encoding it here
-        // would corrupt those lookups and the displayed value.
+        // Store the name as canonical plain text: it is searched and is rendered as a Vaadin text node
+        // (escaped at output). HTML-encoding it here would corrupt both the search and the displayed value.
         group.name = groupDto.name;
         this.userGroupRepository.persist(group);
 

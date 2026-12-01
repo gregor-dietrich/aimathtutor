@@ -53,17 +53,6 @@ public class CommentRepository extends AbstractRepository {
     }
 
     /**
-     * Retrieves a comment by its unique identifier.
-     *
-     * @param id
-     *            the comment ID
-     * @return the {@link CommentEntity} if found, null otherwise
-     */
-    public CommentEntity findById(final Long id) {
-        return this.em.find(CommentEntity.class, id);
-    }
-
-    /**
      * Retrieves comments for a specific exercise with related entities eagerly loaded, using pagination.
      *
      * @param exerciseId
@@ -117,23 +106,6 @@ public class CommentRepository extends AbstractRepository {
         }
         this.em.persist(comment);
         return comment;
-    }
-
-    /**
-     * Deletes a comment by its unique identifier.
-     *
-     * @param id
-     *            the ID of the comment to delete
-     * @return true if the comment was successfully deleted, false if not found
-     */
-    @Transactional
-    public boolean deleteById(final Long id) {
-        final CommentEntity e = this.em.find(CommentEntity.class, id);
-        if (e == null) {
-            return false;
-        }
-        this.em.remove(e);
-        return true;
     }
 
     /**

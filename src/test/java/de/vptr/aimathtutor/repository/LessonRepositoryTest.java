@@ -26,16 +26,14 @@ class LessonRepositoryTest {
     @DisplayName("Null handling for repository methods")
     void testNullHandling() {
         assertNull(this.lessonRepository.findById(null));
-        assertTrue(this.lessonRepository.findByIdOptional(null).isEmpty());
         assertTrue(this.lessonRepository.findByPublicId(null).isEmpty());
         assertNull(this.lessonRepository.persist(null));
     }
 
     @Test
-    @DisplayName("findAllOrdered and findRootLessons return non-null lists")
-    void testFindAllAndRootLessons() {
+    @DisplayName("findAllOrdered returns a non-null list")
+    void testFindAllOrdered() {
         assertNotNull(this.lessonRepository.findAllOrdered());
-        assertNotNull(this.lessonRepository.findRootLessons());
     }
 
     @SuppressWarnings("NullAway")

@@ -173,9 +173,9 @@ class CommentRepositoryTest {
 
     @SuppressWarnings("NullAway")
     @Test
-    @DisplayName("persist(null) returns null and deleteById covers both found and not-found paths")
+    @DisplayName("persist(null) returns null and deleteByPublicId covers both found and not-found paths")
     @TestTransaction
-    void testPersistNullAndDeleteById() {
+    void testPersistNullAndDeleteByPublicId() {
         assertNull(this.commentRepository.persist(null));
 
         final var exercise = this.exerciseRepository.findAllOrdered().get(0);
@@ -186,8 +186,8 @@ class CommentRepositoryTest {
         this.commentRepository.persist(comment);
         this.commentRepository.flush();
 
-        assertFalse(this.commentRepository.deleteById(999_999L));
-        assertTrue(this.commentRepository.deleteById(comment.id));
+        assertFalse(this.commentRepository.deleteByPublicId(UlidUtil.generate()));
+        assertTrue(this.commentRepository.deleteByPublicId(comment.publicId));
     }
 
     @SuppressWarnings("NullAway")

@@ -2,7 +2,6 @@ package de.vptr.aimathtutor.service;
 
 import java.util.List;
 import java.util.Objects;
-import java.util.Optional;
 
 import jakarta.annotation.Nullable;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -56,40 +55,6 @@ public class LessonService {
     @Transactional
     public List<LessonViewDto> getAllLessons(final int page, final int pageSize) {
         return this.lessonRepository.findAllOrdered(page, pageSize).stream().map(LessonViewDto::new).toList();
-    }
-
-    /**
-     * Finds a lesson by ID.
-     *
-     * @param id
-     *            the lesson ID
-     * @return an {@link Optional} containing the {@link LessonViewDto}, or empty if not found
-     */
-    @Transactional
-    public Optional<LessonViewDto> findById(final Long id) {
-        return this.lessonRepository.findByIdOptional(id).map(LessonViewDto::new);
-    }
-
-    /**
-     * Retrieves all root-level lessons (lessons without a parent).
-     *
-     * @return a list of root {@link LessonViewDto}s
-     */
-    @Transactional
-    public List<LessonViewDto> findRootLessons() {
-        return this.lessonRepository.findRootLessons().stream().map(LessonViewDto::new).toList();
-    }
-
-    /**
-     * Retrieves all lessons that are direct children of a parent lesson.
-     *
-     * @param parentId
-     *            the parent lesson ID
-     * @return a list of child {@link LessonViewDto}s
-     */
-    @Transactional
-    public List<LessonViewDto> findByParentId(final Long parentId) {
-        return this.lessonRepository.findByParentId(parentId).stream().map(LessonViewDto::new).toList();
     }
 
     /**

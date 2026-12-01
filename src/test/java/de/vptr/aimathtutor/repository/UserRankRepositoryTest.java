@@ -2,7 +2,6 @@ package de.vptr.aimathtutor.repository;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import jakarta.inject.Inject;
@@ -27,10 +26,7 @@ class UserRankRepositoryTest {
     @TestTransaction
     void testNullHandling() {
         assertTrue(this.userRankRepository.findByPublicId(null).isEmpty());
-        assertNull(this.userRankRepository.findById(null));
-        assertTrue(this.userRankRepository.findByIdOptional(null).isEmpty());
         this.userRankRepository.persist(null);
-        assertNull(this.userRankRepository.findById(null));
     }
 
     @Test
@@ -55,21 +51,6 @@ class UserRankRepositoryTest {
 
         assertTrue(this.userRankRepository.deleteByPublicId(pid));
         assertTrue(this.userRankRepository.findByPublicId(pid).isEmpty());
-    }
-
-    @Test
-    @DisplayName("findByName returns present for created rank")
-    @TestTransaction
-    void testFindByName() {
-        final String name = "UniqueRank " + UlidUtil.generate();
-        final var rank = new UserRankEntity();
-        rank.name = name;
-        rank.publicId = UlidUtil.generate();
-        this.userRankRepository.persist(rank);
-        this.userRankRepository.flush();
-
-        assertTrue(this.userRankRepository.findByName(name).isPresent());
-        assertTrue(this.userRankRepository.findByName("NoSuchRankXYZ").isEmpty());
     }
 
     @Test

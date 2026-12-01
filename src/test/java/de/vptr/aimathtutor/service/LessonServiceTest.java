@@ -141,20 +141,6 @@ class LessonServiceTest {
         assertEquals("Parent lesson not found", thrown.getMessage());
     }
 
-    @SuppressWarnings("NullAway")
-    @Test
-    @DisplayName("Should find children of a parent lesson")
-    @TestTransaction
-    void shouldFindChildrenByParentId() {
-        final LessonViewDto parent = this.lessonService.createLesson(this.buildLesson("p"));
-        final LessonViewDto created = this.createLessonUnder("c", parent);
-
-        final var children = this.lessonService.findByParentId(this.getLessonNumericId(parent.publicId));
-
-        assertEquals(1, children.size());
-        assertEquals(created.publicId, children.get(0).publicId);
-    }
-
     @Test
     @DisplayName("Should reject circular parent reference")
     @TestTransaction
@@ -203,7 +189,7 @@ class LessonServiceTest {
         final boolean deleted = this.lessonService.deleteLesson(created.publicId);
 
         assertTrue(deleted);
-        assertTrue(this.lessonService.findById(numericId).isEmpty());
+        assertNull(this.em.find(LessonEntity.class, numericId));
     }
 
     @Test
@@ -261,23 +247,6 @@ class LessonServiceTest {
 
     @SuppressWarnings("NullAway")
     @Test
-    @DisplayName("findRootLessons returns only lessons without a parent")
-    @TestTransaction
-    void testFindRootLessons_returnsOnlyRoots() {
-        final LessonViewDto root = this.lessonService.createLesson(this.buildLesson("root"));
-        final LessonViewDto childDto = this.createLessonUnder("child", root);
-
-        final var roots = this.lessonService.findRootLessons();
-
-        assertNotNull(roots);
-        assertFalse(roots.isEmpty(), "There should be at least one root lesson");
-        assertTrue(roots.stream().allMatch(l -> l.parentPublicId == null), "Root lessons should have no parent");
-        assertFalse(roots.stream().anyMatch(l -> childDto.publicId.equals(l.publicId)),
-                "Child lesson should not appear in root lessons");
-    }
-
-    @SuppressWarnings("NullAway")
-    @Test
     @DisplayName("searchLessons with blank query returns all lessons")
     @TestTransaction
     void testSearchLessons_blank() {
@@ -311,14 +280,6 @@ class LessonServiceTest {
         final var results = this.lessonService.searchLessons("zzz_nobody_here_xyz_9999");
         assertNotNull(results);
         assertTrue(results.isEmpty());
-    }
-
-    @Test
-    @DisplayName("findById returns empty for unknown id")
-    @TestTransaction
-    void testFindById_notFound() {
-        final var result = this.lessonService.findById(-999L);
-        assertFalse(result.isPresent());
     }
 
     @Test
