@@ -315,6 +315,13 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
   day per poster. Reopen it (page `listReplies`, or a per-thread limited read)
   if the discussion or "Show earlier replies" is reported slow, or a thread's
   replies reach the thousands.
+- **Settings page lookup (accepted risk):** `UserSettingsView.beforeEnter`
+  reads the user through `getCurrentUserEntity()`, which does not check ban or
+  activation, so an account banned or deactivated as it opens Settings sees its
+  own username and email until the page's settings load (`requireSessionUser`)
+  returns it to the sign-in page. Reopen it (switch the lookup to
+  `requireCurrentUser()`) if the page shows anything else before that load, or
+  the load stops checking the session.
 - **@Push:** Enabled globally on `AppConfig`. Views do not need their own
   `@Push`.
 - **Theme-neutral styling:** the app runs on Lumo or Aura, so Java names no
