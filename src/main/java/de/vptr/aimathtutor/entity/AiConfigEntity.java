@@ -27,10 +27,7 @@ import de.vptr.aimathtutor.dto.AiConfigDto.ConfigType;
  */
 @Entity
 @Table(name = "ai_config")
-@NamedQueries({ @NamedQuery(name = "AiConfig.findByKey", query = "FROM AiConfigEntity WHERE configKey = :key"),
-        @NamedQuery(name = "AiConfig.findByCategory",
-                query = "FROM AiConfigEntity WHERE category = :category ORDER BY configKey"),
-        @NamedQuery(name = "AiConfig.findAll", query = "FROM AiConfigEntity ORDER BY category, configKey"), })
+@NamedQueries({ @NamedQuery(name = "AiConfig.findByKey", query = "FROM AiConfigEntity WHERE configKey = :key"), })
 public class AiConfigEntity extends BaseEntity {
 
     @Nullable

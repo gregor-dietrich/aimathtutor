@@ -13,8 +13,6 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
-import java.util.function.BiConsumer;
-import java.util.stream.Stream;
 
 import javax.sql.DataSource;
 
@@ -25,8 +23,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.MethodSource;
 
 import de.vptr.aimathtutor.dto.AiConfigDto.ConfigCategory;
 import de.vptr.aimathtutor.dto.AiConfigDto.ConfigType;
@@ -72,11 +68,8 @@ class AiConfigCacheRaceTest {
 
     private SessionCredentials credentials;
 
-    static Stream<BiConsumer<AiConfigCacheRaceTest, String>> writes() {
-        return Stream.<BiConsumer<AiConfigCacheRaceTest, String>>of(
-                (t, value) -> t.aiConfigService.updateConfig(t.key, value, t.credentials),
-                (t, value) -> t.aiConfigService.updateMultipleConfigs(List.of(new AiConfigUpdateDto(t.key, value)),
-                        t.credentials));
+    private void write(final String value) {
+        this.aiConfigService.updateMultipleConfigs(List.of(new AiConfigUpdateDto(this.key, value)), this.credentials);
     }
 
     /** Commits the key with V0 and the admin's credentials, each in a short transaction of its own. */
@@ -101,10 +94,9 @@ class AiConfigCacheRaceTest {
         this.aiConfigService.clearCache();
     }
 
-    @ParameterizedTest
-    @MethodSource("writes")
+    @Test
     @DisplayName("A fill that read the old row before a commit and caches after it does not keep the old value")
-    void fillCachingAfterCommitIsDiscarded(final BiConsumer<AiConfigCacheRaceTest, String> write) throws Exception {
+    void fillCachingAfterCommitIsDiscarded() throws Exception {
         final var readDone = new CountDownLatch(1);
         final var committed = new CountDownLatch(1);
         final var reader = new Thread[1];
@@ -123,7 +115,7 @@ class AiConfigCacheRaceTest {
         })) {
             final Future<String> read = executor.submit(() -> this.aiConfigService.getConfigValue(this.key, null));
             assertTrue(readDone.await(TIMEOUT_SECONDS, TimeUnit.SECONDS), "The reader never read the row");
-            write.accept(this, V1);
+            this.write(V1);
             committed.countDown();
             assertEquals(V0, read.get(TIMEOUT_SECONDS, TimeUnit.SECONDS));
         }
@@ -139,7 +131,7 @@ class AiConfigCacheRaceTest {
 
         try (var executor = Executors.newSingleThreadExecutor()) {
             final Future<?> writer = executor.submit(() -> QuarkusTransaction.requiringNew().run(() -> {
-                this.aiConfigService.updateConfig(this.key, V1, this.credentials);
+                this.write(V1);
                 written.countDown();
                 try {
                     assertTrue(release.await(TIMEOUT_SECONDS, TimeUnit.SECONDS), "The writer was never released");
@@ -162,7 +154,7 @@ class AiConfigCacheRaceTest {
     void rollbackEvictsTheUncommittedValue() {
         // Running to the end of a transaction marked for rollback reports the rollback as an exception
         assertThrows(QuarkusTransactionException.class, () -> QuarkusTransaction.requiringNew().run(() -> {
-            this.aiConfigService.updateConfig(this.key, V1, this.credentials);
+            this.write(V1);
             assertEquals(V1, this.aiConfigService.getConfigValue(this.key, null));
             QuarkusTransaction.setRollbackOnly();
         }));
@@ -181,7 +173,7 @@ class AiConfigCacheRaceTest {
                 throw new IllegalStateException(e);
             }
             QuarkusTransaction.setRollbackOnly();
-            this.aiConfigService.updateConfig(this.key, V1, this.credentials);
+            this.write(V1);
             assertEquals(V1, this.aiConfigService.getConfigValue(this.key, null));
         }));
 

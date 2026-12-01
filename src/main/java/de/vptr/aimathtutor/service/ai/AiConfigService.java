@@ -28,7 +28,6 @@ import jakarta.validation.ValidationException;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.jboss.logging.Logger;
 
-import de.vptr.aimathtutor.dto.AiConfigDto;
 import de.vptr.aimathtutor.dto.AiConfigDto.ConfigCategory;
 import de.vptr.aimathtutor.dto.AiConfigDto.ConfigType;
 import de.vptr.aimathtutor.dto.AiConfigUpdateDto;
@@ -305,113 +304,6 @@ public class AiConfigService {
     public int getClampedTokens(final String key) {
         final int value = this.getConfigValueAsInt(key, Integer.valueOf(defaultValue(key)));
         return Math.max(MAX_TOKENS_MIN, Math.min(MAX_TOKENS_MAX, value));
-    }
-
-    /**
-     * Retrieves all configuration entries in a specific category as a key-value map. Useful for populating UI forms.
-     *
-     * @param category
-     *            the category to retrieve
-     * @return a map of all config keys and values in the category
-     */
-    public Map<String, String> getAllConfigsByCategory(final ConfigCategory category) {
-        if (category == null) {
-            return new HashMap<>();
-        }
-        final Map<String, String> result = new HashMap<>();
-        final List<AiConfigEntity> entities = this.aiConfigRepository.findByCategory(category);
-        for (final AiConfigEntity entity : entities) {
-            result.put(entity.configKey, entity.configValue);
-        }
-        return result;
-    }
-
-    /**
-     * Retrieves all configuration entries as DTOs.
-     *
-     * @return a list of all {@link AiConfigDto} objects
-     */
-    public List<AiConfigDto> getAllConfigs() {
-        return this.aiConfigRepository.findAll().stream().map(this::entityToDto).toList();
-    }
-
-    /**
-     * Retrieves all configuration entries in a category as DTOs.
-     *
-     * @param category
-     *            the category to retrieve
-     * @return a list of {@link AiConfigDto} objects in the category
-     */
-    public List<AiConfigDto> getConfigsByCategory(final ConfigCategory category) {
-        return this.aiConfigRepository.findByCategory(category).stream().map(this::entityToDto).toList();
-    }
-
-    /**
-     * Updates a single configuration value. Validates the input before persisting. Starts no transaction of its own
-     * ({@code SUPPORTS}): the URL validation's DNS resolution must not hold a connection. Inside a caller's transaction
-     * it runs in that one, and any exception it throws marks it for rollback.
-     *
-     * @param configKey
-     *            the configuration key to update
-     * @param configValue
-     *            the new value
-     * @param credentials
-     *            the credentials captured by {@code AuthService.currentSessionCredentials()} when the user acted, or
-     *            null
-     * @throws ValidationException
-     *             if the session has ended or validation fails
-     * @throws PermissionDeniedException
-     *             if the user's rank lacks the permission
-     */
-    @Transactional(TxType.SUPPORTS)
-    public void updateConfig(final String configKey, final String configValue,
-            @Nullable final SessionCredentials credentials) {
-        // Authorize before validating values or resolving any host names, so an unauthorized caller
-        // can never trigger DNS resolution of an attacker-supplied host via a generic URL key. Without a caller's
-        // transaction this runs in a short one of its own, closed before any validation or DNS lookup.
-        this.requireConfigEditPermission(credentials);
-
-        this.validateUpdate(configKey, configValue);
-
-        this.persistConfigUpdate(configKey, configValue, credentials);
-    }
-
-    @Transactional
-    void persistConfigUpdate(final String configKey, final String configValue,
-            @Nullable final SessionCredentials credentials) {
-        // Re-authorize inside the transaction (not redundant with the caller's pre-DNS check): this guards
-        // against permission revocation between that check and the write (TOCTOU) and yields the managed
-        // user entity recorded as lastUpdatedBy.
-        final UserEntity user = this.requireConfigEditPermission(credentials);
-
-        // Defensive: fills inside a transaction are never cached, but firing before the first write also keeps the
-        // eviction after completion when a later step fails
-        this.configChangedEvent.fire(new AiConfigChangedEvent(List.of(configKey)));
-
-        // Find existing or create new
-        final var existing = this.aiConfigRepository.findByConfigKey(configKey);
-        final var entity = existing.orElseGet(() -> {
-            final var newEntity = new AiConfigEntity();
-            newEntity.configKey = configKey;
-            newEntity.configType = ConfigType.STRING;
-            newEntity.category = ConfigCategory.GENERAL;
-            return newEntity;
-        });
-
-        entity.configValue = configValue;
-        entity.lastUpdatedBy = user;
-
-        if (existing.isEmpty()) {
-            this.aiConfigRepository.persist(entity);
-        } else {
-            this.aiConfigRepository.update(entity);
-        }
-
-        // Invalidate cache
-        this.cache.evict(List.of(configKey));
-
-        LOG.infof("Configuration updated: key='%s', updatedBy='%s'", LogUtil.safe(configKey),
-                LogUtil.safe(user.username));
     }
 
     /**
@@ -874,7 +766,8 @@ public class AiConfigService {
     }
 
     /**
-     * Clears the configuration cache; for tests and manual refreshes, no production code calls it.
+     * Clears the configuration cache. A test seam: nothing in {@code src/main} calls it, and tests call it to reset the
+     * cache, a private field that no live method clears.
      */
     public void clearCache() {
         this.cache.clear();
@@ -901,19 +794,6 @@ public class AiConfigService {
     public void resetToDefaults(@Nullable final SessionCredentials credentials) {
         this.persistMultipleConfigUpdates(defaultUpdates(), credentials);
         LOG.info("All AI configurations reset to defaults");
-    }
-
-    /**
-     * Converts an AiConfigEntity to an AiConfigDto.
-     *
-     * @param entity
-     *            the entity to convert
-     * @return the corresponding DTO
-     */
-    private AiConfigDto entityToDto(final AiConfigEntity entity) {
-        final String lastUpdatedByName = entity.lastUpdatedBy != null ? entity.lastUpdatedBy.username : "system";
-        return new AiConfigDto(entity.publicId, entity.configKey, entity.configValue, entity.configType,
-                entity.category, entity.description, entity.lastEdit, lastUpdatedByName);
     }
 
     /**

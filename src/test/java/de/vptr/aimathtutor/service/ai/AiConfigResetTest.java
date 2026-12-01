@@ -76,9 +76,8 @@ class AiConfigResetTest {
         final var defaultKeys = defaults().keySet();
         this.original = QuarkusTransaction.requiringNew().call(() -> {
             final var rows = new HashMap<String, StoredRow>();
-            this.aiConfigRepository.findAll().stream().filter(entity -> defaultKeys.contains(entity.configKey)).forEach(
-                    entity -> rows.put(Objects.requireNonNull(entity.configKey), new StoredRow(entity.configValue,
-                            entity.lastUpdatedBy == null ? null : entity.lastUpdatedBy.id)));
+            defaultKeys.forEach(key -> this.aiConfigRepository.findByConfigKey(key).ifPresent(entity -> rows.put(key,
+                    new StoredRow(entity.configValue, entity.lastUpdatedBy == null ? null : entity.lastUpdatedBy.id))));
             return Map.copyOf(rows);
         });
         this.aiConfigService.clearCache();

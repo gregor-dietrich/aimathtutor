@@ -1,6 +1,5 @@
 package de.vptr.aimathtutor.repository;
 
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -27,15 +26,6 @@ class AiConfigRepositoryTest {
     @DisplayName("Null handling for repository methods")
     void testNullHandling() {
         assertTrue(this.aiConfigRepository.findByConfigKey(null).isEmpty());
-        assertTrue(this.aiConfigRepository.findByCategory(null).isEmpty());
-    }
-
-    @Test
-    @DisplayName("findAll returns non-null list with seeded entries")
-    void testFindAll() {
-        final var all = this.aiConfigRepository.findAll();
-        assertNotNull(all);
-        assertFalse(all.isEmpty());
     }
 
     @Test
@@ -43,14 +33,6 @@ class AiConfigRepositoryTest {
     void testFindByConfigKey() {
         assertTrue(this.aiConfigRepository.findByConfigKey("ai.tutor.provider").isPresent());
         assertTrue(this.aiConfigRepository.findByConfigKey("no.such.key.xyz").isEmpty());
-    }
-
-    @Test
-    @DisplayName("findByCategory returns non-empty list for GENERAL category")
-    void testFindByCategory() {
-        final var results = this.aiConfigRepository.findByCategory(ConfigCategory.GENERAL);
-        assertNotNull(results);
-        assertFalse(results.isEmpty());
     }
 
     @Test

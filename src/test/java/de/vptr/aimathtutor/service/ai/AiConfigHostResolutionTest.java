@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 import java.net.Inet6Address;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
+import java.util.List;
 import java.util.Objects;
 
 import jakarta.inject.Inject;
@@ -24,6 +25,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import de.vptr.aimathtutor.dto.AiConfigUpdateDto;
 import de.vptr.aimathtutor.dto.SessionCredentials;
 import de.vptr.aimathtutor.repository.UserRepository;
 import de.vptr.aimathtutor.util.TestSessionCredentials;
@@ -162,7 +164,7 @@ class AiConfigHostResolutionTest {
     }
 
     @Test
-    @DisplayName("updateConfig - generic URL key whose host resolves to a non-public address is refused")
+    @DisplayName("updateMultipleConfigs - generic URL key whose host resolves to a non-public address is refused")
     @TestTransaction
     void testUpdateConfigGenericUrlKeyRejectsNonPublicResolution() throws UnknownHostException {
         when(this.hostResolver.resolveAll("custom.example"))
@@ -172,7 +174,7 @@ class AiConfigHostResolutionTest {
     }
 
     @Test
-    @DisplayName("updateConfig - generic URL key whose host does not resolve is refused")
+    @DisplayName("updateMultipleConfigs - generic URL key whose host does not resolve is refused")
     @TestTransaction
     void testUpdateConfigGenericUrlKeyRejectsUnresolvableHost() throws UnknownHostException {
         when(this.hostResolver.resolveAll("custom.example")).thenThrow(new UnknownHostException("test"));
@@ -181,20 +183,21 @@ class AiConfigHostResolutionTest {
     }
 
     @Test
-    @DisplayName("updateConfig - generic URL key whose host resolves to a public address is saved")
+    @DisplayName("updateMultipleConfigs - generic URL key whose host resolves to a public address is saved")
     @TestTransaction
     void testUpdateConfigGenericUrlKeyAcceptsPublicResolution() throws UnknownHostException {
         when(this.hostResolver.resolveAll("custom.example"))
                 .thenReturn(new InetAddress[] { InetAddress.ofLiteral(TestHostResolver.PUBLIC_ADDRESS) });
 
-        this.aiConfigService.updateConfig("custom.url", "https://custom.example/", this.credentials);
+        this.aiConfigService.updateMultipleConfigs(
+                List.of(new AiConfigUpdateDto("custom.url", "https://custom.example/")), this.credentials);
 
         assertEquals("https://custom.example/", this.aiConfigService.getConfigValue("custom.url", null));
     }
 
     @ParameterizedTest(name = "{0} is refused as a non-public address")
     @ValueSource(strings = { "https://[::1]/", "https://[::]/" })
-    @DisplayName("updateConfig - a generic URL with a bracketed IPv6 literal for a non-public address is refused")
+    @DisplayName("updateMultipleConfigs - a generic URL with a bracketed non-public IPv6 literal is refused")
     @TestTransaction
     void testUpdateConfigGenericUrlKeyRejectsBracketedIpv6Literal(final String url) {
         assertGenericUrlRefused(url, "Non-public IP addresses are not allowed for key 'custom.url'");
@@ -205,8 +208,8 @@ class AiConfigHostResolutionTest {
     }
 
     private void assertGenericUrlRefused(final String url, final String message) {
-        final var ex = assertThrows(ValidationException.class,
-                () -> this.aiConfigService.updateConfig("custom.url", url, this.credentials));
+        final var ex = assertThrows(ValidationException.class, () -> this.aiConfigService
+                .updateMultipleConfigs(List.of(new AiConfigUpdateDto("custom.url", url)), this.credentials));
         assertMessageContains(ex, message);
     }
 
@@ -231,11 +234,11 @@ class AiConfigHostResolutionTest {
 
     @ParameterizedTest(name = "{0} is refused before any name lookup")
     @ValueSource(strings = { "http://custom.example/", "https://localhost/" })
-    @DisplayName("updateConfig - a generic URL with http or a loopback host is refused unresolved")
+    @DisplayName("updateMultipleConfigs - a generic URL with http or a loopback host is refused unresolved")
     @TestTransaction
     void testUpdateConfigGenericUrlRefusalsNeverReachResolver(final String url) {
-        assertThrows(ValidationException.class,
-                () -> this.aiConfigService.updateConfig("custom.url", url, this.credentials));
+        assertThrows(ValidationException.class, () -> this.aiConfigService
+                .updateMultipleConfigs(List.of(new AiConfigUpdateDto("custom.url", url)), this.credentials));
 
         verifyNoInteractions(this.hostResolver);
     }
