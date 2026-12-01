@@ -10,7 +10,6 @@ import static org.mockito.Mockito.doReturn;
 
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
-import jakarta.persistence.PersistenceException;
 import jakarta.validation.ValidationException;
 import jakarta.ws.rs.WebApplicationException;
 
@@ -135,7 +134,8 @@ class CommentFlagRepositoryTest {
                 assertThrows(ValidationException.class, () -> this.commentFlagRepository.createFlag(comment, student2));
 
         assertEquals("You have already flagged this comment", ex.getMessage());
-        assertInstanceOf(PersistenceException.class, ex.getCause());
+        assertEquals(ConstraintKind.UNIQUE,
+                assertInstanceOf(ConstraintViolationException.class, ex.getCause()).getKind());
     }
 
     @SuppressWarnings("NullAway")

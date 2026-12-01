@@ -15,6 +15,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
 
+import java.sql.SQLException;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
@@ -33,6 +34,7 @@ import org.hibernate.exception.ConstraintViolationException;
 import org.hibernate.exception.ConstraintViolationException.ConstraintKind;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Named;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -93,7 +95,7 @@ class UserRankServiceTest {
     @Transactional
     void setUp() {
         // The caller is an administrator unless a test says otherwise, so the privilege ceiling never applies. The
-        // rank is read first: a call on a spy inside when() leaves the stubbing unfinished.
+        // rank is read first: a call on a spy inside thenReturn() leaves the stubbing unfinished.
         final var adminRank = this.userRankRepository.findByPublicId(ADMIN_RANK_PUBLIC_ID).orElseThrow();
         when(this.permissionService.findCurrentUserRank()).thenReturn(adminRank);
         // Clean up test ranks from previous runs
@@ -500,12 +502,12 @@ class UserRankServiceTest {
     }
 
     @SuppressWarnings("NullAway")
-    @Test
-    @DisplayName("deleteRank lets a persistence failure other than a foreign key through unchanged")
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("failuresOtherThanForeignKey")
+    @DisplayName("deleteRank lets a persistence failure other than a foreign-key violation through unchanged")
     @TestTransaction
-    void testDeleteRank_otherPersistenceFailure() {
-        final UserRankViewDto rank = this.createRank("LockedRank_");
-        final var failure = new PersistenceException("Lock timeout");
+    void testDeleteRank_otherPersistenceFailure(final PersistenceException failure) {
+        final UserRankViewDto rank = this.createRank("FailingRank_");
         doThrow(failure).when(this.userRankRepository).flush();
 
         assertSame(failure,
@@ -559,6 +561,13 @@ class UserRankServiceTest {
         assertDoesNotThrow(this.editRank(rank, method, Permission.USER_EDIT));
         assertFalse(UserRepository
                 .grantsAdministration(this.userRankRepository.findByPublicId(rank.publicId).orElseThrow()));
+    }
+
+    /** Persistence failures of a rank's delete that are not a foreign-key violation. */
+    static Stream<Arguments> failuresOtherThanForeignKey() {
+        return Stream.of(Arguments.of(Named.of("plain", new PersistenceException("Connection lost"))),
+                Arguments.of(Named.of("check constraint", new ConstraintViolationException("Check failed",
+                        new SQLException("Check failed", "23514"), ConstraintKind.CHECK, "rank_check"))));
     }
 
     /** Every rank edit paired with every flag it can strip. */
