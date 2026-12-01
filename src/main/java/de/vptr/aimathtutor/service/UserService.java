@@ -275,6 +275,12 @@ public class UserService {
 
     /**
      * Refuses a username another user holds.
+     * <p>
+     * Accepted risk, here and in {@link #requireEmailFree}: two overlapping writes of the same username or email both
+     * pass the check, and the second fails on the column's {@code UNIQUE} constraint as an unexpected failure. No catch
+     * refuses it, as rank and group writes do, because {@code users} has two such columns ({@code username},
+     * {@code email_blind_index}) and a refusal may go only by the constraint's kind. The race is rare and the
+     * constraint keeps the data correct. Reopen it if it is reported.
      *
      * @param normalized
      *            the normalized username
@@ -290,7 +296,7 @@ public class UserService {
     /**
      * Refuses an email address another user holds. The lookup goes through the blind index, which ignores letter case,
      * so a match that is the user being changed is not a conflict: changing only the case of one's own address is
-     * allowed.
+     * allowed. Overlapping writes of the same address are an accepted risk (see {@link #requireUsernameFree}).
      *
      * @param normalized
      *            the normalized email address, or null if none is given, which needs no check
