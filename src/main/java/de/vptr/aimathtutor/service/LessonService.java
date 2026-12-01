@@ -131,11 +131,12 @@ public class LessonService {
      * exists, and prevents circular references.
      *
      * @param lesson
-     *            the lesson entity with replacement details (must have its public ID set)
+     *            the lesson entity with replacement details (must have its public ID set); its parent, if any, is
+     *            identified by its public ID
      * @return the updated {@link LessonViewDto}
      * @throws ValidationException
-     *             if name is missing or empty, the lesson or its parent is not found, the parent would create a
-     *             circular reference, or the session has ended
+     *             if name is missing or empty, the lesson is not found, a parent is given without a public ID, with one
+     *             no lesson has, or that is the lesson itself or one of its descendants, or the session has ended
      * @throws PermissionDeniedException
      *             if the caller may not edit lessons
      */

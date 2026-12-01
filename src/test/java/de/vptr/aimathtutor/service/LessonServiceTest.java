@@ -365,9 +365,9 @@ class LessonServiceTest {
         final LessonEntity update = new LessonEntity();
         update.publicId = created.publicId;
         update.name = "Updated Name";
-        final LessonEntity nonExistentParent = new LessonEntity();
-        nonExistentParent.publicId = parentPublicId;
-        update.parent = nonExistentParent;
+        final LessonEntity parentRef = new LessonEntity();
+        parentRef.publicId = parentPublicId;
+        update.parent = parentRef;
 
         final var thrown = assertThrows(ValidationException.class, () -> this.lessonService.updateLesson(update));
         assertEquals("Parent lesson not found", thrown.getMessage());
@@ -382,6 +382,25 @@ class LessonServiceTest {
 
         final var thrown = assertThrows(ValidationException.class, () -> this.lessonService.updateLesson(update));
         assertEquals("Lesson not found", thrown.getMessage());
+    }
+
+    @Test
+    @DisplayName("updateLesson moves a lesson under the parent its public ID names")
+    @TestTransaction
+    void updateLesson_parentByPublicId_movesLesson() {
+        final LessonViewDto oldParent = this.createLessonUnder("move_old_parent", null);
+        final LessonViewDto newParent = this.createLessonUnder("move_new_parent", null);
+        final LessonViewDto child = this.createLessonUnder("move_child", oldParent);
+
+        final LessonEntity update = new LessonEntity();
+        update.publicId = child.publicId;
+        update.name = child.name;
+        update.parent = new LessonEntity();
+        update.parent.publicId = newParent.publicId;
+
+        final LessonViewDto updated = this.lessonService.updateLesson(update);
+
+        assertEquals(newParent.publicId, updated.parentPublicId);
     }
 
     @Test

@@ -9,8 +9,9 @@ import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 /**
  * DTO for lesson operations (POST, PUT, PATCH).
  * 
- * - POST: name required (validated by service), parentId optional - PUT: name required (validated by service), parentId
- * optional for parent changes - PATCH: name optional (allows null), parentId optional for parent changes
+ * - POST: name required (validated by service), parent optional - PUT: name required (validated by service), parent
+ * optional for parent changes - PATCH: name optional (allows null), parent optional for parent changes. A parent is
+ * identified by its public ID.
  */
 @SuppressFBWarnings(value = "PA_PUBLIC_PRIMITIVE_ATTRIBUTE",
         justification = "DTO public fields intentionally used for JSON mapping and convenience")
