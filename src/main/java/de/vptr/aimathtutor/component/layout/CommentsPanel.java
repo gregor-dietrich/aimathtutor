@@ -27,6 +27,7 @@ import de.vptr.aimathtutor.service.comment.CommentService;
 import de.vptr.aimathtutor.service.security.AuthService;
 import de.vptr.aimathtutor.util.AppConstants;
 import de.vptr.aimathtutor.util.AsyncDataLoader;
+import de.vptr.aimathtutor.util.DateTimeFormatterUtil;
 import de.vptr.aimathtutor.util.NotificationUtil;
 import de.vptr.aimathtutor.util.ServiceRejectionUtil;
 
@@ -50,6 +51,7 @@ public class CommentsPanel extends VerticalLayout {
      * resolve the caller from the session.
      */
     private final Long currentUserId;
+    private final String datePattern;
     private static final int PAGE_SIZE = 50;
     private static final int REPLIES_PER_THREAD = 3;
 
@@ -96,6 +98,7 @@ public class CommentsPanel extends VerticalLayout {
         this.exercisePublicId = exercisePublicId;
         this.sessionId = sessionId;
         this.currentUserId = currentUserId;
+        this.datePattern = CDI.current().select(DateTimeFormatterUtil.class).get().getDateFormat();
         this.form = new CommentForm((content, parentPublicId) -> {
             final CommentDto dto = new CommentDto();
             dto.content = content;
@@ -252,7 +255,7 @@ public class CommentsPanel extends VerticalLayout {
     }
 
     private void addCommentWithReplies(final CommentThreadDto thread) {
-        this.addToContainer(new CommentThreadView(thread, this.currentUserId, this.threadActions));
+        this.addToContainer(new CommentThreadView(thread, this.currentUserId, this.datePattern, this.threadActions));
     }
 
     private void onEditClicked(final String commentPublicId, final String currentContent) {

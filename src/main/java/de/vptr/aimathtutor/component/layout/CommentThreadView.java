@@ -1,9 +1,6 @@
 package de.vptr.aimathtutor.component.layout;
 
 import java.io.Serializable;
-import java.time.LocalDateTime;
-import java.time.ZoneId;
-import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Objects;
 
@@ -21,6 +18,7 @@ import de.vptr.aimathtutor.component.button.ReportButton;
 import de.vptr.aimathtutor.dto.CommentDto.CommentStatus;
 import de.vptr.aimathtutor.dto.CommentThreadDto;
 import de.vptr.aimathtutor.dto.CommentViewDto;
+import de.vptr.aimathtutor.util.RelativeTimeUtil;
 
 /**
  * One top-level comment of {@link CommentsPanel} with its replies. Built with {@code new}; it looks nothing up: every
@@ -46,6 +44,7 @@ final class CommentThreadView extends Div {
     }
 
     private final Long currentUserId;
+    private final String datePattern;
     private final Actions actions;
     @Nullable
     private Div repliesContainer;
@@ -57,11 +56,15 @@ final class CommentThreadView extends Div {
      *            the comment and its newest replies
      * @param currentUserId
      *            the viewer's id, for display only (edit and delete on their own comments)
+     * @param datePattern
+     *            the configured date pattern, for comments 30 days or older
      * @param actions
      *            what the buttons do
      */
-    CommentThreadView(final CommentThreadDto thread, final Long currentUserId, final Actions actions) {
+    CommentThreadView(final CommentThreadDto thread, final Long currentUserId, final String datePattern,
+            final Actions actions) {
         this.currentUserId = currentUserId;
+        this.datePattern = datePattern;
         this.actions = actions;
         this.add(this.createCommentElement(thread.comment()));
         final String headPublicId = thread.comment().publicId;
@@ -107,7 +110,7 @@ final class CommentThreadView extends Div {
                 .set("background-color", "var(--vaadin-background-color)")
                 .set("border", "1px solid var(--vaadin-border-color)").set("border-radius", "var(--vaadin-radius-m)");
 
-        commentDiv.add(createHeader(comment));
+        commentDiv.add(this.createHeader(comment));
 
         if (comment.lastEdit != null) {
             final Span editedNote = new Span("(edited)");
@@ -126,9 +129,8 @@ final class CommentThreadView extends Div {
     }
 
     /** Header with author and date - styled differently from content. */
-    private static Span createHeader(final CommentViewDto comment) {
-        final LocalDateTime created = comment.created;
-        final String relativeDate = created != null ? formatRelativeDate(created) : "unknown";
+    private Span createHeader(final CommentViewDto comment) {
+        final String relativeDate = RelativeTimeUtil.format(comment.created, this.datePattern);
         final Span header = new Span((comment.username != null ? comment.username : "Unknown") + " · " + relativeDate);
         header.addClassName("comment-header");
         header.getStyle().set("display", "block").set("font-weight", "600").set("font-size", "0.875rem").set("color",
@@ -166,28 +168,5 @@ final class CommentThreadView extends Div {
         }
         commentActions.add(new DeleteButton(e -> this.actions.delete(publicId)));
         return commentActions;
-    }
-
-    private static String formatRelativeDate(final LocalDateTime dateTime) {
-        final LocalDateTime now = LocalDateTime.now(ZoneId.systemDefault());
-        final long minutesAgo = ChronoUnit.MINUTES.between(dateTime, now);
-
-        if (minutesAgo < 1) {
-            return "just now";
-        } else if (minutesAgo < 60) {
-            return minutesAgo + " minute" + (minutesAgo == 1 ? "" : "s") + " ago";
-        }
-
-        final long hoursAgo = ChronoUnit.HOURS.between(dateTime, now);
-        if (hoursAgo < 24) {
-            return hoursAgo + " hour" + (hoursAgo == 1 ? "" : "s") + " ago";
-        }
-
-        final long daysAgo = ChronoUnit.DAYS.between(dateTime, now);
-        if (daysAgo < 30) {
-            return daysAgo + " day" + (daysAgo == 1 ? "" : "s") + " ago";
-        }
-
-        return dateTime.toString();
     }
 }

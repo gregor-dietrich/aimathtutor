@@ -1,8 +1,14 @@
 package de.vptr.aimathtutor.util;
 
+import java.time.DateTimeException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.TemporalAccessor;
+import java.util.List;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import jakarta.annotation.Nullable;
 import jakarta.annotation.PostConstruct;
@@ -10,14 +16,23 @@ import jakarta.enterprise.context.ApplicationScoped;
 
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
+import io.quarkus.runtime.Startup;
+
 /**
  * Utility class for formatting dates and datetimes according to application configuration. Configurable via
  * application.properties properties.
+ * <p>
+ * Both patterns are checked when the application starts: a pattern that is invalid, that holds a field its value type
+ * lacks (a zone or offset, or a time of day in the date format, which is for dates only), or whose pad width (p) a
+ * value overflows, refuses startup. Such a field in an optional section is left out instead.
  */
+@Startup
 @ApplicationScoped
 public class DateTimeFormatterUtil {
 
-    @ConfigProperty(name = "app.date.format", defaultValue = "yyyy-MM-dd")
+    private static final String DEFAULT_DATE_FORMAT = "yyyy-MM-dd";
+
+    @ConfigProperty(name = "app.date.format", defaultValue = DEFAULT_DATE_FORMAT)
     @Nullable
     String dateFormat;
 
@@ -30,9 +45,28 @@ public class DateTimeFormatterUtil {
 
     @PostConstruct
     void init() {
-        this.dateFormatter = DateTimeFormatter.ofPattern(this.dateFormat != null ? this.dateFormat : "yyyy-MM-dd");
-        this.dateTimeFormatter =
-                DateTimeFormatter.ofPattern(this.dateTimeFormat != null ? this.dateTimeFormat : "yyyy-MM-dd HH:mm:ss");
+        // Every day of a leap year, and for the datetime format also the start and end of every hour of its last day,
+        // so that a pad width (p) only some month or weekday name, week, day of the year or time of day overflows fails
+        final var dates = LocalDate.of(2000, 1, 1).datesUntil(LocalDate.of(2001, 1, 1)).toList();
+        final var times = IntStream.range(0, 24).boxed()
+                .flatMap(hour -> Stream.of(LocalTime.of(hour, 0), LocalTime.of(hour, 59, 59, 999_999_999)));
+        this.dateFormatter = checkedFormatter("app.date.format", this.getDateFormat(), dates);
+        this.dateTimeFormatter = checkedFormatter("app.datetime.format",
+                this.dateTimeFormat != null ? this.dateTimeFormat : "yyyy-MM-dd HH:mm:ss",
+                Stream.concat(dates.stream().map(date -> date.atTime(LocalTime.MAX)),
+                        times.map(dates.getLast()::atTime)).toList());
+    }
+
+    private static DateTimeFormatter checkedFormatter(final String property, final String pattern,
+            final List<? extends TemporalAccessor> samples) {
+        try {
+            final var formatter = DateTimeFormatter.ofPattern(pattern);
+            final var out = new StringBuilder();
+            samples.forEach(sample -> formatter.formatTo(sample, out));
+            return formatter;
+        } catch (final IllegalArgumentException | DateTimeException e) {
+            throw new IllegalStateException("Invalid %s '%s': %s".formatted(property, pattern, e.getMessage()), e);
+        }
     }
 
     /**
@@ -68,9 +102,8 @@ public class DateTimeFormatterUtil {
     /**
      * Get the configured date format pattern
      */
-    @Nullable
     public String getDateFormat() {
-        return this.dateFormat;
+        return this.dateFormat != null ? this.dateFormat : DEFAULT_DATE_FORMAT;
     }
 
     /**
