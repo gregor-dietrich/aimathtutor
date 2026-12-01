@@ -248,12 +248,11 @@ however.
   shows one as a refusal. The few left are in methods without a caller and in
   defect checks (#364).
 - **A database constraint becomes a refusal only by its kind.** Write and flush
-  inside the `try` (an `IDENTITY` insert runs at `persist`, a delete at the
-  flush), catch Hibernate's `ConstraintViolationException`
+  inside the `try`, catch Hibernate's `ConstraintViolationException`
   (`org.hibernate.exception`, not Bean Validation's), refuse only when
   `getKind()` is the kind the message describes (`UNIQUE` for a duplicate,
   `FOREIGN_KEY` for a row still referenced) and no other constraint of that
-  kind can fail on that write, and rethrow anything else. Never refuse on a
+  kind can fail inside the `try`, and rethrow anything else. Never refuse on a
   `PersistenceException` caught as such, or on a constraint violation found in
   its cause chain: a lost connection, a failed version check or another
   constraint would then show that refusal, logged at DEBUG instead of ERROR.

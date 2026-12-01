@@ -8,8 +8,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.Mockito.doReturn;
-import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 
 import java.sql.SQLException;
@@ -335,7 +333,7 @@ class UserGroupServiceTest {
         this.userGroupService.addUserToGroup(student.publicId, group.publicId);
         final var groupEntity = this.userGroupRepository.findByPublicId(group.publicId).orElseThrow();
         // As when another administrator adds the same user between the check and the insert
-        doReturn(false).when(this.userGroupMetaRepository).isUserInGroup(student.id, groupEntity.id);
+        Mockito.doReturn(false).when(this.userGroupMetaRepository).isUserInGroup(student.id, groupEntity.id);
 
         final var thrown = assertThrows(ValidationException.class,
                 () -> this.userGroupService.addUserToGroup(student.publicId, group.publicId));
@@ -353,7 +351,8 @@ class UserGroupServiceTest {
     void addUserToGroup_otherPersistenceFailure(final PersistenceException failure) {
         final UserGroupViewDto group = this.userGroupService.createGroup(this.buildDto());
         final var student = this.userRepository.findByUsername("student1");
-        doThrow(failure).when(this.userGroupMetaRepository).flush();
+        // Stubbing the flush also pins that it runs inside the try; a real failure of this insert arises at persist
+        Mockito.doThrow(failure).when(this.userGroupMetaRepository).flush();
 
         assertSame(failure, assertThrows(PersistenceException.class,
                 () -> this.userGroupService.addUserToGroup(student.publicId, group.publicId)));
