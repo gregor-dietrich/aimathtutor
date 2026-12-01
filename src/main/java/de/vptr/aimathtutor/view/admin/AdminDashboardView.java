@@ -28,6 +28,7 @@ import de.vptr.aimathtutor.dto.StudentSessionViewDto;
 import de.vptr.aimathtutor.service.AnalyticsService;
 import de.vptr.aimathtutor.util.AppStyles;
 import de.vptr.aimathtutor.util.AsyncDataLoader;
+import de.vptr.aimathtutor.util.DateTimeFormatterUtil;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 
 /**
@@ -40,6 +41,8 @@ public class AdminDashboardView extends AbstractAdminView {
 
     @Inject
     private transient AnalyticsService analyticsService;
+    @Inject
+    private transient DateTimeFormatterUtil dateTimeFormatter;
 
     @Nullable
     private transient DashboardKpiCard totalSessionsCard;
@@ -208,7 +211,8 @@ public class AdminDashboardView extends AbstractAdminView {
         this.hintsChart.setChartContent(ChartUtil.horizontalBarChart(data.hintUsageBuckets, null, 600, 250));
 
         this.activityFeedContainer.removeAll();
-        this.activityFeedContainer.add(new RecentActivityFeed(data.recentSessions));
+        this.activityFeedContainer
+                .add(new RecentActivityFeed(data.recentSessions, this.dateTimeFormatter.getDateFormat()));
 
         this.topStudentsContainer.removeAll();
         this.topStudentsContainer.add(new TopStudentsList(data.topStudents));

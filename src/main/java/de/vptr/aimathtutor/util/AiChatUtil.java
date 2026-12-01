@@ -3,6 +3,7 @@ package de.vptr.aimathtutor.util;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
 import jakarta.annotation.Nullable;
@@ -65,7 +66,7 @@ public final class AiChatUtil {
     }
 
     /**
-     * Displays an error message in the chat panel.
+     * Logs an AI error and, while the result is current, shows an error message in the chat panel.
      *
      * @param ex
      *            the error
@@ -73,11 +74,17 @@ public final class AiChatUtil {
      *            the chat panel
      * @param log
      *            the logger
+     * @param stillCurrent
+     *            the check {@link PendingFutures#stillCurrent()} returned when the call started
      */
-    private static void displayAiError(final Throwable ex, final AiChatPanel chatPanel, final Logger log) {
+    private static void displayAiError(final Throwable ex, final AiChatPanel chatPanel, final Logger log,
+            final BooleanSupplier stillCurrent) {
+        log.error("Error getting AI answer", ex);
+        if (!stillCurrent.getAsBoolean()) {
+            return;
+        }
         final Throwable cause = unwrapCompletion(ex);
         chatPanel.hideTypingIndicator();
-        log.error("Error getting AI answer", ex);
         // A permanent failure (missing key, rejected request) fails again on retry, so don't suggest one.
         chatPanel.addMessage(ChatMessageDto.aiAnswer(cause instanceof NonRetryableProviderException
                 ? "Sorry, the AI tutor is not available right now. Please let your teacher know."
@@ -85,11 +92,14 @@ public final class AiChatUtil {
     }
 
     /**
-     * Shows the result of an async AI answer on the Vaadin UI thread: the answer, or the error (nothing for a cancelled
-     * request). Nothing is shown once the UI has detached.
+     * Shows the result of an async AI answer on the Vaadin UI thread: the answer, or the error. Nothing is shown or
+     * logged for a cancelled answer, or once the UI has detached. A result whose UI command runs after a later
+     * {@link PendingFutures#cancelAll()} is not shown and does not reach the context; an error is still logged.
      *
      * @param ui
      *            the UI
+     * @param pendingFutures
+     *            keeps the future; its {@code cancelAll()} cancels it
      * @param answerFuture
      *            the pending answer
      * @param chatPanel
@@ -100,16 +110,21 @@ public final class AiChatUtil {
      *            the logger
      * @return the future that completes once the answer or the error was handled
      */
-    public static CompletableFuture<Void> handleAsyncAnswer(final UI ui,
+    public static CompletableFuture<Void> handleAsyncAnswer(final UI ui, final PendingFutures pendingFutures,
             final CompletableFuture<ChatMessageDto> answerFuture, final AiChatPanel chatPanel,
             final ConversationContextDto conversationContext, final Logger log) {
-        return answerFuture.thenAccept(answer -> {
+        final var stillCurrent = pendingFutures.stillCurrent();
+        return pendingFutures.track(answerFuture).thenAccept(answer -> {
             if (ui.isAttached()) {
-                final var _ = ui.access(() -> displayAiAnswer(answer, chatPanel, conversationContext));
+                final var _ = ui.access(() -> {
+                    if (stillCurrent.getAsBoolean()) {
+                        displayAiAnswer(answer, chatPanel, conversationContext);
+                    }
+                });
             }
         }).exceptionally(ex -> {
             if (!(unwrapCompletion(ex) instanceof CancellationException) && ui.isAttached()) {
-                final var _ = ui.access(() -> displayAiError(ex, chatPanel, log));
+                final var _ = ui.access(() -> displayAiError(ex, chatPanel, log, stillCurrent));
             }
             return null;
         });
@@ -119,10 +134,13 @@ public final class AiChatUtil {
      * Shows the result of an async AI feedback request on the Vaadin UI thread. A null feedback (an insignificant
      * action) is not shown; an error is logged, unless the request was cancelled. Unlike {@link #handleAsyncAnswer}, it
      * does not check that the UI is still attached: a detached UI makes {@code access} throw, so nothing is shown or
-     * logged and the returned future completes exceptionally.
+     * logged and the returned future completes exceptionally. A feedback whose command runs after a later
+     * {@link PendingFutures#cancelAll()} is not shown.
      *
      * @param ui
      *            the UI
+     * @param pendingFutures
+     *            keeps the future; its {@code cancelAll()} cancels it
      * @param feedbackFuture
      *            the pending feedback
      * @param display
@@ -131,13 +149,14 @@ public final class AiChatUtil {
      *            the logger
      * @return the future that completes after the feedback was handed to the UI or the error was handled
      */
-    public static CompletableFuture<Void> handleAsyncFeedback(final UI ui,
+    public static CompletableFuture<Void> handleAsyncFeedback(final UI ui, final PendingFutures pendingFutures,
             final CompletableFuture<AiFeedbackDto> feedbackFuture, final Consumer<AiFeedbackDto> display,
             final Logger log) {
-        return feedbackFuture.thenAccept(feedback -> {
+        final var stillCurrent = pendingFutures.stillCurrent();
+        return pendingFutures.track(feedbackFuture).thenAccept(feedback -> {
             final var _ = ui.access(() -> {
-                // Only display if we got feedback
-                if (feedback != null) {
+                // Only display a feedback that no later cancelAll() has outdated
+                if (feedback != null && stillCurrent.getAsBoolean()) {
                     display.accept(feedback);
                 }
             });

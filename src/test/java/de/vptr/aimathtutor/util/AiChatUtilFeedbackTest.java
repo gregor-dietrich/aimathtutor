@@ -29,6 +29,7 @@ class AiChatUtilFeedbackTest {
 
     private final UI ui = mock(UI.class);
     private final Logger log = mock(Logger.class);
+    private final PendingFutures pendingFutures = new PendingFutures();
     @SuppressWarnings("unchecked")
     private final Consumer<AiFeedbackDto> display = mock(Consumer.class);
 
@@ -39,7 +40,8 @@ class AiChatUtilFeedbackTest {
     }
 
     private void assertNoUiAccessAndNormalCompletion(final CompletableFuture<AiFeedbackDto> feedback) {
-        final var result = AiChatUtil.handleAsyncFeedback(this.ui, feedback, this.display, this.log);
+        final var result =
+                AiChatUtil.handleAsyncFeedback(this.ui, this.pendingFutures, feedback, this.display, this.log);
 
         assertTrue(result.isDone());
         assertDoesNotThrow(() -> result.join());
@@ -50,8 +52,8 @@ class AiChatUtilFeedbackTest {
     @Test
     @DisplayName("A null feedback reaches the UI but is never displayed")
     void nullFeedbackIsNotDisplayed() {
-        final var result = AiChatUtil.handleAsyncFeedback(this.ui, CompletableFuture.completedFuture(null),
-                this.display, this.log);
+        final var result = AiChatUtil.handleAsyncFeedback(this.ui, this.pendingFutures,
+                CompletableFuture.completedFuture(null), this.display, this.log);
 
         assertDoesNotThrow(() -> result.join());
         this.capturedCommand().execute();
@@ -63,8 +65,8 @@ class AiChatUtilFeedbackTest {
     void feedbackIsDisplayedInsideUiCommand() {
         final var feedback = new AiFeedbackDto();
 
-        final var result = AiChatUtil.handleAsyncFeedback(this.ui, CompletableFuture.completedFuture(feedback),
-                this.display, this.log);
+        final var result = AiChatUtil.handleAsyncFeedback(this.ui, this.pendingFutures,
+                CompletableFuture.completedFuture(feedback), this.display, this.log);
 
         assertDoesNotThrow(() -> result.join());
         final var command = this.capturedCommand();
@@ -89,7 +91,8 @@ class AiChatUtilFeedbackTest {
         final var boom = new RuntimeException("boom");
         feedback.completeExceptionally(boom);
 
-        final var result = AiChatUtil.handleAsyncFeedback(this.ui, feedback, this.display, this.log);
+        final var result =
+                AiChatUtil.handleAsyncFeedback(this.ui, this.pendingFutures, feedback, this.display, this.log);
 
         assertDoesNotThrow(() -> result.join());
         final var command = this.capturedCommand();
@@ -100,5 +103,32 @@ class AiChatUtilFeedbackTest {
         assertTrue(logged.getValue() instanceof CompletionException, "the chain's wrapper is logged");
         assertSame(boom, logged.getValue().getCause());
         verifyNoInteractions(this.display);
+    }
+
+    @Test
+    @DisplayName("A feedback whose command runs after cancelAll is not displayed")
+    void staleFeedbackIsNotDisplayed() {
+        final var result = AiChatUtil.handleAsyncFeedback(this.ui, this.pendingFutures,
+                CompletableFuture.completedFuture(new AiFeedbackDto()), this.display, this.log);
+
+        assertDoesNotThrow(() -> result.join());
+        final var command = this.capturedCommand();
+        this.pendingFutures.cancelAll();
+        command.execute();
+        verifyNoInteractions(this.display);
+    }
+
+    @Test
+    @DisplayName("A pending feedback is cancelled by cancelAll and never reaches the UI")
+    void pendingFeedbackIsTracked() {
+        final var feedback = new CompletableFuture<AiFeedbackDto>();
+
+        final var result =
+                AiChatUtil.handleAsyncFeedback(this.ui, this.pendingFutures, feedback, this.display, this.log);
+        this.pendingFutures.cancelAll();
+
+        assertTrue(feedback.isCancelled());
+        assertDoesNotThrow(() -> result.join());
+        verify(this.ui, never()).access(any());
     }
 }

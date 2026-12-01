@@ -105,7 +105,7 @@ public class OllamaService extends AbstractProviderService {
             }
 
         } catch (final ProviderException e) {
-            LOG.error("Ollama provider call failed", e);
+            // Logged where it was thrown
             throw e;
         } catch (final RuntimeException e) {
             LOG.error("Unexpected error calling Ollama API", e);
