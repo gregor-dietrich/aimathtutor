@@ -192,7 +192,7 @@ class PrivilegeCeilingTest {
     void lowerHigherRankToCallerLevelIsRefused() {
         this.actAsManager();
         // After the edit the Admin rank holds exactly the caller's permissions, so only the check of the rank
-        // before the edit can refuse
+        // before the edit can refuse with the ceiling's message (the last-administrator check refuses it too)
         final UserRankDto dto = rankDto(true);
         dto.name = this.userRankRepository.findByPublicId(ADMIN_RANK_PUBLIC_ID).orElseThrow().name;
 

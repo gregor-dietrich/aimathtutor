@@ -245,7 +245,7 @@ public class ExerciseService {
 
         // The owner is kept; ownership changes would need a dedicated admin method.
 
-        // Set lesson if provided
+        // Set the lesson, or clear it when none is given
         this.applyLessonToExercise(existingExercise, exerciseDto.lessonPublicId);
 
         this.exerciseRepository.persist(existingExercise);

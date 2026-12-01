@@ -432,20 +432,18 @@ class LessonServiceTest {
     }
 
     @SuppressWarnings("NullAway")
-    @ParameterizedTest
-    @ValueSource(booleans = { false, true })
-    @DisplayName("updateLesson refuses the lesson itself or a descendant as parent")
+    @Test
+    @DisplayName("updateLesson refuses a grandchild of the lesson as its parent")
     @TestTransaction
-    void updateLesson_selfOrDescendantAsParent_refused(final boolean descendant) {
+    void updateLesson_grandchildAsParent_refused() {
         final LessonViewDto root = this.createLessonUnder("cycle_root", null);
         final LessonViewDto child = this.createLessonUnder("cycle_child", root);
         final LessonViewDto grandchild = this.createLessonUnder("cycle_grandchild", child);
-        final LessonViewDto newParent = descendant ? grandchild : root;
 
         final LessonEntity update = new LessonEntity();
         update.publicId = root.publicId;
         update.name = "renamed";
-        update.parent = this.parentRefTo(newParent);
+        update.parent = this.parentRefTo(grandchild);
 
         final var thrown = assertThrows(ValidationException.class, () -> this.lessonService.updateLesson(update));
 

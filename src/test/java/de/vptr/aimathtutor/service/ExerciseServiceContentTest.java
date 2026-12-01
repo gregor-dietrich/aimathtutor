@@ -59,7 +59,7 @@ class ExerciseServiceContentTest {
 
     private static final String SCRIPT_CONTENT = "<script>alert(1)</script>text";
 
-    /** An exercise carrying every flag and Graspable field, to see which of them a write keeps. */
+    /** An exercise carrying every flag and Graspable field, to see that an update replaces them. */
     private ExerciseViewDto createFullExercise() {
         final ExerciseDto dto = this.buildDto(true);
         dto.commentable = Boolean.TRUE;

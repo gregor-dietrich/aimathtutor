@@ -9,10 +9,7 @@ import de.vptr.aimathtutor.util.AppConstants;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 
 /**
- * DTO for exercise comment operations (POST, PUT, PATCH).
- * 
- * - POST: content required (validated by service), exerciseId required - PUT: content required (validated by service),
- * exerciseId ignored (from URL) - PATCH: content optional (allows null), exerciseId ignored (from URL)
+ * DTO for exercise comments.
  */
 @SuppressFBWarnings(value = "PA_PUBLIC_PRIMITIVE_ATTRIBUTE",
         justification = "DTO public fields intentionally used for JSON mapping and simplicity")
@@ -69,8 +66,7 @@ public class CommentDto {
     @Nullable
     public String content;
 
-    // Required for POST operations (creation)
-    // Ignored for PUT/PATCH operations (exerciseId comes from the URL path)
+    // Required when creating a comment
     @Nullable
     public String exercisePublicId;
 

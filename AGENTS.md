@@ -246,8 +246,8 @@ however.
   `IllegalStateException`. Do not throw
   `WebApplicationException`: the app has no REST endpoints, and no handler
   shows one as a refusal. Checkstyle `IllegalImport` refuses an import of any
-  `jakarta.ws.rs` exception but `ProcessingException`, which the REST clients
-  throw.
+  exception class directly in `jakarta.ws.rs` but `ProcessingException`, which
+  the REST clients throw.
 - **A database constraint becomes a refusal only by its kind.** Write and flush
   inside the `try`, catch Hibernate's `ConstraintViolationException`
   (`org.hibernate.exception`, not Bean Validation's), refuse only when
