@@ -54,8 +54,6 @@ class GraspableMathServiceTest {
     @BeforeEach
     void setUp() {
         Mockito.doNothing().when(this.permissionService).requireExerciseAdd();
-        final var teacher = this.userRepository.findByUsername("teacher");
-        Mockito.when(this.authService.getCurrentUserEntity()).thenReturn(teacher);
         Mockito.when(this.authService.requireCurrentUser()).thenReturn(this.student());
     }
 

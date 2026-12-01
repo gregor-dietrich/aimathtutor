@@ -109,7 +109,7 @@ class CommentServiceTest {
     @BeforeEach
     void setUpRateLimit() {
         doNothing().when(this.commentRateLimitService).checkRateLimit(anyLong());
-        when(this.authService.getCurrentUserEntity()).thenReturn(this.userRepository.findByUsername("teacher"));
+        doReturn(this.userRepository.findByUsername("teacher")).when(this.authService).requireCurrentUser();
     }
 
     /** Makes {@code actor} the signed-in user and returns the service under test. */

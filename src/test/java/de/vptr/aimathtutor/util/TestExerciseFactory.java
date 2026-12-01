@@ -16,7 +16,8 @@ public final class TestExerciseFactory {
     }
 
     /**
-     * Creates a test exercise owned by the seeded teacher user.
+     * Creates a published test exercise, owned by the user the caller's mocked {@code AuthService.requireCurrentUser()}
+     * returns.
      *
      * @param userRepository
      *            the user repository

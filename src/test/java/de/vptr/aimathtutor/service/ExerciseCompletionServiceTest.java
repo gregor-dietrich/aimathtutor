@@ -50,7 +50,7 @@ class ExerciseCompletionServiceTest {
     @Transactional
     void setUp() {
         final var teacher = this.userRepository.findByUsername("teacher");
-        when(this.authService.getCurrentUserEntity()).thenReturn(teacher);
+        when(this.authService.requireCurrentUser()).thenReturn(teacher);
     }
 
     private ExerciseViewDto createExercise() {
@@ -84,9 +84,9 @@ class ExerciseCompletionServiceTest {
         final var student = this.userRepository.findByUsername("student1");
         assertNotNull(student, "Seeded student1 must exist");
         when(this.authService.getUserId()).thenReturn(student.id);
-        when(this.authService.requireCurrentUser()).thenReturn(student);
 
         final ExerciseViewDto exercise = this.createExercise();
+        when(this.authService.requireCurrentUser()).thenReturn(student);
         final String sessionId = this.graspableMathService.createSession(Objects.requireNonNull(exercise.id));
         this.graspableMathService.markSessionComplete(sessionId);
 
@@ -106,9 +106,9 @@ class ExerciseCompletionServiceTest {
         final var student = this.userRepository.findByUsername("student1");
         assertNotNull(student, "Seeded student1 must exist");
         when(this.authService.getUserId()).thenReturn(student.id);
-        when(this.authService.requireCurrentUser()).thenReturn(student);
 
         final ExerciseViewDto exercise = this.createExercise();
+        when(this.authService.requireCurrentUser()).thenReturn(student);
         this.graspableMathService.createSession(Objects.requireNonNull(exercise.id));
 
         final ExerciseViewDto result = this.exerciseCompletionService.enrichWithCompletionData(exercise);

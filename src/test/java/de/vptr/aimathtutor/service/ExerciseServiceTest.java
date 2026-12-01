@@ -27,6 +27,7 @@ import de.vptr.aimathtutor.entity.LessonEntity;
 import de.vptr.aimathtutor.repository.UserRepository;
 import de.vptr.aimathtutor.service.security.AuthService;
 import de.vptr.aimathtutor.service.security.PermissionService;
+import de.vptr.aimathtutor.util.AppConstants;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.TestTransaction;
 import io.quarkus.test.junit.QuarkusTest;
@@ -63,7 +64,7 @@ class ExerciseServiceTest {
 
         final var teacher = this.userRepository.findByUsername("teacher");
         Mockito.when(this.authService.getUserId()).thenReturn(teacher.id);
-        Mockito.when(this.authService.getCurrentUserEntity()).thenReturn(teacher);
+        Mockito.when(this.authService.requireCurrentUser()).thenReturn(teacher);
     }
 
     @SuppressWarnings("NullAway")
@@ -131,15 +132,15 @@ class ExerciseServiceTest {
     }
 
     @Test
-    @DisplayName("Should throw ValidationException when creating exercise when not logged in")
-    @Transactional
-    void shouldThrowValidationExceptionWhenCreatingExerciseWhenNotLoggedIn() {
-        Mockito.when(this.authService.getCurrentUserEntity()).thenReturn(null);
+    @DisplayName("Should refuse creating an exercise once the session has ended")
+    @TestTransaction
+    void shouldRefuseCreatingExerciseWhenSessionEnded() {
+        Mockito.when(this.authService.requireCurrentUser())
+                .thenThrow(new ValidationException(AppConstants.SESSION_ENDED_MESSAGE));
         final ExerciseDto exerciseDto = new ExerciseDto("Title", "Content", null, true, true);
 
-        assertThrows(ValidationException.class, () -> {
-            this.exerciseService.createExercise(exerciseDto);
-        });
+        final var ex = assertThrows(ValidationException.class, () -> this.exerciseService.createExercise(exerciseDto));
+        assertEquals(AppConstants.SESSION_ENDED_MESSAGE, ex.getMessage());
     }
 
     @Test

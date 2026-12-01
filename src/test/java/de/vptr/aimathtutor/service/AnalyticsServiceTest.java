@@ -79,7 +79,6 @@ class AnalyticsServiceTest {
         final var teacher = this.userRepository.findByUsername("teacher");
         if (teacher != null) {
             when(this.authService.getUserId()).thenReturn(teacher.id);
-            when(this.authService.getCurrentUserEntity()).thenReturn(teacher);
         }
     }
 
@@ -90,8 +89,10 @@ class AnalyticsServiceTest {
         return user.id;
     }
 
+    /** Creates an exercise owned by the teacher; {@link #createSessionFor} then switches the current user. */
     @SuppressWarnings("NullAway")
     private Long createExercise() {
+        when(this.authService.requireCurrentUser()).thenReturn(this.userRepository.findByUsername("teacher"));
         final var suffix = UUID.randomUUID().toString().substring(0, 8);
         final var dto = new ExerciseDto("analytics_ex_" + suffix, "content " + suffix, null, true, false);
         final ExerciseViewDto created = this.exerciseService.createExercise(dto);
