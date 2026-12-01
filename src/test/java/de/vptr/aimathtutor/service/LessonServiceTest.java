@@ -19,6 +19,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mockito;
 
@@ -117,25 +118,24 @@ class LessonServiceTest {
     void shouldCreateChildLessonWithParent() {
         final LessonViewDto parent = this.lessonService.createLesson(this.buildLesson("parent"));
 
-        final LessonEntity child = this.buildLesson("child");
-        final LessonEntity parentRef = new LessonEntity();
-        parentRef.id = this.getLessonNumericId(parent.publicId);
-        child.parent = parentRef;
-
-        final LessonViewDto childDto = this.lessonService.createLesson(child);
+        final LessonViewDto childDto = this.createLessonUnder("child", parent);
+        // The commit flushes too, and fails on a parent that is not the stored lesson
+        this.em.flush();
 
         assertEquals(parent.publicId, childDto.parentPublicId);
         assertEquals(parent.name, childDto.parentName);
         assertFalse(childDto.isRootLesson);
     }
 
-    @Test
-    @DisplayName("Should reject child lesson with unknown parent id")
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = "01ARZ3NDEKTSV4RRFFQ69G5FAV")
+    @DisplayName("Should reject child lesson whose parent public ID is unknown or missing")
     @TestTransaction
-    void shouldRejectUnknownParentId() {
+    void shouldRejectUnknownParent(@Nullable final String parentPublicId) {
         final LessonEntity child = this.buildLesson("orphan");
         final LessonEntity parentRef = new LessonEntity();
-        parentRef.id = 999_999L;
+        parentRef.publicId = parentPublicId;
         child.parent = parentRef;
 
         final var thrown = assertThrows(ValidationException.class, () -> this.lessonService.createLesson(child));
@@ -148,11 +148,7 @@ class LessonServiceTest {
     @TestTransaction
     void shouldFindChildrenByParentId() {
         final LessonViewDto parent = this.lessonService.createLesson(this.buildLesson("p"));
-        final LessonEntity childRef = this.buildLesson("c");
-        final LessonEntity parentRef = new LessonEntity();
-        parentRef.id = this.getLessonNumericId(parent.publicId);
-        childRef.parent = parentRef;
-        final LessonViewDto created = this.lessonService.createLesson(childRef);
+        final LessonViewDto created = this.createLessonUnder("c", parent);
 
         final var children = this.lessonService.findByParentId(this.getLessonNumericId(parent.publicId));
 
@@ -166,11 +162,7 @@ class LessonServiceTest {
     @TestTransaction
     void shouldRejectCircularParentReference() {
         final LessonViewDto parent = this.lessonService.createLesson(this.buildLesson("a"));
-        final LessonEntity childEntity = this.buildLesson("b");
-        final LessonEntity parentRef = new LessonEntity();
-        parentRef.id = this.getLessonNumericId(parent.publicId);
-        childEntity.parent = parentRef;
-        final LessonViewDto child = this.lessonService.createLesson(childEntity);
+        final LessonViewDto child = this.createLessonUnder("b", parent);
 
         final LessonEntity update = new LessonEntity();
         update.publicId = parent.publicId;
@@ -300,11 +292,7 @@ class LessonServiceTest {
     @TestTransaction
     void testFindRootLessons_returnsOnlyRoots() {
         final LessonViewDto root = this.lessonService.createLesson(this.buildLesson("root"));
-        final LessonEntity child = this.buildLesson("child");
-        final LessonEntity parentRef = new LessonEntity();
-        parentRef.id = this.getLessonNumericId(root.publicId);
-        child.parent = parentRef;
-        final LessonViewDto childDto = this.lessonService.createLesson(child);
+        final LessonViewDto childDto = this.createLessonUnder("child", root);
 
         final var roots = this.lessonService.findRootLessons();
 
@@ -402,11 +390,7 @@ class LessonServiceTest {
     @TestTransaction
     void updateLesson_setParentToNull_clearsParent() {
         final LessonViewDto parent = this.lessonService.createLesson(this.buildLesson("clear_parent"));
-        final LessonEntity childEntity = this.buildLesson("clear_child");
-        final LessonEntity parentRef = new LessonEntity();
-        parentRef.id = this.getLessonNumericId(parent.publicId);
-        childEntity.parent = parentRef;
-        final LessonViewDto child = this.lessonService.createLesson(childEntity);
+        final LessonViewDto child = this.createLessonUnder("clear_child", parent);
 
         final LessonEntity update = new LessonEntity();
         update.publicId = child.publicId;
@@ -424,11 +408,7 @@ class LessonServiceTest {
     @TestTransaction
     void patchLesson_parentIdNull_clearsParent() {
         final LessonViewDto parent = this.lessonService.createLesson(this.buildLesson("patch_clear_parent"));
-        final LessonEntity childEntity = this.buildLesson("patch_clear_child");
-        final LessonEntity parentRef = new LessonEntity();
-        parentRef.id = this.getLessonNumericId(parent.publicId);
-        childEntity.parent = parentRef;
-        final LessonViewDto child = this.lessonService.createLesson(childEntity);
+        final LessonViewDto child = this.createLessonUnder("patch_clear_child", parent);
 
         final LessonEntity patch = new LessonEntity();
         patch.publicId = child.publicId;
@@ -446,11 +426,7 @@ class LessonServiceTest {
     @TestTransaction
     void deleteLesson_withChildren_refused() {
         final LessonViewDto parent = this.lessonService.createLesson(this.buildLesson("del_parent"));
-        final LessonEntity childEntity = this.buildLesson("del_child");
-        final LessonEntity parentRef = new LessonEntity();
-        parentRef.id = this.getLessonNumericId(parent.publicId);
-        childEntity.parent = parentRef;
-        this.lessonService.createLesson(childEntity);
+        this.createLessonUnder("del_child", parent);
 
         final var thrown =
                 assertThrows(ValidationException.class, () -> this.lessonService.deleteLesson(parent.publicId));
@@ -458,12 +434,15 @@ class LessonServiceTest {
                 thrown.getMessage());
     }
 
-    /** Creates a lesson under the given parent, or a root lesson when the parent is null. */
-    @SuppressWarnings("NullAway")
+    /**
+     * Creates a lesson under the given parent, or a root lesson when the parent is null. The parent carries only its
+     * public ID, as the lesson administration sends it.
+     */
     private LessonViewDto createLessonUnder(final String prefix, @Nullable final LessonViewDto parent) {
         final LessonEntity entity = this.buildLesson(prefix);
         if (parent != null) {
-            entity.parent = this.parentRefTo(parent);
+            entity.parent = new LessonEntity();
+            entity.parent.publicId = parent.publicId;
         }
         return this.lessonService.createLesson(entity);
     }

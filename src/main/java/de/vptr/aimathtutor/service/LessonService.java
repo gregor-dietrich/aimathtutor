@@ -97,10 +97,11 @@ public class LessonService {
      * specified.
      *
      * @param lesson
-     *            the lesson entity with creation details
+     *            the lesson entity with creation details; its parent, if any, is identified by its public ID
      * @return the created {@link LessonViewDto}
      * @throws ValidationException
-     *             if name is missing or empty, the parent lesson is not found, or the session has ended
+     *             if name is missing or empty, a parent is given and no lesson has its public ID, or the session
+     *             has ended
      * @throws PermissionDeniedException
      *             if the caller may not add lessons
      */
@@ -115,13 +116,10 @@ public class LessonService {
 
         lesson.name = STRICT_HTML_POLICY.sanitize(lesson.name);
 
-        // If parent is specified, ensure it exists
-        if (lesson.parent != null && lesson.parent.id != null) {
-            final var existingParent = this.lessonRepository.findById(lesson.parent.id);
-            if (existingParent == null) {
-                throw new ValidationException("Parent lesson not found");
-            }
-            lesson.parent = existingParent;
+        // A given parent carries only its public ID: replace it with the stored lesson
+        if (lesson.parent != null) {
+            lesson.parent = this.lessonRepository.findByPublicId(lesson.parent.publicId)
+                    .orElseThrow(() -> new ValidationException("Parent lesson not found"));
         }
 
         final LessonEntity persisted = this.lessonRepository.persist(lesson);
