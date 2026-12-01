@@ -28,6 +28,16 @@
             <message key="import.illegal"
                 value="Importing ManagedExecutor is not allowed — use AsyncDataLoader, or a service's VirtualThreads.perTask executor, instead." />
         </module>
+        <!-- The app has no REST endpoints, and the write helpers show a WebApplicationException as an
+             unexpected failure; see AGENTS.md "A service refuses with a plain ValidationException".
+             ProcessingException, which the REST clients throw, and jakarta.ws.rs.client/core stay allowed. -->
+        <module name="IllegalImport">
+            <property name="id" value="IllegalImport.RestExceptions" />
+            <property name="regexp" value="true" />
+            <property name="illegalClasses" value="^jakarta\.ws\.rs\.(?!ProcessingException$)\w*Exception$" />
+            <message key="import.illegal"
+                value="Importing a jakarta.ws.rs exception is not allowed — refuse with a plain ValidationException, or throw IllegalArgumentException or IllegalStateException for a check only a defect can fail." />
+        </module>
         <!-- REST Assured is centralised behind TestUtil so that base URI, auth and
              content-type defaults cannot drift per test class. -->
         <module name="IllegalImport">
