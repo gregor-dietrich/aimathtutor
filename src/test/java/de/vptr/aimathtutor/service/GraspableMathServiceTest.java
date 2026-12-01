@@ -152,10 +152,12 @@ class GraspableMathServiceTest {
     }
 
     @Test
-    @DisplayName("Should throw IllegalArgumentException when exercise is missing")
+    @DisplayName("Should refuse to create a session when the exercise is missing")
     @TestTransaction
-    void shouldThrowWhenExerciseMissing() {
-        assertThrows(IllegalArgumentException.class, () -> this.graspableMathService.createSession(999_999L));
+    void shouldRefuseWhenExerciseMissing() {
+        assertEquals("Exercise not found",
+                assertThrows(ValidationException.class, () -> this.graspableMathService.createSession(999_999L))
+                        .getMessage());
     }
 
     @SuppressWarnings("NullAway")
