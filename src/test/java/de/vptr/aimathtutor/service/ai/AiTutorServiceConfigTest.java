@@ -20,6 +20,8 @@ import java.io.IOException;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Stream;
 
@@ -352,6 +354,31 @@ class AiTutorServiceConfigTest {
     private CompletableFuture<?> submitAnalysis() {
         return this.aiTutorService.analyzeMathActionAndLogAsync(this.buildSignificantEvent(),
                 new ConversationContextDto(), "u1");
+    }
+
+    @SuppressWarnings("NullAway")
+    @Test
+    @DisplayName("answerQuestionAsync hands the provider a copy of the context taken when the call starts")
+    void answerQuestionAsync_snapshotsContext() throws Exception {
+        configureProvider("google", true);
+        when(this.googleAiProvider.isAvailable()).thenReturn(true);
+        final var context = new ConversationContextDto();
+        context.addQuestion(ChatMessageDto.userQuestion("What is x?"));
+        final var release = new CountDownLatch(1);
+        final var seenSize = new AtomicReference<Integer>();
+        when(this.googleAiProvider.answerQuestion(any(), any(), any(), any(), any())).thenAnswer(invocation -> {
+            assertTrue(release.await(10, TimeUnit.SECONDS));
+            seenSize.set(invocation.<ConversationContextDto>getArgument(4).getRecentQuestions().size());
+            return "answer";
+        });
+
+        final var future =
+                this.aiTutorService.answerQuestionAsync("What is x?", null, null, null, "sid", context, "u1");
+        context.clear();
+        release.countDown();
+        future.get(10, TimeUnit.SECONDS);
+
+        assertEquals(1, seenSize.get());
     }
 
     @Test

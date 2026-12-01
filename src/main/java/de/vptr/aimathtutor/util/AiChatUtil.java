@@ -75,7 +75,7 @@ public final class AiChatUtil {
      * @param log
      *            the logger
      * @param stillCurrent
-     *            whether no reset happened since the call started
+     *            the check {@link PendingFutures#stillCurrent()} returned when the call started
      */
     private static void displayAiError(final Throwable ex, final AiChatPanel chatPanel, final Logger log,
             final BooleanSupplier stillCurrent) {
@@ -92,10 +92,9 @@ public final class AiChatUtil {
     }
 
     /**
-     * Shows the result of an async AI answer on the Vaadin UI thread: the answer, or the error (nothing for a cancelled
-     * request). Nothing is shown once the UI has detached. A result whose command runs after a
-     * {@link PendingFutures#cancelAll()} shows nothing and does not reach the context; a stale answer's error is still
-     * logged.
+     * Shows the result of an async AI answer on the Vaadin UI thread: the answer, or the error. Nothing is shown or
+     * logged for a cancelled answer, or once the UI has detached. A result whose UI command runs after a later
+     * {@link PendingFutures#cancelAll()} is not shown and does not reach the context; an error is still logged.
      *
      * @param ui
      *            the UI
@@ -135,7 +134,7 @@ public final class AiChatUtil {
      * Shows the result of an async AI feedback request on the Vaadin UI thread. A null feedback (an insignificant
      * action) is not shown; an error is logged, unless the request was cancelled. Unlike {@link #handleAsyncAnswer}, it
      * does not check that the UI is still attached: a detached UI makes {@code access} throw, so nothing is shown or
-     * logged and the returned future completes exceptionally. A feedback whose command runs after a
+     * logged and the returned future completes exceptionally. A feedback whose command runs after a later
      * {@link PendingFutures#cancelAll()} is not shown.
      *
      * @param ui
@@ -156,7 +155,7 @@ public final class AiChatUtil {
         final var stillCurrent = pendingFutures.stillCurrent();
         return pendingFutures.track(feedbackFuture).thenAccept(feedback -> {
             final var _ = ui.access(() -> {
-                // Only display if we got feedback that no reset has outdated
+                // Only display a feedback that no later cancelAll() has outdated
                 if (feedback != null && stillCurrent.getAsBoolean()) {
                     display.accept(feedback);
                 }

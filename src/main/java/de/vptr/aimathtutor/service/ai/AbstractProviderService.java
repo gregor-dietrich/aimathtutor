@@ -128,7 +128,7 @@ public abstract class AbstractProviderService {
     }
 
     /**
-     * Throws {@link NonRetryableProviderException} when the API key is missing.
+     * Logs a warning and throws {@link NonRetryableProviderException} when the API key is missing.
      *
      * @param apiKey
      *            the resolved API key value
@@ -137,28 +137,29 @@ public abstract class AbstractProviderService {
      */
     protected void requireApiKey(@Nullable final String apiKey, final String envVarName) {
         if (!isApiKeyConfigured(apiKey)) {
-            throw new NonRetryableProviderException(this.getProviderName(),
-                    "API key not configured. Please set the " + envVarName + " property");
+            throw this.logged(new NonRetryableProviderException(this.getProviderName(),
+                    "API key not configured. Please set the " + envVarName + " property"));
         }
     }
 
     /**
-     * Throws {@link NonRetryableProviderException} when the response content is empty.
+     * Logs a warning and throws {@link NonRetryableProviderException} when the response content is empty.
      */
     protected String requireNonEmptyContent(@Nullable final String content) {
         if (content == null || content.isBlank()) {
-            throw new NonRetryableProviderException(this.getProviderName(), "Empty response");
+            throw this.logged(new NonRetryableProviderException(this.getProviderName(), "Empty response"));
         }
         return content;
     }
 
     /**
-     * Throws {@link NonRetryableProviderException} when a required dynamic configuration value is missing.
+     * Logs a warning and throws {@link NonRetryableProviderException} when a required dynamic configuration value is
+     * missing.
      */
     protected void requireConfigured(@Nullable final String value, final String settingDescription) {
         if (value == null || value.isBlank()) {
-            throw new NonRetryableProviderException(this.getProviderName(),
-                    settingDescription + " not configured. Please configure via admin settings.");
+            throw this.logged(new NonRetryableProviderException(this.getProviderName(),
+                    settingDescription + " not configured. Please configure via admin settings."));
         }
     }
 
@@ -168,14 +169,23 @@ public abstract class AbstractProviderService {
      * leaves the JVM. The HTTP client resolves the host again when it connects; that DNS-rebinding window is an
      * accepted risk (AGENTS.md, "AI Configuration"). Wraps {@link AiConfigService#validateProviderApiUrl} so the caller
      * gets a {@link NonRetryableProviderException} (which aborts {@code @Retry}) instead of a raw
-     * {@link IllegalArgumentException}.
+     * {@link IllegalArgumentException}. It logs a warning before it throws.
      */
     protected void requireSafeProviderUrl(final String url, final AiConfigService.ProviderType providerType) {
         try {
             this.aiConfigService.validateProviderApiUrl(url, providerType);
         } catch (final IllegalArgumentException e) {
-            throw new NonRetryableProviderException(this.getProviderName(),
-                    providerType + " API URL rejected by SSRF guard: " + e.getMessage(), e);
+            throw this.logged(new NonRetryableProviderException(this.getProviderName(),
+                    providerType + " API URL rejected by SSRF guard: " + e.getMessage(), e));
         }
+    }
+
+    /**
+     * Logs the refusal as one warning (its message starts with the provider name), so a failure whose future was
+     * cancelled meanwhile is not lost.
+     */
+    private NonRetryableProviderException logged(final NonRetryableProviderException e) {
+        LOG.warnf("%s", LogUtil.safe(e.getMessage()));
+        return e;
     }
 }

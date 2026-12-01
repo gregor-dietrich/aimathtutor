@@ -1,6 +1,7 @@
 package de.vptr.aimathtutor.util;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -9,6 +10,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
 import org.jboss.logging.Logger;
@@ -38,23 +40,30 @@ class AiChatUtilAnswerTest {
         assertDoesNotThrow(() -> result.join());
     }
 
-    private void runUiCommand() {
+    private Command capturedCommand() {
         final var command = ArgumentCaptor.forClass(Command.class);
         verify(this.ui).access(command.capture());
+        return command.getValue();
+    }
+
+    private void runUiCommand() {
+        final var command = this.capturedCommand();
         verifyNoInteractions(this.chatPanel);
-        command.getValue().execute();
+        command.execute();
     }
 
     @Test
-    @DisplayName("An answer is added to the chat once, and only inside the UI command")
+    @DisplayName("An answer is added to the chat and the context once, and only inside the UI command")
     void answerIsShownInsideUiCommand() {
         when(this.ui.isAttached()).thenReturn(true);
         final var answer = ChatMessageDto.aiAnswer("x = 2");
 
         this.handle(CompletableFuture.completedFuture(answer));
 
+        assertTrue(this.context.getRecentAiMessages().isEmpty());
         this.runUiCommand();
         verify(this.chatPanel).addMessage(answer);
+        assertEquals(List.of(answer), this.context.getRecentAiMessages());
     }
 
     @Test
@@ -99,10 +108,9 @@ class AiChatUtilAnswerTest {
         when(this.ui.isAttached()).thenReturn(true);
 
         this.handle(CompletableFuture.completedFuture(ChatMessageDto.aiAnswer("x = 2")));
-        final var command = ArgumentCaptor.forClass(Command.class);
-        verify(this.ui).access(command.capture());
+        final var command = this.capturedCommand();
         this.pendingFutures.cancelAll();
-        command.getValue().execute();
+        command.execute();
 
         verifyNoInteractions(this.chatPanel);
         assertTrue(this.context.getRecentAiMessages().isEmpty());
@@ -114,10 +122,9 @@ class AiChatUtilAnswerTest {
         when(this.ui.isAttached()).thenReturn(true);
 
         this.handle(CompletableFuture.failedFuture(new IllegalStateException("boom")));
-        final var command = ArgumentCaptor.forClass(Command.class);
-        verify(this.ui).access(command.capture());
+        final var command = this.capturedCommand();
         this.pendingFutures.cancelAll();
-        command.getValue().execute();
+        command.execute();
 
         verifyNoInteractions(this.chatPanel);
         verify(this.log).error(any(), any(Throwable.class));

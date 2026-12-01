@@ -240,24 +240,38 @@ public class AiChatPanel extends VerticalLayout {
 
     /**
      * Shows a typing indicator (simple version that doesn't require tracking the indicator). Increments the pending
-     * requests counter and only creates indicator if none exists. This method is synchronized to prevent race
-     * conditions when called from multiple async callbacks.
+     * requests counter and only creates indicator if none exists. The row is added when the queued UI command runs, and
+     * only if it is still the tracked one: a {@link #clearMessages()} in between drops it. This method is synchronized
+     * to prevent race conditions when called from multiple async callbacks.
      */
     public synchronized void showTypingIndicator() {
         this.pendingRequestsCount.incrementAndGet();
 
         // Only create indicator if one doesn't already exist
         if (this.currentTypingIndicator == null) {
-            this.currentTypingIndicator = this.createTypingIndicator();
+            // Assign before queueing: the command must find the field set
+            final var typingRow = this.buildTypingIndicator();
+            this.currentTypingIndicator = typingRow;
+            final var _ = UI.getCurrent().access(() -> {
+                synchronized (this) {
+                    if (!typingRow.equals(this.currentTypingIndicator)) {
+                        return;
+                    }
+                }
+                this.chatHistoryPanel.add(typingRow);
+                // Auto-scroll to bottom
+                UI.getCurrent().getPage().executeJs("const panel = $0; panel.scrollTop = panel.scrollHeight;",
+                        this.chatHistoryPanel.getElement());
+            });
         }
     }
 
     /**
-     * Creates and displays a typing indicator.
+     * Builds the typing indicator row without adding it to the panel.
      *
-     * @return The typing indicator component for manual management
+     * @return The typing indicator component
      */
-    public HorizontalLayout createTypingIndicator() {
+    private HorizontalLayout buildTypingIndicator() {
         final var typingRow = new HorizontalLayout();
         typingRow.setWidthFull();
         typingRow.setSpacing(true);
@@ -279,14 +293,6 @@ public class AiChatPanel extends VerticalLayout {
         typingDiv.add(typingText);
 
         typingRow.add(avatarLabel, typingDiv);
-
-        final var _ = UI.getCurrent().access(() -> {
-            this.chatHistoryPanel.add(typingRow);
-            // Auto-scroll to bottom
-            UI.getCurrent().getPage().executeJs("const panel = $0; panel.scrollTop = panel.scrollHeight;",
-                    this.chatHistoryPanel.getElement());
-        });
-
         return typingRow;
     }
 
@@ -315,18 +321,6 @@ public class AiChatPanel extends VerticalLayout {
                 });
 
             }
-        }
-    }
-
-    /**
-     * Removes a specific typing indicator.
-     *
-     * @param indicator
-     *            The indicator component to remove
-     */
-    public void hideTypingIndicator(final HorizontalLayout indicator) {
-        if (indicator != null) {
-            final var _ = UI.getCurrent().access(() -> this.chatHistoryPanel.remove(indicator));
         }
     }
 

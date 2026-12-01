@@ -6,7 +6,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.function.BooleanSupplier;
 
 /**
- * Lets a view keep the futures it started, and cancel the ones still pending when it detaches or is rebuilt. A future
+ * Keeps the futures a view started through the {@link AiChatUtil} helpers, and cancels the ones still pending. A future
  * that has completed is dropped at the next {@link #track}. {@link #stillCurrent()} lets a UI command tell whether
  * {@link #cancelAll()} ran since its call started. Not thread-safe: use it from the UI thread only.
  */
@@ -23,13 +23,16 @@ public final class PendingFutures {
      *            the future to keep
      * @return the same future
      */
-    public <T> CompletableFuture<T> track(final CompletableFuture<T> future) {
+    <T> CompletableFuture<T> track(final CompletableFuture<T> future) {
         this.pending.removeIf(CompletableFuture::isDone);
         this.pending.add(future);
         return future;
     }
 
-    /** Cancels every future still kept (one that has completed stays as it is), then forgets them. */
+    /**
+     * Cancels every future still kept (one that has completed stays as it is), then forgets them, and ends every check
+     * {@link #stillCurrent()} returned before it.
+     */
     public void cancelAll() {
         this.pending.forEach(future -> future.cancel(true));
         this.pending.clear();
@@ -43,7 +46,7 @@ public final class PendingFutures {
      *
      * @return a check that is true until the next {@code cancelAll()}
      */
-    public BooleanSupplier stillCurrent() {
+    BooleanSupplier stillCurrent() {
         final long taken = this.generation;
         return () -> this.generation == taken;
     }
