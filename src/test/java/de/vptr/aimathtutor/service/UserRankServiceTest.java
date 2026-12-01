@@ -17,7 +17,6 @@ import static org.mockito.Mockito.when;
 
 import java.sql.SQLException;
 import java.util.List;
-import java.util.Locale;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.Stream;
@@ -96,16 +95,6 @@ class UserRankServiceTest {
         // rank is read first: a call on a spy inside thenReturn() leaves the stubbing unfinished.
         final var adminRank = this.userRankRepository.findByPublicId(ADMIN_RANK_PUBLIC_ID).orElseThrow();
         when(this.permissionService.findCurrentUserRank()).thenReturn(adminRank);
-        // Clean up test ranks from previous runs
-        final List<String> testRankNames =
-                List.of("TestRank", "TestRankToUpdate", "TestRankToDelete", "TestAdminRank123", "TestUserRank456");
-        for (final String name : testRankNames) {
-            for (final var existing : this.userRankRepository.search("%" + name.toLowerCase(Locale.ROOT) + "%")) {
-                if (name.equals(existing.name)) {
-                    this.userRankRepository.deleteByPublicId(existing.publicId);
-                }
-            }
-        }
     }
 
     @SuppressWarnings("NullAway")
@@ -133,20 +122,19 @@ class UserRankServiceTest {
     @Transactional
     void testGetAllRanks() {
         // Setup: Create multiple ranks
-        final UserRankDto rank1 = new UserRankDto();
-        rank1.name = "TestRank";
-        this.userRankService.createRank(rank1);
+        // This test commits, so its names are unique: a fixed name would collide with the next run's ranks
+        final String name1 = "AllRanks_" + UUID.randomUUID().toString().substring(0, 8);
+        this.userRankService.createRank(new UserRankDto(name1));
 
-        final UserRankDto rank2 = new UserRankDto();
-        rank2.name = "TestRankToUpdate";
-        this.userRankService.createRank(rank2);
+        final String name2 = "AllRanks_" + UUID.randomUUID().toString().substring(0, 8);
+        this.userRankService.createRank(new UserRankDto(name2));
 
         // Test: Get all ranks
         final List<UserRankViewDto> allRanks = this.userRankService.getAllRanks();
 
         assertFalse(allRanks.isEmpty());
-        assertTrue(allRanks.stream().anyMatch(r -> "TestRank".equals(r.name)));
-        assertTrue(allRanks.stream().anyMatch(r -> "TestRankToUpdate".equals(r.name)));
+        assertTrue(allRanks.stream().anyMatch(r -> name1.equals(r.name)));
+        assertTrue(allRanks.stream().anyMatch(r -> name2.equals(r.name)));
     }
 
     @Test
@@ -215,9 +203,9 @@ class UserRankServiceTest {
     @Transactional
     void testSearchWithEmptyQuery() {
         // Setup: Create a rank
-        final UserRankDto rankDto = new UserRankDto();
-        rankDto.name = "TestRank";
-        this.userRankService.createRank(rankDto);
+        // This test commits, so its name is unique: a fixed name would collide with the next run's ranks
+        final String name = "EmptySearch_" + UUID.randomUUID().toString().substring(0, 8);
+        this.userRankService.createRank(new UserRankDto(name));
 
         // Test: Search with null/empty query should return all
         final List<UserRankViewDto> allWithNull = this.userRankService.searchRanks(null);
@@ -225,8 +213,8 @@ class UserRankServiceTest {
 
         assertFalse(allWithNull.isEmpty());
         assertFalse(allWithEmpty.isEmpty());
-        assertTrue(allWithNull.stream().anyMatch(r -> "TestRank".equals(r.name)));
-        assertTrue(allWithEmpty.stream().anyMatch(r -> "TestRank".equals(r.name)));
+        assertTrue(allWithNull.stream().anyMatch(r -> name.equals(r.name)));
+        assertTrue(allWithEmpty.stream().anyMatch(r -> name.equals(r.name)));
     }
 
     @Test

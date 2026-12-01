@@ -400,8 +400,7 @@ public class UserRankService {
 
     /**
      * Normalizes a rank name to canonical plain text: surrounding whitespace is trimmed and internal whitespace runs
-     * are collapsed to single spaces. A null input yields an empty string. Does not validate length or blankness — the
-     * write paths use {@link #normalizeAndValidateRankName(String)} for that.
+     * are collapsed to single spaces. A null input yields an empty string.
      *
      * @param name
      *            the raw rank name

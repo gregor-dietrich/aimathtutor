@@ -36,8 +36,7 @@ import io.quarkus.test.TestTransaction;
 import io.quarkus.test.junit.QuarkusTest;
 
 /**
- * Version checks of user and rank writes: a write carrying the version the caller loaded is refused when the stored
- * version has moved on, a null version skips the check, and a user's own settings never make an admin's edit stale.
+ * Version checks of user and rank writes.
  */
 @QuarkusTest
 class StaleEditTest {
