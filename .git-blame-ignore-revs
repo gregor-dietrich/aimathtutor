@@ -1,6 +1,6 @@
 # Commits git blame skips: formatting-only changes. GitHub's blame view reads this
 # file; `make hooks` points local git blame at it. Once set, git blame fails on a
-# checkout without this file (release/4.0.x, older commits, git bisect): pass
+# checkout without this file (commits from before it, git bisect): pass
 # --no-ignore-revs-file there.
 
 # Wrap Markdown at 80 columns for devkit's lint-md (whitespace only)
