@@ -261,7 +261,6 @@ public class UserGroupService {
         meta.user = user;
         meta.group = group;
         this.userGroupMetaRepository.persist(meta);
-        this.userGroupMetaRepository.flush();
         return meta;
     }
 

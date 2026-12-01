@@ -296,7 +296,7 @@ class UserRankServiceTest {
         final UserRankDto rankDto = new UserRankDto();
         rankDto.name = null;
 
-        assertThrows(Exception.class, () -> this.userRankService.createRank(rankDto));
+        assertThrows(ValidationException.class, () -> this.userRankService.createRank(rankDto));
     }
 
     @Test
@@ -306,7 +306,7 @@ class UserRankServiceTest {
         final UserRankDto rankDto = new UserRankDto();
         rankDto.name = "";
 
-        assertThrows(Exception.class, () -> this.userRankService.createRank(rankDto));
+        assertThrows(ValidationException.class, () -> this.userRankService.createRank(rankDto));
     }
 
     @Test
@@ -316,7 +316,7 @@ class UserRankServiceTest {
         final UserRankDto rankDto = new UserRankDto();
         rankDto.name = "   ";
 
-        assertThrows(Exception.class, () -> this.userRankService.createRank(rankDto));
+        assertThrows(ValidationException.class, () -> this.userRankService.createRank(rankDto));
     }
 
     @Test

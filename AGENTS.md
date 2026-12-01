@@ -233,13 +233,15 @@ however.
     exception type.
 - **ULIDs:** Use `UlidUtil`, never import `com.github.f4b6a3.ulid.UlidCreator`
   directly. Enforced by Checkstyle `IllegalImport`.
-- **A service refuses with a plain `ValidationException`** whose message the
-  user reads (a missing permission: `PermissionDeniedException`).
+- **A service refuses with a plain `ValidationException`** (or Bean
+  Validation's `ConstraintViolationException`) whose message the user reads (a
+  missing permission: `PermissionDeniedException`).
   `ServiceRejectionUtil.runWrite`/`callWrite` and `AsyncDataLoader` show both;
-  a refusal is logged at DEBUG, a permission refusal at WARN in a write and at
-  DEBUG in a load. Anything else is an unexpected failure, shown as one and
-  logged at ERROR, so a check only a defect can fail throws
-  `IllegalArgumentException` or `IllegalStateException`. Do not throw
+  a refusal is logged at DEBUG, a permission refusal at WARN in
+  `runWrite`/`callWrite` and at DEBUG in `AsyncDataLoader`. Anything else is
+  an unexpected failure, shown as one and logged at ERROR, so a check only a
+  defect can fail throws `IllegalArgumentException` or
+  `IllegalStateException`. Do not throw
   `WebApplicationException`: the app has no REST endpoints, and no handler
   shows one as a refusal. The few left are in methods without a caller and in
   defect checks (#364).
