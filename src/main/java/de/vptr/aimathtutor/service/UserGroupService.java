@@ -13,6 +13,9 @@ import jakarta.validation.ValidationException;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Response;
 
+import org.hibernate.exception.ConstraintViolationException;
+import org.hibernate.exception.ConstraintViolationException.ConstraintKind;
+
 import de.vptr.aimathtutor.dto.SessionCredentials;
 import de.vptr.aimathtutor.dto.UserGroupDto;
 import de.vptr.aimathtutor.dto.UserGroupViewDto;
@@ -33,6 +36,8 @@ import de.vptr.aimathtutor.util.SearchPatternUtil;
  */
 @ApplicationScoped
 public class UserGroupService {
+
+    private static final String ALREADY_MEMBER_MESSAGE = "User is already in this group";
 
     @Inject
     UserGroupRepository userGroupRepository;
@@ -254,14 +259,24 @@ public class UserGroupService {
         }
         if (this.userGroupMetaRepository.isUserInGroup(Objects.requireNonNull(user.id),
                 Objects.requireNonNull(group.id))) {
-            throw new ValidationException("User is already in this group");
+            throw new ValidationException(ALREADY_MEMBER_MESSAGE);
         }
 
         final var meta = new UserGroupMetaEntity();
         meta.user = user;
         meta.group = group;
-        this.userGroupMetaRepository.persist(meta);
+        this.persistMembership(meta);
         return meta;
+    }
+
+    private void persistMembership(final UserGroupMetaEntity meta) {
+        try {
+            this.userGroupMetaRepository.persist(meta);
+            this.userGroupMetaRepository.flush();
+        } catch (final ConstraintViolationException e) {
+            // UNIQUE is (user_id, group_id), as id and public_id are generated: an add that got past isUserInGroup
+            throw e.getKind() == ConstraintKind.UNIQUE ? new ValidationException(ALREADY_MEMBER_MESSAGE, e) : e;
+        }
     }
 
     /**

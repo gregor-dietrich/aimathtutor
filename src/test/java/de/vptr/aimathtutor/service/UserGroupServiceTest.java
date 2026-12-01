@@ -2,23 +2,36 @@ package de.vptr.aimathtutor.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 
+import java.sql.SQLException;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 import jakarta.inject.Inject;
+import jakarta.persistence.PersistenceException;
 import jakarta.transaction.Transactional;
 import jakarta.validation.ValidationException;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Response;
 
+import org.hibernate.exception.ConstraintViolationException;
+import org.hibernate.exception.ConstraintViolationException.ConstraintKind;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Named;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mockito;
 
 import de.vptr.aimathtutor.dto.SessionCredentials;
@@ -32,6 +45,7 @@ import de.vptr.aimathtutor.service.security.PermissionService;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.TestTransaction;
 import io.quarkus.test.junit.QuarkusTest;
+import io.quarkus.test.junit.mockito.InjectSpy;
 
 @QuarkusTest
 class UserGroupServiceTest {
@@ -46,7 +60,7 @@ class UserGroupServiceTest {
     @Inject
     private UserGroupRepository userGroupRepository;
 
-    @Inject
+    @InjectSpy
     private UserGroupMetaRepository userGroupMetaRepository;
 
     @Inject
@@ -313,6 +327,40 @@ class UserGroupServiceTest {
 
     @SuppressWarnings("NullAway")
     @Test
+    @DisplayName("addUserToGroup refuses an add that gets past the membership check and fails the unique constraint")
+    @TestTransaction
+    void addUserToGroup_uniqueViolation_refused() {
+        final UserGroupViewDto group = this.userGroupService.createGroup(this.buildDto());
+        final var student = this.userRepository.findByUsername("student1");
+        this.userGroupService.addUserToGroup(student.publicId, group.publicId);
+        final var groupEntity = this.userGroupRepository.findByPublicId(group.publicId).orElseThrow();
+        // As when another administrator adds the same user between the check and the insert
+        doReturn(false).when(this.userGroupMetaRepository).isUserInGroup(student.id, groupEntity.id);
+
+        final var thrown = assertThrows(ValidationException.class,
+                () -> this.userGroupService.addUserToGroup(student.publicId, group.publicId));
+
+        assertEquals("User is already in this group", thrown.getMessage());
+        assertEquals(ConstraintKind.UNIQUE,
+                assertInstanceOf(ConstraintViolationException.class, thrown.getCause()).getKind());
+    }
+
+    @SuppressWarnings("NullAway")
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("failuresOtherThanUnique")
+    @DisplayName("addUserToGroup lets a persistence failure other than a unique violation through unchanged")
+    @TestTransaction
+    void addUserToGroup_otherPersistenceFailure(final PersistenceException failure) {
+        final UserGroupViewDto group = this.userGroupService.createGroup(this.buildDto());
+        final var student = this.userRepository.findByUsername("student1");
+        doThrow(failure).when(this.userGroupMetaRepository).flush();
+
+        assertSame(failure, assertThrows(PersistenceException.class,
+                () -> this.userGroupService.addUserToGroup(student.publicId, group.publicId)));
+    }
+
+    @SuppressWarnings("NullAway")
+    @Test
     @DisplayName("removeUserFromGroup returns false when user is not a member")
     @TestTransaction
     void removeUserFromGroup_notMember_returnsFalse() {
@@ -386,5 +434,14 @@ class UserGroupServiceTest {
                 .requireAdminView(CREDENTIALS);
 
         assertThrows(ValidationException.class, () -> this.userGroupService.getAllGroups(CREDENTIALS));
+    }
+
+    /** Persistence failures of a membership insert that are not a unique violation. */
+    static Stream<Arguments> failuresOtherThanUnique() {
+        return Stream.of(Arguments.of(Named.of("plain", new PersistenceException("Connection lost"))),
+                Arguments.of(Named.of("foreign key",
+                        new ConstraintViolationException("Foreign key failed",
+                                new SQLException("Foreign key failed", "23503"), ConstraintKind.FOREIGN_KEY,
+                                "user_groups_meta_user_id_fkey"))));
     }
 }
