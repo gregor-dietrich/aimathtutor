@@ -3,6 +3,7 @@ package de.vptr.aimathtutor.service;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -17,6 +18,9 @@ import jakarta.validation.ValidationException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mockito;
 
 import de.vptr.aimathtutor.dto.ExerciseDto;
@@ -392,6 +396,30 @@ class ExerciseServiceTest {
         final ExerciseViewDto updated = this.exerciseService.updateExercise(created.publicId, update);
 
         assertEquals(lesson.publicId, updated.lessonPublicId);
+    }
+
+    @SuppressWarnings("NullAway")
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = { "  " })
+    @DisplayName("updateExercise without a lessonPublicId detaches the lesson")
+    @TestTransaction
+    void testUpdateExercise_withoutLesson_detachesLesson(final String lessonPublicId) {
+        final var lessonEntity = new LessonEntity();
+        lessonEntity.name = "detach_lesson_" + UUID.randomUUID().toString().substring(0, 8);
+        final LessonViewDto lesson = this.lessonService.createLesson(lessonEntity);
+        final ExerciseDto dto = this.buildDto(false);
+        dto.lessonPublicId = lesson.publicId;
+        final ExerciseViewDto created = this.exerciseService.createExercise(dto);
+        assertEquals(lesson.publicId, created.lessonPublicId);
+
+        final ExerciseDto update = new ExerciseDto();
+        update.title = "Updated";
+        update.content = "Updated content";
+        update.lessonPublicId = lessonPublicId;
+        final ExerciseViewDto updated = this.exerciseService.updateExercise(created.publicId, update);
+
+        assertNull(updated.lessonPublicId);
     }
 
     @SuppressWarnings("NullAway")

@@ -280,6 +280,28 @@ class StaleEditTest {
 
     @SuppressWarnings("NullAway")
     @Test
+    @DisplayName("A stale DTO for a rank above the caller's ceiling gets the ceiling message")
+    @TestTransaction
+    void rankCeilingBeatsStaleVersion() {
+        final UserRankViewDto loaded = this.createRank();
+        final UserRankDto stale = loaded.toUserRankDto();
+        this.removeUserAdd(loaded);
+        // The stored rank still grants USER_EDIT, which the caller's rank lacks
+        final UserRankDto lowerDto = new UserRankDto();
+        lowerDto.name = "Rank_" + UUID.randomUUID().toString().substring(0, 8);
+        lowerDto.set(Permission.ADMIN_VIEW, true);
+        final UserRankViewDto lower = this.userRankService.createRank(lowerDto);
+        when(this.permissionService.findCurrentUserRank())
+                .thenReturn(this.userRankRepository.findByPublicId(lower.publicId).orElseThrow());
+
+        final var ex =
+                assertThrows(ValidationException.class, () -> this.userRankService.updateRank(loaded.publicId, stale));
+
+        assertEquals(AppConstants.PRIVILEGE_CEILING_MESSAGE, ex.getMessage());
+    }
+
+    @SuppressWarnings("NullAway")
+    @Test
     @DisplayName("A rank update without a version skips the check")
     @TestTransaction
     void nullRankVersionSkipsCheck() {
