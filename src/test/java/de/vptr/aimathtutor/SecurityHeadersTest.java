@@ -79,8 +79,9 @@ class SecurityHeadersTest {
     }
 
     static Stream<Arguments> modesAndVersions() {
-        return Stream.of("", "renew", "error").flatMap(mode -> Stream
-                .of(HttpClient.Version.HTTP_1_1, HttpClient.Version.HTTP_2).map(v -> Arguments.of(mode, v)));
+        return Stream.of(Arguments.of("", 204), Arguments.of("renew", 200), Arguments.of("error", 500))
+                .flatMap(mode -> Stream.of(HttpClient.Version.HTTP_1_1, HttpClient.Version.HTTP_2)
+                        .map(v -> Arguments.of(mode.get()[0], mode.get()[1], v)));
     }
 
     @ParameterizedTest(name = "{0}")
@@ -91,14 +92,15 @@ class SecurityHeadersTest {
         assertEquals(List.of(expected), this.probe("", HttpClient.Version.HTTP_1_1).headers().allValues(name));
     }
 
-    @ParameterizedTest(name = "mode \"{0}\", {1}")
+    @ParameterizedTest(name = "mode \"{0}\", {2}")
     @MethodSource("modesAndVersions")
     @DisplayName("every session cookie is sent with SameSite=Lax and HttpOnly, without Secure, and the other cookie "
             + "is left alone")
-    void testSessionCookieAttributes(final String mode, final HttpClient.Version version)
+    void testSessionCookieAttributes(final String mode, final int status, final HttpClient.Version version)
             throws IOException, InterruptedException {
         final var response = this.probe(mode, version);
         assertEquals(version, response.version(), "the protocol must not fall back");
+        assertEquals(status, response.statusCode(), "the probe should answer as its mode does");
         final var cookies = sessionCookies(response);
         assertFalse(cookies.isEmpty(), "the probe should set a JSESSIONID cookie");
         for (final var cookie : cookies) {
@@ -107,11 +109,8 @@ class SecurityHeadersTest {
             assertTrue(attributes.contains("httponly"), "HttpOnly missing in " + attributes);
             assertFalse(attributes.contains("secure"), "Secure must not be set over plain HTTP: " + attributes);
         }
-        // The container resets the response of a failed request, which drops the servlet's own cookie
-        if (!"error".equals(mode)) {
-            assertTrue(response.headers().allValues("Set-Cookie").contains("probe=1"),
-                    "the other cookie should be sent as the servlet set it");
-        }
+        assertTrue(response.headers().allValues("Set-Cookie").contains("probe=1"),
+                "the other cookie should be sent as the servlet set it");
     }
 
     @Test

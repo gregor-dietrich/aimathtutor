@@ -8,8 +8,13 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
 
+import java.util.Collections;
+import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.logging.Level;
+import java.util.logging.SimpleFormatter;
 
 import jakarta.inject.Inject;
 
@@ -23,6 +28,7 @@ import com.vaadin.flow.server.VaadinSession;
 
 import de.vptr.aimathtutor.dto.AuthResultDto;
 import de.vptr.aimathtutor.util.ClientIpUtil;
+import de.vptr.aimathtutor.util.TestLogCapture;
 import io.quarkus.test.junit.QuarkusTest;
 
 // The subject of this test is IP address literals
@@ -145,6 +151,33 @@ class AuthServiceLoginThrottleTest {
         assertFalse(this.loginAttemptService.isLockedOut(clientKey), "4 failures do not lock");
         this.failFromUnknownUsers(client, 1);
         assertTrue(this.loginAttemptService.isLockedOut(clientKey), "5 failures lock");
+    }
+
+    @Test
+    @DisplayName("a sign-in carrying X-Forwarded-For warns about an untrusted peer, not about a trusted proxy")
+    void forwardedForFromUntrustedPeerWarns() {
+        // A fresh /64, so that no other report in this window has taken its key
+        final var peer = randomDocumentationIpv6();
+        final var warnings = TestLogCapture.capture(ForwarderWarnings.class, () -> {
+            this.failSignInForwarded("127.0.0.1");
+            this.failSignInForwarded(peer);
+        }).stream().filter(r -> r.getLevel().equals(Level.WARNING)).map(r -> new SimpleFormatter().formatMessage(r))
+                .toList();
+        assertEquals(1, warnings.size(), warnings.toString());
+        assertTrue(
+                warnings.getFirst().contains(
+                        "from " + Objects.requireNonNull(ClientIpUtil.parseLiteral(peer)).getHostAddress() + ","),
+                warnings.getFirst());
+    }
+
+    private void failSignInForwarded(final String remoteAddr) {
+        try (MockedStatic<VaadinRequest> mockedRequest = mockStatic(VaadinRequest.class)) {
+            final VaadinRequest mockReq = mock(VaadinRequest.class);
+            when(mockReq.getRemoteAddr()).thenReturn(remoteAddr);
+            when(mockReq.getHeaders("X-Forwarded-For")).thenReturn(Collections.enumeration(List.of("203.0.113.9")));
+            mockedRequest.when(VaadinRequest::getCurrent).thenReturn(mockReq);
+            assertFalse(this.authService.authenticate(UUID.randomUUID().toString(), "wrong-" + PASSWORD).isSuccess());
+        }
     }
 
     private AuthResultDto authenticateFrom(final String username, final String password, final String remoteAddr) {

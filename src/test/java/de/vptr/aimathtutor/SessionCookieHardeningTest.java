@@ -110,15 +110,15 @@ class SessionCookieHardeningTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = { "https", "HTTPS", " https ", "https, http" })
-    @DisplayName("X-Forwarded-Proto https as its first element counts as TLS")
+    @ValueSource(strings = { "https", "HTTPS", " https ", "https, http", "wss", "WSS, ws" })
+    @DisplayName("X-Forwarded-Proto https or wss as its first element counts as TLS")
     void testOverTls_https(final String proto) {
         assertTrue(SessionCookieHardening.overTls(false, proto));
     }
 
     @ParameterizedTest
     @NullSource
-    @ValueSource(strings = { "http", "http, https", "", " " })
+    @ValueSource(strings = { "http", "http, https", "ws", "wss2", "", " " })
     @DisplayName("any other X-Forwarded-Proto does not count as TLS")
     void testOverTls_notHttps(final String proto) {
         assertFalse(SessionCookieHardening.overTls(false, proto));

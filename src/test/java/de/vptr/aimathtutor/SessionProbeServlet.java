@@ -26,18 +26,17 @@ public class SessionProbeServlet extends HttpServlet {
     @Override
     protected void doGet(final HttpServletRequest req, final HttpServletResponse resp) throws IOException {
         final var session = req.getSession(true);
+        resp.addCookie(new Cookie("probe", "1"));
         if (req.getParameter("error") != null) {
             throw new IllegalStateException("probe error");
         }
         if (req.getParameter("renew") != null) {
             session.invalidate();
             final var _ = req.getSession(true);
-            resp.addCookie(new Cookie("probe", "1"));
             resp.setContentType("text/plain");
             resp.getWriter().write("renewed");
             return;
         }
-        resp.addCookie(new Cookie("probe", "1"));
         resp.setStatus(HttpServletResponse.SC_NO_CONTENT);
     }
 }

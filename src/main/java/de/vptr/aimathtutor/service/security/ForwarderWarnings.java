@@ -20,8 +20,9 @@ import de.vptr.aimathtutor.util.LogUtil;
  * Warns when a sign-in carries {@code X-Forwarded-For} from a peer that is not a trusted proxy. The header is then
  * ignored, so every sign-in through that peer shares one lockout, which an operator who forgot to list the reverse
  * proxy would otherwise not notice. Each peer, an IPv6 peer by its /64 as the sign-in throttle keys it, is reported at
- * most once an hour, and at most {@value #MAX_REPORTED} peers an hour, so that outside senders cannot flood the log;
- * since the count starts over every hour, a misconfigured proxy is reported again even after others used it up.
+ * most once per hour-long window, and at most {@value #MAX_REPORTED} peers per window, so that outside senders cannot
+ * flood the log. Since every window starts over, a misconfigured proxy is reported again after others used up a window,
+ * unless senders that reach the application directly fill each window first.
  * <p>
  * The warning goes to every untrusted peer, not only to private addresses: a proxy can have a public address (a CDN,
  * for one), and on a local network the clients are private as well.
@@ -74,11 +75,11 @@ final class ForwarderWarnings {
             report = this.reported.size() < MAX_REPORTED && this.reported.add(key);
         }
         if (report) {
-            LOG.warnf("A sign-in from %s carried X-Forwarded-For, but %s is not in app.security.trusted-proxy-ips, so "
+            LOG.warnf("A sign-in carried X-Forwarded-For from %s, which is not in app.security.trusted-proxy-ips, so "
                     + "the header is ignored and every sign-in through that address shares one lockout. If it is the "
                     + "reverse proxy in front of this application, add it to app.security.trusted-proxy-ips. List no "
                     + "other address: a listed address can name any client in the header, and its sign-ins then count "
-                    + "against that client.", LogUtil.safe(address), LogUtil.safe(address));
+                    + "against that client.", LogUtil.safe(address));
         }
     }
 }

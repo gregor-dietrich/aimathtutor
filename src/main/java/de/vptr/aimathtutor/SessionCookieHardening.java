@@ -21,16 +21,17 @@ import io.vertx.core.MultiMap;
  *
  * <p>
  * A request counts as HTTPS when the connection itself is TLS or the first element of its {@code X-Forwarded-Proto}
- * header is {@code https}. Only the first element counts because it names the protocol the client used: a client on
- * plain HTTP behind a proxy that appends to the header must not get a cookie its browser would refuse.
+ * header is {@code https}, or {@code wss}, which a proxy may send for a WebSocket upgrade. Only the first element
+ * counts because it names the protocol the client used: a client on plain HTTP behind a proxy that appends to the
+ * header must not get a cookie its browser would refuse.
  * <p>
  * The header is honoured from any sender, not only from {@code app.security.trusted-proxy-ips}, and that is deliberate.
  * A page on another site cannot add it to a victim's request, since it is not a CORS-safelisted header and the
  * application allows no cross-origin requests; a script in the application's own page can, but could already act as the
  * user; anyone else forges only their own request, and a forged {@code https} over plain HTTP only makes their own
- * browser refuse the cookie. A plain-HTTP deployment, dev mode included, therefore never gets {@code Secure}, and a
- * TLS-terminating proxy that sends the header (Nginx Proxy Manager and Traefik do) gets it whether or not it is listed
- * in {@code app.security.trusted-proxy-ips}.
+ * browser refuse the cookie. A browser's own requests to a plain-HTTP deployment, dev mode included, therefore never
+ * get {@code Secure}, and a TLS-terminating proxy that sends the header (Nginx Proxy Manager and Traefik do) gets it
+ * whether or not it is listed in {@code app.security.trusted-proxy-ips}.
  */
 @ApplicationScoped
 public class SessionCookieHardening {
@@ -39,8 +40,8 @@ public class SessionCookieHardening {
     private static final String SESSION_COOKIE = "JSESSIONID";
     private static final Pattern HTTP_ONLY = Pattern.compile("(?i);\\s*HttpOnly\\s*(;|=|$)");
     private static final Pattern SAME_SITE = Pattern.compile("(?i);\\s*SameSite\\s*=");
-    // https as the header's first element, ASCII case-insensitively, without a locale-dependent case mapping
-    private static final Pattern HTTPS_FIRST = Pattern.compile("\\s*https\\s*(,.*)?", Pattern.CASE_INSENSITIVE);
+    // https or wss as the header's first element, ASCII case-insensitively, without a locale-dependent case mapping
+    private static final Pattern HTTPS_FIRST = Pattern.compile("\\s*(https|wss)\\s*(,.*)?", Pattern.CASE_INSENSITIVE);
     private static final Pattern SECURE = Pattern.compile("(?i);\\s*Secure\\s*(;|$)");
 
     /**
@@ -65,7 +66,7 @@ public class SessionCookieHardening {
      *            whether the connection to the application is itself TLS
      * @param forwardedProto
      *            the {@code X-Forwarded-Proto} header value, or {@code null}
-     * @return {@code ssl}, or else whether the first element of the header is {@code https}, in any case
+     * @return {@code ssl}, or else whether the first element of the header is {@code https} or {@code wss}, in any case
      */
     static boolean overTls(final boolean ssl, @Nullable final String forwardedProto) {
         return ssl || (forwardedProto != null && HTTPS_FIRST.matcher(forwardedProto).matches());
