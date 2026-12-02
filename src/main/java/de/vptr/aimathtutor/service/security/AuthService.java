@@ -98,9 +98,12 @@ public class AuthService {
 
     // Pre-computed bcrypt hash used for constant-time dummy verification on early-exit
     // authentication paths (user not found, banned, not activated). Prevents username
-    // enumeration via timing side-channel by ensuring every authenticate() call pays
-    // approximately one bcrypt cost regardless of whether the user exists.
+    // enumeration via timing side-channel by ensuring every sign-in that reaches the user
+    // lookup pays approximately one bcrypt cost regardless of whether the user exists.
     private static final String DUMMY_BCRYPT_HASH = "$2a$10$EixZaYVK1fsbw1ZfbX3OXePaWxn96p36zLdGaohNuXiUeKMTfXrvy";
+
+    /** The length of the {@code users.username} column: no stored username is longer. */
+    private static final int USERNAME_COLUMN_LENGTH = 255;
 
     /**
      * How long an {@link #isAuthenticated()} result may be served from the session without re-validating against the
@@ -273,6 +276,13 @@ public class AuthService {
         }
 
         final String usernameKey = username.toLowerCase(Locale.ROOT).trim();
+        // No account has a longer username, so a longer one is refused before the throttle, whose keys would keep
+        // every character of it
+        if (usernameKey.length() > USERNAME_COLUMN_LENGTH) {
+            LOG.trace("Username is longer than any stored one");
+            return AuthResultDto.invalidCredentials();
+        }
+
         final String clientKey = ClientIpUtil.loginClientKey(this.extractClientIp());
         final String usernameIpKey = usernameKey + ":" + Objects.requireNonNullElse(clientKey, "unknown");
 
@@ -292,19 +302,28 @@ public class AuthService {
             // No rejection means the user exists
             Objects.requireNonNull(user);
 
-            // Verify password using password hashing service
-            if (!this.passwordHashingService.verifyPassword(password, user.password)) {
-                LOG.trace("Authentication failed - invalid password");
-                this.loginThrottle.recordFailure(usernameKey, usernameIpKey, clientKey);
-                return AuthResultDto.invalidCredentials();
-            }
-
-            return this.completeLogin(user, usernameKey, usernameIpKey, clientKey);
+            return this.signIn(user, password, usernameKey, usernameIpKey, clientKey);
 
         } catch (final PersistenceException e) {
             LOG.errorf(e, "Database error during authentication");
             return AuthResultDto.backendUnavailable();
         }
+    }
+
+    /**
+     * Checks the password and commits the outcome to the throttle. The sign-in is completed only for a right password
+     * whose success the throttle did not withhold.
+     *
+     * @return the sign-in's result: a refusal for a wrong password or a withheld outcome, otherwise the result of
+     *         {@code completeLogin}
+     */
+    private AuthResultDto signIn(final UserEntity user, final String password, final String usernameKey,
+            final String usernameIpKey, @Nullable final String clientKey) {
+        if (!this.passwordHashingService.verifyPassword(password, user.password)) {
+            return this.loginThrottle.commitFailure(usernameKey, usernameIpKey, clientKey);
+        }
+        final var withheld = this.loginThrottle.commitSuccess(usernameKey, usernameIpKey, clientKey);
+        return withheld != null ? withheld : this.completeLogin(user);
     }
 
     /**
@@ -327,14 +346,11 @@ public class AuthService {
         }
         // Dummy bcrypt call to normalise timing and prevent username enumeration
         this.passwordHashingService.verifyPassword(password, DUMMY_BCRYPT_HASH);
-        this.loginThrottle.recordFailure(usernameKey, usernameIpKey, clientKey);
-        return AuthResultDto.invalidCredentials();
+        return this.loginThrottle.commitFailure(usernameKey, usernameIpKey, clientKey);
     }
 
-    private AuthResultDto completeLogin(final UserEntity user, final String usernameKey, final String usernameIpKey,
-            @Nullable final String clientKey) {
+    private AuthResultDto completeLogin(final UserEntity user) {
         try {
-            this.loginThrottle.recordSuccess(usernameKey, usernameIpKey, clientKey);
             // Regenerate session ID to defeat session-fixation attacks where an
             // attacker pre-sets the victim's session ID before login.
             final VaadinRequest request = VaadinRequest.getCurrent();

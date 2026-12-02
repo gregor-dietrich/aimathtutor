@@ -15,6 +15,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.function.LongSupplier;
 
 import jakarta.inject.Inject;
 
@@ -131,7 +132,7 @@ class LoginAttemptServiceTest {
         assertTrue(this.loginAttemptService.isAccountLockedOut(account));
         assertTrue(this.loginAttemptService.getRemainingAccountLockoutSeconds(account) > 0);
         assertEquals(600, this.loginAttemptService.recordFailedAccountAttempt(account),
-                "a failure recorded during the lock locks again");
+                "recording a failure while the account is locked keeps it locked");
     }
 
     @Test
@@ -146,6 +147,23 @@ class LoginAttemptServiceTest {
         clock.advance(Duration.ofSeconds(601));
         assertEquals(0, service.recordFailedAccountAttempt("account"));
         assertFalse(service.isAccountLockedOut("account"));
+    }
+
+    @Test
+    @DisplayName("A failure recorded after the window's end but during a lock does not reset the account bucket")
+    void accountFailureDuringTheLockKeepsItLocked() {
+        final var clock = new MutableClock();
+        final var service = serviceWith(clock);
+        service.recordFailedAccountAttempt("account");
+        clock.advance(Duration.ofMinutes(15));
+        for (int i = 0; i < 24; i++) {
+            service.recordFailedAccountAttempt("account");
+        }
+        assertTrue(service.isAccountLockedOut("account"), "the 25th failure locks");
+        clock.advance(Duration.ofSeconds(1));
+        service.recordFailedAccountAttempt("account");
+
+        assertTrue(service.isAccountLockedOut("account"), "a failure during the lock does not restart the window");
     }
 
     @Test
@@ -176,6 +194,7 @@ class LoginAttemptServiceTest {
         }
         clock.advance(Duration.ofSeconds(1));
         for (int i = 0; i <= 10_000; i++) {
+            service.makeRoom("flood-" + i, "unused", null);
             service.recordFailedAccountAttempt("flood-" + i);
         }
 
@@ -194,6 +213,7 @@ class LoginAttemptServiceTest {
         fail(service, "old", 4);
         clock.advance(Duration.ofSeconds(1));
         for (int i = 0; i <= 10_000; i++) {
+            service.makeRoom("unused", "flood-" + i, null);
             service.recordFailedAttempt("flood-" + i);
         }
 
@@ -212,10 +232,66 @@ class LoginAttemptServiceTest {
         clock.advance(Duration.ofSeconds(31));
         assertFalse(service.isLockedOut(key));
         for (int i = 0; i <= 10_000; i++) {
+            service.makeRoom("unused", "flood-" + i, null);
             service.recordFailedAttempt("flood-" + i);
         }
 
         assertEquals(60, service.recordFailedAttempt(key), "escalation survived the flood");
+    }
+
+    @Test
+    @DisplayName("makeRoom sweeps when the username+client key is new to a full login map")
+    void makeRoomSweepsForNewUsernameClientKey() {
+        final var clock = new MutableClock();
+        final var service = serviceWith(clock);
+        service.recordFailedAttempt("victim");
+        clock.advance(Duration.ofSeconds(1));
+        for (int i = 0; i <= 10_000; i++) {
+            service.makeRoom("unused", "flood-" + i, null);
+            service.recordFailedAttempt("flood-" + i);
+        }
+
+        assertVictimEvicted(4, () -> service.recordFailedAttempt("victim"));
+    }
+
+    @Test
+    @DisplayName("makeRoom sweeps when the client key is new to a full login map")
+    void makeRoomSweepsForNewClientKey() {
+        final var clock = new MutableClock();
+        final var service = serviceWith(clock);
+        service.recordFailedAttempt("victim");
+        clock.advance(Duration.ofSeconds(1));
+        for (int i = 0; i <= 10_000; i++) {
+            service.makeRoom("unused", "victim", "flood-" + i);
+            service.recordFailedAttempt("flood-" + i);
+        }
+
+        assertVictimEvicted(4, () -> service.recordFailedAttempt("victim"));
+    }
+
+    @Test
+    @DisplayName("makeRoom sweeps when the account is new to a full account map")
+    void makeRoomSweepsForNewAccount() {
+        final var clock = new MutableClock();
+        final var service = serviceWith(clock);
+        service.recordFailedAccountAttempt("victim");
+        clock.advance(Duration.ofSeconds(1));
+        for (int i = 0; i <= 10_000; i++) {
+            service.makeRoom("flood-" + i, "unused", null);
+            service.recordFailedAccountAttempt("flood-" + i);
+        }
+
+        assertVictimEvicted(24, () -> service.recordFailedAccountAttempt("victim"));
+    }
+
+    /**
+     * The victim, the lowest and oldest bucket, was evicted by a sweep: it restarts at 1, so these failures reach one
+     * short of a lock. Had it been kept, they would lock.
+     */
+    private static void assertVictimEvicted(final int failures, final LongSupplier record) {
+        for (int i = 0; i < failures; i++) {
+            assertEquals(0, record.getAsLong(), "the evicted bucket restarted at 1");
+        }
     }
 
     @Test

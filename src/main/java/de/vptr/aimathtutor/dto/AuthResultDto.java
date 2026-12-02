@@ -35,7 +35,8 @@ public final class AuthResultDto {
     }
 
     /**
-     * Convenience factory for a sign-in refused by a login throttle, before any password check.
+     * Convenience factory for a sign-in refused by a login throttle: before its password check, or after it with the
+     * outcome withheld.
      */
     public static AuthResultDto throttled() {
         return new AuthResultDto(Status.THROTTLED, "Too many failed attempts. Try again later.");

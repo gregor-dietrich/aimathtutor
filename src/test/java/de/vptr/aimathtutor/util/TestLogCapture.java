@@ -1,6 +1,7 @@
 package de.vptr.aimathtutor.util;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Predicate;
@@ -18,7 +19,8 @@ public final class TestLogCapture {
 
     /** Returns records emitted by the named component while the action runs. */
     public static List<LogRecord> capture(final Class<?> source, final Runnable action) {
-        final var records = new ArrayList<LogRecord>();
+        // Synchronized: a test can log from worker threads
+        final var records = Collections.synchronizedList(new ArrayList<LogRecord>());
         final var handler = new Handler() {
             @Override
             public void publish(final LogRecord record) {
@@ -57,6 +59,14 @@ public final class TestLogCapture {
      */
     public static List<String> infoOrAbove(final Class<?> source, final Runnable action) {
         return messages(source, action, level -> level.intValue() >= Level.INFO.intValue());
+    }
+
+    /**
+     * Returns the formatted messages of the records at exactly DEBUG the named component emits while the action runs;
+     * TRACE, which is below it, is excluded.
+     */
+    public static List<String> debug(final Class<?> source, final Runnable action) {
+        return messages(source, action, level -> level.intValue() == Level.FINE.intValue());
     }
 
     private static List<String> messages(final Class<?> source, final Runnable action, final Predicate<Level> kept) {

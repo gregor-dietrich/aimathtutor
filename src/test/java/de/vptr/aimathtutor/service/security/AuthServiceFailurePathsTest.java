@@ -16,6 +16,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -45,7 +46,7 @@ import io.quarkus.test.junit.QuarkusMock;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.mockito.InjectSpy;
 
-/** Tests of the sign-in paths that refuse or fail: ineligible users, backend errors and the auth cache window. */
+/** Tests of the sign-in paths that refuse or fail, and of the auth cache window. */
 @QuarkusTest
 class AuthServiceFailurePathsTest {
 
@@ -149,6 +150,93 @@ class AuthServiceFailurePathsTest {
         });
         assertEquals(List.of(), logged, "a refusal by the account bucket logs nothing above DEBUG");
         verify(this.passwordHashingService, never()).verifyPassword(anyString(), anyString());
+    }
+
+    /**
+     * Signs in as a stored user whose account bucket is unlocked at {@code check} and locked at the commit, the order
+     * an overlapping sign-in can see, and asserts that the outcome is withheld and nothing is recorded.
+     */
+    private void assertOutcomeWithheldWhenAccountLocksDuringPasswordCheck(final String password) {
+        final var user = this.persistUser();
+        this.assertOutcomeWithheld(Objects.requireNonNull(user.username), password);
+    }
+
+    /**
+     * Signs in as {@code username} with an account bucket that is unlocked at {@code check} and locked at the commit,
+     * and asserts the outcome is withheld after one password check and nothing is recorded.
+     */
+    private void assertOutcomeWithheld(final String username, final String password) {
+        doReturn(false).doReturn(true).when(this.loginAttemptService)
+                .isAccountLockedOut(username.toLowerCase(Locale.ROOT));
+        final var session = mock(VaadinSession.class);
+
+        final var result = AuthServiceLoginThrottleTest.authenticateFrom(this.authService, session, username, password,
+                AuthServiceLoginThrottleTest.randomDocumentationIpv6());
+
+        assertEquals(AuthResultDto.Status.THROTTLED, result.getStatus());
+        assertEquals("Too many failed attempts. Try again later.", result.getMessage());
+        verify(this.passwordHashingService, times(1)).verifyPassword(eq(password), anyString());
+        verify(this.loginAttemptService, never()).recordFailedAccountAttempt(anyString());
+        verify(this.loginAttemptService, never()).recordFailedAttempt(anyString());
+        verify(this.loginAttemptService, never()).recordSuccessfulAccountLogin(anyString());
+        verify(this.loginAttemptService, never()).recordSuccessfulLogin(anyString(), any());
+        verify(session, never()).setAttribute(AuthServiceTest.AUTHENTICATED_KEY, true);
+        verify(session, never()).setAttribute(eq(AppConstants.SESSION_KEY_USER_PUBLIC_ID), any());
+    }
+
+    @ParameterizedTest
+    @EnumSource(Ineligible.class)
+    @DisplayName("an unknown, banned or not activated user whose account locked during the dummy check is refused")
+    @TestTransaction
+    void ineligibleUserWithheldWhenAccountLocksDuringCheck(final Ineligible kind) {
+        final var user = this.persistUser();
+        user.banned = kind == Ineligible.BANNED;
+        user.activated = kind != Ineligible.NOT_ACTIVATED;
+        final var username =
+                kind == Ineligible.UNKNOWN ? "unknown_" + UUID.randomUUID() : Objects.requireNonNull(user.username);
+
+        this.assertOutcomeWithheld(username, PASSWORD);
+    }
+
+    @Test
+    @DisplayName("a username longer than its column is refused before the throttle, which keeps nothing of it")
+    void overLongUsernameRefusedBeforeTheThrottle() {
+        final var result = AuthServiceLoginThrottleTest.authenticateFrom(this.authService, mock(VaadinSession.class),
+                "u".repeat(256), PASSWORD, AuthServiceLoginThrottleTest.randomDocumentationIpv6());
+
+        assertEquals("Invalid username or password", result.getMessage());
+        verify(this.passwordHashingService, never()).verifyPassword(anyString(), anyString());
+        verify(this.loginAttemptService, never()).isAccountLockedOut(anyString());
+        verify(this.loginAttemptService, never()).makeRoom(anyString(), anyString(), any());
+    }
+
+    @Test
+    @DisplayName("a username as long as its column once trimmed still gets the dummy check and a recorded failure")
+    void columnLengthUsernameGetsTheDummyCheck() {
+        final var unique = "unknown_" + UUID.randomUUID();
+        final var username = unique + "u".repeat(255 - unique.length());
+
+        // Padded to 258 characters: the bound applies to the trimmed name, as the throttle keys it
+        final var result = AuthServiceLoginThrottleTest.authenticateFrom(this.authService, mock(VaadinSession.class),
+                "  " + username + " ", PASSWORD, AuthServiceLoginThrottleTest.randomDocumentationIpv6());
+
+        assertEquals("Invalid username or password", result.getMessage());
+        verify(this.passwordHashingService, times(1)).verifyPassword(eq(PASSWORD), anyString());
+        verify(this.loginAttemptService).recordFailedAccountAttempt(username);
+    }
+
+    @Test
+    @DisplayName("a right password whose account locked during the password check is refused, and nothing is recorded")
+    @TestTransaction
+    void rightPasswordWithheldWhenAccountLocksDuringCheck() {
+        this.assertOutcomeWithheldWhenAccountLocksDuringPasswordCheck(PASSWORD);
+    }
+
+    @Test
+    @DisplayName("a wrong password whose account locked during the password check is refused, and nothing is recorded")
+    @TestTransaction
+    void wrongPasswordWithheldWhenAccountLocksDuringCheck() {
+        this.assertOutcomeWithheldWhenAccountLocksDuringPasswordCheck("wrong-" + PASSWORD);
     }
 
     @Test
