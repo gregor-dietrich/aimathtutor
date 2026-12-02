@@ -27,8 +27,6 @@ import de.vptr.aimathtutor.service.security.AuthService;
 import de.vptr.aimathtutor.service.security.PermissionService;
 import de.vptr.aimathtutor.util.AppConstants;
 import de.vptr.aimathtutor.util.SearchPatternUtil;
-import io.quarkus.cache.CacheInvalidateAll;
-import io.quarkus.cache.CacheResult;
 
 /**
  * Service for managing user ranks and their associated permissions. Provides operations for querying, creating,
@@ -36,12 +34,6 @@ import io.quarkus.cache.CacheResult;
  */
 @ApplicationScoped
 public class UserRankService {
-
-    /**
-     * Quarkus cache name for the rank-list read path. Ranks change rarely (admin action) but are read on most admin
-     * page loads, so we cache aggressively and invalidate on every write.
-     */
-    private static final String RANK_CACHE = "user-ranks";
 
     private static final String NAME_TAKEN_MESSAGE = "A rank with this name already exists";
 
@@ -89,13 +81,11 @@ public class UserRankService {
     }
 
     /**
-     * Retrieves all available user ranks in the system. Result is cached because ranks are read on most admin requests
-     * but rarely written; cache is invalidated by {@link #createRank}, {@link #updateRank}, and {@link #deleteRank}.
+     * Retrieves all available user ranks in the system.
      *
      * @return a list of all {@link UserRankViewDto} objects
      */
     @Transactional
-    @CacheResult(cacheName = RANK_CACHE)
     public List<UserRankViewDto> getAllRanks() {
         return this.userRankRepository.findAll().stream().map(UserRankViewDto::new).toList();
     }
@@ -131,7 +121,6 @@ public class UserRankService {
      *             if the caller may not add ranks
      */
     @Transactional
-    @CacheInvalidateAll(cacheName = RANK_CACHE)
     public UserRankViewDto createRank(final @Valid UserRankDto rankDto) {
         this.permissionService.requireUserRankAdd();
         final Set<Permission> ceiling = this.requireCallerPermissions();
@@ -170,7 +159,6 @@ public class UserRankService {
      *             if the caller may not edit ranks
      */
     @Transactional
-    @CacheInvalidateAll(cacheName = RANK_CACHE)
     public UserRankViewDto updateRank(final String publicId, final @Valid UserRankDto rankDto) {
         final var target = this.loadRankForEdit(publicId, rankDto.version);
         final UserRankEntity existingRank = target.rank();
@@ -202,7 +190,6 @@ public class UserRankService {
      *             if the caller may not delete ranks
      */
     @Transactional
-    @CacheInvalidateAll(cacheName = RANK_CACHE)
     public boolean deleteRank(final String publicId) {
         this.permissionService.requireUserRankDelete();
 
