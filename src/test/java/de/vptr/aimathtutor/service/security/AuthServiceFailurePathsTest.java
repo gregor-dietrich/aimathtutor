@@ -50,7 +50,7 @@ import io.quarkus.test.junit.QuarkusMock;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.mockito.InjectSpy;
 
-/** Tests of the sign-in paths that refuse or fail, and of the auth cache window. */
+/** Tests of the sign-in paths that refuse or fail, of the auth cache window, and of where the password check runs. */
 @QuarkusTest
 class AuthServiceFailurePathsTest {
 
@@ -288,6 +288,23 @@ class AuthServiceFailurePathsTest {
 
         assertEquals(AuthResultDto.Status.BACKEND_UNAVAILABLE, result.getStatus());
         assertEquals(UNAVAILABLE, result.getMessage());
+    }
+
+    @Test
+    @DisplayName("a lookup whose transaction cannot commit answers that the service is unavailable, before any check")
+    void transactionFailureOnLookupReportsUnavailable() {
+        final var repository = mock(UserRepository.class);
+        when(repository.findByUsername(anyString())).thenAnswer(invocation -> {
+            QuarkusTransaction.setRollbackOnly();
+            return null;
+        });
+        QuarkusMock.installMockForType(repository, UserRepository.class);
+
+        final var result = this.authService.authenticate("tx_fails_" + UUID.randomUUID(), PASSWORD);
+
+        assertEquals(AuthResultDto.Status.BACKEND_UNAVAILABLE, result.getStatus());
+        assertEquals(UNAVAILABLE, result.getMessage());
+        verify(this.passwordHashingService, never()).verifyPassword(anyString(), anyString());
     }
 
     @SuppressWarnings("NullAway")

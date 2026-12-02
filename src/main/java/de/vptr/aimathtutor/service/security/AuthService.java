@@ -261,8 +261,9 @@ public class AuthService {
     /**
      * Authenticates a user with the provided credentials. Validates username and password, checks user activation and
      * ban status, and stores authentication information in the session. The user lookup runs in a short transaction of
-     * its own (joining the caller's, if any); the password check and the throttle commit run outside it, so a sign-in
-     * holds a database connection only for the lookup, not for the bcrypt check.
+     * its own, and the password check and the throttle commit run after it, so a sign-in holds a database connection
+     * only for the lookup, not for the bcrypt check. Call it outside a transaction: inside one, the lookup joins it,
+     * and the password check holds that transaction's connection.
      *
      * @param username
      *            the username to authenticate

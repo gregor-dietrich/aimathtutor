@@ -560,7 +560,7 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
     account and per client, not how many sign-ins run: an attacker spraying
     fresh usernames from fresh addresses (an IPv6 /64 each) meets empty buckets
     every time, and overlapping sign-ins from one address all pass the check
-    before the lookup. Each costs a bcrypt check of CPU. `authenticate` reads
+    before the lookup. Each costs a password check of CPU. `authenticate` reads
     the user in a short transaction of its own (joining the caller's, which
     only tests have) and checks the password after it commits, so a sign-in
     holds a pooled database connection only for the lookup. Agroal returns an
