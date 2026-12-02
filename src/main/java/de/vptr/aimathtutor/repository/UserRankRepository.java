@@ -43,6 +43,20 @@ public class UserRankRepository extends AbstractRepository {
     }
 
     /**
+     * Retrieves a user rank by its exact name, as the unique constraint compares it (case-sensitive).
+     *
+     * @param name
+     *            the rank name
+     * @return an {@link Optional} containing the rank if found, empty otherwise
+     */
+    public Optional<UserRankEntity> findByName(final String name) {
+        final var q = this.em.createNamedQuery("UserRank.findByName", UserRankEntity.class);
+        q.setParameter("n", name);
+        q.setMaxResults(1);
+        return q.getResultStream().findFirst();
+    }
+
+    /**
      * Searches for user ranks matching the given search term.
      *
      * @param searchTerm

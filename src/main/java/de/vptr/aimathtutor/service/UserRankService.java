@@ -2,6 +2,7 @@ package de.vptr.aimathtutor.service;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -41,6 +42,8 @@ public class UserRankService {
      * page loads, so we cache aggressively and invalidate on every write.
      */
     private static final String RANK_CACHE = "user-ranks";
+
+    private static final String NAME_TAKEN_MESSAGE = "A rank with this name already exists";
 
     @Inject
     UserRankRepository userRankRepository;
@@ -122,8 +125,8 @@ public class UserRankService {
      *            the rank data including name and permissions
      * @return the newly created {@link UserRankViewDto}
      * @throws ValidationException
-     *             if the rank name is invalid, or the rank grants a permission the caller's rank lacks, or the session
-     *             has ended
+     *             if the rank name is invalid or held by another rank, or the rank grants a permission the caller's
+     *             rank lacks, or the session has ended
      * @throws PermissionDeniedException
      *             if the caller may not add ranks
      */
@@ -137,12 +140,14 @@ public class UserRankService {
 
         // Store the name as canonical plain text: it is searched and is rendered as a Vaadin text node
         // (escaped at output). HTML-encoding it here would corrupt both the search and the displayed value.
-        rank.name = this.normalizeAndValidateRankName(rankDto.name);
+        final String name = this.normalizeAndValidateRankName(rankDto.name);
+        this.requireNameFree(name, null);
+        rank.name = name;
 
         applyPermissions(rank, rankDto);
         requireWithin(rank, ceiling);
 
-        this.userRankRepository.persist(rank);
+        this.persistRank(rank);
         return new UserRankViewDto(rank);
     }
 
@@ -158,9 +163,9 @@ public class UserRankService {
      *            the new rank data with updated permissions
      * @return the updated {@link UserRankViewDto}
      * @throws ValidationException
-     *             if the rank is not found, the rank, before or after the change, grants a permission the caller's rank
-     *             lacks, the change would leave no active Administrator, or the DTO's version is stale, or the session
-     *             has ended
+     *             if the rank is not found, the new name is held by another rank, the rank, before or after the change,
+     *             grants a permission the caller's rank lacks, the change would leave no active Administrator, or the
+     *             DTO's version is stale, or the session has ended
      * @throws PermissionDeniedException
      *             if the caller may not edit ranks
      */
@@ -173,14 +178,15 @@ public class UserRankService {
         final boolean holdsLastAdministrators = this.holdsLastAdministrators(existingRank);
 
         // Complete replacement (PUT semantics)
-        existingRank.name = this.normalizeAndValidateRankName(rankDto.name);
+        // The name is assigned only after the lookup: a query run while the rank is dirty would flush its UPDATE first
+        final String name = this.normalizeAndValidateRankName(rankDto.name);
+        this.requireNameFree(name, existingRank.publicId);
+        existingRank.name = name;
         applyPermissions(existingRank, rankDto);
         requireWithin(existingRank, ceiling);
         requireAdministrationKept(existingRank, holdsLastAdministrators);
 
-        this.userRankRepository.persist(existingRank);
-        // @Version advances at flush: flush so the returned DTO carries the new version
-        this.userRankRepository.flush();
+        this.persistRank(existingRank);
         return new UserRankViewDto(existingRank);
     }
 
@@ -224,6 +230,44 @@ public class UserRankService {
                     ? new ValidationException("Cannot delete rank because users are assigned to this rank. "
                             + "Please reassign these users to a different rank before deleting.", e)
                     : e;
+        }
+    }
+
+    /**
+     * Refuses a name another rank holds. A rank keeps its own name.
+     *
+     * @param normalized
+     *            the normalized name to write
+     * @param targetPublicId
+     *            the public ID of the rank being saved; null when creating one
+     * @throws ValidationException
+     *             if another rank holds the name
+     */
+    private void requireNameFree(final String normalized, @Nullable final String targetPublicId) {
+        if (this.userRankRepository.findByName(normalized)
+                .filter(holder -> !Objects.equals(holder.publicId, targetPublicId)).isPresent()) {
+            throw new ValidationException(NAME_TAKEN_MESSAGE);
+        }
+    }
+
+    /**
+     * Writes the rank and flushes inside the try, so a name taken after {@link #requireNameFree} still becomes a
+     * refusal.
+     *
+     * @param rank
+     *            the new or changed rank
+     * @throws ValidationException
+     *             if the name's unique constraint fails
+     */
+    private void persistRank(final UserRankEntity rank) {
+        try {
+            this.userRankRepository.persist(rank);
+            // @Version advances at flush: flush so the returned DTO carries the new version
+            this.userRankRepository.flush();
+        } catch (final ConstraintViolationException e) {
+            // The name is the only UNIQUE constraint a rank write can fail, as id and public_id are generated: a save
+            // that got past requireNameFree
+            throw e.getKind() == ConstraintKind.UNIQUE ? new ValidationException(NAME_TAKEN_MESSAGE, e) : e;
         }
     }
 
