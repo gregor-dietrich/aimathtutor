@@ -215,6 +215,10 @@
     before the comparison. GraspableMathService.normalizeExpression lowercases two
     expressions to compare them with each other; the client sends the current one itself,
     so a folded letter grants nothing it could not send.
+    UserRankService.normalizeRankName is reported because the detector reports every
+    Normalizer.normalize call. The rank name is normalised first, and every check (the
+    character allowlist, the length, the duplicate lookup and the unique constraint) runs
+    on the normalised value, which is the value stored.
   -->
   <Match>
     <Bug pattern="IMPROPER_UNICODE" />
@@ -230,6 +234,11 @@
     <Bug pattern="IMPROPER_UNICODE" />
     <Class name="de.vptr.aimathtutor.service.GraspableMathService" />
     <Method name="normalizeExpression" />
+  </Match>
+  <Match>
+    <Bug pattern="IMPROPER_UNICODE" />
+    <Class name="de.vptr.aimathtutor.service.UserRankService" />
+    <Method name="normalizeRankName" />
   </Match>
   <Match>
     <Bug pattern="IMPROPER_UNICODE" />

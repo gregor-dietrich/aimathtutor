@@ -20,6 +20,7 @@ import static org.mockito.Mockito.when;
 
 import java.sql.SQLException;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
@@ -45,6 +46,8 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.MockedStatic;
 
 import com.vaadin.flow.server.VaadinSession;
@@ -78,6 +81,9 @@ import io.quarkus.test.junit.mockito.InjectSpy;
 class UserRankServiceTest {
 
     private static final String NAME_TAKEN = "A rank with this name already exists";
+
+    private static final String NAME_CHARACTERS =
+            "Name may contain only Latin letters, digits, spaces and ASCII punctuation";
 
     private static final String ADMIN_RANK_PUBLIC_ID = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
 
@@ -301,32 +307,14 @@ class UserRankServiceTest {
         assertEquals("User rank not found", ex.getMessage());
     }
 
-    @Test
-    @DisplayName("Create rank with null name throws validation exception")
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = "   ")
+    @DisplayName("Create rank with a null, empty or blank name throws validation exception")
     @Transactional
-    void testCreateRankWithNullName() {
+    void testCreateRankWithoutName(@Nullable final String name) {
         final UserRankDto rankDto = new UserRankDto();
-        rankDto.name = null;
-
-        assertThrows(ValidationException.class, () -> this.userRankService.createRank(rankDto));
-    }
-
-    @Test
-    @DisplayName("Create rank with empty name throws validation exception")
-    @Transactional
-    void testCreateRankWithEmptyName() {
-        final UserRankDto rankDto = new UserRankDto();
-        rankDto.name = "";
-
-        assertThrows(ValidationException.class, () -> this.userRankService.createRank(rankDto));
-    }
-
-    @Test
-    @DisplayName("Create rank with blank name throws validation exception")
-    @Transactional
-    void testCreateRankWithBlankName() {
-        final UserRankDto rankDto = new UserRankDto();
-        rankDto.name = "   ";
+        rankDto.name = name;
 
         assertThrows(ValidationException.class, () -> this.userRankService.createRank(rankDto));
     }
@@ -477,16 +465,70 @@ class UserRankServiceTest {
                 assertThrows(PersistenceException.class, () -> this.userRankService.deleteRank(rank.publicId)));
     }
 
+    /**
+     * Each row: label, the name of a rank created first (null for none), the name to create, and the outcome: TAKEN,
+     * INVALID, or the name stored. A {@code %s} stands for a suffix unique to the case.
+     */
     @SuppressWarnings("NullAway")
-    @Test
-    @DisplayName("createRank refuses a name another rank holds, written with extra spaces")
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', ignoreLeadingAndTrailingWhitespace = false,
+            value = { "extra spaces||Tea  cher %s |Tea cher %s", // stored
+                    "ideographic spaces||\u3000Rank %s |Rank %s", // stored
+                    "decomposed letter||Schu\u0308ler %s|Sch\u00FCler %s", // stored
+                    "full-width letter||\uFF34utor %s|Tutor %s", // stored
+                    "sharp s||Stra\u00DFe %s|Stra\u00DFe %s", // stored
+                    "extra spaces held|Dup Rank %s|  Dup   Rank %s |TAKEN", // taken
+                    "trailing space held|Twin %s|Twin %s |TAKEN", // taken
+                    "leading space held|Twin %s| Twin %s|TAKEN", // taken
+                    "non-breaking space held|Twin %s|Twin\u00A0%s|TAKEN", // taken
+                    "ideographic space held|Twin %s|Twin\u3000%s|TAKEN", // taken
+                    "full-width letter held|Twin %s|\uFF34win %s|TAKEN", // taken
+                    "decomposed letter held|Sch\u00FCler %s|Schu\u0308ler %s|TAKEN", // taken
+                    "zero-width space||Rank \u200B%s|INVALID", // invalid
+                    "byte order mark||Rank \uFEFF%s|INVALID", // invalid
+                    "soft hyphen||Rank \u00AD%s|INVALID", // invalid
+                    "Hangul filler||Rank \u3164%s|INVALID", // invalid
+                    "variation selector||Rank \uFE0F%s|INVALID", // invalid
+                    "Braille blank||Rank \u2800%s|INVALID", // invalid
+                    "grapheme joiner||Rank \u034F%s|INVALID", // invalid
+                    "bell||Rank \u0007%s|INVALID", // invalid
+                    "Cyrillic letter||T\u0435acher %s|INVALID", // invalid
+                    "emoji sequence||\uD83D\uDC69\u200D\uD83C\uDFEB %s|INVALID" // invalid
+            })
+    @DisplayName("createRank stores a name in canonical form and refuses a taken or invalid one")
     @TestTransaction
-    void testCreateRank_nameTaken() {
+    void testCreateRank_nameRules(final String label, @Nullable final String held, final String name,
+            final String outcome) {
         final String suffix = UUID.randomUUID().toString().substring(0, 8);
-        this.userRankService.createRank(new UserRankDto("Dup Rank " + suffix));
+        if (held != null) {
+            this.userRankService.createRank(new UserRankDto(held.formatted(suffix)));
+        }
+        final var dto = new UserRankDto(name.formatted(suffix));
+        final String refusal = Map.of("TAKEN", NAME_TAKEN, "INVALID", NAME_CHARACTERS).get(outcome);
+
+        if (refusal == null) {
+            final var created = this.userRankService.createRank(dto);
+            assertEquals(outcome.formatted(suffix), created.name);
+            assertEquals(outcome.formatted(suffix),
+                    this.userRankRepository.findByPublicId(created.publicId).orElseThrow().name);
+        } else {
+            final var ex = assertThrows(ValidationException.class, () -> this.userRankService.createRank(dto));
+            assertEquals(refusal, ex.getMessage());
+            assertNull(ex.getCause());
+        }
+    }
+
+    @SuppressWarnings("NullAway")
+    @ParameterizedTest(name = "{index}")
+    @ValueSource(strings = { "", "\u00A0" })
+    @DisplayName("updateRank refuses a rename to another rank's name, also with a non-breaking space added")
+    @TestTransaction
+    void testUpdateRank_nameTaken(final String difference) {
+        final UserRankViewDto a = this.createRank("TakenA_");
+        final UserRankViewDto b = this.createRank("TakenB_");
 
         final var ex = assertThrows(ValidationException.class,
-                () -> this.userRankService.createRank(new UserRankDto("  Dup   Rank " + suffix + " ")));
+                () -> this.userRankService.updateRank(b.publicId, new UserRankDto(a.name + difference)));
 
         assertEquals(NAME_TAKEN, ex.getMessage());
         assertNull(ex.getCause());
@@ -494,17 +536,26 @@ class UserRankServiceTest {
 
     @SuppressWarnings("NullAway")
     @Test
-    @DisplayName("updateRank refuses a rename to a name another rank holds")
+    @DisplayName("updateRank refuses a stored name the rule refuses, even for a permission-only edit")
     @TestTransaction
-    void testUpdateRank_nameTaken() {
-        final UserRankViewDto a = this.createRank("TakenA_");
-        final UserRankViewDto b = this.createRank("TakenB_");
+    void testUpdateRank_legacyNameBlocksSaveUntilRenamed() {
+        final String suffix = UUID.randomUUID().toString().substring(0, 8);
+        final UserRankViewDto created = this.userRankService.createRank(new UserRankDto("Legacy " + suffix));
+        this.userRankRepository.findByPublicId(created.publicId).orElseThrow().name = "Legacy\u200B " + suffix;
+        this.em.flush();
+        this.em.clear();
+        final UserRankDto dto =
+                new UserRankViewDto(this.userRankRepository.findByPublicId(created.publicId).orElseThrow())
+                        .toUserRankDto();
+        dto.set(Permission.COMMENT_ADD, !dto.has(Permission.COMMENT_ADD));
 
-        final var ex = assertThrows(ValidationException.class,
-                () -> this.userRankService.updateRank(b.publicId, new UserRankDto(a.name)));
+        final var ex =
+                assertThrows(ValidationException.class, () -> this.userRankService.updateRank(created.publicId, dto));
+        assertEquals(NAME_CHARACTERS, ex.getMessage());
 
-        assertEquals(NAME_TAKEN, ex.getMessage());
-        assertNull(ex.getCause());
+        dto.name = "Legacy " + suffix;
+        final var updated = this.userRankService.updateRank(created.publicId, dto);
+        assertEquals("Legacy " + suffix, updated.name);
     }
 
     @SuppressWarnings("NullAway")
