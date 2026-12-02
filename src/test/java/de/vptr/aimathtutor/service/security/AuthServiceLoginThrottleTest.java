@@ -92,9 +92,12 @@ class AuthServiceLoginThrottleTest {
             this.authenticateFrom(UUID.randomUUID().toString(), "wrong-" + PASSWORD, prefix + "::" + (i + 1));
         }
         assertTrue(this.loginAttemptService.isLockedOut(clientKey));
-        final var result =
-                this.authenticateFrom(UUID.randomUUID().toString(), "wrong-" + PASSWORD, prefix + ":0:0:0:ffff");
-        assertEquals(AuthResultDto.Status.THROTTLED, result.getStatus(), result.getMessage());
+        final var logged = TestLogCapture.infoOrAbove(LoginThrottle.class, () -> {
+            final var result =
+                    this.authenticateFrom(UUID.randomUUID().toString(), "wrong-" + PASSWORD, prefix + ":0:0:0:ffff");
+            assertEquals(AuthResultDto.Status.THROTTLED, result.getStatus(), result.getMessage());
+        });
+        assertEquals(List.of(), logged, "a refusal by the client bucket logs nothing above DEBUG");
     }
 
     @Test
@@ -157,13 +160,13 @@ class AuthServiceLoginThrottleTest {
         final var client = randomDocumentationIpv6();
         final var clientKey = Objects.requireNonNull(ClientIpUtil.loginClientKey(client));
         final var username = UUID.randomUUID().toString();
-        final var warnings = TestLogCapture.warnings(LoginThrottle.class, () -> {
+        final var logged = TestLogCapture.infoOrAbove(LoginThrottle.class, () -> {
             for (var i = 0; i < 8; i++) {
                 this.authenticateFrom(username, "wrong-" + PASSWORD, client);
             }
         });
         assertEquals(List.of("Sign-ins to one account from one client are locked for 30s after repeated failures",
-                "Sign-ins from client " + clientKey + " are locked for 30s after repeated failures"), warnings);
+                "Sign-ins from client " + clientKey + " are locked for 30s after repeated failures"), logged);
         assertEquals(AuthResultDto.Status.THROTTLED,
                 this.authenticateFrom(username, "wrong-" + PASSWORD, client).getStatus());
     }

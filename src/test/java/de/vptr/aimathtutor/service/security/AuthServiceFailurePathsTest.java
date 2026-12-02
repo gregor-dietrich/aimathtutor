@@ -142,7 +142,12 @@ class AuthServiceFailurePathsTest {
         final var username = "locked_" + UUID.randomUUID();
         doReturn(true).when(this.loginAttemptService).isAccountLockedOut(username);
 
-        assertEquals(AuthResultDto.Status.THROTTLED, this.authService.authenticate(username, PASSWORD).getStatus());
+        final var logged = TestLogCapture.infoOrAbove(LoginThrottle.class, () -> {
+            final var result = this.authService.authenticate(username, PASSWORD);
+            assertEquals(AuthResultDto.Status.THROTTLED, result.getStatus());
+            assertEquals("Too many failed attempts. Try again later.", result.getMessage());
+        });
+        assertEquals(List.of(), logged, "a refusal by the account bucket logs nothing above DEBUG");
         verify(this.passwordHashingService, never()).verifyPassword(anyString(), anyString());
     }
 
@@ -155,7 +160,7 @@ class AuthServiceFailurePathsTest {
 
         final var result = this.authService.authenticate("db_down_" + UUID.randomUUID(), PASSWORD);
 
-        assertFalse(result.isSuccess());
+        assertEquals(AuthResultDto.Status.BACKEND_UNAVAILABLE, result.getStatus());
         assertEquals(UNAVAILABLE, result.getMessage());
     }
 
@@ -178,7 +183,7 @@ class AuthServiceFailurePathsTest {
 
             final var result = this.authService.authenticate(user.username, PASSWORD);
 
-            assertFalse(result.isSuccess());
+            assertEquals(AuthResultDto.Status.BACKEND_UNAVAILABLE, result.getStatus());
             assertEquals(UNAVAILABLE, result.getMessage());
         }
         verify(session, never()).setAttribute(AuthServiceTest.AUTHENTICATED_KEY, true);
