@@ -13,8 +13,6 @@ import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
-import java.util.logging.Level;
-import java.util.logging.SimpleFormatter;
 
 import jakarta.inject.Inject;
 
@@ -154,16 +152,20 @@ class AuthServiceLoginThrottleTest {
     }
 
     @Test
-    @DisplayName("a lock logs one warning as it starts, naming the client, and the attempts it refuses log none")
-    void lockWarnsOnceAsItStarts() {
+    @DisplayName("the failure that locks a bucket logs a warning naming it, and the attempts a lock refuses log none")
+    void lockWarnsAsItStarts() {
         final var client = randomDocumentationIpv6();
         final var clientKey = Objects.requireNonNull(ClientIpUtil.loginClientKey(client));
-        final var warnings = TestLogCapture.capture(AuthService.class, () -> this.failFromUnknownUsers(client, 8))
-                .stream().filter(r -> r.getLevel().equals(Level.WARNING))
-                .map(r -> new SimpleFormatter().formatMessage(r)).toList();
-        assertTrue(this.loginAttemptService.isLockedOut(clientKey), "5 failures lock");
-        assertEquals(List.of("Sign-ins from client " + clientKey + " are locked for 30s after repeated failures"),
-                warnings);
+        final var username = UUID.randomUUID().toString();
+        final var warnings = TestLogCapture.warnings(AuthService.class, () -> {
+            for (var i = 0; i < 8; i++) {
+                this.authenticateFrom(username, "wrong-" + PASSWORD, client);
+            }
+        });
+        assertEquals(List.of("Sign-ins to one account from one client are locked for 30s after repeated failures",
+                "Sign-ins from client " + clientKey + " are locked for 30s after repeated failures"), warnings);
+        assertEquals(AuthResultDto.Status.THROTTLED,
+                this.authenticateFrom(username, "wrong-" + PASSWORD, client).getStatus());
     }
 
     @Test
@@ -171,11 +173,10 @@ class AuthServiceLoginThrottleTest {
     void forwardedForFromUntrustedPeerWarns() {
         // A fresh /64, so that no other report in this window has taken its key
         final var peer = randomDocumentationIpv6();
-        final var warnings = TestLogCapture.capture(ForwarderWarnings.class, () -> {
+        final var warnings = TestLogCapture.warnings(ForwarderWarnings.class, () -> {
             this.failSignInForwarded("127.0.0.1");
             this.failSignInForwarded(peer);
-        }).stream().filter(r -> r.getLevel().equals(Level.WARNING)).map(r -> new SimpleFormatter().formatMessage(r))
-                .toList();
+        });
         assertEquals(1, warnings.size(), warnings.toString());
         assertTrue(
                 warnings.getFirst().contains(

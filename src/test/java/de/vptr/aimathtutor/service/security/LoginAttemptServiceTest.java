@@ -116,7 +116,7 @@ class LoginAttemptServiceTest {
     @Test
     @DisplayName("Should lock out account after max failed attempts")
     void shouldLockOutAccountAfterMaxFailedAttempts() {
-        final String account = "bruteaccount";
+        final String account = "bruteaccount-" + UUID.randomUUID();
 
         for (int i = 0; i < 24; i++) {
             assertFalse(this.loginAttemptService.isAccountLockedOut(account));
@@ -130,12 +130,28 @@ class LoginAttemptServiceTest {
         assertEquals(600, this.loginAttemptService.recordFailedAccountAttempt(account), "the 25th failure locks");
         assertTrue(this.loginAttemptService.isAccountLockedOut(account));
         assertTrue(this.loginAttemptService.getRemainingAccountLockoutSeconds(account) > 0);
+        assertEquals(600, this.loginAttemptService.recordFailedAccountAttempt(account),
+                "a failure recorded during the lock locks again");
+    }
+
+    @Test
+    @DisplayName("A failed account sign-in after the lock ends starts a new window and locks nothing")
+    void accountFailureAfterTheLockLocksNothing() {
+        final var clock = new MutableClock();
+        final var service = serviceWith(clock);
+        for (int i = 0; i < 25; i++) {
+            service.recordFailedAccountAttempt("account");
+        }
+        assertTrue(service.isAccountLockedOut("account"));
+        clock.advance(Duration.ofSeconds(601));
+        assertEquals(0, service.recordFailedAccountAttempt("account"));
+        assertFalse(service.isAccountLockedOut("account"));
     }
 
     @Test
     @DisplayName("Should clear account lockout on successful login")
     void shouldClearAccountLockoutOnSuccessfulLogin() {
-        final String account = "legitaccount";
+        final String account = "legitaccount-" + UUID.randomUUID();
 
         for (int i = 0; i < 25; i++) {
             this.loginAttemptService.recordFailedAccountAttempt(account);

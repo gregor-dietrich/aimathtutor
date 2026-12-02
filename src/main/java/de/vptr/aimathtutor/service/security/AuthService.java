@@ -320,21 +320,21 @@ public class AuthService {
         if (this.loginAttemptService.isAccountLockedOut(usernameKey)) {
             final long remaining = this.loginAttemptService.getRemainingAccountLockoutSeconds(usernameKey);
             LOG.debugf("Authentication throttled by account (%ss remaining)", remaining);
-            return AuthResultDto.backendUnavailable("Too many failed attempts. Try again later.");
+            return AuthResultDto.throttled();
         }
 
         // Check login attempt throttling by username + IP to prevent global lockout of a user by an attacker
         if (this.loginAttemptService.isLockedOut(usernameIpKey)) {
             final long remaining = this.loginAttemptService.getRemainingLockoutSeconds(usernameIpKey);
             LOG.debugf("Authentication throttled by username:ip (%ss remaining)", remaining);
-            return AuthResultDto.backendUnavailable("Too many failed attempts. Try again later.");
+            return AuthResultDto.throttled();
         }
 
         // Check login attempt throttling by IP
         if (clientKey != null && this.loginAttemptService.isLockedOut(clientKey)) {
             final long remaining = this.loginAttemptService.getRemainingLockoutSeconds(clientKey);
             LOG.debugf("Authentication throttled by client %s (%ss remaining)", LogUtil.safe(clientKey), remaining);
-            return AuthResultDto.backendUnavailable("Too many failed attempts. Try again later.");
+            return AuthResultDto.throttled();
         }
 
         return null;
@@ -395,22 +395,20 @@ public class AuthService {
     }
 
     /**
-     * Records a failed sign-in in all three buckets and logs a warning for each lock it starts. Nothing is recorded
-     * while a bucket is locked, so each lock is logged once (twice at most when two failures finish at once), and an
-     * attempt refused by a lock logs only at DEBUG.
+     * Records a failed sign-in in each bucket it has a key for, and logs a warning for each bucket the failure leaves
+     * locked. An attempt a lock refuses never gets here: {@link #checkThrottles} logs it at DEBUG.
      */
     private void recordFailure(final String usernameKey, final String usernameIpKey, @Nullable final String clientKey) {
         warnOnLock(this.loginAttemptService.recordFailedAccountAttempt(usernameKey), "to one account");
         warnOnLock(this.loginAttemptService.recordFailedAttempt(usernameIpKey), "to one account from one client");
         if (clientKey != null) {
-            warnOnLock(this.loginAttemptService.recordFailedAttempt(clientKey),
-                    "from client " + LogUtil.safe(clientKey));
+            warnOnLock(this.loginAttemptService.recordFailedAttempt(clientKey), "from client " + clientKey);
         }
     }
 
     private static void warnOnLock(final long lockSeconds, final String bucket) {
         if (lockSeconds > 0) {
-            LOG.warnf("Sign-ins %s are locked for %ss after repeated failures", bucket, lockSeconds);
+            LOG.warnf("Sign-ins %s are locked for %ss after repeated failures", LogUtil.safe(bucket), lockSeconds);
         }
     }
 

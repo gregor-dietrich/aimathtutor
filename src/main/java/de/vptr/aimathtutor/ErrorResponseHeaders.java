@@ -11,8 +11,8 @@ import io.vertx.core.MultiMap;
  * them, back on a response that lost them on the way.
  *
  * <p>
- * Quarkus sets the configured headers before this filter runs. A 500 that the servlet container sends for an uncaught
- * exception went out without them, while one sent through {@code sendError} kept them ({@code SecurityHeadersTest}).
+ * A 500 that the servlet container sends for an uncaught exception went out without the configured headers, while one
+ * sent through {@code sendError} kept them ({@code SecurityHeadersTest}); why the container drops them was not traced.
  * This filter therefore notes the headers present when it runs and, just before the response head is sent, sets again
  * each one that is no longer there. A header the response still has keeps its value; one the application removed on
  * purpose would come back, which nothing in this application does.
@@ -21,7 +21,8 @@ import io.vertx.core.MultiMap;
 public class ErrorResponseHeaders {
 
     /**
-     * Registers the filter. Priority 100 is enough: the configured headers are set before every filter, and the
+     * Registers the filter. Quarkus runs a filter of priority {@code p} at route order {@code -p}, so this one runs
+     * after the configured headers' routes (order {@link Integer#MIN_VALUE}) and before the application; the
      * headers-end handler runs when the response head is written.
      *
      * @param filters
@@ -30,9 +31,7 @@ public class ErrorResponseHeaders {
     void register(@Observes final Filters filters) {
         filters.register(rc -> {
             final var early = MultiMap.caseInsensitiveMultiMap().addAll(rc.response().headers());
-            if (!early.isEmpty()) {
-                rc.addHeadersEndHandler(ignored -> restoreMissing(rc.response().headers(), early));
-            }
+            rc.addHeadersEndHandler(ignored -> restoreMissing(rc.response().headers(), early));
             rc.next();
         }, 100);
     }

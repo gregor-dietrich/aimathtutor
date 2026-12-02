@@ -126,7 +126,7 @@ public class MainLayout extends VerticalLayout implements RouterLayout, BeforeEn
 
     private void updateLogoutButtonVisibility() {
         LayoutNavigationUtil.updateButtonVisibility(this.getUI(), this.authService.isAuthenticated(),
-                path -> !"login".equals(path) && !"backend-error".equals(path) && !path.startsWith("admin"), () -> {
+                path -> !"login".equals(path) && !path.startsWith("admin"), () -> {
                     this.addButtonsToTopBar();
                     this.showNavigationTabs();
                 }, () -> {

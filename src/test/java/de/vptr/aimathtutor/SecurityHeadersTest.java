@@ -87,16 +87,16 @@ class SecurityHeadersTest {
     }
 
     static Stream<Arguments> headersAndModes() {
-        return headers().flatMap(header -> Stream.of("", "renew", "error", "senderror")
-                .map(mode -> Arguments.of(header.get()[0], header.get()[1], mode)));
+        return headers().flatMap(header -> modesAndVersions()
+                .map(mode -> Arguments.of(header.get()[0], header.get()[1], mode.get()[0], mode.get()[2])));
     }
 
-    @ParameterizedTest(name = "{0}, mode \"{2}\"")
+    @ParameterizedTest(name = "{0}, mode \"{2}\", {3}")
     @MethodSource("headersAndModes")
     @DisplayName("a servlet response carries each security header with its expected value, error responses included")
-    void testResponseCarriesSecurityHeader(final String name, final String expected, final String mode)
-            throws IOException, InterruptedException {
-        assertEquals(List.of(expected), this.probe(mode, HttpClient.Version.HTTP_1_1).headers().allValues(name));
+    void testResponseCarriesSecurityHeader(final String name, final String expected, final String mode,
+            final HttpClient.Version version) throws IOException, InterruptedException {
+        assertEquals(List.of(expected), this.probe(mode, version).headers().allValues(name));
     }
 
     @ParameterizedTest(name = "mode \"{0}\", {2}")

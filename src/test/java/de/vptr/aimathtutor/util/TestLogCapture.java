@@ -4,8 +4,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.logging.Handler;
+import java.util.logging.Level;
 import java.util.logging.LogManager;
 import java.util.logging.LogRecord;
+import java.util.logging.SimpleFormatter;
 
 /** Captures a component's log records for the duration of a test action. */
 public final class TestLogCapture {
@@ -42,5 +44,11 @@ public final class TestLogCapture {
             logger.removeHandler(handler);
         }
         return records;
+    }
+
+    /** Returns the formatted messages of the WARNING records the named component emits while the action runs. */
+    public static List<String> warnings(final Class<?> source, final Runnable action) {
+        return capture(source, action).stream().filter(r -> r.getLevel().equals(Level.WARNING))
+                .map(r -> new SimpleFormatter().formatMessage(r)).toList();
     }
 }

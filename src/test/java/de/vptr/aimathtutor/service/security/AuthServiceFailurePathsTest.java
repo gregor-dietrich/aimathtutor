@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
@@ -14,6 +15,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.util.List;
 import java.util.UUID;
 
 import jakarta.inject.Inject;
@@ -34,6 +36,7 @@ import de.vptr.aimathtutor.entity.UserEntity;
 import de.vptr.aimathtutor.repository.UserRepository;
 import de.vptr.aimathtutor.util.AppConstants;
 import de.vptr.aimathtutor.util.ClientIpUtil;
+import de.vptr.aimathtutor.util.TestLogCapture;
 import de.vptr.aimathtutor.util.UlidUtil;
 import io.quarkus.test.TestTransaction;
 import io.quarkus.test.junit.QuarkusMock;
@@ -102,6 +105,18 @@ class AuthServiceFailurePathsTest {
         verify(this.loginAttemptService).recordFailedAccountAttempt(username);
         verify(this.loginAttemptService).recordFailedAttempt(username + ":" + clientKey);
         verify(this.loginAttemptService).recordFailedAttempt(clientKey);
+    }
+
+    @Test
+    @DisplayName("a failure that locks the account logs a warning naming no account")
+    void accountLockWarnsWithoutTheUsername() {
+        final var username = "locked_" + UUID.randomUUID();
+        doReturn(600L).when(this.loginAttemptService).recordFailedAccountAttempt(username);
+
+        final var warnings = TestLogCapture.warnings(AuthService.class,
+                () -> assertFalse(this.authService.authenticate(username, PASSWORD).isSuccess()));
+
+        assertEquals(List.of("Sign-ins to one account are locked for 600s after repeated failures"), warnings);
     }
 
     @Test

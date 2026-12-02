@@ -9,11 +9,12 @@ import org.junit.jupiter.api.Test;
 
 import io.vertx.core.MultiMap;
 
+@DisplayName("ErrorResponseHeaders")
 class ErrorResponseHeadersTest {
 
     @Test
     @DisplayName("a lost header comes back with all of its values; one the response still has keeps its own")
-    void restoresOnlyLostHeaders() {
+    void testRestoreMissing() {
         final var early = MultiMap.caseInsensitiveMultiMap().add("X-Frame-Options", "DENY").add("Vary", "Origin")
                 .add("Vary", "Accept");
         final var headers = MultiMap.caseInsensitiveMultiMap().add("x-frame-options", "SAMEORIGIN").add("Content-Type",

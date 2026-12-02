@@ -9,7 +9,7 @@ public final class AuthResultDto {
      * Status codes for authentication results.
      */
     public enum Status {
-        SUCCESS, INVALID_CREDENTIALS, BACKEND_UNAVAILABLE, INVALID_INPUT
+        SUCCESS, INVALID_CREDENTIALS, THROTTLED, BACKEND_UNAVAILABLE, INVALID_INPUT
     }
 
     private final Status status;
@@ -32,6 +32,13 @@ public final class AuthResultDto {
      */
     public static AuthResultDto invalidCredentials() {
         return new AuthResultDto(Status.INVALID_CREDENTIALS, "Invalid username or password");
+    }
+
+    /**
+     * Convenience factory for a sign-in refused by a login throttle, before any password check.
+     */
+    public static AuthResultDto throttled() {
+        return new AuthResultDto(Status.THROTTLED, "Too many failed attempts. Try again later.");
     }
 
     /**
