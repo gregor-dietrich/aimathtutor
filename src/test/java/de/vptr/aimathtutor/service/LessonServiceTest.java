@@ -141,20 +141,6 @@ class LessonServiceTest {
         assertEquals("Parent lesson not found", thrown.getMessage());
     }
 
-    @SuppressWarnings("NullAway")
-    @Test
-    @DisplayName("Should find children of a parent lesson")
-    @TestTransaction
-    void shouldFindChildrenByParentId() {
-        final LessonViewDto parent = this.lessonService.createLesson(this.buildLesson("p"));
-        final LessonViewDto created = this.createLessonUnder("c", parent);
-
-        final var children = this.lessonService.findByParentId(this.getLessonNumericId(parent.publicId));
-
-        assertEquals(1, children.size());
-        assertEquals(created.publicId, children.get(0).publicId);
-    }
-
     @Test
     @DisplayName("Should reject circular parent reference")
     @TestTransaction
@@ -203,7 +189,7 @@ class LessonServiceTest {
         final boolean deleted = this.lessonService.deleteLesson(created.publicId);
 
         assertTrue(deleted);
-        assertTrue(this.lessonService.findById(numericId).isEmpty());
+        assertNull(this.em.find(LessonEntity.class, numericId));
     }
 
     @Test
@@ -259,48 +245,6 @@ class LessonServiceTest {
         assertEquals("Updated Lesson Name", persisted.name, "Updated name should be persisted in the database");
     }
 
-    @Test
-    @DisplayName("patchLesson updates only the provided name")
-    @TestTransaction
-    void testPatchLesson_updatesName() {
-        final LessonViewDto created = this.lessonService.createLesson(this.buildLesson("patch_src"));
-        final String originalPublicId = created.publicId;
-
-        final LessonEntity patch = new LessonEntity();
-        patch.publicId = created.publicId;
-        patch.name = "Patched Name";
-
-        final LessonViewDto patched = this.lessonService.patchLesson(patch);
-
-        assertEquals("Patched Name", patched.name);
-        assertEquals(originalPublicId, patched.publicId, "publicId should be unchanged after patch");
-
-        this.em.flush();
-        this.em.clear();
-
-        final LessonEntity persisted =
-                this.em.createQuery("SELECT l FROM LessonEntity l WHERE l.publicId = :p", LessonEntity.class)
-                        .setParameter("p", originalPublicId).getSingleResult();
-        assertEquals("Patched Name", persisted.name, "Patched name should be persisted in the database");
-    }
-
-    @SuppressWarnings("NullAway")
-    @Test
-    @DisplayName("findRootLessons returns only lessons without a parent")
-    @TestTransaction
-    void testFindRootLessons_returnsOnlyRoots() {
-        final LessonViewDto root = this.lessonService.createLesson(this.buildLesson("root"));
-        final LessonViewDto childDto = this.createLessonUnder("child", root);
-
-        final var roots = this.lessonService.findRootLessons();
-
-        assertNotNull(roots);
-        assertFalse(roots.isEmpty(), "There should be at least one root lesson");
-        assertTrue(roots.stream().allMatch(l -> l.parentPublicId == null), "Root lessons should have no parent");
-        assertFalse(roots.stream().anyMatch(l -> childDto.publicId.equals(l.publicId)),
-                "Child lesson should not appear in root lessons");
-    }
-
     @SuppressWarnings("NullAway")
     @Test
     @DisplayName("searchLessons with blank query returns all lessons")
@@ -336,14 +280,6 @@ class LessonServiceTest {
         final var results = this.lessonService.searchLessons("zzz_nobody_here_xyz_9999");
         assertNotNull(results);
         assertTrue(results.isEmpty());
-    }
-
-    @Test
-    @DisplayName("findById returns empty for unknown id")
-    @TestTransaction
-    void testFindById_notFound() {
-        final var result = this.lessonService.findById(-999L);
-        assertFalse(result.isPresent());
     }
 
     @Test
@@ -420,23 +356,6 @@ class LessonServiceTest {
         assertTrue(updated.isRootLesson);
     }
 
-    @Test
-    @DisplayName("patchLesson clears parent when parent.id is null")
-    @TestTransaction
-    void patchLesson_parentIdNull_clearsParent() {
-        final LessonViewDto parent = this.lessonService.createLesson(this.buildLesson("patch_clear_parent"));
-        final LessonViewDto child = this.createLessonUnder("patch_clear_child", parent);
-
-        final LessonEntity patch = new LessonEntity();
-        patch.publicId = child.publicId;
-        final LessonEntity parentWithNullId = new LessonEntity();
-        parentWithNullId.id = null;
-        patch.parent = parentWithNullId;
-
-        final LessonViewDto patched = this.lessonService.patchLesson(patch);
-        assertNull(patched.parentPublicId);
-    }
-
     @SuppressWarnings("NullAway")
     @Test
     @DisplayName("deleteLesson refuses when lesson has children")
@@ -464,62 +383,48 @@ class LessonServiceTest {
         return this.lessonService.createLesson(entity);
     }
 
-    /** A lesson that only carries the numeric id of the lesson to use as parent. */
+    /** A lesson that only carries the ids of the lesson to use as parent. */
     @SuppressWarnings("NullAway")
     private LessonEntity parentRefTo(final LessonViewDto lesson) {
         final LessonEntity ref = new LessonEntity();
         ref.id = this.getLessonNumericId(lesson.publicId);
+        ref.publicId = lesson.publicId;
         return ref;
     }
 
+    @SuppressWarnings("NullAway")
     @Test
-    @DisplayName("patchLesson refuses an unknown parent id with 'Parent lesson not found'")
+    @DisplayName("updateLesson refuses a grandchild of the lesson as its parent")
     @TestTransaction
-    void patchLesson_unknownParentId_refused() {
-        final LessonViewDto lesson = this.createLessonUnder("patch_unknown_parent", null);
-        final LessonEntity patch = new LessonEntity();
-        patch.publicId = lesson.publicId;
-        final LessonEntity missingParent = new LessonEntity();
-        missingParent.id = Long.MAX_VALUE;
-        patch.parent = missingParent;
-
-        final var thrown = assertThrows(ValidationException.class, () -> this.lessonService.patchLesson(patch));
-
-        assertEquals("Parent lesson not found", thrown.getMessage());
-    }
-
-    @ParameterizedTest
-    @ValueSource(booleans = { false, true })
-    @DisplayName("patchLesson refuses the lesson itself or a descendant as parent")
-    @TestTransaction
-    void patchLesson_selfOrDescendantAsParent_refused(final boolean descendant) {
+    void updateLesson_grandchildAsParent_refused() {
         final LessonViewDto root = this.createLessonUnder("cycle_root", null);
         final LessonViewDto child = this.createLessonUnder("cycle_child", root);
         final LessonViewDto grandchild = this.createLessonUnder("cycle_grandchild", child);
-        final LessonViewDto newParent = descendant ? grandchild : root;
 
-        final LessonEntity patch = new LessonEntity();
-        patch.publicId = root.publicId;
-        patch.parent = this.parentRefTo(newParent);
+        final LessonEntity update = new LessonEntity();
+        update.publicId = root.publicId;
+        update.name = "renamed";
+        update.parent = this.parentRefTo(grandchild);
 
-        final var thrown = assertThrows(ValidationException.class, () -> this.lessonService.patchLesson(patch));
+        final var thrown = assertThrows(ValidationException.class, () -> this.lessonService.updateLesson(update));
 
         assertEquals("Cannot set parent to the lesson itself or one of its descendants", thrown.getMessage());
     }
 
     @Test
-    @DisplayName("patchLesson sets an existing lesson as parent")
+    @DisplayName("updateLesson sets an existing lesson as parent")
     @TestTransaction
-    void patchLesson_validParent_setsParent() {
-        final LessonViewDto parent = this.createLessonUnder("patch_valid_parent", null);
-        final LessonViewDto lesson = this.createLessonUnder("patch_valid_child", null);
-        final LessonEntity patch = new LessonEntity();
-        patch.publicId = lesson.publicId;
-        patch.parent = this.parentRefTo(parent);
+    void updateLesson_validParent_setsParent() {
+        final LessonViewDto parent = this.createLessonUnder("update_valid_parent", null);
+        final LessonViewDto lesson = this.createLessonUnder("update_valid_child", null);
+        final LessonEntity update = new LessonEntity();
+        update.publicId = lesson.publicId;
+        update.name = "renamed under parent";
+        update.parent = this.parentRefTo(parent);
 
-        final LessonViewDto patched = this.lessonService.patchLesson(patch);
+        final LessonViewDto updated = this.lessonService.updateLesson(update);
 
-        assertEquals(parent.publicId, patched.parentPublicId);
-        assertEquals(lesson.name, patched.name);
+        assertEquals(parent.publicId, updated.parentPublicId);
+        assertEquals("renamed under parent", updated.name);
     }
 }

@@ -41,23 +41,6 @@ public class UserGroupRepositoryIT {
 
     @Test
     @TestTransaction
-    public void testFindByIdOptional_found() {
-        final UserGroupEntity group = this.createGroup("fido");
-        final Optional<UserGroupEntity> found =
-                this.userGroupRepository.findByIdOptional(Objects.requireNonNull(group.id));
-        Assertions.assertTrue(found.isPresent());
-        Assertions.assertEquals(group.name, found.get().name);
-    }
-
-    @SuppressWarnings("NullAway")
-    @Test
-    @TestTransaction
-    public void testFindByIdOptional_notFound() {
-        Assertions.assertTrue(this.userGroupRepository.findByIdOptional(999_999L).isEmpty());
-    }
-
-    @Test
-    @TestTransaction
     public void testFindByPublicId_found() {
         final UserGroupEntity group = this.createGroup("fpub");
         final Optional<UserGroupEntity> found =
@@ -78,45 +61,6 @@ public class UserGroupRepositoryIT {
     @TestTransaction
     public void testFindByPublicId_notFound() {
         Assertions.assertTrue(this.userGroupRepository.findByPublicId("nonexistent").isEmpty());
-    }
-
-    @Test
-    @TestTransaction
-    public void testFindById_found() {
-        final UserGroupEntity group = this.createGroup("fid");
-        final UserGroupEntity found = this.userGroupRepository.findById(Objects.requireNonNull(group.id));
-        Assertions.assertNotNull(found);
-        Assertions.assertEquals(group.name, found.name);
-    }
-
-    @SuppressWarnings("NullAway")
-    @Test
-    @TestTransaction
-    public void testFindById_null() {
-        Assertions.assertNull(this.userGroupRepository.findById(null));
-    }
-
-    @SuppressWarnings("NullAway")
-    @Test
-    @TestTransaction
-    public void testFindById_notFound() {
-        Assertions.assertNull(this.userGroupRepository.findById(999_999L));
-    }
-
-    @Test
-    @TestTransaction
-    public void testFindByName_found() {
-        final UserGroupEntity group = this.createGroup("fnam");
-        final UserGroupEntity found = this.userGroupRepository.findByName(Objects.requireNonNull(group.name));
-        Assertions.assertNotNull(found);
-        Assertions.assertEquals(group.name, found.name);
-    }
-
-    @SuppressWarnings("NullAway")
-    @Test
-    @TestTransaction
-    public void testFindByName_notFound() {
-        Assertions.assertNull(this.userGroupRepository.findByName("NonexistentGroup_" + System.currentTimeMillis()));
     }
 
     @Test

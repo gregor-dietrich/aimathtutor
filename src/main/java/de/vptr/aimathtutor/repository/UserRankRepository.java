@@ -42,17 +42,6 @@ public class UserRankRepository extends AbstractRepository {
     }
 
     /**
-     * Retrieves an optional user rank by its unique identifier.
-     *
-     * @param id
-     *            the user rank ID
-     * @return an {@link Optional} containing the rank if found, empty otherwise
-     */
-    public Optional<UserRankEntity> findByIdOptional(final Long id) {
-        return Optional.ofNullable(this.findById(id));
-    }
-
-    /**
      * Retrieves a user rank by its public identifier.
      *
      * @param publicId
@@ -65,35 +54,6 @@ public class UserRankRepository extends AbstractRepository {
         }
         final var q = this.em.createNamedQuery("UserRank.findByPublicId", UserRankEntity.class);
         q.setParameter("p", publicId);
-        q.setMaxResults(1);
-        return q.getResultStream().findFirst();
-    }
-
-    /**
-     * Retrieves a user rank by its unique identifier.
-     *
-     * @param id
-     *            the user rank ID
-     * @return the {@link UserRankEntity} if found, null otherwise
-     */
-    @Nullable
-    public UserRankEntity findById(final Long id) {
-        if (id == null) {
-            return null;
-        }
-        return this.em.find(UserRankEntity.class, id);
-    }
-
-    /**
-     * Retrieves an optional user rank by its name.
-     *
-     * @param name
-     *            the name of the user rank to find
-     * @return an {@link Optional} containing the rank if found, empty otherwise
-     */
-    public Optional<UserRankEntity> findByName(final String name) {
-        final var q = this.em.createNamedQuery("UserRank.findByName", UserRankEntity.class);
-        q.setParameter("n", name);
         q.setMaxResults(1);
         return q.getResultStream().findFirst();
     }

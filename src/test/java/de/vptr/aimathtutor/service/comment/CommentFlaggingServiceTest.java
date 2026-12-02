@@ -33,6 +33,8 @@ import io.quarkus.test.junit.QuarkusTest;
 @QuarkusTest
 class CommentFlaggingServiceTest {
 
+    private static final String STUDENT_RANK_PUBLIC_ID = "01ARZ3NDEKTSV4RRFFQ69G5FAX";
+
     @Inject
     CommentFlaggingService flaggingService;
 
@@ -155,7 +157,7 @@ class CommentFlaggingServiceTest {
         }
 
         // Create additional flaggers to reach threshold
-        final UserRankEntity studentRank = this.userRankRepository.findById(3L);
+        final UserRankEntity studentRank = this.userRankRepository.findByPublicId(STUDENT_RANK_PUBLIC_ID).orElseThrow();
         for (int i = 0; i < AppConstants.COMMENT_AUTO_HIDE_THRESHOLD - flaggers.length; i++) {
             final UserEntity flagger = new UserEntity();
             flagger.username = "flagger" + i;

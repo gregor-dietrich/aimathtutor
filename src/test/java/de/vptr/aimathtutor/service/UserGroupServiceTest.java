@@ -18,8 +18,6 @@ import jakarta.inject.Inject;
 import jakarta.persistence.PersistenceException;
 import jakarta.transaction.Transactional;
 import jakarta.validation.ValidationException;
-import jakarta.ws.rs.WebApplicationException;
-import jakarta.ws.rs.core.Response;
 
 import org.hibernate.exception.ConstraintViolationException;
 import org.hibernate.exception.ConstraintViolationException.ConstraintKind;
@@ -228,22 +226,6 @@ class UserGroupServiceTest {
         assertEquals("Group not found", thrown.getMessage());
     }
 
-    @SuppressWarnings("NullAway")
-    @Test
-    @DisplayName("patchGroup updates only provided fields")
-    @TestTransaction
-    void testPatchGroup_updatesName() {
-        final UserGroupViewDto created = this.userGroupService.createGroup(this.buildDto());
-        final var entity = this.userGroupRepository.findByPublicId(created.publicId).orElseThrow();
-
-        final UserGroupDto patch = new UserGroupDto();
-        patch.name = "Patched Group Name";
-
-        final UserGroupViewDto patched = this.userGroupService.patchGroup(entity.id, patch);
-
-        assertEquals("Patched Group Name", patched.name);
-    }
-
     @Test
     @DisplayName("searchGroups with blank query returns all groups")
     @TestTransaction
@@ -274,17 +256,6 @@ class UserGroupServiceTest {
         assertNotNull(all);
         assertTrue(all.stream().anyMatch(g -> g.publicId.equals(created.publicId)),
                 "Newly created group should appear in getAllGroups");
-    }
-
-    @Test
-    @DisplayName("patchGroup throws NOT_FOUND for unknown group id")
-    @TestTransaction
-    void patchGroup_notFound_throwsNotFound() {
-        final UserGroupDto patch = new UserGroupDto();
-        patch.name = "Irrelevant";
-        final var thrown =
-                assertThrows(WebApplicationException.class, () -> this.userGroupService.patchGroup(-999L, patch));
-        assertEquals(Response.Status.NOT_FOUND.getStatusCode(), thrown.getResponse().getStatus());
     }
 
     @SuppressWarnings("NullAway")

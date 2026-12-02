@@ -36,43 +36,6 @@ public class LessonRepositoryIT {
 
     @Test
     @TestTransaction
-    public void testFindById_found() {
-        final LessonEntity lesson = this.createLesson("Algebra Basics");
-        final LessonEntity found = this.lessonRepository.findById(Objects.requireNonNull(lesson.id));
-        Assertions.assertNotNull(found);
-        Assertions.assertEquals("Algebra Basics", found.name);
-    }
-
-    @Test
-    @TestTransaction
-    @SuppressWarnings("NullAway")
-    public void testFindById_null() {
-        Assertions.assertNull(this.lessonRepository.findById(null));
-    }
-
-    @Test
-    @TestTransaction
-    public void testFindById_notFound() {
-        Assertions.assertNull(this.lessonRepository.findById(999_999L));
-    }
-
-    @Test
-    @TestTransaction
-    public void testFindByIdOptional_found() {
-        final LessonEntity lesson = this.createLesson("Calculus Intro");
-        final var found = this.lessonRepository.findByIdOptional(Objects.requireNonNull(lesson.id));
-        Assertions.assertTrue(found.isPresent());
-        Assertions.assertEquals("Calculus Intro", found.get().name);
-    }
-
-    @Test
-    @TestTransaction
-    public void testFindByIdOptional_notFound() {
-        Assertions.assertTrue(this.lessonRepository.findByIdOptional(999_999L).isEmpty());
-    }
-
-    @Test
-    @TestTransaction
     public void testFindByPublicId_found() {
         final LessonEntity lesson = this.createLesson("Geometry");
         final var found = this.lessonRepository.findByPublicId(Objects.requireNonNull(lesson.publicId));
@@ -102,18 +65,6 @@ public class LessonRepositoryIT {
         final List<Long> ids = all.stream().map(l -> l.id).toList();
         Assertions.assertTrue(ids.indexOf(beta.id) < ids.indexOf(alpha.id),
                 "findAllOrdered must return the newest lesson (beta, higher id) before the older one (alpha)");
-    }
-
-    @Test
-    @TestTransaction
-    public void testFindRootLessons_returnsLessonsWithNoParent() {
-        final LessonEntity root = this.createLesson("Root Lesson");
-        this.createLesson("Child Lesson", root);
-
-        final List<LessonEntity> roots = this.lessonRepository.findRootLessons();
-        Assertions.assertFalse(roots.isEmpty());
-        Assertions.assertTrue(roots.stream().allMatch(LessonEntity::isRootLesson));
-        Assertions.assertTrue(roots.stream().anyMatch(l -> "Root Lesson".equals(l.name)));
     }
 
     @Test

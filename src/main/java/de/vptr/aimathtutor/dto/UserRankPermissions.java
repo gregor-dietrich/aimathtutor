@@ -7,7 +7,7 @@ import jakarta.annotation.Nullable;
 
 /**
  * Shared identity, version and permission fields for {@link UserRankDto} and {@link UserRankViewDto}. Extracted to
- * eliminate CPD duplication. A permission with no entry was not provided, which a partial update leaves untouched.
+ * eliminate CPD duplication. A permission with no entry was not provided, and a write does not grant it.
  */
 public abstract class UserRankPermissions {
 

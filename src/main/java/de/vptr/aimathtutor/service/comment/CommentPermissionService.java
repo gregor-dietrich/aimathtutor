@@ -5,8 +5,6 @@ import java.util.Objects;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.validation.ValidationException;
-import jakarta.ws.rs.WebApplicationException;
-import jakarta.ws.rs.core.Response.Status;
 
 import org.jboss.logging.Logger;
 
@@ -41,24 +39,6 @@ public class CommentPermissionService {
      */
     public boolean isAuthor(final CommentEntity comment, final UserEntity user) {
         return user != null && comment.user != null && Objects.equals(comment.user.id, user.id);
-    }
-
-    /**
-     * Verifies that the requester is the author of the comment. Throws {@link WebApplicationException} with FORBIDDEN
-     * status if not.
-     *
-     * @param comment
-     *            the comment to check
-     * @param requester
-     *            the user requesting the action
-     * @throws WebApplicationException
-     *             if the requester is not the author
-     */
-    public void verifyIsAuthorOrThrow(final CommentEntity comment, final UserEntity requester) {
-        if (!this.isAuthor(comment, requester)) {
-            throw new WebApplicationException("Not authorized: you are not the author of this comment",
-                    Status.FORBIDDEN);
-        }
     }
 
     /**

@@ -16,10 +16,8 @@ import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
 
 import java.sql.SQLException;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Stream;
 
@@ -32,6 +30,7 @@ import jakarta.validation.ValidationException;
 
 import org.hibernate.exception.ConstraintViolationException;
 import org.hibernate.exception.ConstraintViolationException.ConstraintKind;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Named;
@@ -42,7 +41,6 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.MockedStatic;
 
 import com.vaadin.flow.server.VaadinSession;
@@ -58,6 +56,8 @@ import de.vptr.aimathtutor.service.security.AuthService;
 import de.vptr.aimathtutor.service.security.PermissionService;
 import de.vptr.aimathtutor.util.AppConstants;
 import de.vptr.aimathtutor.util.TestUserRankFactory;
+import io.quarkus.cache.Cache;
+import io.quarkus.cache.CacheName;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.TestTransaction;
 import io.quarkus.test.junit.QuarkusTest;
@@ -90,6 +90,10 @@ class UserRankServiceTest {
     @InjectMock
     PermissionService permissionService;
 
+    @Inject
+    @CacheName("user-ranks")
+    Cache rankCache;
+
     @SuppressWarnings("NullAway")
     @BeforeEach
     @Transactional
@@ -98,15 +102,13 @@ class UserRankServiceTest {
         // rank is read first: a call on a spy inside thenReturn() leaves the stubbing unfinished.
         final var adminRank = this.userRankRepository.findByPublicId(ADMIN_RANK_PUBLIC_ID).orElseThrow();
         when(this.permissionService.findCurrentUserRank()).thenReturn(adminRank);
-        // Clean up test ranks from previous runs
-        final List<String> testRankNames =
-                List.of("TestRank", "TestRankToUpdate", "TestRankToDelete", "TestAdminRank123", "TestUserRank456");
-        for (final String name : testRankNames) {
-            final var existing = this.userRankRepository.findByName(name);
-            if (existing.isPresent()) {
-                this.userRankRepository.deleteByPublicId(existing.get().publicId);
-            }
-        }
+    }
+
+    @AfterEach
+    void clearRankCache() {
+        // A rank list read inside a rolled-back test stays cached, since a write evicts the cache during the call,
+        // not when it commits; a later test would read ranks that no longer exist.
+        this.rankCache.invalidateAll().await().indefinitely();
     }
 
     @SuppressWarnings("NullAway")
@@ -129,71 +131,23 @@ class UserRankServiceTest {
         assertFalse(created.has(Permission.USER_EDIT));
     }
 
-    @SuppressWarnings("NullAway")
-    @Test
-    @DisplayName("Retrieve rank by ID")
-    @TestTransaction
-    void testFindById() {
-        // Setup: Create a rank
-        final UserRankDto rankDto = new UserRankDto();
-        rankDto.name = "TestRank";
-        rankDto.set(Permission.ADMIN_VIEW, true);
-        final UserRankViewDto created = this.userRankService.createRank(rankDto);
-
-        // Test: Find by ID
-        final var rankEntity = this.userRankRepository.findByPublicId(created.publicId).orElseThrow();
-        final Optional<UserRankViewDto> found = this.userRankService.findById(rankEntity.id);
-
-        assertTrue(found.isPresent());
-        assertEquals("TestRank", found.get().name);
-        assertTrue(found.get().has(Permission.ADMIN_VIEW));
-    }
-
-    @Test
-    @DisplayName("Find rank by name")
-    @TestTransaction
-    void testFindByName() {
-        // Setup: Create a rank
-        final UserRankDto rankDto = new UserRankDto();
-        rankDto.name = "TestRank";
-        this.userRankService.createRank(rankDto);
-
-        // Test: Find by name
-        final Optional<UserRankViewDto> found = this.userRankService.findByName("TestRank");
-
-        assertTrue(found.isPresent());
-        assertEquals("TestRank", found.get().name);
-    }
-
-    @Test
-    @DisplayName("findByName with a blank term returns empty instead of throwing")
-    @Transactional
-    void testFindByNameBlankReturnsEmpty() {
-        // A blank or whitespace-only term cannot match a stored rank, so the lookup yields an empty result
-        // rather than a ValidationException (which is reserved for the write paths).
-        assertTrue(this.userRankService.findByName("").isEmpty());
-        assertTrue(this.userRankService.findByName("   ").isEmpty());
-    }
-
     @Test
     @DisplayName("Get all ranks")
-    @Transactional
+    @TestTransaction
     void testGetAllRanks() {
         // Setup: Create multiple ranks
-        final UserRankDto rank1 = new UserRankDto();
-        rank1.name = "TestRank";
-        this.userRankService.createRank(rank1);
+        final String name1 = "AllRanks_" + UUID.randomUUID().toString().substring(0, 8);
+        this.userRankService.createRank(new UserRankDto(name1));
 
-        final UserRankDto rank2 = new UserRankDto();
-        rank2.name = "TestRankToUpdate";
-        this.userRankService.createRank(rank2);
+        final String name2 = "AllRanks_" + UUID.randomUUID().toString().substring(0, 8);
+        this.userRankService.createRank(new UserRankDto(name2));
 
         // Test: Get all ranks
         final List<UserRankViewDto> allRanks = this.userRankService.getAllRanks();
 
         assertFalse(allRanks.isEmpty());
-        assertTrue(allRanks.stream().anyMatch(r -> "TestRank".equals(r.name)));
-        assertTrue(allRanks.stream().anyMatch(r -> "TestRankToUpdate".equals(r.name)));
+        assertTrue(allRanks.stream().anyMatch(r -> name1.equals(r.name)));
+        assertTrue(allRanks.stream().anyMatch(r -> name2.equals(r.name)));
     }
 
     @Test
@@ -257,30 +211,13 @@ class UserRankServiceTest {
     }
 
     @SuppressWarnings("NullAway")
-    @ParameterizedTest(name = "{0}")
-    @EnumSource(Permission.class)
-    @DisplayName("patchRank leaves a permission the DTO leaves out untouched")
-    @TestTransaction
-    void patchRankLeavesMissingPermissionUntouched(final Permission permission) {
-        final UserRankDto createDto = new UserRankDto("Rank_" + UUID.randomUUID().toString().substring(0, 8));
-        createDto.set(permission, true);
-        final UserRankViewDto created = this.userRankService.createRank(createDto);
-
-        final UserRankDto patch = new UserRankDto("Rank_" + UUID.randomUUID().toString().substring(0, 8));
-        final UserRankViewDto patched = this.userRankService.patchRank(created.publicId, patch);
-
-        assertTrue(patched.has(permission));
-    }
-
-    @SuppressWarnings("NullAway")
     @Test
     @DisplayName("Search with empty query returns all ranks")
-    @Transactional
+    @TestTransaction
     void testSearchWithEmptyQuery() {
         // Setup: Create a rank
-        final UserRankDto rankDto = new UserRankDto();
-        rankDto.name = "TestRank";
-        this.userRankService.createRank(rankDto);
+        final String name = "EmptySearch_" + UUID.randomUUID().toString().substring(0, 8);
+        this.userRankService.createRank(new UserRankDto(name));
 
         // Test: Search with null/empty query should return all
         final List<UserRankViewDto> allWithNull = this.userRankService.searchRanks(null);
@@ -288,8 +225,8 @@ class UserRankServiceTest {
 
         assertFalse(allWithNull.isEmpty());
         assertFalse(allWithEmpty.isEmpty());
-        assertTrue(allWithNull.stream().anyMatch(r -> "TestRank".equals(r.name)));
-        assertTrue(allWithEmpty.stream().anyMatch(r -> "TestRank".equals(r.name)));
+        assertTrue(allWithNull.stream().anyMatch(r -> name.equals(r.name)));
+        assertTrue(allWithEmpty.stream().anyMatch(r -> name.equals(r.name)));
     }
 
     @Test
@@ -332,40 +269,6 @@ class UserRankServiceTest {
         rankDto.name = "   ";
 
         assertThrows(ValidationException.class, () -> this.userRankService.createRank(rankDto));
-    }
-
-    @Test
-    @DisplayName("findByPublicId returns empty for unknown publicId")
-    @Transactional
-    void testFindByPublicId_notFound() {
-        final var result = this.userRankService.findByPublicId("00000000000000000000000000");
-        assertFalse(result.isPresent());
-    }
-
-    @SuppressWarnings("NullAway")
-    @Test
-    @DisplayName("patchRank updates only provided fields")
-    @TestTransaction
-    void testPatchRank() {
-        final UserRankDto createDto = new UserRankDto();
-        createDto.name = "PatchTestRank_" + UUID.randomUUID().toString().substring(0, 8);
-        createDto.set(Permission.EXERCISE_ADD, false);
-        createDto.set(Permission.ADMIN_VIEW, false);
-        createDto.set(Permission.COMMENT_ADD, true);
-        final UserRankViewDto created = this.userRankService.createRank(createDto);
-
-        final UserRankDto patch = new UserRankDto();
-        patch.name = "PatchedName_" + UUID.randomUUID().toString().substring(0, 8);
-        patch.set(Permission.EXERCISE_ADD, true);
-
-        final UserRankViewDto patched = this.userRankService.patchRank(created.publicId, patch);
-
-        assertEquals(patch.name, patched.name, "Name should be updated");
-        assertTrue(patched.has(Permission.EXERCISE_ADD), "exerciseAdd should be updated to true");
-        assertEquals(created.get(Permission.ADMIN_VIEW), patched.get(Permission.ADMIN_VIEW),
-                "adminView should be unchanged after patch");
-        assertEquals(created.get(Permission.COMMENT_ADD), patched.get(Permission.COMMENT_ADD),
-                "commentAdd should be unchanged after patch");
     }
 
     @Test
@@ -514,51 +417,49 @@ class UserRankServiceTest {
                 assertThrows(PersistenceException.class, () -> this.userRankService.deleteRank(rank.publicId)));
     }
 
-    @ParameterizedTest(name = "{0} without {1}")
-    @MethodSource("editsStrippingOneFlag")
+    @ParameterizedTest(name = "without {0}")
+    @EnumSource(Permission.class)
     @DisplayName("The rank holding the last active administrators cannot lose a permission")
     @TestTransaction
-    void lastAdministratorRankKeepsAdministration(final String method, final Permission permission) {
+    void lastAdministratorRankKeepsAdministration(final Permission permission) {
         final UserRankViewDto rank = this.createAdministratorRankWithUser();
 
-        final var e = assertThrows(ValidationException.class, this.editRank(rank, method, permission));
+        final var e = assertThrows(ValidationException.class, this.editRank(rank, permission));
         assertEquals(AppConstants.LAST_ADMINISTRATOR_MESSAGE, e.getMessage());
     }
 
-    @ParameterizedTest(name = "{0}")
-    @ValueSource(strings = { "updateRank", "patchRank" })
+    @Test
     @DisplayName("The rank holding the last active administrators can be edited when it keeps every permission")
     @TestTransaction
-    void lastAdministratorRankCanBeEditedWithoutStripping(final String method) {
+    void lastAdministratorRankCanBeEditedWithoutStripping() {
         final UserRankViewDto rank = this.createAdministratorRankWithUser();
 
-        assertDoesNotThrow(this.editRank(rank, method, null));
+        assertDoesNotThrow(this.editRank(rank, null));
         assertTrue(UserRepository
                 .grantsAdministration(this.userRankRepository.findByPublicId(rank.publicId).orElseThrow()));
     }
 
-    @ParameterizedTest(name = "{0} without {1}")
-    @MethodSource("editsStrippingOneFlag")
+    @ParameterizedTest(name = "without {0}")
+    @EnumSource(Permission.class)
     @DisplayName("A rank can lose a permission while an administrator outside it remains")
     @TestTransaction
-    void administratorRankCanLoseAdministrationWhileAnotherRemains(final String method, final Permission permission) {
+    void administratorRankCanLoseAdministrationWhileAnotherRemains(final Permission permission) {
         final UserRankViewDto rank = this.createAdministratorRankWithUser();
         this.createActiveUser(ADMIN_RANK_PUBLIC_ID);
 
-        assertDoesNotThrow(this.editRank(rank, method, permission));
+        assertDoesNotThrow(this.editRank(rank, permission));
         assertFalse(UserRepository
                 .grantsAdministration(this.userRankRepository.findByPublicId(rank.publicId).orElseThrow()));
     }
 
-    @ParameterizedTest(name = "{0}")
-    @ValueSource(strings = { "updateRank", "patchRank" })
+    @Test
     @DisplayName("A rank can lose a permission when there is no active administrator to protect")
     @TestTransaction
-    void administratorRankCanLoseAdministrationWithoutActiveAdministrators(final String method) {
+    void administratorRankCanLoseAdministrationWithoutActiveAdministrators() {
         final UserRankViewDto rank = this.createAdministratorRankWithUser();
         this.banActiveAdministrators(null);
 
-        assertDoesNotThrow(this.editRank(rank, method, Permission.USER_EDIT));
+        assertDoesNotThrow(this.editRank(rank, Permission.USER_EDIT));
         assertFalse(UserRepository
                 .grantsAdministration(this.userRankRepository.findByPublicId(rank.publicId).orElseThrow()));
     }
@@ -568,12 +469,6 @@ class UserRankServiceTest {
         return Stream.of(Arguments.of(Named.of("plain", new PersistenceException("Connection lost"))),
                 Arguments.of(Named.of("check constraint", new ConstraintViolationException("Check failed",
                         new SQLException("Check failed", "23514"), ConstraintKind.CHECK, "rank_check"))));
-    }
-
-    /** Every rank edit paired with every flag it can strip. */
-    static Stream<Arguments> editsStrippingOneFlag() {
-        return Stream.of("updateRank", "patchRank")
-                .flatMap(method -> Arrays.stream(Permission.values()).map(flag -> Arguments.of(method, flag)));
     }
 
     /**
@@ -615,21 +510,11 @@ class UserRankServiceTest {
     }
 
     /**
-     * Builds the call that edits a rank granting every permission. The update sends the whole rank under a new name,
-     * switching off {@code stripped}; the patch sends only {@code stripped} switched off, or only a new name for null,
-     * since the rank already grants every permission.
+     * Builds the call that edits a rank granting every permission. It sends the whole rank under a new name, switching
+     * off {@code stripped}.
      */
     @SuppressWarnings("NullAway")
-    private Executable editRank(final UserRankViewDto rank, final String method, @Nullable final Permission stripped) {
-        if ("patchRank".equals(method)) {
-            final UserRankDto dto = new UserRankDto();
-            if (stripped == null) {
-                dto.name = "Renamed_" + UUID.randomUUID().toString().substring(0, 8);
-            } else {
-                dto.set(stripped, false);
-            }
-            return () -> this.userRankService.patchRank(rank.publicId, dto);
-        }
+    private Executable editRank(final UserRankViewDto rank, @Nullable final Permission stripped) {
         final UserRankDto dto = TestUserRankFactory.rankWithout(stripped);
         return () -> this.userRankService.updateRank(rank.publicId, dto);
     }

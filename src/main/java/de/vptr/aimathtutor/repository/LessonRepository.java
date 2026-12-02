@@ -20,32 +20,6 @@ import de.vptr.aimathtutor.util.SearchPatternUtil;
 public class LessonRepository extends AbstractRepository {
 
     /**
-     * Retrieves a lesson by its unique identifier.
-     *
-     * @param id
-     *            the lesson ID
-     * @return the {@link LessonEntity} if found, null otherwise
-     */
-    @Nullable
-    public LessonEntity findById(final Long id) {
-        if (id == null) {
-            return null;
-        }
-        return this.em.find(LessonEntity.class, id);
-    }
-
-    /**
-     * Retrieves an optional lesson by its unique identifier.
-     *
-     * @param id
-     *            the lesson ID
-     * @return an {@link Optional} containing the lesson if found, empty otherwise
-     */
-    public Optional<LessonEntity> findByIdOptional(final Long id) {
-        return Optional.ofNullable(this.findById(id));
-    }
-
-    /**
      * Retrieves a lesson by its public identifier.
      *
      * @param publicId
@@ -85,17 +59,6 @@ public class LessonRepository extends AbstractRepository {
                 this.em.createQuery("FROM LessonEntity ORDER BY id DESC", LessonEntity.class);
         q.setFirstResult(page * pageSize);
         q.setMaxResults(pageSize);
-        return q.getResultList();
-    }
-
-    /**
-     * Retrieves all root-level lessons (lessons with no parent).
-     *
-     * @return a list of root {@link LessonEntity} objects ordered descending by ID
-     */
-    public List<LessonEntity> findRootLessons() {
-        final TypedQuery<LessonEntity> q =
-                this.em.createQuery("FROM LessonEntity WHERE parent IS NULL ORDER BY id DESC", LessonEntity.class);
         return q.getResultList();
     }
 

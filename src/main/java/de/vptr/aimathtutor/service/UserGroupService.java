@@ -10,8 +10,6 @@ import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import jakarta.validation.Valid;
 import jakarta.validation.ValidationException;
-import jakarta.ws.rs.WebApplicationException;
-import jakarta.ws.rs.core.Response;
 
 import org.hibernate.exception.ConstraintViolationException;
 import org.hibernate.exception.ConstraintViolationException.ConstraintKind;
@@ -138,9 +136,8 @@ public class UserGroupService {
         }
 
         final UserGroupEntity group = new UserGroupEntity();
-        // Store the name as canonical plain text: it is used for equality lookups (findByName) and
-        // search, and is rendered as a Vaadin text node (escaped at output). HTML-encoding it here
-        // would corrupt those lookups and the displayed value.
+        // Store the name as canonical plain text: it is searched and is rendered as a Vaadin text node
+        // (escaped at output). HTML-encoding it here would corrupt both the search and the displayed value.
         group.name = groupDto.name;
         this.userGroupRepository.persist(group);
 
@@ -177,40 +174,6 @@ public class UserGroupService {
         existingGroup.name = groupDto.name;
         this.userGroupRepository.persist(existingGroup);
 
-        return new UserGroupViewDto(existingGroup);
-    }
-
-    /**
-     * Partially updates a user group (PATCH semantics). Only updates group properties that are explicitly provided in
-     * the DTO; null values are ignored.
-     *
-     * @param id
-     *            the group ID to update
-     * @param groupDto
-     *            the partial group data with selected fields to update
-     * @return the updated {@link UserGroupViewDto}
-     * @throws WebApplicationException
-     *             if group not found (NOT_FOUND status)
-     * @throws ValidationException
-     *             if the session has ended
-     * @throws PermissionDeniedException
-     *             if the caller may not edit groups
-     */
-    @Transactional
-    public UserGroupViewDto patchGroup(final Long id, final @Valid UserGroupDto groupDto) {
-        this.permissionService.requireUserGroupEdit();
-
-        final UserGroupEntity existingGroup = this.userGroupRepository.findById(id);
-        if (existingGroup == null) {
-            throw new WebApplicationException("Group not found", Response.Status.NOT_FOUND);
-        }
-
-        // Partial update (PATCH semantics) - only update provided fields
-        if (groupDto.name != null && !groupDto.name.isBlank()) {
-            existingGroup.name = groupDto.name;
-        }
-
-        this.userGroupRepository.persist(existingGroup);
         return new UserGroupViewDto(existingGroup);
     }
 

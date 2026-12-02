@@ -8,7 +8,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.when;
 
 import java.util.UUID;
-import java.util.function.BiConsumer;
 
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
@@ -37,8 +36,7 @@ import io.quarkus.test.TestTransaction;
 import io.quarkus.test.junit.QuarkusTest;
 
 /**
- * A full update (PUT) of a user or rank carrying the version the caller loaded is refused when the stored version has
- * moved on; a null version skips the check.
+ * Version checks of user and rank writes.
  */
 @QuarkusTest
 class StaleEditTest {
@@ -178,11 +176,23 @@ class StaleEditTest {
         assertFalse(this.userRepository.findByPublicId(loaded.publicId).orElseThrow().banned);
     }
 
+    @SuppressWarnings("NullAway")
     @Test
     @DisplayName("A stale rank update is refused and the other change stays")
     @TestTransaction
     void staleRankUpdateIsRefused() {
-        this.assertStaleRankWriteRefused(this.userRankService::updateRank);
+        final UserRankViewDto loaded = this.createRank();
+        final UserRankDto stale = loaded.toUserRankDto();
+        this.removeUserAdd(loaded);
+        stale.name = "Renamed_" + UUID.randomUUID().toString().substring(0, 8);
+
+        final var ex =
+                assertThrows(ValidationException.class, () -> this.userRankService.updateRank(loaded.publicId, stale));
+
+        assertEquals(AppConstants.STALE_EDIT_MESSAGE, ex.getMessage());
+        final var stored = this.userRankRepository.findByPublicId(loaded.publicId).orElseThrow();
+        assertFalse(stored.has(Permission.USER_ADD));
+        assertEquals(loaded.name, stored.name);
     }
 
     @SuppressWarnings("NullAway")
@@ -267,11 +277,26 @@ class StaleEditTest {
         assertEquals(AppConstants.PRIVILEGE_CEILING_MESSAGE, ex.getMessage());
     }
 
+    @SuppressWarnings("NullAway")
     @Test
-    @DisplayName("A stale rank patch is refused and the other change stays")
+    @DisplayName("A stale DTO for a rank above the caller's ceiling gets the ceiling message")
     @TestTransaction
-    void staleRankPatchIsRefused() {
-        this.assertStaleRankWriteRefused(this.userRankService::patchRank);
+    void rankCeilingBeatsStaleVersion() {
+        final UserRankViewDto loaded = this.createRank();
+        final UserRankDto stale = loaded.toUserRankDto();
+        this.removeUserAdd(loaded);
+        // The stored rank still grants USER_EDIT, which the caller's rank lacks
+        final UserRankDto lowerDto = new UserRankDto();
+        lowerDto.name = "Rank_" + UUID.randomUUID().toString().substring(0, 8);
+        lowerDto.set(Permission.ADMIN_VIEW, true);
+        final UserRankViewDto lower = this.userRankService.createRank(lowerDto);
+        when(this.permissionService.findCurrentUserRank())
+                .thenReturn(this.userRankRepository.findByPublicId(lower.publicId).orElseThrow());
+
+        final var ex =
+                assertThrows(ValidationException.class, () -> this.userRankService.updateRank(loaded.publicId, stale));
+
+        assertEquals(AppConstants.PRIVILEGE_CEILING_MESSAGE, ex.getMessage());
     }
 
     @SuppressWarnings("NullAway")
@@ -280,9 +305,7 @@ class StaleEditTest {
     @TestTransaction
     void nullRankVersionSkipsCheck() {
         final UserRankViewDto loaded = this.createRank();
-        final UserRankDto removal = new UserRankDto();
-        removal.set(Permission.USER_ADD, false);
-        this.userRankService.patchRank(loaded.publicId, removal);
+        this.removeUserAdd(loaded);
         final UserRankDto dto = loaded.toUserRankDto();
         dto.version = null;
         dto.name = "Renamed_" + UUID.randomUUID().toString().substring(0, 8);
@@ -338,21 +361,12 @@ class StaleEditTest {
         }
     }
 
+    /** The concurrent change of the stale-edit tests: a full update of the rank with USER_ADD switched off. */
     @SuppressWarnings("NullAway")
-    private void assertStaleRankWriteRefused(final BiConsumer<String, UserRankDto> write) {
-        final UserRankViewDto loaded = this.createRank();
-        final UserRankDto stale = loaded.toUserRankDto();
-        final UserRankDto removal = new UserRankDto();
+    private void removeUserAdd(final UserRankViewDto rank) {
+        final UserRankDto removal = rank.toUserRankDto();
         removal.set(Permission.USER_ADD, false);
-        this.userRankService.patchRank(loaded.publicId, removal);
-        stale.name = "Renamed_" + UUID.randomUUID().toString().substring(0, 8);
-
-        final var ex = assertThrows(ValidationException.class, () -> write.accept(loaded.publicId, stale));
-
-        assertEquals(AppConstants.STALE_EDIT_MESSAGE, ex.getMessage());
-        final var stored = this.userRankRepository.findByPublicId(loaded.publicId).orElseThrow();
-        assertFalse(stored.has(Permission.USER_ADD));
-        assertEquals(loaded.name, stored.name);
+        this.userRankService.updateRank(rank.publicId, removal);
     }
 
     private String commitUser() {

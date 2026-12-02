@@ -78,13 +78,11 @@ class SessionEndedWriteTest {
         final Consumer<SessionEndedWriteTest> createRank = t -> t.userRankService.createRank(validRankDto());
         final Consumer<SessionEndedWriteTest> updateRank =
                 t -> t.userRankService.updateRank(STUDENT_RANK_PUBLIC_ID, validRankDto());
-        final Consumer<SessionEndedWriteTest> patchRank =
-                t -> t.userRankService.patchRank(STUDENT_RANK_PUBLIC_ID, new UserRankDto());
         final Consumer<SessionEndedWriteTest> deleteRank = t -> t.userRankService.deleteRank(STUDENT_RANK_PUBLIC_ID);
         return Stream.of(Arguments.of("createUser", createUser), Arguments.of("updateUser", updateUser),
                 Arguments.of("patchUser", patchUser), Arguments.of("deleteUser", deleteUser),
                 Arguments.of("createRank", createRank), Arguments.of("updateRank", updateRank),
-                Arguments.of("patchRank", patchRank), Arguments.of("deleteRank", deleteRank));
+                Arguments.of("deleteRank", deleteRank));
     }
 
     @SuppressWarnings("NullAway")

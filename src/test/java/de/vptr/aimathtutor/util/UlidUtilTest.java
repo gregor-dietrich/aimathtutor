@@ -7,8 +7,6 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import jakarta.ws.rs.BadRequestException;
-
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -81,15 +79,15 @@ class UlidUtilTest {
     }
 
     @Test
-    @DisplayName("Should throw BadRequestException for invalid ULID")
-    void shouldThrowBadRequestExceptionForInvalidUlid() {
-        assertThrows(BadRequestException.class, () -> UlidUtil.requireValid("invalid"));
+    @DisplayName("Should throw IllegalArgumentException for invalid ULID")
+    void shouldThrowIllegalArgumentExceptionForInvalidUlid() {
+        assertThrows(IllegalArgumentException.class, () -> UlidUtil.requireValid("invalid"));
     }
 
     @SuppressWarnings("NullAway")
     @Test
-    @DisplayName("Should throw BadRequestException for null ULID")
-    void shouldThrowBadRequestExceptionForNullUlid() {
-        assertThrows(BadRequestException.class, () -> UlidUtil.requireValid(null));
+    @DisplayName("Should throw IllegalArgumentException for null ULID")
+    void shouldThrowIllegalArgumentExceptionForNullUlid() {
+        assertThrows(IllegalArgumentException.class, () -> UlidUtil.requireValid(null));
     }
 }

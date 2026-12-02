@@ -132,7 +132,7 @@ class DbTimestampIT {
         final var user = new UserEntity();
         user.username = "timestamp_user";
         user.password = "secret";
-        user.rank = this.userRankRepository.findById(1L);
+        user.rank = this.em.find(UserRankEntity.class, 1L);
 
         this.userRepository.persist(user);
         this.em.flush();
@@ -364,7 +364,7 @@ class DbTimestampIT {
         final var user = new UserEntity();
         user.username = username;
         user.password = "secret";
-        user.rank = this.userRankRepository.findById(1L);
+        user.rank = this.em.find(UserRankEntity.class, 1L);
         this.userRepository.persist(user);
         return user;
     }

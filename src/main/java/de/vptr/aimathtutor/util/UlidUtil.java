@@ -1,7 +1,5 @@
 package de.vptr.aimathtutor.util;
 
-import jakarta.ws.rs.BadRequestException;
-
 import com.github.f4b6a3.ulid.UlidCreator;
 
 /**
@@ -28,12 +26,12 @@ public final class UlidUtil {
      *
      * @param ulid
      *            the ULID string to validate
-     * @throws BadRequestException
+     * @throws IllegalArgumentException
      *             if the ULID format is invalid
      */
     public static void requireValid(final String ulid) {
         if (!isValid(ulid)) {
-            throw new BadRequestException("Invalid ULID format: " + ulid);
+            throw new IllegalArgumentException("Invalid ULID format: " + ulid);
         }
     }
 }

@@ -2,7 +2,6 @@ package de.vptr.aimathtutor.service;
 
 import java.util.List;
 import java.util.Objects;
-import java.util.Optional;
 
 import jakarta.annotation.Nullable;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -56,40 +55,6 @@ public class LessonService {
     @Transactional
     public List<LessonViewDto> getAllLessons(final int page, final int pageSize) {
         return this.lessonRepository.findAllOrdered(page, pageSize).stream().map(LessonViewDto::new).toList();
-    }
-
-    /**
-     * Finds a lesson by ID.
-     *
-     * @param id
-     *            the lesson ID
-     * @return an {@link Optional} containing the {@link LessonViewDto}, or empty if not found
-     */
-    @Transactional
-    public Optional<LessonViewDto> findById(final Long id) {
-        return this.lessonRepository.findByIdOptional(id).map(LessonViewDto::new);
-    }
-
-    /**
-     * Retrieves all root-level lessons (lessons without a parent).
-     *
-     * @return a list of root {@link LessonViewDto}s
-     */
-    @Transactional
-    public List<LessonViewDto> findRootLessons() {
-        return this.lessonRepository.findRootLessons().stream().map(LessonViewDto::new).toList();
-    }
-
-    /**
-     * Retrieves all lessons that are direct children of a parent lesson.
-     *
-     * @param parentId
-     *            the parent lesson ID
-     * @return a list of child {@link LessonViewDto}s
-     */
-    @Transactional
-    public List<LessonViewDto> findByParentId(final Long parentId) {
-        return this.lessonRepository.findByParentId(parentId).stream().map(LessonViewDto::new).toList();
     }
 
     /**
@@ -157,45 +122,6 @@ public class LessonService {
         // A null parent makes it a root lesson; a given one carries only its public ID
         existingLesson.parent = lesson.parent == null ? null : this.requireValidParent(
                 this.lessonRepository.findByPublicId(lesson.parent.publicId).orElse(null), existingLesson);
-
-        final LessonEntity persisted = this.lessonRepository.persist(existingLesson);
-        return new LessonViewDto(persisted);
-    }
-
-    /**
-     * Partially updates an existing lesson (PATCH semantics). Only updates lesson properties that are explicitly
-     * provided; null values are ignored. Validates parent if being changed and prevents circular references.
-     *
-     * @param lesson
-     *            the lesson entity with partial update details (must have its public ID set)
-     * @return the updated {@link LessonViewDto}
-     * @throws ValidationException
-     *             if the lesson or its parent is not found, the parent would create a circular reference, or the
-     *             session has ended
-     * @throws PermissionDeniedException
-     *             if the caller may not edit lessons
-     */
-    @Transactional
-    public LessonViewDto patchLesson(final LessonEntity lesson) {
-        this.permissionService.requireLessonEdit();
-
-        final var existingLesson = this.requireLessonFound(lesson.publicId);
-
-        // Partial update (PATCH semantics) - only update provided fields
-        if (lesson.name != null) {
-            existingLesson.name = STRICT_HTML_POLICY.sanitize(lesson.name);
-        }
-
-        // Handle parent change if provided
-        if (lesson.parent != null) {
-            if (lesson.parent.id != null) {
-                existingLesson.parent =
-                        this.requireValidParent(this.lessonRepository.findById(lesson.parent.id), existingLesson);
-            } else {
-                // Set to null if parent ID is null (making it a root lesson)
-                existingLesson.parent = null;
-            }
-        }
 
         final LessonEntity persisted = this.lessonRepository.persist(existingLesson);
         return new LessonViewDto(persisted);

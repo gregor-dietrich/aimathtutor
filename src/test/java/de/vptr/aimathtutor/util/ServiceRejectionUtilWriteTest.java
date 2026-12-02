@@ -13,8 +13,6 @@ import java.util.logging.LogRecord;
 
 import jakarta.validation.UnexpectedTypeException;
 import jakarta.validation.ValidationException;
-import jakarta.ws.rs.WebApplicationException;
-import jakarta.ws.rs.core.Response;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -119,20 +117,6 @@ class ServiceRejectionUtilWriteTest {
                     ServiceRejectionUtil.runWrite(this.throwing(new UnexpectedTypeException("no validator")), FAILURE));
             notifications.verify(() -> NotificationUtil.showError(FAILURE_SHOWN));
             notifications.verifyNoMoreInteractions();
-        }
-    }
-
-    @Test
-    @DisplayName("A REST exception with a 4xx status is no rejection: the failure message shows, logged at ERROR")
-    void testRunWrite_webApplicationExceptionIsUnexpected() {
-        try (MockedStatic<NotificationUtil> notifications = mockStatic(NotificationUtil.class)) {
-            final var failure = new WebApplicationException("refused", Response.Status.BAD_REQUEST);
-            final var errors = atLeast(Level.SEVERE, TestLogCapture.capture(ServiceRejectionUtil.class,
-                    () -> assertFalse(ServiceRejectionUtil.runWrite(this.throwing(failure), FAILURE))));
-            notifications.verify(() -> NotificationUtil.showError(FAILURE_SHOWN));
-            notifications.verifyNoMoreInteractions();
-            assertEquals(1, errors.size());
-            assertEquals(failure, errors.getFirst().getThrown());
         }
     }
 

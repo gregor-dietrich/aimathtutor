@@ -28,7 +28,7 @@ import io.quarkus.test.InjectMock;
 import io.quarkus.test.TestTransaction;
 import io.quarkus.test.junit.QuarkusTest;
 
-/** Content sanitising, required-field messages and PUT/PATCH field semantics of {@link ExerciseService}. */
+/** Content sanitising, required-field messages and PUT field semantics of {@link ExerciseService}. */
 @QuarkusTest
 class ExerciseServiceContentTest {
 
@@ -59,7 +59,7 @@ class ExerciseServiceContentTest {
 
     private static final String SCRIPT_CONTENT = "<script>alert(1)</script>text";
 
-    /** An exercise carrying every flag and Graspable field, to see which of them a write keeps. */
+    /** An exercise carrying every flag and Graspable field, to see that an update replaces them. */
     private ExerciseViewDto createFullExercise() {
         final ExerciseDto dto = this.buildDto(true);
         dto.commentable = Boolean.TRUE;
@@ -97,18 +97,6 @@ class ExerciseServiceContentTest {
         update.content = SCRIPT_CONTENT;
 
         this.assertScriptRemoved(this.exerciseService.updateExercise(created.publicId, update));
-    }
-
-    @SuppressWarnings("NullAway")
-    @Test
-    @DisplayName("patchExercise strips script elements from the content")
-    @TestTransaction
-    void patchExercise_sanitisesContent() {
-        final ExerciseViewDto created = this.exerciseService.createExercise(this.buildDto(true));
-        final ExerciseDto patch = new ExerciseDto();
-        patch.content = SCRIPT_CONTENT;
-
-        this.assertScriptRemoved(this.exerciseService.patchExercise(created.publicId, patch));
     }
 
     @SuppressWarnings("NullAway")
@@ -173,29 +161,4 @@ class ExerciseServiceContentTest {
         assertNull(updated.graspableHints);
     }
 
-    @SuppressWarnings("NullAway")
-    @Test
-    @DisplayName("patchExercise stores only the provided Graspable fields and commentable, and ignores a blank title")
-    @TestTransaction
-    void patchExercise_graspableFieldsOnly_keepsTheRest() {
-        final ExerciseViewDto created = this.createFullExercise();
-
-        final ExerciseDto patch = new ExerciseDto();
-        patch.title = "   ";
-        patch.commentable = Boolean.FALSE;
-        patch.graspableInitialExpression = "2x = 10";
-        patch.graspableDifficulty = DifficultyLevel.EXPERT;
-        patch.graspableHints = "Divide by two";
-        final ExerciseViewDto patched = this.exerciseService.patchExercise(created.publicId, patch);
-
-        assertFalse(patched.commentable);
-        assertEquals("2x = 10", patched.graspableInitialExpression);
-        assertEquals(DifficultyLevel.EXPERT, patched.graspableDifficulty);
-        assertEquals("Divide by two", patched.graspableHints);
-        assertEquals(created.title, patched.title);
-        assertEquals(created.content, patched.content);
-        assertTrue(patched.published);
-        assertTrue(patched.graspableEnabled);
-        assertEquals("x = 5", patched.graspableTargetExpression);
-    }
 }

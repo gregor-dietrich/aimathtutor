@@ -161,12 +161,6 @@ public class CommentRepositoryIT extends AbstractRepositoryIT {
 
     @Test
     @TestTransaction
-    public void testDeleteById_notFoundReturnsFalse() {
-        Assertions.assertFalse(this.commentRepository.deleteById(-999L));
-    }
-
-    @Test
-    @TestTransaction
     public void testDeleteByPublicId_notFoundReturnsFalse() {
         Assertions.assertFalse(this.commentRepository.deleteByPublicId("00000000000000000000000000"));
     }
@@ -200,29 +194,11 @@ public class CommentRepositoryIT extends AbstractRepositoryIT {
 
     @Test
     @TestTransaction
-    public void testFindById_found() {
-        final CommentEntity c = this.createComment("fid");
-        final CommentEntity found = this.commentRepository.findById(Objects.requireNonNull(c.id));
-        Assertions.assertNotNull(found);
-        Assertions.assertEquals(c.content, found.content);
-    }
-
-    @Test
-    @TestTransaction
     public void testFindByUserIdWithRelations_found() {
         final CommentEntity c = this.createComment("fuidwr");
         final Long userId = Objects.requireNonNull(Objects.requireNonNull(c.user).id);
         final List<CommentEntity> result = this.commentRepository.findByUserIdWithRelations(userId);
         Assertions.assertFalse(result.isEmpty());
-    }
-
-    @Test
-    @TestTransaction
-    public void testDeleteById_existingComment() {
-        final CommentEntity c = this.createComment("delid");
-        final Long id = Objects.requireNonNull(c.id);
-        Assertions.assertTrue(this.commentRepository.deleteById(id));
-        Assertions.assertNull(this.commentRepository.findById(id));
     }
 
     @Test

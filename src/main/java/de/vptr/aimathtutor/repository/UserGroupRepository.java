@@ -3,7 +3,6 @@ package de.vptr.aimathtutor.repository;
 import java.util.List;
 import java.util.Optional;
 
-import jakarta.annotation.Nullable;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
 
@@ -26,17 +25,6 @@ public class UserGroupRepository extends AbstractRepository {
     }
 
     /**
-     * Retrieves an optional user group by its unique identifier.
-     *
-     * @param id
-     *            the user group ID
-     * @return an {@link Optional} containing the user group if found, empty otherwise
-     */
-    public Optional<UserGroupEntity> findByIdOptional(final Long id) {
-        return Optional.ofNullable(this.findById(id));
-    }
-
-    /**
      * Retrieves a user group by its public identifier.
      *
      * @param publicId
@@ -51,36 +39,6 @@ public class UserGroupRepository extends AbstractRepository {
         q.setParameter("p", publicId);
         q.setMaxResults(1);
         return q.getResultStream().findFirst();
-    }
-
-    /**
-     * Retrieves a user group by its unique identifier.
-     *
-     * @param id
-     *            the user group ID
-     * @return the {@link UserGroupEntity} if found, null otherwise
-     */
-    @Nullable
-    public UserGroupEntity findById(final Long id) {
-        if (id == null) {
-            return null;
-        }
-        return this.em.find(UserGroupEntity.class, id);
-    }
-
-    /**
-     * Retrieves a user group by its name.
-     *
-     * @param name
-     *            the name of the user group to find
-     * @return the {@link UserGroupEntity} if found, null otherwise
-     */
-    @Nullable
-    public UserGroupEntity findByName(final String name) {
-        final var q = this.em.createNamedQuery("UserGroup.findByName", UserGroupEntity.class);
-        q.setParameter("n", name);
-        q.setMaxResults(1);
-        return q.getResultStream().findFirst().orElse(null);
     }
 
     /**
