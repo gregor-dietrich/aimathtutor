@@ -27,12 +27,12 @@ import jakarta.annotation.Nullable;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceException;
+import jakarta.transaction.RollbackException;
 import jakarta.transaction.Transactional;
 import jakarta.validation.ValidationException;
 
 import org.hibernate.exception.ConstraintViolationException;
 import org.hibernate.exception.ConstraintViolationException.ConstraintKind;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Named;
@@ -59,8 +59,8 @@ import de.vptr.aimathtutor.service.security.AuthService;
 import de.vptr.aimathtutor.service.security.PermissionService;
 import de.vptr.aimathtutor.util.AppConstants;
 import de.vptr.aimathtutor.util.TestUserRankFactory;
-import io.quarkus.cache.Cache;
-import io.quarkus.cache.CacheName;
+import io.quarkus.narayana.jta.QuarkusTransaction;
+import io.quarkus.narayana.jta.QuarkusTransactionException;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.TestTransaction;
 import io.quarkus.test.junit.QuarkusTest;
@@ -95,10 +95,6 @@ class UserRankServiceTest {
     @InjectMock
     PermissionService permissionService;
 
-    @Inject
-    @CacheName("user-ranks")
-    Cache rankCache;
-
     @SuppressWarnings("NullAway")
     @BeforeEach
     @Transactional
@@ -107,13 +103,6 @@ class UserRankServiceTest {
         // rank is read first: a call on a spy inside thenReturn() leaves the stubbing unfinished.
         final var adminRank = this.userRankRepository.findByPublicId(ADMIN_RANK_PUBLIC_ID).orElseThrow();
         when(this.permissionService.findCurrentUserRank()).thenReturn(adminRank);
-    }
-
-    @AfterEach
-    void clearRankCache() {
-        // A rank list read inside a rolled-back test stays cached, since a write evicts the cache during the call,
-        // not when it commits; a later test would read ranks that no longer exist.
-        this.rankCache.invalidateAll().await().indefinitely();
     }
 
     @SuppressWarnings("NullAway")
@@ -153,6 +142,44 @@ class UserRankServiceTest {
         assertFalse(allRanks.isEmpty());
         assertTrue(allRanks.stream().anyMatch(r -> name1.equals(r.name)));
         assertTrue(allRanks.stream().anyMatch(r -> name2.equals(r.name)));
+    }
+
+    @Test
+    @DisplayName("A rank list read inside a rank write that rolls back does not outlive it")
+    void testGetAllRanks_afterRolledBackWrite() {
+        final String name = "RolledBack_" + UUID.randomUUID().toString().substring(0, 8);
+        // Running to the end of a transaction marked for rollback reports the rollback as an exception; a failed
+        // assertion inside would be its cause instead
+        final var rollback =
+                assertThrows(QuarkusTransactionException.class, () -> QuarkusTransaction.requiringNew().run(() -> {
+                    this.userRankService.createRank(new UserRankDto(name));
+                    assertTrue(this.userRankService.getAllRanks().stream().anyMatch(r -> name.equals(r.name)));
+                    QuarkusTransaction.setRollbackOnly();
+                }));
+        assertInstanceOf(RollbackException.class, rollback.getCause());
+
+        assertFalse(this.userRankService.getAllRanks().stream().anyMatch(r -> name.equals(r.name)));
+    }
+
+    @SuppressWarnings("NullAway")
+    @Test
+    @DisplayName("A rank list read by another transaction during a rank write does not outlive its commit")
+    void testGetAllRanks_afterCommittedWrite() {
+        final String name = "Committed_" + UUID.randomUUID().toString().substring(0, 8);
+        try {
+            QuarkusTransaction.requiringNew().run(() -> {
+                this.userRankService.createRank(new UserRankDto(name));
+                // Another request's read while the write is still open sees the ranks as they were before it
+                assertFalse(QuarkusTransaction.requiringNew().call(this.userRankService::getAllRanks).stream()
+                        .anyMatch(r -> name.equals(r.name)));
+            });
+
+            assertTrue(this.userRankService.getAllRanks().stream().anyMatch(r -> name.equals(r.name)));
+        } finally {
+            QuarkusTransaction.requiringNew()
+                    .run(() -> this.userRankService.getAllRanks().stream().filter(r -> name.equals(r.name))
+                            .forEach(r -> this.userRankRepository.deleteByPublicId(r.publicId)));
+        }
     }
 
     @Test

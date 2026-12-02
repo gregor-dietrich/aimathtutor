@@ -122,10 +122,9 @@ python3 3.11 or later (the first target downloads devkit's pinned Maven), plus
 
 5. Restart the app with `docker compose restart app`. This step is required: it
    clears the failed-login lockouts that the forgotten password has probably
-   triggered, ends every open session at once (the new password ends the
+   triggered and ends every open session at once (the new password ends the
    account's other sessions too, but only once their 30-second sign-in cache
-   lapses, since a database edit doesn't notify the app), and drops the cached
-   rank list, so the Ranks page doesn't show, and re-save, the old permissions.
+   lapses, since a database edit doesn't notify the app).
 
 If logging in fails with a server error after the reset, check that the app
 still mounts its original encryption key volume: a reset doesn't help when the
