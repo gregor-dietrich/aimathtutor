@@ -16,6 +16,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 import jakarta.inject.Inject;
@@ -32,6 +33,7 @@ import com.vaadin.flow.server.VaadinRequest;
 import com.vaadin.flow.server.VaadinService;
 import com.vaadin.flow.server.VaadinSession;
 
+import de.vptr.aimathtutor.dto.AuthResultDto;
 import de.vptr.aimathtutor.entity.UserEntity;
 import de.vptr.aimathtutor.repository.UserRepository;
 import de.vptr.aimathtutor.util.AppConstants;
@@ -113,10 +115,35 @@ class AuthServiceFailurePathsTest {
         final var username = "locked_" + UUID.randomUUID();
         doReturn(600L).when(this.loginAttemptService).recordFailedAccountAttempt(username);
 
-        final var warnings = TestLogCapture.warnings(AuthService.class,
+        final var warnings = TestLogCapture.warnings(LoginThrottle.class,
                 () -> assertFalse(this.authService.authenticate(username, PASSWORD).isSuccess()));
 
         assertEquals(List.of("Sign-ins to one account are locked for 600s after repeated failures"), warnings);
+    }
+
+    @Test
+    @DisplayName("a failure that locks the client again logs a warning with the new lock's length")
+    void clientRelockWarnsWithItsLength() {
+        final var client = AuthServiceLoginThrottleTest.randomDocumentationIpv6();
+        final var clientKey = Objects.requireNonNull(ClientIpUtil.loginClientKey(client));
+        doReturn(60L).when(this.loginAttemptService).recordFailedAttempt(clientKey);
+
+        final var warnings = TestLogCapture.warnings(LoginThrottle.class,
+                () -> AuthServiceLoginThrottleTest.authenticateFrom(this.authService, mock(VaadinSession.class),
+                        "relock_" + UUID.randomUUID(), PASSWORD, client));
+
+        assertEquals(List.of("Sign-ins from client " + clientKey + " are locked for 60s after repeated failures"),
+                warnings);
+    }
+
+    @Test
+    @DisplayName("a locked account refuses a sign-in as throttled, without a password check")
+    void lockedAccountRefusesWithoutPasswordCheck() {
+        final var username = "locked_" + UUID.randomUUID();
+        doReturn(true).when(this.loginAttemptService).isAccountLockedOut(username);
+
+        assertEquals(AuthResultDto.Status.THROTTLED, this.authService.authenticate(username, PASSWORD).getStatus());
+        verify(this.passwordHashingService, never()).verifyPassword(anyString(), anyString());
     }
 
     @Test
@@ -129,7 +156,7 @@ class AuthServiceFailurePathsTest {
         final var result = this.authService.authenticate("db_down_" + UUID.randomUUID(), PASSWORD);
 
         assertFalse(result.isSuccess());
-        assertEquals("Backend service unavailable: " + UNAVAILABLE, result.getMessage());
+        assertEquals(UNAVAILABLE, result.getMessage());
     }
 
     @SuppressWarnings("NullAway")
@@ -152,7 +179,7 @@ class AuthServiceFailurePathsTest {
             final var result = this.authService.authenticate(user.username, PASSWORD);
 
             assertFalse(result.isSuccess());
-            assertEquals("Backend service unavailable: " + UNAVAILABLE, result.getMessage());
+            assertEquals(UNAVAILABLE, result.getMessage());
         }
         verify(session, never()).setAttribute(AuthServiceTest.AUTHENTICATED_KEY, true);
         verify(session, never()).setAttribute(eq(AppConstants.SESSION_KEY_USER_PUBLIC_ID), any());

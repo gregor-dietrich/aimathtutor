@@ -58,7 +58,7 @@ public class AuthService {
     UserRepository userRepository;
 
     @Inject
-    LoginAttemptService loginAttemptService;
+    LoginThrottle loginThrottle;
 
     @ConfigProperty(name = "app.security.trusted-proxy-ips", defaultValue = "127.0.0.1,::1")
     @Nullable
@@ -276,7 +276,7 @@ public class AuthService {
         final String clientKey = ClientIpUtil.loginClientKey(this.extractClientIp());
         final String usernameIpKey = usernameKey + ":" + Objects.requireNonNullElse(clientKey, "unknown");
 
-        final var throttled = this.checkThrottles(usernameKey, usernameIpKey, clientKey);
+        final var throttled = this.loginThrottle.check(usernameKey, usernameIpKey, clientKey);
         if (throttled != null) {
             return throttled;
         }
@@ -295,7 +295,7 @@ public class AuthService {
             // Verify password using password hashing service
             if (!this.passwordHashingService.verifyPassword(password, user.password)) {
                 LOG.trace("Authentication failed - invalid password");
-                this.recordFailure(usernameKey, usernameIpKey, clientKey);
+                this.loginThrottle.recordFailure(usernameKey, usernameIpKey, clientKey);
                 return AuthResultDto.invalidCredentials();
             }
 
@@ -303,41 +303,8 @@ public class AuthService {
 
         } catch (final PersistenceException e) {
             LOG.errorf(e, "Database error during authentication");
-            return AuthResultDto
-                    .backendUnavailable("Authentication service temporarily unavailable. Please try again later.");
+            return AuthResultDto.backendUnavailable();
         }
-    }
-
-    /**
-     * Applies the three login throttles in order: account, username and client, client.
-     *
-     * @return the refusal if one of them is locked, or null if none is
-     */
-    @Nullable
-    private AuthResultDto checkThrottles(final String usernameKey, final String usernameIpKey,
-            @Nullable final String clientKey) {
-        // Check login attempt throttling by account (username only)
-        if (this.loginAttemptService.isAccountLockedOut(usernameKey)) {
-            final long remaining = this.loginAttemptService.getRemainingAccountLockoutSeconds(usernameKey);
-            LOG.debugf("Authentication throttled by account (%ss remaining)", remaining);
-            return AuthResultDto.throttled();
-        }
-
-        // Check login attempt throttling by username + IP to prevent global lockout of a user by an attacker
-        if (this.loginAttemptService.isLockedOut(usernameIpKey)) {
-            final long remaining = this.loginAttemptService.getRemainingLockoutSeconds(usernameIpKey);
-            LOG.debugf("Authentication throttled by username:ip (%ss remaining)", remaining);
-            return AuthResultDto.throttled();
-        }
-
-        // Check login attempt throttling by IP
-        if (clientKey != null && this.loginAttemptService.isLockedOut(clientKey)) {
-            final long remaining = this.loginAttemptService.getRemainingLockoutSeconds(clientKey);
-            LOG.debugf("Authentication throttled by client %s (%ss remaining)", LogUtil.safe(clientKey), remaining);
-            return AuthResultDto.throttled();
-        }
-
-        return null;
     }
 
     /**
@@ -360,15 +327,14 @@ public class AuthService {
         }
         // Dummy bcrypt call to normalise timing and prevent username enumeration
         this.passwordHashingService.verifyPassword(password, DUMMY_BCRYPT_HASH);
-        this.recordFailure(usernameKey, usernameIpKey, clientKey);
+        this.loginThrottle.recordFailure(usernameKey, usernameIpKey, clientKey);
         return AuthResultDto.invalidCredentials();
     }
 
     private AuthResultDto completeLogin(final UserEntity user, final String usernameKey, final String usernameIpKey,
             @Nullable final String clientKey) {
         try {
-            this.loginAttemptService.recordSuccessfulAccountLogin(usernameKey);
-            this.loginAttemptService.recordSuccessfulLogin(usernameIpKey, clientKey);
+            this.loginThrottle.recordSuccess(usernameKey, usernameIpKey, clientKey);
             // Regenerate session ID to defeat session-fixation attacks where an
             // attacker pre-sets the victim's session ID before login.
             final VaadinRequest request = VaadinRequest.getCurrent();
@@ -386,30 +352,11 @@ public class AuthService {
             }
         } catch (final RuntimeException e) {
             LOG.errorf(e, "Failed to complete login: %s", LogUtil.safe(e.getMessage()));
-            return AuthResultDto
-                    .backendUnavailable("Authentication service temporarily unavailable. Please try again later.");
+            return AuthResultDto.backendUnavailable();
         }
 
         LOG.trace("User authenticated successfully");
         return AuthResultDto.success();
-    }
-
-    /**
-     * Records a failed sign-in in each bucket it has a key for, and logs a warning for each bucket the failure leaves
-     * locked. An attempt a lock refuses never gets here: {@link #checkThrottles} logs it at DEBUG.
-     */
-    private void recordFailure(final String usernameKey, final String usernameIpKey, @Nullable final String clientKey) {
-        warnOnLock(this.loginAttemptService.recordFailedAccountAttempt(usernameKey), "to one account");
-        warnOnLock(this.loginAttemptService.recordFailedAttempt(usernameIpKey), "to one account from one client");
-        if (clientKey != null) {
-            warnOnLock(this.loginAttemptService.recordFailedAttempt(clientKey), "from client " + clientKey);
-        }
-    }
-
-    private static void warnOnLock(final long lockSeconds, final String bucket) {
-        if (lockSeconds > 0) {
-            LOG.warnf("Sign-ins %s are locked for %ss after repeated failures", LogUtil.safe(bucket), lockSeconds);
-        }
     }
 
     @Nullable

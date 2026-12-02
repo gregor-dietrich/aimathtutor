@@ -42,10 +42,11 @@ public final class AuthResultDto {
     }
 
     /**
-     * Convenience factory for backend-unavailable result with details.
+     * Convenience factory for a sign-in that failed on a server error, such as a database error.
      */
-    public static AuthResultDto backendUnavailable(final String details) {
-        return new AuthResultDto(Status.BACKEND_UNAVAILABLE, "Backend service unavailable: " + details);
+    public static AuthResultDto backendUnavailable() {
+        return new AuthResultDto(Status.BACKEND_UNAVAILABLE,
+                "Authentication service temporarily unavailable. Please try again later.");
     }
 
     /**

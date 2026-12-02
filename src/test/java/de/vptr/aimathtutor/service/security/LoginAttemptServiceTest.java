@@ -247,7 +247,7 @@ class LoginAttemptServiceTest {
     @Test
     @DisplayName("Should handle clock skew at 3600s boundary")
     void shouldHandleClockSkewAt3600sBoundary() {
-        final String key = "skewuser";
+        final String key = "skewuser-" + UUID.randomUUID();
         // Record 100 attempts to ensure we hit the 3600 limit
         for (int i = 0; i < 100; i++) {
             this.loginAttemptService.recordFailedAttempt(key);

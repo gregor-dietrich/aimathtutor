@@ -22,7 +22,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
-import java.util.logging.Level;
 import java.util.stream.Stream;
 
 import jakarta.annotation.Nullable;
@@ -761,12 +760,11 @@ class UserServiceTest {
             this.failToChangePassword(credentials);
         }
 
-        final var records = TestLogCapture.capture(UserService.class, () -> assertThrows(ValidationException.class,
+        final var warnings = TestLogCapture.warnings(UserService.class, () -> assertThrows(ValidationException.class,
                 () -> this.userService.changePassword(credentials, VALID_PASSWORD, "N3wP@ssword!")));
 
-        final var warnings = records.stream().filter(r -> r.getLevel().equals(Level.WARNING)).toList();
         assertEquals(1, warnings.size());
-        final var message = String.valueOf(warnings.getFirst().getMessage());
+        final var message = warnings.getFirst();
         assertTrue(message.contains(String.valueOf(user.publicId)), message);
         assertFalse(message.contains(VALID_PASSWORD), message);
     }

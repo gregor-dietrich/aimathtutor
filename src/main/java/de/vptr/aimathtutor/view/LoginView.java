@@ -104,7 +104,7 @@ public class LoginView extends VerticalLayout {
                         passwordField.clear();
                         passwordField.focus();
                     }
-                    // The service logs a backend failure itself; a throttled attempt is logged only at DEBUG
+                    // The service logs a backend failure itself, and the throttle logs a refused attempt at DEBUG
                     case THROTTLED, BACKEND_UNAVAILABLE -> NotificationUtil.showError(result.getMessage());
                     case INVALID_INPUT -> {
                         LOG.trace("Invalid input, showing warning");

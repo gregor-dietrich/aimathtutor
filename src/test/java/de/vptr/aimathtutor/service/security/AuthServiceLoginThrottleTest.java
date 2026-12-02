@@ -94,7 +94,7 @@ class AuthServiceLoginThrottleTest {
         assertTrue(this.loginAttemptService.isLockedOut(clientKey));
         final var result =
                 this.authenticateFrom(UUID.randomUUID().toString(), "wrong-" + PASSWORD, prefix + ":0:0:0:ffff");
-        assertTrue(result.getMessage().contains("Too many failed attempts"), result.getMessage());
+        assertEquals(AuthResultDto.Status.THROTTLED, result.getStatus(), result.getMessage());
     }
 
     @Test
@@ -157,7 +157,7 @@ class AuthServiceLoginThrottleTest {
         final var client = randomDocumentationIpv6();
         final var clientKey = Objects.requireNonNull(ClientIpUtil.loginClientKey(client));
         final var username = UUID.randomUUID().toString();
-        final var warnings = TestLogCapture.warnings(AuthService.class, () -> {
+        final var warnings = TestLogCapture.warnings(LoginThrottle.class, () -> {
             for (var i = 0; i < 8; i++) {
                 this.authenticateFrom(username, "wrong-" + PASSWORD, client);
             }

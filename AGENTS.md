@@ -506,10 +506,11 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
   - The per-client sign-in windows have their own map under the same size cap,
     evicting the windows with the fewest accounts first; evicting one only
     withholds forgiveness and never touches a lock.
-  - A failure that leaves a bucket locked logs a WARN (the client bucket's
-    names its key, which ADR-3's guard reads). An attempt a lock refuses costs
-    no password check, so it logs nothing above DEBUG; it is a `THROTTLED`
-    result, which the sign-in page shows as a notification.
+  - `LoginThrottle` applies the buckets to each sign-in. A failure that leaves
+    a bucket locked logs a WARN (the client bucket's names its key, which
+    ADR-3's guard reads). An attempt a lock refuses costs no password check, so
+    the throttle logs it only at DEBUG; it is a `THROTTLED` result, which the
+    sign-in page shows as a notification.
 - **`X-Forwarded-Proto` only marks the session cookie `Secure`**
   (`SessionCookieHardening`): its first element counts (`https`, or `wss`),
   from any sender, listed in `app.security.trusted-proxy-ips` or not. Another
