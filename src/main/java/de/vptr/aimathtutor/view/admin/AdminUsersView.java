@@ -106,7 +106,8 @@ public class AdminUsersView extends AbstractAdminView {
 
     private void loadRanksAsync() {
         LOG.info("Starting async rank loading");
-        AsyncDataLoader.load(() -> this.userRankService.getAllRanks(), this, ranks -> {
+        final var credentials = this.authService.currentSessionCredentials();
+        AsyncDataLoader.load(() -> this.userRankService.getAllRanks(credentials), this, ranks -> {
             LOG.infof("Successfully loaded %s ranks", ranks.size());
             final var callerPermissions = this.callerPermissions();
             this.availableRanks = ranks.stream().filter(rank -> !rank.grantsBeyond(callerPermissions)).toList();

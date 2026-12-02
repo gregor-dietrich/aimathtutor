@@ -573,7 +573,7 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
   resolves on the UI thread for one action may go with that action (the AI
   rate-limit key and interaction log, and the lesson list's completion badges).
   Admin reads of user data (user, group, comment, session and exercise listings,
-  session details and progress summaries) call
+  session details and progress summaries) and the rank listings call
   `PermissionService.requireAdminView(credentials)`; the dashboard's aggregate
   counts and charts do not, nor do lesson listings, which hold no user data and
   which the student lesson list shares. An exercise's discussion, open to every

@@ -14,6 +14,8 @@ import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.sql.SQLException;
@@ -48,11 +50,13 @@ import org.mockito.MockedStatic;
 import com.vaadin.flow.server.VaadinSession;
 
 import de.vptr.aimathtutor.dto.Permission;
+import de.vptr.aimathtutor.dto.SessionCredentials;
 import de.vptr.aimathtutor.dto.UserDto;
 import de.vptr.aimathtutor.dto.UserRankDto;
 import de.vptr.aimathtutor.dto.UserRankViewDto;
 import de.vptr.aimathtutor.entity.UserEntity;
 import de.vptr.aimathtutor.entity.UserRankEntity;
+import de.vptr.aimathtutor.exception.PermissionDeniedException;
 import de.vptr.aimathtutor.repository.UserRankRepository;
 import de.vptr.aimathtutor.repository.UserRepository;
 import de.vptr.aimathtutor.service.security.AuthService;
@@ -76,6 +80,9 @@ class UserRankServiceTest {
     private static final String NAME_TAKEN = "A rank with this name already exists";
 
     private static final String ADMIN_RANK_PUBLIC_ID = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
+
+    /** The caller of the list reads; {@link PermissionService} is mocked, so they are only passed through. */
+    private static final SessionCredentials CALLER = new SessionCredentials("caller", "stamp", "throttle");
 
     @Inject
     UserRankService userRankService;
@@ -137,7 +144,7 @@ class UserRankServiceTest {
         this.userRankService.createRank(new UserRankDto(name2));
 
         // Test: Get all ranks
-        final List<UserRankViewDto> allRanks = this.userRankService.getAllRanks();
+        final List<UserRankViewDto> allRanks = this.userRankService.getAllRanks(CALLER);
 
         assertFalse(allRanks.isEmpty());
         assertTrue(allRanks.stream().anyMatch(r -> name1.equals(r.name)));
@@ -153,12 +160,12 @@ class UserRankServiceTest {
         final var rollback =
                 assertThrows(QuarkusTransactionException.class, () -> QuarkusTransaction.requiringNew().run(() -> {
                     this.userRankService.createRank(new UserRankDto(name));
-                    assertTrue(this.userRankService.getAllRanks().stream().anyMatch(r -> name.equals(r.name)));
+                    assertTrue(this.userRankService.getAllRanks(CALLER).stream().anyMatch(r -> name.equals(r.name)));
                     QuarkusTransaction.setRollbackOnly();
                 }));
         assertInstanceOf(RollbackException.class, rollback.getCause());
 
-        assertFalse(this.userRankService.getAllRanks().stream().anyMatch(r -> name.equals(r.name)));
+        assertFalse(this.userRankService.getAllRanks(CALLER).stream().anyMatch(r -> name.equals(r.name)));
     }
 
     @SuppressWarnings("NullAway")
@@ -170,16 +177,31 @@ class UserRankServiceTest {
             QuarkusTransaction.requiringNew().run(() -> {
                 this.userRankService.createRank(new UserRankDto(name));
                 // Another request's read while the write is still open sees the ranks as they were before it
-                assertFalse(QuarkusTransaction.requiringNew().call(this.userRankService::getAllRanks).stream()
-                        .anyMatch(r -> name.equals(r.name)));
+                assertFalse(QuarkusTransaction.requiringNew().call(() -> this.userRankService.getAllRanks(CALLER))
+                        .stream().anyMatch(r -> name.equals(r.name)));
             });
 
-            assertTrue(this.userRankService.getAllRanks().stream().anyMatch(r -> name.equals(r.name)));
+            assertTrue(this.userRankService.getAllRanks(CALLER).stream().anyMatch(r -> name.equals(r.name)));
         } finally {
             QuarkusTransaction.requiringNew()
-                    .run(() -> this.userRankService.getAllRanks().stream().filter(r -> name.equals(r.name))
+                    .run(() -> this.userRankService.getAllRanks(CALLER).stream().filter(r -> name.equals(r.name))
                             .forEach(r -> this.userRankRepository.deleteByPublicId(r.publicId)));
         }
+    }
+
+    @Test
+    @DisplayName("getAllRanks and searchRanks require the administration view and propagate its refusal")
+    void testListReads_requireAdminView() {
+        this.userRankService.getAllRanks(CALLER);
+        this.userRankService.searchRanks(CALLER, "admin");
+        this.userRankService.searchRanks(CALLER, "");
+        verify(this.permissionService, times(3)).requireAdminView(CALLER);
+
+        doThrow(new PermissionDeniedException("view the administration")).when(this.permissionService)
+                .requireAdminView(CALLER);
+        assertThrows(PermissionDeniedException.class, () -> this.userRankService.getAllRanks(CALLER));
+        assertThrows(PermissionDeniedException.class, () -> this.userRankService.searchRanks(CALLER, "admin"));
+        assertThrows(PermissionDeniedException.class, () -> this.userRankService.searchRanks(CALLER, ""));
     }
 
     @Test
@@ -196,7 +218,7 @@ class UserRankServiceTest {
         this.userRankService.createRank(rank2);
 
         // Test: Search for "admin" (should find TestAdminRank123)
-        final List<UserRankViewDto> results = this.userRankService.searchRanks("admin");
+        final List<UserRankViewDto> results = this.userRankService.searchRanks(CALLER, "admin");
 
         assertTrue(results.stream().anyMatch(r -> "TestAdminRank123".equals(r.name)));
     }
@@ -252,8 +274,8 @@ class UserRankServiceTest {
         this.userRankService.createRank(new UserRankDto(name));
 
         // Test: Search with null/empty query should return all
-        final List<UserRankViewDto> allWithNull = this.userRankService.searchRanks(null);
-        final List<UserRankViewDto> allWithEmpty = this.userRankService.searchRanks("");
+        final List<UserRankViewDto> allWithNull = this.userRankService.searchRanks(CALLER, null);
+        final List<UserRankViewDto> allWithEmpty = this.userRankService.searchRanks(CALLER, "");
 
         assertFalse(allWithNull.isEmpty());
         assertFalse(allWithEmpty.isEmpty());
