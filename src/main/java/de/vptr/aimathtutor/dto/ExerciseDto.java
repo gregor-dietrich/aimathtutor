@@ -23,8 +23,8 @@ public class ExerciseDto {
     private static final Logger LOG = Logger.getLogger(ExerciseDto.class);
 
     /**
-     * Enumeration of difficulty levels for exercises and math problems. Maps to string values stored in the database
-     * and used in UI components.
+     * Enumeration of difficulty levels for exercises and math problems. The database stores the constant names; the
+     * lowercase values are the text UI components show.
      */
     public enum DifficultyLevel {
 
@@ -163,8 +163,8 @@ public class ExerciseDto {
     }
 
     /**
-     * Synchronizes the nested user and lesson fields with their flat public ID fields. When both a nested object and
-     * its corresponding flat field are present and non-null, the nested object's publicId takes precedence and will
+     * Synchronizes the nested lesson field with the flat lessonPublicId field. When both a nested object and its
+     * corresponding flat field are present and non-null, the nested object's publicId takes precedence and will
      * overwrite the flat field. A warning is logged when the two values differ.
      */
     public void syncNestedFields() {

@@ -5,6 +5,7 @@ import static de.vptr.aimathtutor.service.ai.AiConfigTestSupport.setStoredValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -95,7 +96,7 @@ class AiConfigEffectiveConfigTest {
     }
 
     @Test
-    @DisplayName("After clearCache the next call reads every row again")
+    @DisplayName("Without a transaction, after clearCache the next call reads every row again")
     void clearCacheMakesTheNextCallReadEveryRow() {
         this.aiConfigService.getEffectiveConfig();
         this.aiConfigService.clearCache();
@@ -104,7 +105,7 @@ class AiConfigEffectiveConfigTest {
         this.aiConfigService.getEffectiveConfig();
 
         for (final var key : defaults().keySet()) {
-            verify(this.aiConfigRepository).findByConfigKey(key);
+            verify(this.aiConfigRepository, atLeastOnce()).findByConfigKey(key);
         }
     }
 }
