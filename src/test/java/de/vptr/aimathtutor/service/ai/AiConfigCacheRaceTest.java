@@ -154,8 +154,8 @@ class AiConfigCacheRaceTest {
     @Test
     @DisplayName("A value read inside a transaction that rolls back is not left cached")
     void rollbackEvictsTheUncommittedValue() {
-        // Running to the end of a transaction marked for rollback reports the rollback as an exception; any other
-        // failure inside, a failed assertion included, would be its cause instead
+        // Running to the end of a transaction marked for rollback reports the rollback as an exception; a failed
+        // assertion inside would be its cause instead
         final var rollback =
                 assertThrows(QuarkusTransactionException.class, () -> QuarkusTransaction.requiringNew().run(() -> {
                     this.write(V1);

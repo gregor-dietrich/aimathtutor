@@ -148,8 +148,8 @@ class UserRankServiceTest {
     @DisplayName("A rank list read inside a rank write that rolls back does not outlive it")
     void testGetAllRanks_afterRolledBackWrite() {
         final String name = "RolledBack_" + UUID.randomUUID().toString().substring(0, 8);
-        // Running to the end of a transaction marked for rollback reports the rollback as an exception; any other
-        // failure inside, a failed assertion included, would be its cause instead
+        // Running to the end of a transaction marked for rollback reports the rollback as an exception; a failed
+        // assertion inside would be its cause instead
         final var rollback =
                 assertThrows(QuarkusTransactionException.class, () -> QuarkusTransaction.requiringNew().run(() -> {
                     this.userRankService.createRank(new UserRankDto(name));
