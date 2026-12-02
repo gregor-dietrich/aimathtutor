@@ -158,6 +158,7 @@ class LoginAttemptSignInCreditTest {
         service.recordSuccessfulLogin("b:two", "two");
         clock.advance(Duration.ofSeconds(1));
         for (int i = 0; i <= 10_000; i++) {
+            service.makeRoom("unused", "unused", "flood-" + i);
             service.recordSuccessfulLogin("u:flood-" + i, "flood-" + i);
         }
         fail(service, "one", 4);
@@ -181,6 +182,7 @@ class LoginAttemptSignInCreditTest {
             service.recordSuccessfulLogin("b:old-" + i, "old-" + i);
         }
         clock.advance(Duration.ofSeconds(3601));
+        service.makeRoom("unused", "x:keep", "keep");
         service.recordSuccessfulLogin("x:keep", "keep");
         service.recordSuccessfulLogin("z:other", "other");
         fail(service, "keep", 4);
