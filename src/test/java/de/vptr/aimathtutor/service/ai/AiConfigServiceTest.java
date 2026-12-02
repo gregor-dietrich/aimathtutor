@@ -196,25 +196,6 @@ class AiConfigServiceTest {
 
     @SuppressWarnings("NullAway")
     @Test
-    @DisplayName("Update single configuration value")
-    @TestTransaction
-    void testUpdateConfig() {
-        // Create initial config
-        final var entity =
-                new AiConfigEntity("update.test", "initial_value", ConfigType.STRING, ConfigCategory.GENERAL);
-        entity.lastUpdatedBy = this.adminUser;
-        this.aiConfigRepository.persist(entity);
-
-        // Update it
-        this.update("update.test", "updated_value");
-
-        // Verify update
-        final var updated = this.aiConfigService.getConfigValue("update.test", "NOT_FOUND");
-        assertEquals("updated_value", updated);
-    }
-
-    @SuppressWarnings("NullAway")
-    @Test
     @DisplayName("Update multiple configurations at once")
     @TestTransaction
     void testUpdateMultipleConfigs() {
@@ -603,7 +584,7 @@ class AiConfigServiceTest {
     @Test
     @DisplayName("updateMultipleConfigs - non-provider URL key falls through to generic loopback check")
     @TestTransaction
-    void testUpdateConfigGenericUrlKeyRejectsLoopback() {
+    void testUpdateMultipleConfigsGenericUrlKeyRejectsLoopback() {
         // 'custom.url' does not match any provider keyword, so the generic-URL fallback is exercised.
         final var ex =
                 assertThrows(ValidationException.class, () -> this.update("custom.url", "https://127.0.0.1:8080/"));

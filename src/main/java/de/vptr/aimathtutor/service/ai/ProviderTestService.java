@@ -46,6 +46,10 @@ public class ProviderTestService {
 
     HttpClient httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(TEST_TIMEOUT_SECONDS)).build();
 
+    /**
+     * Test seam: replaces the JDK {@link HttpClient} that sends the connection-test requests, so a test can stub the
+     * responses instead of calling a provider endpoint. Production code never calls it.
+     */
     void setHttpClient(final HttpClient httpClient) {
         this.httpClient = httpClient;
     }

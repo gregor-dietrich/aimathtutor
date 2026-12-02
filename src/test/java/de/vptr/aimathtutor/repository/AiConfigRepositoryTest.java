@@ -23,16 +23,11 @@ class AiConfigRepositoryTest {
 
     @SuppressWarnings("NullAway")
     @Test
-    @DisplayName("Null handling for repository methods")
-    void testNullHandling() {
-        assertTrue(this.aiConfigRepository.findByConfigKey(null).isEmpty());
-    }
-
-    @Test
     @DisplayName("findByConfigKey returns present for existing key and empty for unknown")
     void testFindByConfigKey() {
         assertTrue(this.aiConfigRepository.findByConfigKey("ai.tutor.provider").isPresent());
         assertTrue(this.aiConfigRepository.findByConfigKey("no.such.key.xyz").isEmpty());
+        assertTrue(this.aiConfigRepository.findByConfigKey(null).isEmpty());
     }
 
     @Test

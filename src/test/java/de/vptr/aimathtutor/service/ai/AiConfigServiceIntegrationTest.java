@@ -88,24 +88,6 @@ class AiConfigServiceIntegrationTest {
     }
 
     @Test
-    @DisplayName("Update config and read back updated value")
-    @TestTransaction
-    void testUpdateConfigAndReadBack() {
-        // Create a test config
-        final var entity = new AiConfigEntity(TEST_KEY, "initial", ConfigType.STRING, ConfigCategory.GENERAL);
-        entity.lastUpdatedBy = this.userRepository.findByUsername(ADMIN_USERNAME);
-        this.aiConfigRepository.persist(entity);
-
-        // Update via service
-        this.aiConfigService.updateMultipleConfigs(List.of(new AiConfigUpdateDto(TEST_KEY, "updated")),
-                this.credentialsFor(ADMIN_USERNAME));
-
-        // Read back
-        final String value = this.aiConfigService.getConfigValue(TEST_KEY, "NOT_FOUND");
-        assertEquals("updated", value);
-    }
-
-    @Test
     @DisplayName("Reset to defaults restores seeded values")
     @TestTransaction
     void testResetToDefaults() {

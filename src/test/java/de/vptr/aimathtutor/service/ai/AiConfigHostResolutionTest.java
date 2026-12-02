@@ -166,7 +166,7 @@ class AiConfigHostResolutionTest {
     @Test
     @DisplayName("updateMultipleConfigs - generic URL key whose host resolves to a non-public address is refused")
     @TestTransaction
-    void testUpdateConfigGenericUrlKeyRejectsNonPublicResolution() throws UnknownHostException {
+    void testUpdateMultipleConfigsGenericUrlKeyRejectsNonPublicResolution() throws UnknownHostException {
         when(this.hostResolver.resolveAll("custom.example"))
                 .thenReturn(new InetAddress[] { InetAddress.ofLiteral("10.0.0.1") });
 
@@ -176,7 +176,7 @@ class AiConfigHostResolutionTest {
     @Test
     @DisplayName("updateMultipleConfigs - generic URL key whose host does not resolve is refused")
     @TestTransaction
-    void testUpdateConfigGenericUrlKeyRejectsUnresolvableHost() throws UnknownHostException {
+    void testUpdateMultipleConfigsGenericUrlKeyRejectsUnresolvableHost() throws UnknownHostException {
         when(this.hostResolver.resolveAll("custom.example")).thenThrow(new UnknownHostException("test"));
 
         assertGenericUrlRefused("URL host must resolve to a public address");
@@ -185,7 +185,7 @@ class AiConfigHostResolutionTest {
     @Test
     @DisplayName("updateMultipleConfigs - generic URL key whose host resolves to a public address is saved")
     @TestTransaction
-    void testUpdateConfigGenericUrlKeyAcceptsPublicResolution() throws UnknownHostException {
+    void testUpdateMultipleConfigsGenericUrlKeyAcceptsPublicResolution() throws UnknownHostException {
         when(this.hostResolver.resolveAll("custom.example"))
                 .thenReturn(new InetAddress[] { InetAddress.ofLiteral(TestHostResolver.PUBLIC_ADDRESS) });
 
@@ -199,7 +199,7 @@ class AiConfigHostResolutionTest {
     @ValueSource(strings = { "https://[::1]/", "https://[::]/" })
     @DisplayName("updateMultipleConfigs - a generic URL with a bracketed non-public IPv6 literal is refused")
     @TestTransaction
-    void testUpdateConfigGenericUrlKeyRejectsBracketedIpv6Literal(final String url) {
+    void testUpdateMultipleConfigsGenericUrlKeyRejectsBracketedIpv6Literal(final String url) {
         assertGenericUrlRefused(url, "Non-public IP addresses are not allowed for key 'custom.url'");
     }
 
@@ -236,7 +236,7 @@ class AiConfigHostResolutionTest {
     @ValueSource(strings = { "http://custom.example/", "https://localhost/" })
     @DisplayName("updateMultipleConfigs - a generic URL with http or a loopback host is refused unresolved")
     @TestTransaction
-    void testUpdateConfigGenericUrlRefusalsNeverReachResolver(final String url) {
+    void testUpdateMultipleConfigsGenericUrlRefusalsNeverReachResolver(final String url) {
         assertThrows(ValidationException.class, () -> this.aiConfigService
                 .updateMultipleConfigs(List.of(new AiConfigUpdateDto("custom.url", url)), this.credentials));
 

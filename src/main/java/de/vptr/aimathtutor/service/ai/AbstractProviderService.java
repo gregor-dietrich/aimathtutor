@@ -49,7 +49,8 @@ public abstract class AbstractProviderService {
     }
 
     /**
-     * Set a custom JAX-RS client (primarily for testing).
+     * Test seam: replaces the JAX-RS client, so a test can inject a mock instead of calling a provider. Production code
+     * never calls it.
      */
     protected void setClient(final Client client) {
         synchronized (this) {
