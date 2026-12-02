@@ -16,9 +16,9 @@ on:
 permissions:
   contents: read
 
-# Each job's timeout-minutes is about three times its longest successful run (2026-11-28 to
-# 2026-12-02), rounded up to five minutes and at least ten, so a hung step does not run for
-# GitHub's default of six hours.
+# Each job's timeout-minutes is three times its longest successful run between 2026-11-28 and
+# 2026-12-02, rounded up to a multiple of five minutes and at least ten, so a hung step does not
+# run for GitHub's default of six hours.
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -89,9 +89,10 @@ jobs:
           reports=(target/failsafe-reports/TEST-*.xml)
           echo "${#reports[@]} integration test classes reported"
           (( ${#reports[@]} )) || { echo "::error::make test ran no integration tests"; exit 1; }
-      # The reports carry what make test's quiet log leaves out.
+      # The reports carry what make test's quiet log leaves out. GitHub cancels a job that reaches
+      # its timeout-minutes, so cancelled() uploads them from a hung run too.
       - name: Upload test reports
-        if: ${{ failure() }}
+        if: ${{ failure() || cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: test-reports
@@ -103,9 +104,11 @@ jobs:
 
   security:
     runs-on: ubuntu-latest
-    # make audit downloads the whole NVD database on every run: minutes when the NVD API is fast,
-    # hours in October 2026, when successful runs of this job took up to 5.7 hours. A slowdown
-    # like that now fails this job, and build, which needs it, does not run.
+    # Accepted risk: make audit downloads the whole NVD database each time it runs, in minutes when
+    # the NVD API is fast. On slow days in October 2026 successful runs of this job took up to 5.7
+    # hours, which only a limit near GitHub's six-hour default would cover. A slowdown like that
+    # ends this job at the limit, and build, which needs it, does not run. Reopen it (keep the NVD
+    # data between runs) if one recurs.
     timeout-minutes: 60
     permissions:
       contents: read
