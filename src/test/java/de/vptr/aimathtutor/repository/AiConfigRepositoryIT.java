@@ -41,14 +41,12 @@ public class AiConfigRepositoryIT {
         Assertions.assertEquals(config.configKey, found.get().configKey);
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @TestTransaction
     public void testFindByConfigKey_notFound() {
         Assertions.assertTrue(this.aiConfigRepository.findByConfigKey("nonexistent.key").isEmpty());
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @TestTransaction
     public void testFindByConfigKey_null() {

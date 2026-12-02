@@ -194,7 +194,6 @@ class AiConfigServiceTest {
         assertEquals(false, value);
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @DisplayName("Update multiple configurations at once")
     @TestTransaction
@@ -309,7 +308,6 @@ class AiConfigServiceTest {
         assertDoesNotThrow(() -> this.update("test.string", ""));
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @DisplayName("Cache invalidation on update")
     @TestTransaction

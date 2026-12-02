@@ -21,9 +21,8 @@ class AiConfigRepositoryTest {
     @Inject
     AiConfigRepository aiConfigRepository;
 
-    @SuppressWarnings("NullAway")
     @Test
-    @DisplayName("findByConfigKey returns present for existing key and empty for unknown")
+    @DisplayName("findByConfigKey returns present for an existing key and empty for an unknown or null key")
     void testFindByConfigKey() {
         assertTrue(this.aiConfigRepository.findByConfigKey("ai.tutor.provider").isPresent());
         assertTrue(this.aiConfigRepository.findByConfigKey("no.such.key.xyz").isEmpty());

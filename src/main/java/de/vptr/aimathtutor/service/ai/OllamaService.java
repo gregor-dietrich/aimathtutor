@@ -151,8 +151,8 @@ public class OllamaService extends AbstractProviderService {
     }
 
     /**
-     * Returns the configured Ollama API URL after SSRF validation, or {@code null} when the URL is missing or fails the
-     * allow-list. Used by {@link #isAvailable()} so it can short-circuit without issuing an HTTP request.
+     * Returns the configured Ollama API URL after SSRF validation, or {@code null} when it is blank or the SSRF check
+     * refuses it. Used by {@link #isAvailable()} so it can short-circuit without issuing an HTTP request.
      */
     @Nullable
     private String resolveValidatedApiUrl() {

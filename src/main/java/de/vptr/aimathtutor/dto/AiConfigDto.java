@@ -10,7 +10,7 @@ import com.fasterxml.jackson.annotation.JsonValue;
 public class AiConfigDto {
 
     /**
-     * Enumeration of configuration value types. Maps to string values stored in the database and used in UI components.
+     * Enumeration of configuration value types.
      */
     public enum ConfigType {
         STRING("STRING"), INTEGER("INTEGER"), DOUBLE("DOUBLE"), BOOLEAN("BOOLEAN"), TEXT("TEXT");
@@ -53,7 +53,7 @@ public class AiConfigDto {
     }
 
     /**
-     * Enumeration of configuration categories. Maps to string values stored in the database and used in UI components.
+     * Enumeration of configuration categories.
      */
     public enum ConfigCategory {
         GENERAL("GENERAL"), GOOGLE("GOOGLE"), OPENAI("OPENAI"), OLLAMA("OLLAMA"), PROMPTS("PROMPTS");
