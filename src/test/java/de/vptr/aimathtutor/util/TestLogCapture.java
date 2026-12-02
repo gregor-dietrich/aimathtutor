@@ -1,6 +1,7 @@
 package de.vptr.aimathtutor.util;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Predicate;
@@ -18,7 +19,8 @@ public final class TestLogCapture {
 
     /** Returns records emitted by the named component while the action runs. */
     public static List<LogRecord> capture(final Class<?> source, final Runnable action) {
-        final var records = new ArrayList<LogRecord>();
+        // Synchronized: a test can log from worker threads
+        final var records = Collections.synchronizedList(new ArrayList<LogRecord>());
         final var handler = new Handler() {
             @Override
             public void publish(final LogRecord record) {

@@ -151,6 +151,44 @@ class AuthServiceFailurePathsTest {
         verify(this.passwordHashingService, never()).verifyPassword(anyString(), anyString());
     }
 
+    /**
+     * Signs in as a stored user whose account bucket is unlocked at {@code check} and locked at the commit, the order
+     * an overlapping sign-in can see, and asserts that the outcome is withheld and nothing is recorded.
+     */
+    @SuppressWarnings("NullAway")
+    private void assertOutcomeWithheldWhenAccountLocksDuringPasswordCheck(final String password) {
+        final var user = this.persistUser();
+        doReturn(false).doReturn(true).when(this.loginAttemptService).isAccountLockedOut(user.username);
+        final var session = mock(VaadinSession.class);
+
+        final var result = AuthServiceLoginThrottleTest.authenticateFrom(this.authService, session, user.username,
+                password, AuthServiceLoginThrottleTest.randomDocumentationIpv6());
+
+        assertEquals(AuthResultDto.Status.THROTTLED, result.getStatus());
+        assertEquals("Too many failed attempts. Try again later.", result.getMessage());
+        verify(this.passwordHashingService, times(1)).verifyPassword(eq(password), anyString());
+        verify(this.loginAttemptService, never()).recordFailedAccountAttempt(anyString());
+        verify(this.loginAttemptService, never()).recordFailedAttempt(anyString());
+        verify(this.loginAttemptService, never()).recordSuccessfulAccountLogin(anyString());
+        verify(this.loginAttemptService, never()).recordSuccessfulLogin(anyString(), any());
+        verify(session, never()).setAttribute(AuthServiceTest.AUTHENTICATED_KEY, true);
+        verify(session, never()).setAttribute(eq(AppConstants.SESSION_KEY_USER_PUBLIC_ID), any());
+    }
+
+    @Test
+    @DisplayName("a right password whose account locked during the password check is refused, and nothing is recorded")
+    @TestTransaction
+    void rightPasswordWithheldWhenAccountLocksDuringCheck() {
+        this.assertOutcomeWithheldWhenAccountLocksDuringPasswordCheck(PASSWORD);
+    }
+
+    @Test
+    @DisplayName("a wrong password whose account locked during the password check is refused, and nothing is recorded")
+    @TestTransaction
+    void wrongPasswordWithheldWhenAccountLocksDuringCheck() {
+        this.assertOutcomeWithheldWhenAccountLocksDuringPasswordCheck("wrong-" + PASSWORD);
+    }
+
     @Test
     @DisplayName("a database error during the user lookup answers that the service is unavailable")
     void persistenceExceptionOnLookupReportsUnavailable() {
