@@ -29,8 +29,10 @@ import de.vptr.aimathtutor.dto.ExerciseDto;
 import de.vptr.aimathtutor.dto.ExerciseViewDto;
 import de.vptr.aimathtutor.dto.LessonViewDto;
 import de.vptr.aimathtutor.dto.SessionCredentials;
+import de.vptr.aimathtutor.entity.ExerciseEntity;
 import de.vptr.aimathtutor.entity.LessonEntity;
 import de.vptr.aimathtutor.entity.StudentSessionEntity;
+import de.vptr.aimathtutor.entity.UserEntity;
 import de.vptr.aimathtutor.repository.ExerciseRepository;
 import de.vptr.aimathtutor.repository.StudentSessionRepository;
 import de.vptr.aimathtutor.repository.UserRepository;
@@ -457,20 +459,21 @@ class ExerciseServiceTest {
     @TestTransaction
     void testFindPublishedExercisesByLessonMap_userId_setsCompletionBadges() {
         final var student = this.userRepository.findByUsername("student1");
+        assertNotNull(student, "Seeded student1 user should exist");
+        final var other = this.userRepository.findByUsername("student2");
+        assertNotNull(other, "Seeded student2 user should exist");
         // Fresh exercises, so that the demo data's sessions cannot affect the counts
         final ExerciseViewDto worked = this.exerciseService.createExercise(this.buildDto(true));
-        final ExerciseViewDto untouched = this.exerciseService.createExercise(this.buildDto(true));
-        final var exercise = this.exerciseRepository.findByPublicId(worked.publicId).orElseThrow();
+        final ExerciseViewDto notCompletedByStudent = this.exerciseService.createExercise(this.buildDto(true));
+        final var workedExercise = this.exerciseRepository.findByPublicId(worked.publicId).orElseThrow();
+        final var otherExercise = this.exerciseRepository.findByPublicId(notCompletedByStudent.publicId).orElseThrow();
 
-        for (final boolean completed : new boolean[] { true, true, false }) {
-            final var session = new StudentSessionEntity();
-            session.publicId = UlidUtil.generate();
-            session.sessionId = UlidUtil.generate();
-            session.user = student;
-            session.exercise = exercise;
-            session.completed = completed;
-            this.studentSessionRepository.persist(session);
-        }
+        // The student's sessions on one exercise; on the other, the student's open one and another user's completed one
+        this.persistSession(student, workedExercise, true);
+        this.persistSession(student, workedExercise, true);
+        this.persistSession(student, workedExercise, false);
+        this.persistSession(student, otherExercise, false);
+        this.persistSession(other, otherExercise, true);
         this.studentSessionRepository.flush();
 
         final var byPublicId = this.exerciseService.findPublishedExercisesByLessonMap(student.id).values().stream()
@@ -478,7 +481,16 @@ class ExerciseServiceTest {
 
         assertEquals(true, byPublicId.get(worked.publicId).userCompleted);
         assertEquals(2, byPublicId.get(worked.publicId).userCompletionCount);
-        assertEquals(false, byPublicId.get(untouched.publicId).userCompleted);
-        assertEquals(0, byPublicId.get(untouched.publicId).userCompletionCount);
+        assertEquals(false, byPublicId.get(notCompletedByStudent.publicId).userCompleted);
+        assertEquals(0, byPublicId.get(notCompletedByStudent.publicId).userCompletionCount);
+    }
+
+    private void persistSession(final UserEntity user, final ExerciseEntity exercise, final boolean completed) {
+        final var session = new StudentSessionEntity();
+        session.sessionId = UlidUtil.generate();
+        session.user = user;
+        session.exercise = exercise;
+        session.completed = completed;
+        this.studentSessionRepository.persist(session);
     }
 }
