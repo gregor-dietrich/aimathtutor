@@ -31,7 +31,7 @@ import io.quarkus.test.TestTransaction;
 import io.quarkus.test.junit.QuarkusTest;
 
 /**
- * Unit tests for AiConfigService. Tests configuration CRUD operations, type conversions, validation, and caching.
+ * Unit tests for AiConfigService. Tests configuration CRUD operations, type conversions and validation.
  */
 @QuarkusTest
 @DisplayName("AiConfigService Tests")
@@ -306,47 +306,6 @@ class AiConfigServiceTest {
 
         // Empty value is allowed
         assertDoesNotThrow(() -> this.update("test.string", ""));
-    }
-
-    @Test
-    @DisplayName("Cache invalidation on update")
-    @TestTransaction
-    void testCacheInvalidation() {
-        // Create a config
-        final var entity = new AiConfigEntity("cache.test", "original", ConfigType.STRING, ConfigCategory.GENERAL);
-        entity.lastUpdatedBy = this.adminUser;
-        this.aiConfigRepository.persist(entity);
-
-        // Get value (should cache it)
-        String value = this.aiConfigService.getConfigValue("cache.test", "NOT_FOUND");
-        assertEquals("original", value);
-
-        // Update the config
-        this.update("cache.test", "updated");
-
-        // Get value again (should reflect updated value due to cache invalidation)
-        value = this.aiConfigService.getConfigValue("cache.test", "NOT_FOUND");
-        assertEquals("updated", value);
-    }
-
-    @Test
-    @DisplayName("Clear cache method")
-    @TestTransaction
-    void testClearCache() {
-        // Create a config and cache it
-        final var entity = new AiConfigEntity("cache.clear.test", "value", ConfigType.STRING, ConfigCategory.GENERAL);
-        entity.lastUpdatedBy = this.adminUser;
-        this.aiConfigRepository.persist(entity);
-
-        String value = this.aiConfigService.getConfigValue("cache.clear.test", "NOT_FOUND");
-        assertEquals("value", value);
-
-        // Clear cache
-        this.aiConfigService.clearCache();
-
-        // Retrieve again (should still work, just hits DB)
-        value = this.aiConfigService.getConfigValue("cache.clear.test", "NOT_FOUND");
-        assertEquals("value", value);
     }
 
     @SuppressWarnings("NullAway")

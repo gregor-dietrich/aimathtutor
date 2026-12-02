@@ -93,4 +93,18 @@ class AiConfigEffectiveConfigTest {
         assertEquals(first, second);
         verify(this.aiConfigRepository, never()).findByConfigKey(anyString());
     }
+
+    @Test
+    @DisplayName("After clearCache the next call reads every row again")
+    void clearCacheMakesTheNextCallReadEveryRow() {
+        this.aiConfigService.getEffectiveConfig();
+        this.aiConfigService.clearCache();
+        clearInvocations(this.aiConfigRepository);
+
+        this.aiConfigService.getEffectiveConfig();
+
+        for (final var key : defaults().keySet()) {
+            verify(this.aiConfigRepository).findByConfigKey(key);
+        }
+    }
 }
