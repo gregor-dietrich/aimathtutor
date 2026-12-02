@@ -108,7 +108,7 @@ jobs:
     # the NVD API is fast. On slow days in October 2026 successful runs of this job took up to 5.7
     # hours, which only a limit near GitHub's six-hour default would cover. A slowdown like that
     # ends this job at the limit, and build, which needs it, does not run. Reopen it (keep the NVD
-    # data between runs) if one recurs.
+    # data between runs, #399) if one recurs.
     timeout-minutes: 60
     permissions:
       contents: read
@@ -154,6 +154,10 @@ jobs:
         run: make install
       - name: Perform CodeQL Analysis
         uses: github/codeql-action/analyze@9b3254085494b55a0f7c4c2b3d2d52cc712ce370 # v4.39.1
+      # Accepted risk: Dependabot's pull requests get only Dependabot's secrets, which hold no NVD
+      # key, so their runs skip this step and the job passes on CodeQL alone; the push to main after
+      # the merge runs the audit. Reopen it (add the key to Dependabot's secrets) if such a push's
+      # audit fails on a dependency a Dependabot pull request brought in.
       - name: Run OWASP Dependency-Check
         if: env.HAS_NVD_KEY == 'true'
         run: make audit
