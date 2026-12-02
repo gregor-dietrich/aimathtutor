@@ -44,7 +44,12 @@ classes add a `@DisplayName` sentence.
 
 ## Isolation
 
-- A test that writes to the database rolls back with `@TestTransaction`.
+- A test that writes to the database rolls back with `@TestTransaction`. One
+  that must observe state after its transaction ends runs the write in
+  `QuarkusTransaction.requiringNew()` and marks it `setRollbackOnly()`, then
+  asserts that the exception reporting the rollback has a
+  `jakarta.transaction.RollbackException` as its cause: any other failure
+  inside, a failed assertion included, is reported as that exception's cause.
 - Where state outlives the test, use unique identifiers (`UUID.randomUUID()`,
   or ULIDs via `UlidUtil`), never fixed strings: in-memory state of
   `@ApplicationScoped` services (as in `RateLimitServiceTest`), and data a test

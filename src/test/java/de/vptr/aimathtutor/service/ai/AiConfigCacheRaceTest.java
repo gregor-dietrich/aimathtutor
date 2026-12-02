@@ -1,6 +1,7 @@
 package de.vptr.aimathtutor.service.ai;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.doAnswer;
@@ -18,6 +19,7 @@ import javax.sql.DataSource;
 
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
+import jakarta.transaction.RollbackException;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -152,12 +154,15 @@ class AiConfigCacheRaceTest {
     @Test
     @DisplayName("A value read inside a transaction that rolls back is not left cached")
     void rollbackEvictsTheUncommittedValue() {
-        // Running to the end of a transaction marked for rollback reports the rollback as an exception
-        assertThrows(QuarkusTransactionException.class, () -> QuarkusTransaction.requiringNew().run(() -> {
-            this.write(V1);
-            assertEquals(V1, this.aiConfigService.getConfigValue(this.key, null));
-            QuarkusTransaction.setRollbackOnly();
-        }));
+        // Running to the end of a transaction marked for rollback reports the rollback as an exception; any other
+        // failure inside, a failed assertion included, would be its cause instead
+        final var rollback =
+                assertThrows(QuarkusTransactionException.class, () -> QuarkusTransaction.requiringNew().run(() -> {
+                    this.write(V1);
+                    assertEquals(V1, this.aiConfigService.getConfigValue(this.key, null));
+                    QuarkusTransaction.setRollbackOnly();
+                }));
+        assertInstanceOf(RollbackException.class, rollback.getCause());
 
         assertEquals(V0, this.aiConfigService.getConfigValue(this.key, null));
     }
@@ -165,17 +170,19 @@ class AiConfigCacheRaceTest {
     @Test
     @DisplayName("A fill inside a transaction already marked for rollback is not cached")
     void fillInsideRollbackOnlyTransactionIsNotCached() {
-        assertThrows(QuarkusTransactionException.class, () -> QuarkusTransaction.requiringNew().run(() -> {
-            // Enlists the connection, so the write is not refused for lack of a resource
-            try (var connection = this.dataSource.getConnection()) {
-                assertTrue(connection.isValid(1));
-            } catch (final SQLException e) {
-                throw new IllegalStateException(e);
-            }
-            QuarkusTransaction.setRollbackOnly();
-            this.write(V1);
-            assertEquals(V1, this.aiConfigService.getConfigValue(this.key, null));
-        }));
+        final var rollback =
+                assertThrows(QuarkusTransactionException.class, () -> QuarkusTransaction.requiringNew().run(() -> {
+                    // Enlists the connection, so the write is not refused for lack of a resource
+                    try (var connection = this.dataSource.getConnection()) {
+                        assertTrue(connection.isValid(1));
+                    } catch (final SQLException e) {
+                        throw new IllegalStateException(e);
+                    }
+                    QuarkusTransaction.setRollbackOnly();
+                    this.write(V1);
+                    assertEquals(V1, this.aiConfigService.getConfigValue(this.key, null));
+                }));
+        assertInstanceOf(RollbackException.class, rollback.getCause());
 
         assertEquals(V0, this.aiConfigService.getConfigValue(this.key, null));
     }

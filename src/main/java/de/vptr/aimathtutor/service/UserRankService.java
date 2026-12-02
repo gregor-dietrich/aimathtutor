@@ -81,7 +81,8 @@ public class UserRankService {
     }
 
     /**
-     * Retrieves all available user ranks in the system.
+     * Retrieves all available user ranks in the system. Deliberately not cached: a cache that each rank write cleared
+     * before its transaction ended kept any list read in between until the next write.
      *
      * @return a list of all {@link UserRankViewDto} objects
      */

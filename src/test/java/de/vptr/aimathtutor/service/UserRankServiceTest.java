@@ -27,6 +27,7 @@ import jakarta.annotation.Nullable;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceException;
+import jakarta.transaction.RollbackException;
 import jakarta.transaction.Transactional;
 import jakarta.validation.ValidationException;
 
@@ -147,12 +148,15 @@ class UserRankServiceTest {
     @DisplayName("A rank list read inside a rank write that rolls back does not outlive it")
     void testGetAllRanks_afterRolledBackWrite() {
         final String name = "RolledBack_" + UUID.randomUUID().toString().substring(0, 8);
-        // Running to the end of a transaction marked for rollback reports the rollback as an exception
-        assertThrows(QuarkusTransactionException.class, () -> QuarkusTransaction.requiringNew().run(() -> {
-            this.userRankService.createRank(new UserRankDto(name));
-            assertTrue(this.userRankService.getAllRanks().stream().anyMatch(r -> name.equals(r.name)));
-            QuarkusTransaction.setRollbackOnly();
-        }));
+        // Running to the end of a transaction marked for rollback reports the rollback as an exception; any other
+        // failure inside, a failed assertion included, would be its cause instead
+        final var rollback =
+                assertThrows(QuarkusTransactionException.class, () -> QuarkusTransaction.requiringNew().run(() -> {
+                    this.userRankService.createRank(new UserRankDto(name));
+                    assertTrue(this.userRankService.getAllRanks().stream().anyMatch(r -> name.equals(r.name)));
+                    QuarkusTransaction.setRollbackOnly();
+                }));
+        assertInstanceOf(RollbackException.class, rollback.getCause());
 
         assertFalse(this.userRankService.getAllRanks().stream().anyMatch(r -> name.equals(r.name)));
     }
