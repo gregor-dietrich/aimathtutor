@@ -84,6 +84,12 @@
       <artifactId>jakarta.json.bind-api</artifactId>
     </dependency>
 
+    <!-- JSON processing: the injected ObjectMapper and the Jackson annotations -->
+    <dependency>
+      <groupId>io.quarkus</groupId>
+      <artifactId>quarkus-jackson</artifactId>
+    </dependency>
+
     <!-- REST Client for AI API calls -->
     <dependency>
       <groupId>io.quarkus</groupId>
