@@ -7,8 +7,6 @@ import jakarta.validation.constraints.Size;
 
 import org.jboss.logging.Logger;
 
-import com.fasterxml.jackson.annotation.JsonValue;
-
 import de.vptr.aimathtutor.util.AppConstants;
 import de.vptr.aimathtutor.util.LogUtil;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
@@ -36,7 +34,6 @@ public class ExerciseDto {
             this.value = value;
         }
 
-        @JsonValue
         public String getValue() {
             return this.value;
         }

@@ -4,7 +4,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 
 import java.sql.SQLException;
 import java.util.List;
@@ -149,6 +152,24 @@ class AiConfigCacheRaceTest {
         }
 
         assertEquals(V1, this.aiConfigService.getConfigValue(this.key, null));
+    }
+
+    @Test
+    @DisplayName("A value cached before a write is evicted in the writing transaction, so a read there sees the write")
+    void writeEvictsInsideItsTransaction() {
+        // Cached outside a transaction: the second read reaches no row
+        assertEquals(V0, this.aiConfigService.getConfigValue(this.key, null));
+        clearInvocations(this.aiConfigRepository);
+        assertEquals(V0, this.aiConfigService.getConfigValue(this.key, null));
+        verify(this.aiConfigRepository, never()).findByConfigKey(this.key);
+
+        final var rollback =
+                assertThrows(QuarkusTransactionException.class, () -> QuarkusTransaction.requiringNew().run(() -> {
+                    this.write(V1);
+                    assertEquals(V1, this.aiConfigService.getConfigValue(this.key, null));
+                    QuarkusTransaction.setRollbackOnly();
+                }));
+        assertInstanceOf(RollbackException.class, rollback.getCause());
     }
 
     @Test
