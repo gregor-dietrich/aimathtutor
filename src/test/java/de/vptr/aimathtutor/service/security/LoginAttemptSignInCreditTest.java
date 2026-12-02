@@ -173,7 +173,7 @@ class LoginAttemptSignInCreditTest {
     }
 
     @Test
-    @DisplayName("The periodic cleanup drops expired windows, so they cannot crowd out a live one")
+    @DisplayName("The size-cap sweep drops expired windows, so they cannot crowd out a live one")
     void cleanupDropsExpiredWindows() {
         final var clock = new MutableClock();
         final var service = serviceWith(clock);
@@ -184,9 +184,11 @@ class LoginAttemptSignInCreditTest {
         clock.advance(Duration.ofSeconds(3601));
         service.makeRoom("unused", "x:keep", "keep");
         service.recordSuccessfulLogin("x:keep", "keep");
+        service.makeRoom("unused", "z:other", "other");
         service.recordSuccessfulLogin("z:other", "other");
         fail(service, "keep", 4);
 
+        service.makeRoom("unused", "y:keep", "keep");
         service.recordSuccessfulLogin("y:keep", "keep");
 
         assertEquals(0, service.recordFailedAttempt("keep"), "the live window was not evicted: 4 - 1 + 1 is 4");

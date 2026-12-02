@@ -16,6 +16,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -45,7 +46,7 @@ import io.quarkus.test.junit.QuarkusMock;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.mockito.InjectSpy;
 
-/** Tests of the sign-in paths that refuse or fail: ineligible users, backend errors and the auth cache window. */
+/** Tests of the sign-in paths that refuse or fail. */
 @QuarkusTest
 class AuthServiceFailurePathsTest {
 
@@ -155,24 +156,46 @@ class AuthServiceFailurePathsTest {
      * Signs in as a stored user whose account bucket is unlocked at {@code check} and locked at the commit, the order
      * an overlapping sign-in can see, and asserts that the outcome is withheld and nothing is recorded.
      */
-    @SuppressWarnings("NullAway")
     private void assertOutcomeWithheldWhenAccountLocksDuringPasswordCheck(final String password) {
         final var user = this.persistUser();
-        doReturn(false).doReturn(true).when(this.loginAttemptService).isAccountLockedOut(user.username);
+        this.assertOutcomeWithheld(Objects.requireNonNull(user.username), password, 1);
+    }
+
+    /**
+     * Signs in as {@code username} with an account bucket that is unlocked at {@code check} and locked at the commit,
+     * and asserts the outcome is withheld, {@code passwordChecks} password checks ran and nothing is recorded.
+     */
+    private void assertOutcomeWithheld(final String username, final String password, final int passwordChecks) {
+        doReturn(false).doReturn(true).when(this.loginAttemptService)
+                .isAccountLockedOut(username.toLowerCase(Locale.ROOT));
         final var session = mock(VaadinSession.class);
 
-        final var result = AuthServiceLoginThrottleTest.authenticateFrom(this.authService, session, user.username,
-                password, AuthServiceLoginThrottleTest.randomDocumentationIpv6());
+        final var result = AuthServiceLoginThrottleTest.authenticateFrom(this.authService, session, username, password,
+                AuthServiceLoginThrottleTest.randomDocumentationIpv6());
 
         assertEquals(AuthResultDto.Status.THROTTLED, result.getStatus());
         assertEquals("Too many failed attempts. Try again later.", result.getMessage());
-        verify(this.passwordHashingService, times(1)).verifyPassword(eq(password), anyString());
+        verify(this.passwordHashingService, times(passwordChecks)).verifyPassword(eq(password), anyString());
         verify(this.loginAttemptService, never()).recordFailedAccountAttempt(anyString());
         verify(this.loginAttemptService, never()).recordFailedAttempt(anyString());
         verify(this.loginAttemptService, never()).recordSuccessfulAccountLogin(anyString());
         verify(this.loginAttemptService, never()).recordSuccessfulLogin(anyString(), any());
         verify(session, never()).setAttribute(AuthServiceTest.AUTHENTICATED_KEY, true);
         verify(session, never()).setAttribute(eq(AppConstants.SESSION_KEY_USER_PUBLIC_ID), any());
+    }
+
+    @SuppressWarnings("NullAway")
+    @ParameterizedTest
+    @EnumSource(Ineligible.class)
+    @DisplayName("an unknown, banned or not activated user whose account locked during the dummy check is refused")
+    @TestTransaction
+    void ineligibleUserWithheldWhenAccountLocksDuringCheck(final Ineligible kind) {
+        final var user = this.persistUser();
+        user.banned = kind == Ineligible.BANNED;
+        user.activated = kind != Ineligible.NOT_ACTIVATED;
+        final var username = kind == Ineligible.UNKNOWN ? "unknown_" + UUID.randomUUID() : user.username;
+
+        this.assertOutcomeWithheld(username, PASSWORD, 1);
     }
 
     @Test

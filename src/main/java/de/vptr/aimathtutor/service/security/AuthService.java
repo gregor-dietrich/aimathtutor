@@ -292,8 +292,7 @@ public class AuthService {
             // No rejection means the user exists
             Objects.requireNonNull(user);
 
-            final var refusal = this.commitPasswordOutcome(user, password, usernameKey, usernameIpKey, clientKey);
-            return refusal != null ? refusal : this.completeLogin(user);
+            return this.signIn(user, password, usernameKey, usernameIpKey, clientKey);
 
         } catch (final PersistenceException e) {
             LOG.errorf(e, "Database error during authentication");
@@ -302,19 +301,19 @@ public class AuthService {
     }
 
     /**
-     * Verifies the password and commits the outcome to the throttle.
+     * Checks the password and commits the outcome to the throttle. The sign-in is completed only for a right password
+     * whose success the throttle did not withhold.
      *
-     * @return the refusal if the password is wrong or a bucket locked during the check, or null if the right password's
-     *         success was committed
+     * @return the sign-in's result: a refusal for a wrong password or a withheld outcome, otherwise the completed
+     *         sign-in
      */
-    @Nullable
-    private AuthResultDto commitPasswordOutcome(final UserEntity user, final String password, final String usernameKey,
+    private AuthResultDto signIn(final UserEntity user, final String password, final String usernameKey,
             final String usernameIpKey, @Nullable final String clientKey) {
         if (!this.passwordHashingService.verifyPassword(password, user.password)) {
-            LOG.trace("Authentication failed - invalid password");
             return this.loginThrottle.commitFailure(usernameKey, usernameIpKey, clientKey);
         }
-        return this.loginThrottle.commitSuccess(usernameKey, usernameIpKey, clientKey);
+        final var withheld = this.loginThrottle.commitSuccess(usernameKey, usernameIpKey, clientKey);
+        return withheld != null ? withheld : this.completeLogin(user);
     }
 
     /**

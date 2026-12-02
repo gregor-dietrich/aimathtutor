@@ -31,6 +31,9 @@ import de.vptr.aimathtutor.util.ExecutorShutdownUtil;
  * <p>
  * A successful sign-in forgives the failures a client has recorded: its own account's, plus one for each account beyond
  * the first that signs in from that client within an hour (see {@link #recordSuccessfulLogin(String, String)}).
+ * <p>
+ * In production code only {@link LoginThrottle} records sign-ins, through the package-private record methods and under
+ * its commit lock; {@link #makeRoom} runs the size-cap sweep before that lock.
  */
 @ApplicationScoped
 public class LoginAttemptService {
@@ -46,7 +49,7 @@ public class LoginAttemptService {
     private static final long CLEANUP_INTERVAL_SECONDS = 300; // 5 minutes
 
     // Windowed limits: at most maxAttempts from the first attempt of a window, then locked for lockSeconds after the
-    // last one; the window restarts once it or the lock has passed.
+    // last one; the window restarts once it has passed, but a locked bucket restarts only once its lock has passed.
     private static final Policy ACCOUNT_POLICY = new Policy(25, 600, 900); // 10 min lock, 15 min window
     // Password changes, per session: 5 guesses per 15 minutes, so the cap cannot reset every minute
     private static final Policy PASSWORD_CHANGE_POLICY = new Policy(5, 900, 900);
@@ -81,7 +84,9 @@ public class LoginAttemptService {
     }
 
     /**
-     * Periodically removes expired entries to prevent unbounded memory growth.
+     * Removes expired entries, then evicts unlocked ones down to the size cap, to prevent unbounded memory growth. It
+     * runs every 5 minutes and on demand, from {@link #makeRoom} and {@link #tryRecordPasswordChangeAttempt}, when a
+     * key would be new to a full map.
      */
     private void cleanupExpiredEntries() {
         final var now = this.clock.instant();
@@ -127,9 +132,9 @@ public class LoginAttemptService {
 
     /**
      * Records a failed login attempt for the given key (a username+client key or a client key). Returns the number of
-     * seconds the client should wait before retrying. The count survives the lock (only {@link LoginThrottle} records,
-     * and never while a key is locked) and is forgotten only {@value #FORGET_AFTER_SECONDS} seconds after the lock
-     * ends, so each lock lasts longer than the one before. {@link #makeRoom} enforces the size cap before it.
+     * seconds the client should wait before retrying. The count survives the lock (no failure is recorded while a key
+     * is locked) and is forgotten only {@value #FORGET_AFTER_SECONDS} seconds after the lock ends, so each lock lasts
+     * longer than the one before. {@link #makeRoom} enforces the size cap before it.
      *
      * @param key
      *            a username+client key or a client key (an IPv4 address or an IPv6 /64 prefix)
@@ -150,18 +155,19 @@ public class LoginAttemptService {
     /**
      * Runs the size-cap sweep when one of a sign-in's keys would be new to a full map. {@link LoginThrottle} calls it
      * before its commit lock, so the sweep, which can scan and sort every entry, never runs inside the lock.
+     * <p>
+     * It takes no outcome on purpose. It tests every map either outcome could write, so a withheld right password and a
+     * withheld wrong one cost the same at the cap. Do not narrow it to the maps one outcome writes.
      */
     void makeRoom(final String usernameKey, final String usernameIpKey, @Nullable final String clientKey) {
-        final var attemptsFull = this.attempts.size() >= MAX_CACHE_SIZE;
-        final var newToAttempts = !this.attempts.containsKey(usernameIpKey)
-                || (clientKey != null && !this.attempts.containsKey(clientKey));
-        final var newToAccounts =
-                this.accountAttempts.size() >= MAX_CACHE_SIZE && !this.accountAttempts.containsKey(usernameKey);
-        final var newToSignIns =
-                clientKey != null && this.signIns.size() >= MAX_CACHE_SIZE && !this.signIns.containsKey(clientKey);
-        if ((attemptsFull && newToAttempts) || newToAccounts || newToSignIns) {
+        if (fullAndMissing(this.attempts, usernameIpKey) || fullAndMissing(this.attempts, clientKey)
+                || fullAndMissing(this.accountAttempts, usernameKey) || fullAndMissing(this.signIns, clientKey)) {
             this.cleanupExpiredEntries();
         }
+    }
+
+    private static boolean fullAndMissing(final Map<String, ?> map, @Nullable final String key) {
+        return key != null && map.size() >= MAX_CACHE_SIZE && !map.containsKey(key);
     }
 
     /**
@@ -189,8 +195,7 @@ public class LoginAttemptService {
      * @return true if the attempt may proceed, false if the session is locked out (nothing is counted then)
      */
     public boolean tryRecordPasswordChangeAttempt(final String sessionToken) {
-        if (this.passwordChangeAttempts.size() >= MAX_CACHE_SIZE
-                && !this.passwordChangeAttempts.containsKey(sessionToken)) {
+        if (fullAndMissing(this.passwordChangeAttempts, sessionToken)) {
             this.cleanupExpiredEntries();
         }
         final var now = this.clock.instant();

@@ -15,8 +15,6 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
-import java.util.logging.Level;
-import java.util.logging.SimpleFormatter;
 import java.util.stream.IntStream;
 
 import jakarta.annotation.Nullable;
@@ -29,8 +27,8 @@ import de.vptr.aimathtutor.dto.AuthResultDto.Status;
 import de.vptr.aimathtutor.util.TestLogCapture;
 
 /**
- * Tests of {@link LoginThrottle}'s commit: sign-ins that overlap are driven in one thread, every attempt's
- * {@code check} first and then their commits, so each case fixes the order a race could produce.
+ * Tests of {@link LoginThrottle}'s commit. Most cases drive sign-ins that overlap in one thread, every attempt's
+ * {@code check} first and then their commits, so each case fixes the order a race could produce; one runs 32 threads.
  */
 @DisplayName("LoginThrottle")
 class LoginThrottleTest {
@@ -39,14 +37,7 @@ class LoginThrottleTest {
 
     private final LoginAttemptServiceTest.MutableClock clock = new LoginAttemptServiceTest.MutableClock();
     private final LoginAttemptService service = LoginAttemptServiceTest.serviceWith(this.clock);
-    private final LoginThrottle throttle = throttleOver(this.service);
-
-    @SuppressWarnings("UnnecessaryAssignment")
-    private static LoginThrottle throttleOver(final LoginAttemptService service) {
-        final var throttle = new LoginThrottle();
-        throttle.loginAttemptService = service;
-        return throttle;
-    }
+    private final LoginThrottle throttle = new LoginThrottle(this.service);
 
     private static String clientWarning(final String client, final long seconds) {
         return "Sign-ins from client " + client + " are locked for " + seconds + "s after repeated failures";
@@ -240,24 +231,40 @@ class LoginThrottleTest {
         }
     }
 
-    private static List<String> debugMessages(final Runnable action) {
-        return TestLogCapture.capture(LoginThrottle.class, action).stream()
-                .filter(r -> r.getLevel().intValue() <= Level.FINE.intValue())
-                .map(r -> new SimpleFormatter().formatMessage(r)).toList();
-    }
-
     @Test
     @DisplayName("a withheld success and a withheld failure log the same message")
     void withheldOutcomesLogIdentically() {
         assertNull(this.checkOf("a", CLIENT));
         this.failTimes("f", CLIENT, 5);
 
-        final var failure = debugMessages(() -> this.failure("a", CLIENT));
-        final var success = debugMessages(() -> this.success("a", CLIENT));
+        final var failure = TestLogCapture.debug(LoginThrottle.class, () -> this.failure("a", CLIENT));
+        final var success = TestLogCapture.debug(LoginThrottle.class, () -> this.success("a", CLIENT));
 
         assertEquals(1, failure.size());
         assertTrue(failure.getFirst().startsWith("Authentication outcome withheld: client " + CLIENT),
                 failure.toString());
         assertEquals(failure, success, "the log does not record whether the password was right");
+    }
+
+    @Test
+    @DisplayName("commits at the size cap sweep the lowest and oldest bucket, so a new key's failures restart from 1")
+    void commitsSweepAtTheSizeCap() {
+        final var victimKey = "victim:unknown";
+        this.throttle.commitFailure("victim", victimKey, null);
+        this.clock.advance(Duration.ofSeconds(1));
+        // After the victim, i floods leave 1 + i entries in each map. Floods 0..9,999 fill them to 10,001 (the sweep at
+        // flood 9,999 sees 10,000 and trims nothing); at flood 10,000 the sweep finds 10,001 unlocked entries, all
+        // count 1, and evicts the one oldest: the victim, a second older than every flood.
+        for (var i = 0; i <= 10_000; i++) {
+            this.throttle.commitFailure("flood-" + i, "flood-" + i + ":unknown", null);
+        }
+
+        // A kept bucket holds 1, so these four failures would make 5 and lock; an evicted one restarts at 1 and stays
+        // at 4
+        for (var i = 0; i < 4; i++) {
+            assertEquals(Status.INVALID_CREDENTIALS,
+                    this.throttle.commitFailure("victim", victimKey, null).getStatus());
+        }
+        assertFalse(this.service.isLockedOut(victimKey), "the victim's bucket was evicted and restarted from 1");
     }
 }

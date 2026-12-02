@@ -513,30 +513,53 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
     it), it records the failure or the success only if no bucket is locked, and
     otherwise answers `THROTTLED` and records nothing, whether the password was
     right or wrong. Overlapping sign-ins therefore learn no more outcomes than
-    consecutive ones, and no failure is recorded during a lock. Keep the test
-    and the record of all three buckets in that one lock: an atomic step per
-    bucket lets a withheld attempt lock the client, lets one address lock an
-    account for everyone, and lets a withheld right password clear the account
-    bucket. Only `LoginThrottle` calls the sign-in record methods, which are
-    package-private; anything else that changes a bucket outside the lock may
-    only remove an expired or evictable entry, conditionally on the value it
-    read. A failure that leaves a bucket locked logs a WARN once (the client
-    bucket's names its key, which ADR-3's guard reads). Refusals, before the
-    lookup or at the commit, log only at DEBUG, in the same line whether the
-    withheld password was right or wrong: they record nothing, and the lock
-    they met logged its WARN when it started. A refusal is a `THROTTLED`
-    result, which the sign-in page shows as a notification.
+    consecutive ones, and no failure is recorded during a lock.
+  - Keep the test and the record of all three buckets in that one lock: an
+    atomic step per bucket lets a withheld attempt lock the client, lets one
+    address lock an account for everyone, and lets a withheld right password
+    clear the account bucket. In production code only `LoginThrottle` calls the
+    sign-in record methods, which are package-private; anything else that
+    changes a bucket outside the lock may only remove an expired or evictable
+    entry, conditionally on the value it read. `LoginAttemptService.makeRoom`
+    runs the sweep before the lock and tests every map either outcome could
+    write, so a withheld right password and a withheld wrong one cost the same
+    at the cap; never narrow it to the maps one outcome writes.
+  - A failure that leaves a bucket locked logs a WARN once (the client
+    bucket's names its key, which ADR-3's guard reads). Refusals log only at
+    DEBUG, since they record nothing and the lock they met logged its WARN when
+    it started: one before the lookup as throttled, one at the commit as an
+    outcome withheld, in the same line whether the withheld password was right
+    or wrong. A refusal is a `THROTTLED` result, which the sign-in page shows as
+    a notification.
   - **Password checks of overlapping sign-ins (accepted risk):** the check
     before the user lookup only reads the buckets, so every sign-in that starts
     while they are unlocked gets the lookup and a password check; one committed
     after a bucket locked is answered `THROTTLED` with its outcome withheld.
-    Each such sign-in costs a password check of CPU and, uncounted, is a sample
-    of any timing difference between the dummy hash and a stored one. New
-    hashes use `BcryptUtil`'s default cost, which equals the dummy's (10), so
-    only a stored hash of another cost can differ. Reopen it (reserve a place
-    in each bucket before the lookup, so that a bucket admits no more sign-ins
-    at once than it can take failures) if sign-in CPU load is reported, or
-    stored hashes of another cost are found.
+    Only how many sign-ins the server runs at once bounds them. Each costs a
+    password check of CPU and a database connection held across it (see "Total
+    sign-in load" below), and, uncounted, samples any timing difference between
+    a known and an unknown username: the lookup of an existing row (the rank
+    join, two counts and the email decryption) and a stored hash the app did
+    not write. New hashes use `BcryptUtil`'s default cost, which equals the
+    dummy's (10), so only SQL can store one of another cost, or an empty or
+    malformed one, which skips bcrypt. Reopen it (reserve a place in each bucket
+    before the lookup, so that a bucket admits no more sign-ins at once than it
+    can take failures; its cost: an account holder at a shared address could
+    then keep everyone else there out with correct sign-ins alone) if many
+    sign-ins at once for one account or one client are reported, a timing
+    difference between known and unknown usernames is measured, or a stored
+    hash of another cost, or an empty or malformed one, is found.
+  - **Total sign-in load (accepted risk):** the buckets bound outcomes per
+    account and per client, not how many sign-ins run: an attacker spraying
+    fresh usernames from fresh addresses (an IPv6 /64 each) meets empty buckets
+    every time. `authenticate` is one transaction, and Agroal returns an
+    enlisted connection only when its transaction ends, so each sign-in holds a
+    pooled database connection across its password check. More sign-ins at
+    once than the pool holds (50 by default) make every database access wait up
+    to the acquisition timeout (5 s) and fail. A rate limit at the reverse proxy
+    is the place to bound them. Reopen it (read the user in a short transaction
+    of its own and check the password outside it, or bound concurrent sign-ins)
+    if connection-pool exhaustion or sign-in CPU load is reported.
 - **`X-Forwarded-Proto` only marks the session cookie `Secure`**
   (`SessionCookieHardening`): its first element counts (`https`, or `wss`),
   from any sender, listed in `app.security.trusted-proxy-ips` or not. Another

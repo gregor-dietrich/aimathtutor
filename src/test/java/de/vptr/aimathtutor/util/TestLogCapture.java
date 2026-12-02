@@ -61,6 +61,14 @@ public final class TestLogCapture {
         return messages(source, action, level -> level.intValue() >= Level.INFO.intValue());
     }
 
+    /**
+     * Returns the formatted messages of the records at exactly DEBUG the named component emits while the action runs;
+     * TRACE, which is below it, is excluded.
+     */
+    public static List<String> debug(final Class<?> source, final Runnable action) {
+        return messages(source, action, level -> level.intValue() == Level.FINE.intValue());
+    }
+
     private static List<String> messages(final Class<?> source, final Runnable action, final Predicate<Level> kept) {
         return capture(source, action).stream().filter(r -> kept.test(r.getLevel()))
                 .map(r -> new SimpleFormatter().formatMessage(r)).toList();

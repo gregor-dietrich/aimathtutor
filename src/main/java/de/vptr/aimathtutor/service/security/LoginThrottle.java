@@ -26,11 +26,15 @@ public class LoginThrottle {
     private record LockedBucket(String description, long remainingSeconds) {
     }
 
-    @Inject
-    LoginAttemptService loginAttemptService;
+    private final LoginAttemptService loginAttemptService;
 
     /** Makes a commit's test of the three buckets and its record of the outcome one step. */
     private final Object lock = new Object();
+
+    @Inject
+    LoginThrottle(final LoginAttemptService loginAttemptService) {
+        this.loginAttemptService = loginAttemptService;
+    }
 
     /**
      * Applies the three buckets in order: account, account from one client, client.
