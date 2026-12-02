@@ -30,6 +30,8 @@ import de.vptr.aimathtutor.service.security.LoginAttemptService.PasswordChangeAt
 import io.quarkus.test.junit.QuarkusTest;
 
 @QuarkusTest
+// The rule measures the number of tests here, not their complexity
+@SuppressWarnings("PMD.TooManyMethods")
 class LoginAttemptServiceTest {
 
     @Inject
