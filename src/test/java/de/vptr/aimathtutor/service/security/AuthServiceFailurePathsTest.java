@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
@@ -19,9 +20,11 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import jakarta.inject.Inject;
 import jakarta.persistence.PersistenceException;
+import jakarta.transaction.Status;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -41,6 +44,7 @@ import de.vptr.aimathtutor.util.AppConstants;
 import de.vptr.aimathtutor.util.ClientIpUtil;
 import de.vptr.aimathtutor.util.TestLogCapture;
 import de.vptr.aimathtutor.util.UlidUtil;
+import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.TestTransaction;
 import io.quarkus.test.junit.QuarkusMock;
 import io.quarkus.test.junit.QuarkusTest;
@@ -237,6 +241,40 @@ class AuthServiceFailurePathsTest {
     @TestTransaction
     void wrongPasswordWithheldWhenAccountLocksDuringCheck() {
         this.assertOutcomeWithheldWhenAccountLocksDuringPasswordCheck("wrong-" + PASSWORD);
+    }
+
+    @Test
+    @DisplayName("no transaction is active during the password check, the real one or the dummy one")
+    void noTransactionIsActiveDuringThePasswordCheck() {
+        final var user = QuarkusTransaction.requiringNew().call(this::persistUser);
+        final var username = Objects.requireNonNull(user.username);
+        final var publicId = Objects.requireNonNull(user.publicId);
+        try {
+            final var statusDuringCheck = new CopyOnWriteArrayList<Integer>();
+            doAnswer(invocation -> {
+                statusDuringCheck.add(QuarkusTransaction.getStatus());
+                return invocation.callRealMethod();
+            }).when(this.passwordHashingService).verifyPassword(anyString(), anyString());
+
+            final var rightPassword =
+                    AuthServiceLoginThrottleTest.authenticateFrom(this.authService, mock(VaadinSession.class), username,
+                            PASSWORD, AuthServiceLoginThrottleTest.randomDocumentationIpv6());
+            final var wrongPassword =
+                    AuthServiceLoginThrottleTest.authenticateFrom(this.authService, mock(VaadinSession.class), username,
+                            "wrong-" + PASSWORD, AuthServiceLoginThrottleTest.randomDocumentationIpv6());
+            final var unknownUser = AuthServiceLoginThrottleTest.authenticateFrom(this.authService,
+                    mock(VaadinSession.class), "unknown_" + UUID.randomUUID(), PASSWORD,
+                    AuthServiceLoginThrottleTest.randomDocumentationIpv6());
+
+            assertTrue(rightPassword.isSuccess());
+            assertEquals("Invalid username or password", wrongPassword.getMessage());
+            assertEquals("Invalid username or password", unknownUser.getMessage());
+            final var noTransaction = Status.STATUS_NO_TRANSACTION;
+            assertEquals(List.of(noTransaction, noTransaction, noTransaction), statusDuringCheck,
+                    "the real, the wrong and the dummy check each run outside a transaction");
+        } finally {
+            QuarkusTransaction.requiringNew().run(() -> this.userRepository.deleteByPublicId(publicId));
+        }
     }
 
     @Test

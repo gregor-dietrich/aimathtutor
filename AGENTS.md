@@ -540,13 +540,13 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
     while they are unlocked gets the lookup and a password check; one committed
     after a bucket locked is answered `THROTTLED` with its outcome withheld.
     Only how many sign-ins the server runs at once bounds them. Each costs a
-    password check of CPU and a database connection held across it (see "Total
-    sign-in load" below), and, uncounted, samples any timing difference between
-    a known and an unknown username: the lookup of an existing row (the rank
-    join, two counts and the email decryption) and a stored hash the app did
-    not write. New hashes use `BcryptUtil`'s default cost, which equals the
-    dummy's (10), so only SQL can store one of another cost, or an empty or
-    malformed one, which skips bcrypt. Reopen it (reserve a place in each bucket
+    password check of CPU (see "Total sign-in load" below) and, uncounted,
+    samples any timing difference between a known and an unknown username: the
+    lookup of an existing row (the rank join, two counts and the email
+    decryption) and a stored hash the app did not write. New hashes use
+    `BcryptUtil`'s default cost, which equals the dummy's (10), so only SQL can
+    store one of another cost, or an empty or malformed one, which skips
+    bcrypt. Reopen it (reserve a place in each bucket
     before the lookup, so that a bucket admits no more sign-ins at once than it
     can take failures; its cost: an account holder at a shared address could
     then keep everyone else there out with correct sign-ins alone) if many
@@ -559,14 +559,17 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
   - **Total sign-in load (accepted risk):** the buckets bound outcomes per
     account and per client, not how many sign-ins run: an attacker spraying
     fresh usernames from fresh addresses (an IPv6 /64 each) meets empty buckets
-    every time. `authenticate` is one transaction, and Agroal returns an
-    enlisted connection only when its transaction ends, so each sign-in holds a
-    pooled database connection across its password check. More sign-ins at
-    once than the pool holds (50 by default) make every database access wait up
-    to the acquisition timeout (5 s) and fail. Reopen it (read the user in a
-    short transaction of its own and check the password outside it, or bound
-    concurrent sign-ins) if connection-pool exhaustion or sign-in CPU load is
-    reported.
+    every time, and overlapping sign-ins from one address all pass the check
+    before the lookup. Each costs a bcrypt check of CPU. `authenticate` reads
+    the user in a short transaction of its own (joining the caller's, which
+    only tests have) and checks the password after it commits, so a sign-in
+    holds a pooled database connection only for the lookup. Agroal returns an
+    enlisted connection only when its transaction ends, so never move the
+    password check into a transaction: more sign-ins at once than the pool
+    holds (50 by default) would make every database access wait up to the
+    acquisition timeout (5 s) and fail. Reopen it (bound concurrent password
+    checks, refusing the excess at once; its cost: a flood then keeps everyone
+    out of sign-in) if sign-in CPU load is reported.
 - **`X-Forwarded-Proto` only marks the session cookie `Secure`**
   (`SessionCookieHardening`): its first element counts (`https`, or `wss`),
   from any sender, listed in `app.security.trusted-proxy-ips` or not. Another

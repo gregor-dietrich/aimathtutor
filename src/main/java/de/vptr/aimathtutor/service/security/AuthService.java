@@ -43,6 +43,8 @@ import de.vptr.aimathtutor.repository.UserRepository;
 import de.vptr.aimathtutor.util.AppConstants;
 import de.vptr.aimathtutor.util.ClientIpUtil;
 import de.vptr.aimathtutor.util.LogUtil;
+import io.quarkus.narayana.jta.QuarkusTransaction;
+import io.quarkus.narayana.jta.QuarkusTransactionException;
 
 /**
  * Authentication helper service offering login/logout and current user info.
@@ -258,7 +260,9 @@ public class AuthService {
 
     /**
      * Authenticates a user with the provided credentials. Validates username and password, checks user activation and
-     * ban status, and stores authentication information in the session.
+     * ban status, and stores authentication information in the session. The user lookup runs in a short transaction of
+     * its own (joining the caller's, if any); the password check and the throttle commit run outside it, so a sign-in
+     * holds a database connection only for the lookup, not for the bcrypt check.
      *
      * @param username
      *            the username to authenticate
@@ -266,7 +270,6 @@ public class AuthService {
      *            the plaintext password to verify
      * @return an {@link AuthResultDto} indicating success or the reason for failure
      */
-    @Transactional
     public AuthResultDto authenticate(final String username, final String password) {
         LOG.trace("Starting authentication");
 
@@ -291,23 +294,25 @@ public class AuthService {
             return throttled;
         }
 
+        final UserEntity user;
         try {
-            // Find user by normalized username using repository
-            final var user = this.userRepository.findByUsername(usernameKey);
-
-            final var rejection = this.rejectIneligibleUser(user, password, usernameKey, usernameIpKey, clientKey);
-            if (rejection != null) {
-                return rejection;
-            }
-            // No rejection means the user exists
-            Objects.requireNonNull(user);
-
-            return this.signIn(user, password, usernameKey, usernameIpKey, clientKey);
-
-        } catch (final PersistenceException e) {
+            // Find user by normalized username in a short transaction: the connection goes back to the pool before
+            // the password check
+            user = QuarkusTransaction.joiningExisting().call(() -> this.userRepository.findByUsername(usernameKey));
+        } catch (final PersistenceException | QuarkusTransactionException e) {
+            // QuarkusTransactionException: the transaction could not begin or commit
             LOG.errorf(e, "Database error during authentication");
             return AuthResultDto.backendUnavailable();
         }
+
+        final var rejection = this.rejectIneligibleUser(user, password, usernameKey, usernameIpKey, clientKey);
+        if (rejection != null) {
+            return rejection;
+        }
+        // No rejection means the user exists
+        Objects.requireNonNull(user);
+
+        return this.signIn(user, password, usernameKey, usernameIpKey, clientKey);
     }
 
     /**
