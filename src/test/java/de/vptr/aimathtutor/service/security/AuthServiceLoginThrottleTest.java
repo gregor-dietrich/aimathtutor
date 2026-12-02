@@ -174,7 +174,9 @@ class AuthServiceLoginThrottleTest {
         try (MockedStatic<VaadinRequest> mockedRequest = mockStatic(VaadinRequest.class)) {
             final VaadinRequest mockReq = mock(VaadinRequest.class);
             when(mockReq.getRemoteAddr()).thenReturn(remoteAddr);
-            when(mockReq.getHeaders("X-Forwarded-For")).thenReturn(Collections.enumeration(List.of("203.0.113.9")));
+            // A fresh client, so that the trusted call's failure lands on no other test's key
+            when(mockReq.getHeaders("X-Forwarded-For"))
+                    .thenReturn(Collections.enumeration(List.of(randomDocumentationIpv6())));
             mockedRequest.when(VaadinRequest::getCurrent).thenReturn(mockReq);
             assertFalse(this.authService.authenticate(UUID.randomUUID().toString(), "wrong-" + PASSWORD).isSuccess());
         }
