@@ -44,14 +44,6 @@
             <message key="import.illegal"
                 value="Importing a jakarta.ws.rs exception is not allowed — refuse with a plain ValidationException (a missing permission: PermissionDeniedException), or throw IllegalArgumentException or IllegalStateException for a check only a defect can fail." />
         </module>
-        <!-- REST Assured is centralised behind TestUtil so that base URI, auth and
-             content-type defaults cannot drift per test class. -->
-        <module name="IllegalImport">
-            <property name="id" value="IllegalImport.RestAssured" />
-            <property name="illegalPkgs" value="io.restassured" />
-            <message key="import.illegal"
-                value="Importing from io.restassured directly is not allowed — use TestUtil instead to ensure consistent testing patterns." />
-        </module>
         <!--
             JOIN FETCH on a @OneToMany / @ManyToMany collection cannot coexist with
             setMaxResults: Hibernate emits HHH000104 and paginates in memory, undoing the

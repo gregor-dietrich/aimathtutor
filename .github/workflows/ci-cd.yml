@@ -16,9 +16,13 @@ on:
 permissions:
   contents: read
 
+# Each job's timeout-minutes is three times its longest successful run between 2026-11-28 and
+# 2026-12-02, rounded up to a multiple of five minutes and at least ten, so a hung step does not
+# run for GitHub's default of six hours.
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       # No later step pushes, so the token stays away from the build code.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -85,9 +89,10 @@ jobs:
           reports=(target/failsafe-reports/TEST-*.xml)
           echo "${#reports[@]} integration test classes reported"
           (( ${#reports[@]} )) || { echo "::error::make test ran no integration tests"; exit 1; }
-      # The reports carry what make test's quiet log leaves out.
+      # The reports carry what make test's quiet log leaves out. GitHub cancels a job that reaches
+      # its timeout-minutes, so cancelled() uploads them from a hung run too.
       - name: Upload test reports
-        if: ${{ failure() }}
+        if: ${{ failure() || cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: test-reports
@@ -99,6 +104,12 @@ jobs:
 
   security:
     runs-on: ubuntu-latest
+    # Accepted risk: make audit downloads the whole NVD database each time it runs, in minutes when
+    # the NVD API is fast. On slow days in October 2026 successful runs of this job took up to 5.7
+    # hours, which only a limit near GitHub's six-hour default would cover. A slowdown like that
+    # ends this job at the limit, and build, which needs it, does not run. Reopen it (keep the NVD
+    # data between runs, #399) if one recurs.
+    timeout-minutes: 60
     permissions:
       contents: read
       actions: read
@@ -143,6 +154,10 @@ jobs:
         run: make install
       - name: Perform CodeQL Analysis
         uses: github/codeql-action/analyze@9b3254085494b55a0f7c4c2b3d2d52cc712ce370 # v4.39.1
+      # Accepted risk: Dependabot's pull requests get only Dependabot's secrets, which hold no NVD
+      # key, so their runs skip this step and the job passes on CodeQL alone; the push to main after
+      # the merge runs the audit. Reopen it (add the key to Dependabot's secrets) if such a push's
+      # audit fails on a dependency a Dependabot pull request brought in.
       - name: Run OWASP Dependency-Check
         if: env.HAS_NVD_KEY == 'true'
         run: make audit
@@ -157,6 +172,7 @@ jobs:
 
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     needs: [test, security]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -200,6 +216,7 @@ jobs:
   dependency-submission:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: write
     steps:
