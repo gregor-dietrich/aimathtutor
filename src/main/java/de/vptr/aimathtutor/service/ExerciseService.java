@@ -263,7 +263,7 @@ public class ExerciseService {
 
     /**
      * Searches exercises by title and content using the provided query string. Returns the first 500 exercises if query
-     * is null or empty.
+     * is null or blank.
      *
      * @param credentials
      *            the credentials of the calling session, captured on the UI thread

@@ -260,7 +260,7 @@ public class UserRepository extends AbstractRepository {
      * other terms become a case-insensitive "contains" match on the username with LIKE metacharacters escaped.
      *
      * @param searchTerm
-     *            the raw search term; if null or empty, returns all users
+     *            the raw search term; if null or blank, returns all users
      * @return a list of {@link UserEntity} objects matching the search term
      */
     public List<UserEntity> search(final String searchTerm) {

@@ -90,8 +90,7 @@ public class AdminUsersView extends AbstractAdminView {
     @Override
     protected void onAttach(final AttachEvent event) {
         super.onAttach(event);
-        this.loadRanksAsync();
-        this.loadUsersAsync();
+        this.loadRanksAndUsersAsync();
     }
 
     private void loadUsersAsync() {
@@ -104,20 +103,25 @@ public class AdminUsersView extends AbstractAdminView {
         }, "Failed to load users. Please try again.");
     }
 
-    private void loadRanksAsync() {
-        LOG.info("Starting async rank loading");
+    /** The page's data: every rank, for the rank picker and the rows' ceiling, and every user. */
+    private record RanksAndUsers(List<UserRankViewDto> ranks, List<UserViewDto> users) {
+    }
+
+    /** Loads the ranks and the users in one call, so a refusal is shown once, and the ranks before the rows. */
+    private void loadRanksAndUsersAsync() {
+        LOG.info("Starting async rank and user loading");
         final var credentials = this.authService.currentSessionCredentials();
-        AsyncDataLoader.load(() -> this.userRankService.getAllRanks(credentials), this, ranks -> {
-            LOG.infof("Successfully loaded %s ranks", ranks.size());
-            final var callerPermissions = this.callerPermissions();
-            this.availableRanks = ranks.stream().filter(rank -> !rank.grantsBeyond(callerPermissions)).toList();
-            this.ranksById = ranks.stream().filter(rank -> rank.publicId != null)
-                    .collect(Collectors.toMap(rank -> rank.publicId, Function.identity()));
-            // The users may have loaded first, and their rows depend on the ranks
-            if (this.grid != null) {
-                this.grid.getDataProvider().refreshAll();
-            }
-        }, "Failed to load ranks. Please try again.");
+        AsyncDataLoader.load(() -> new RanksAndUsers(this.userRankService.getAllRanks(credentials),
+                this.userService.getAllUsers(credentials)), this, result -> {
+                    LOG.infof("Successfully loaded %s ranks and %s users", result.ranks().size(),
+                            result.users().size());
+                    final var callerPermissions = this.callerPermissions();
+                    this.availableRanks =
+                            result.ranks().stream().filter(rank -> !rank.grantsBeyond(callerPermissions)).toList();
+                    this.ranksById = result.ranks().stream().filter(rank -> rank.publicId != null)
+                            .collect(Collectors.toMap(rank -> rank.publicId, Function.identity()));
+                    this.grid.setItems(result.users());
+                }, "Failed to load users. Please try again.");
     }
 
     /**
@@ -155,10 +159,7 @@ public class AdminUsersView extends AbstractAdminView {
         layout.setSpacing(true);
 
         final var createButton = new CreateButton(e -> this.openUserDialog(null));
-        final var refreshButton = new RefreshButton(e -> {
-            this.loadRanksAsync();
-            this.loadUsersAsync();
-        });
+        final var refreshButton = new RefreshButton(e -> this.loadRanksAndUsersAsync());
 
         layout.add(createButton, refreshButton);
         return layout;
@@ -475,8 +476,7 @@ public class AdminUsersView extends AbstractAdminView {
             this.userDialog.close();
             // The saved user may be the caller's own, so the ceiling may have changed
             this.refreshCallerRank();
-            this.loadRanksAsync();
-            this.loadUsersAsync();
+            this.loadRanksAndUsersAsync();
         }, "Failed to save user.");
     }
 

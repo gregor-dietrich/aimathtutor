@@ -86,8 +86,12 @@ public class UserRankService {
      * before its transaction ended kept any list read in between until the next write.
      *
      * @param credentials
-     *            the caller's session credentials, captured on the UI thread; the caller needs the administration view
+     *            the credentials of the calling session, captured on the UI thread
      * @return a list of all {@link UserRankViewDto} objects
+     * @throws ValidationException
+     *             if the session has ended
+     * @throws PermissionDeniedException
+     *             if the caller may not view the administration
      */
     @Transactional
     public List<UserRankViewDto> getAllRanks(@Nullable final SessionCredentials credentials) {
@@ -99,17 +103,21 @@ public class UserRankService {
      * Searches for user ranks matching the given query term.
      *
      * @param credentials
-     *            the caller's session credentials, captured on the UI thread; the caller needs the administration view
+     *            the credentials of the calling session, captured on the UI thread
      * @param query
-     *            the search term to match against rank names; if null or empty, returns all ranks
+     *            the search term to match against rank names; if null or blank, returns all ranks
      * @return a list of matching {@link UserRankViewDto} objects
+     * @throws ValidationException
+     *             if the session has ended
+     * @throws PermissionDeniedException
+     *             if the caller may not view the administration
      */
     @Transactional
     public List<UserRankViewDto> searchRanks(@Nullable final SessionCredentials credentials, final String query) {
-        if (query == null || query.isBlank()) {
-            return this.getAllRanks(credentials);
-        }
         this.permissionService.requireAdminView(credentials);
+        if (query == null || query.isBlank()) {
+            return this.userRankRepository.findAll().stream().map(UserRankViewDto::new).toList();
+        }
         final var searchTerm = SearchPatternUtil.containsPattern(query.trim().toLowerCase(Locale.ROOT));
         final List<UserRankEntity> ranks = this.userRankRepository.search(searchTerm);
         return ranks.stream().map(UserRankViewDto::new).toList();

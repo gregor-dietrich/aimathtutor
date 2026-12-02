@@ -146,7 +146,7 @@ public class ExerciseRepository extends AbstractRepository {
      * Searches for exercises matching the given query term.
      *
      * @param query
-     *            the search query to match against exercise properties; if null or empty, returns all exercises ordered
+     *            the search query to match against exercise properties; if null or blank, returns all exercises ordered
      * @return a list of {@link ExerciseEntity} objects matching the search query
      */
     public List<ExerciseEntity> search(final String query) {
