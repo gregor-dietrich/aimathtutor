@@ -79,17 +79,24 @@ class SecurityHeadersTest {
     }
 
     static Stream<Arguments> modesAndVersions() {
-        return Stream.of(Arguments.of("", 204), Arguments.of("renew", 200), Arguments.of("error", 500))
+        return Stream
+                .of(Arguments.of("", 204), Arguments.of("renew", 200), Arguments.of("error", 500),
+                        Arguments.of("senderror", 500))
                 .flatMap(mode -> Stream.of(HttpClient.Version.HTTP_1_1, HttpClient.Version.HTTP_2)
                         .map(v -> Arguments.of(mode.get()[0], mode.get()[1], v)));
     }
 
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("headers")
-    @DisplayName("a servlet response carries each security header with its expected value")
-    void testResponseCarriesSecurityHeader(final String name, final String expected)
+    static Stream<Arguments> headersAndModes() {
+        return headers().flatMap(header -> Stream.of("", "renew", "error", "senderror")
+                .map(mode -> Arguments.of(header.get()[0], header.get()[1], mode)));
+    }
+
+    @ParameterizedTest(name = "{0}, mode \"{2}\"")
+    @MethodSource("headersAndModes")
+    @DisplayName("a servlet response carries each security header with its expected value, error responses included")
+    void testResponseCarriesSecurityHeader(final String name, final String expected, final String mode)
             throws IOException, InterruptedException {
-        assertEquals(List.of(expected), this.probe("", HttpClient.Version.HTTP_1_1).headers().allValues(name));
+        assertEquals(List.of(expected), this.probe(mode, HttpClient.Version.HTTP_1_1).headers().allValues(name));
     }
 
     @ParameterizedTest(name = "mode \"{0}\", {2}")
