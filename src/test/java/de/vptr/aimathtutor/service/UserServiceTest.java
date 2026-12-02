@@ -751,22 +751,64 @@ class UserServiceTest {
     }
 
     @Test
-    @DisplayName("changePassword logs a refusal by its throttle at WARN without the password")
+    @DisplayName("changePassword logs one WARN, without any password, when a wrong current password locks the session")
     @TestTransaction
-    void testChangePassword_throttleRefusalLogged() {
+    void testChangePassword_lockLoggedOnceAtWarn() {
+        final var user = this.createAndFetchUser();
+        final var credentials = TestSessionCredentials.of(user);
+        for (int i = 0; i < 4; i++) {
+            final var warnings =
+                    TestLogCapture.warnings(UserService.class, () -> this.failToChangePassword(credentials));
+            assertTrue(warnings.isEmpty(), warnings.toString());
+        }
+
+        final var warnings = TestLogCapture.warnings(UserService.class, () -> this.failToChangePassword(credentials));
+
+        assertEquals(1, warnings.size());
+        final var message = warnings.getFirst();
+        assertTrue(message.contains(String.valueOf(user.publicId)), message);
+        assertFalse(message.contains("WrongP@ss1"), message);
+        assertFalse(message.contains("N3wP@ssword!"), message);
+    }
+
+    @Test
+    @DisplayName("changePassword logs a refusal by its throttle at DEBUG, not WARN, without any password")
+    @TestTransaction
+    void testChangePassword_throttleRefusalLoggedAtDebug() {
         final var user = this.createAndFetchUser();
         final var credentials = TestSessionCredentials.of(user);
         for (int i = 0; i < 5; i++) {
             this.failToChangePassword(credentials);
         }
+        final Runnable refusedCall = () -> assertThrows(ValidationException.class,
+                () -> this.userService.changePassword(credentials, VALID_PASSWORD, "N3wP@ssword!"));
 
-        final var warnings = TestLogCapture.warnings(UserService.class, () -> assertThrows(ValidationException.class,
-                () -> this.userService.changePassword(credentials, VALID_PASSWORD, "N3wP@ssword!")));
+        // A refused call counts nothing, so it can run once per capture
+        final var warnings = TestLogCapture.warnings(UserService.class, refusedCall);
+        final var refused = TestLogCapture.debug(UserService.class, refusedCall);
 
-        assertEquals(1, warnings.size());
-        final var message = warnings.getFirst();
+        assertTrue(warnings.isEmpty(), warnings.toString());
+        final var messages = refused.stream().filter(m -> m.contains("Refused a password change")).toList();
+        assertEquals(1, messages.size(), refused.toString());
+        final var message = messages.getFirst();
         assertTrue(message.contains(String.valueOf(user.publicId)), message);
         assertFalse(message.contains(VALID_PASSWORD), message);
+        assertFalse(message.contains("N3wP@ssword!"), message);
+    }
+
+    @Test
+    @DisplayName("changePassword logs no WARN when the fifth current password is correct")
+    @TestTransaction
+    void testChangePassword_correctLastGuessLogsNoWarning() {
+        final var credentials = TestSessionCredentials.of(this.createAndFetchUser());
+        for (int i = 0; i < 4; i++) {
+            this.failToChangePassword(credentials);
+        }
+
+        final var warnings = TestLogCapture.warnings(UserService.class,
+                () -> assertNotNull(this.userService.changePassword(credentials, VALID_PASSWORD, "N3wP@ssword!")));
+
+        assertTrue(warnings.isEmpty(), warnings.toString());
     }
 
     @Test
