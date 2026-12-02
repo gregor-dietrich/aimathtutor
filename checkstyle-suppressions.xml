@@ -3,8 +3,6 @@
 <suppressions>
     <!-- UlidCreator may only be imported by UlidUtil itself -->
     <suppress id="IllegalImport.UlidCreator" files="UlidUtil\.java$" />
-    <!-- REST Assured may only be imported by TestUtil itself -->
-    <suppress id="IllegalImport.RestAssured" files="TestUtil\.java$" />
     <!-- PasswordUtil is the make password CLI: its output is the console -->
     <suppress id="RegexpSinglelineJava.ConsoleOutput" files="[/\\]util[/\\]PasswordUtil\.java$" />
     <!-- TestLogCapture captures log records through java.util.logging's LogManager -->
