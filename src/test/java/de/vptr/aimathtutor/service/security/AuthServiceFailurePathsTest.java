@@ -290,7 +290,7 @@ class AuthServiceFailurePathsTest {
     }
 
     @Test
-    @DisplayName("a lookup whose transaction cannot commit answers that the service is unavailable, before any check")
+    @DisplayName("a lookup whose transaction cannot commit answers unavailable, with no password check")
     void transactionFailureOnLookupReportsUnavailable() {
         final var repository = mock(UserRepository.class);
         when(repository.findByUsername(anyString())).thenAnswer(invocation -> {

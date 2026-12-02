@@ -262,7 +262,7 @@ public class AuthService {
      * Authenticates a user with the provided credentials. Validates username and password, checks user activation and
      * ban status, and stores authentication information in the session. The user lookup runs in a short transaction of
      * its own, and the password check and the throttle commit run after it, so a sign-in holds a database connection
-     * only for the lookup, not for the bcrypt check. Call it outside a transaction: inside one, the lookup joins it,
+     * only for the lookup, not for the password check. Call it outside a transaction: inside one, the lookup joins it,
      * and the password check holds that transaction's connection.
      *
      * @param username
@@ -405,8 +405,7 @@ public class AuthService {
     }
 
     /**
-     * Clears the current user's authentication session. Removes the stored user public ID, credential stamp, and
-     * authentication status from the session.
+     * Clears the session's sign-in attributes and regenerates its ID.
      */
     public void logout() {
         LOG.trace("Logging out user");
