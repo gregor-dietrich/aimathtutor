@@ -154,6 +154,19 @@ class AuthServiceLoginThrottleTest {
     }
 
     @Test
+    @DisplayName("a lock logs one warning as it starts, naming the client, and the attempts it refuses log none")
+    void lockWarnsOnceAsItStarts() {
+        final var client = randomDocumentationIpv6();
+        final var clientKey = Objects.requireNonNull(ClientIpUtil.loginClientKey(client));
+        final var warnings = TestLogCapture.capture(AuthService.class, () -> this.failFromUnknownUsers(client, 8))
+                .stream().filter(r -> r.getLevel().equals(Level.WARNING))
+                .map(r -> new SimpleFormatter().formatMessage(r)).toList();
+        assertTrue(this.loginAttemptService.isLockedOut(clientKey), "5 failures lock");
+        assertEquals(List.of("Sign-ins from client " + clientKey + " are locked for 30s after repeated failures"),
+                warnings);
+    }
+
+    @Test
     @DisplayName("a sign-in carrying X-Forwarded-For warns about an untrusted peer, not about a trusted proxy")
     void forwardedForFromUntrustedPeerWarns() {
         // A fresh /64, so that no other report in this window has taken its key

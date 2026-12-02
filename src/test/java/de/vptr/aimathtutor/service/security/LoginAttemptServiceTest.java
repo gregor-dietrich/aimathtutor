@@ -120,14 +120,14 @@ class LoginAttemptServiceTest {
 
         for (int i = 0; i < 24; i++) {
             assertFalse(this.loginAttemptService.isAccountLockedOut(account));
-            this.loginAttemptService.recordFailedAccountAttempt(account);
+            assertEquals(0, this.loginAttemptService.recordFailedAccountAttempt(account), "no lock starts");
         }
 
         // This covers the branch `if (this.count >= ACCOUNT_MAX_ATTEMPTS)`
         // being false in `isExpired` during cleanup/checks
         assertEquals(0, this.loginAttemptService.getRemainingAccountLockoutSeconds(account));
 
-        this.loginAttemptService.recordFailedAccountAttempt(account);
+        assertEquals(600, this.loginAttemptService.recordFailedAccountAttempt(account), "the 25th failure locks");
         assertTrue(this.loginAttemptService.isAccountLockedOut(account));
         assertTrue(this.loginAttemptService.getRemainingAccountLockoutSeconds(account) > 0);
     }
