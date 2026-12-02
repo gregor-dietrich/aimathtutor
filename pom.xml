@@ -215,8 +215,8 @@
         a full frontend build (forceProductionBuild) so npm actually resolves
         dependencies, keeps the generated files (cleanFrontendFiles=false) instead
         of deleting them after bundling, and runs npm install rather than npm ci
-        (ciBuild=false), because there is no lockfile yet to install from. Not part of
-        the normal CI/production build.
+        (ciBuild=false), because npm ci never writes package-lock.json, which this
+        profile exists to produce. Not part of the normal CI/production build.
       -->
       <id>regen-frontend</id>
       <build>
