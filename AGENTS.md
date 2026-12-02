@@ -506,11 +506,37 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
   - The per-client sign-in windows have their own map under the same size cap,
     evicting the windows with the fewest accounts first; evicting one only
     withholds forgiveness and never touches a lock.
-  - `LoginThrottle` applies the buckets to each sign-in. A failure that leaves
-    a bucket locked logs a WARN (the client bucket's names its key, which
-    ADR-3's guard reads). An attempt a lock refuses costs no password check, so
-    the throttle logs it only at DEBUG; it is a `THROTTLED` result, which the
-    sign-in page shows as a notification.
+  - `LoginThrottle` applies the buckets to each sign-in. It checks them before
+    the user lookup, an early refusal that costs no password check, and again
+    when it commits the outcome after the password check: under one lock,
+    holding map operations only (the size-cap sweep and the logging run outside
+    it), it records the failure or the success only if no bucket is locked, and
+    otherwise answers `THROTTLED` and records nothing, whether the password was
+    right or wrong. Overlapping sign-ins therefore learn no more outcomes than
+    consecutive ones, and no failure is recorded during a lock. Keep the test
+    and the record of all three buckets in that one lock: an atomic step per
+    bucket lets a withheld attempt lock the client, lets one address lock an
+    account for everyone, and lets a withheld right password clear the account
+    bucket. Only `LoginThrottle` calls the sign-in record methods, which are
+    package-private; anything else that changes a bucket outside the lock may
+    only remove an expired or evictable entry, conditionally on the value it
+    read. A failure that leaves a bucket locked logs a WARN once (the client
+    bucket's names its key, which ADR-3's guard reads). Refusals, before the
+    lookup or at the commit, log only at DEBUG, in the same line whether the
+    withheld password was right or wrong: they record nothing, and the lock
+    they met logged its WARN when it started. A refusal is a `THROTTLED`
+    result, which the sign-in page shows as a notification.
+  - **Password checks of overlapping sign-ins (accepted risk):** the check
+    before the user lookup only reads the buckets, so every sign-in that starts
+    while they are unlocked gets the lookup and a password check; one committed
+    after a bucket locked is answered `THROTTLED` with its outcome withheld.
+    Each such sign-in costs a password check of CPU and, uncounted, is a sample
+    of any timing difference between the dummy hash and a stored one. New
+    hashes use `BcryptUtil`'s default cost, which equals the dummy's (10), so
+    only a stored hash of another cost can differ. Reopen it (reserve a place
+    in each bucket before the lookup, so that a bucket admits no more sign-ins
+    at once than it can take failures) if sign-in CPU load is reported, or
+    stored hashes of another cost are found.
 - **`X-Forwarded-Proto` only marks the session cookie `Secure`**
   (`SessionCookieHardening`): its first element counts (`https`, or `wss`),
   from any sender, listed in `app.security.trusted-proxy-ips` or not. Another
