@@ -181,14 +181,29 @@ To upgrade later, download the Compose file again (step 2), then run
 > a same-host proxy that is the stack network's gateway (`docker network
 > inspect`), not `127.0.0.1`.
 >
+> The proxy should send `X-Forwarded-Proto` so that the session cookie is marked
+> `Secure`. Nginx Proxy Manager and Traefik do; nginx needs
+> `proxy_set_header X-Forwarded-Proto $scheme;`. Unlike `X-Forwarded-For`, only
+> the proxy that terminates HTTPS sets it: a proxy behind that one passes it on
+> unchanged, since setting it from its own connection would turn it into `http`.
+>
 > If the request passes through several proxies, list each one's address,
 > separated by commas. Every proxy must add the address it received the request
 > from as the last `X-Forwarded-For` entry, without a port (nginx:
 > `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`); never list
-> one that passes the header on unchanged. Only IP addresses are accepted, not
-> hostnames or address ranges. A proxy that is missing from the list or appends
-> a port makes all sign-ins share one lockout of up to an hour. Leave Quarkus's
-> own `QUARKUS_HTTP_PROXY_PROXY_ADDRESS_FORWARDING` unset.
+> one that passes `X-Forwarded-For` on unchanged. Only IP addresses are
+> accepted, not hostnames or address ranges. A proxy that is missing from the
+> list or appends a port makes all sign-ins share one lockout of up to an hour.
+> When the proxy the application connects to is missing from the list, a
+> sign-in through it is reported in the log, at most once per hour-long window.
+> A missing proxy further out is not reported: its address shows up only as the
+> client in sign-in lockout warnings. Add the address the proxy warning names
+> only after checking that it is your reverse proxy (for example the gateway
+> above): anyone who reaches the application directly, and a network's own web
+> filter, can trigger the same warning, and a listed address can name any client
+> in `X-Forwarded-For`, so its sign-ins could escape their own lockout or lock
+> out the address they name. Leave Quarkus's own
+> `QUARKUS_HTTP_PROXY_PROXY_ADDRESS_FORWARDING` unset.
 
 #### 4. Configure AI Provider Settings
 

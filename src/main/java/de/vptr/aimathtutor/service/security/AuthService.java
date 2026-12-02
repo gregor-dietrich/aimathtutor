@@ -66,6 +66,8 @@ public class AuthService {
 
     private Set<InetAddress> trustedProxyIps;
 
+    private ForwarderWarnings forwarderWarnings;
+
     @PostConstruct
     void init() {
         final var config = Objects.requireNonNullElseGet(this.trustedProxyIpsConfig, () -> String.join(",",
@@ -84,6 +86,7 @@ public class AuthService {
             }
         }
         this.trustedProxyIps = Set.copyOf(trusted);
+        this.forwarderWarnings = new ForwarderWarnings(this.trustedProxyIps);
     }
 
     private static final String USER_PUBLIC_ID_KEY = AppConstants.SESSION_KEY_USER_PUBLIC_ID;
@@ -406,8 +409,9 @@ public class AuthService {
             return null;
         }
         final var headers = request.getHeaders("X-Forwarded-For");
-        return ClientIpUtil.resolveClientIp(request.getRemoteAddr(),
-                headers != null ? Collections.list(headers) : List.of(), this.trustedProxyIps);
+        final List<String> forwardedFor = headers != null ? Collections.list(headers) : List.of();
+        this.forwarderWarnings.warnIfUntrusted(request.getRemoteAddr(), forwardedFor);
+        return ClientIpUtil.resolveClientIp(request.getRemoteAddr(), forwardedFor, this.trustedProxyIps);
     }
 
     private static void clearAuthAttributes(final VaadinSession session) {

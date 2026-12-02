@@ -201,8 +201,9 @@ however.
 - **Base package:** `de.vptr.aimathtutor`. Views inject services via CDI
   (`@Inject`). REST clients are **only** for external AI APIs.
 - **Packages:** `entity/` (Panache Active Record), `repository/`, `service/`
-  (`@ApplicationScoped`), `view/` (Vaadin), `dto/`, `security/`, `event/`,
-  `exception/`, `util/`, `component/`.
+  (`@ApplicationScoped`; its `security/` holds the security services),
+  `view/` (Vaadin), `dto/`, `event/`, `exception/`,
+  `util/`, `component/`.
 - **Graspable Math** workspace embedded via Vaadin + JavaScript API.
 - **Appearance:** each user's design and colour mode are `users.design` and
   `users.color_mode` (`Appearance.Design`/`ColorMode`, stored as enum names).
@@ -487,7 +488,9 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
     not a trusted proxy. When every entry is trusted, or at the first entry that
     is not an IP address, the direct peer counts. Never skip such an entry
     instead: behind a proxy that appends a port, skipping lets the client pick
-    its own address.
+    its own address. A sign-in whose `X-Forwarded-For` comes from an unlisted
+    peer logs a warning (`ForwarderWarnings`), each peer (IPv6 by its /64) at
+    most once per hour-long window and at most 16 peers per window.
   - Addresses are parsed only with `InetAddress.ofLiteral` (never a DNS lookup),
     IPv4 only in four-part dotted form.
   - The client and username+client buckets key an IPv6 client by its /64
@@ -503,6 +506,11 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
   - The per-client sign-in windows have their own map under the same size cap,
     evicting the windows with the fewest accounts first; evicting one only
     withholds forgiveness and never touches a lock.
+- **`X-Forwarded-Proto` only marks the session cookie `Secure`**
+  (`SessionCookieHardening`): its first element counts (`https`, or `wss`),
+  from any sender, listed in `app.security.trusted-proxy-ips` or not. Another
+  site cannot add it to a victim's request, and a forged `https` only makes the
+  sender's own browser refuse the cookie.
 - **RateLimitServiceTest must use `UUID.randomUUID()` for user IDs.** Hardcoded
   strings cause state leakage (`@ApplicationScoped`).
 - **AdminConfigView saves pass session credentials, never a user ID.** Each
