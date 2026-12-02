@@ -369,7 +369,9 @@ public class AuthService {
                 session.setAttribute(CREDENTIAL_STAMP_KEY, credentialStamp(user.password));
                 session.setAttribute(SESSION_TOKEN_KEY, UUID.randomUUID().toString());
                 session.setAttribute(AUTHENTICATED_KEY, true);
-                session.setAttribute(LAST_DB_CHECK_KEY, System.currentTimeMillis());
+                // No database check time: the lookup ran before the password check, so a ban committed meanwhile
+                // must not be cached past it. The first navigation reads the user again.
+                session.setAttribute(LAST_DB_CHECK_KEY, null);
                 session.setAttribute(APPEARANCE_KEY, new Appearance(user.design, user.colorMode));
             }
         } catch (final RuntimeException e) {
