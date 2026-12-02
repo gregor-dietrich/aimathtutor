@@ -75,19 +75,17 @@ class AuthServiceFailurePathsTest {
     }
 
     /** Persists an active user with a unique username and the {@link #PASSWORD}. */
-    @SuppressWarnings("NullAway")
     private UserEntity persistUser() {
         final var user = new UserEntity();
         user.username = "failpath_" + UUID.randomUUID();
         user.password = this.passwordHashingService.hashPassword(PASSWORD);
-        user.rank = this.userRepository.findByUsername("student1").rank;
+        user.rank = Objects.requireNonNull(this.userRepository.findByUsername("student1")).rank;
         user.publicId = UlidUtil.generate();
         user.activated = true;
         this.userRepository.persist(user);
         return user;
     }
 
-    @SuppressWarnings("NullAway")
     @ParameterizedTest
     @EnumSource(Ineligible.class)
     @DisplayName("an unknown, banned or not activated user gets a dummy hash check and a recorded failure")
@@ -97,9 +95,10 @@ class AuthServiceFailurePathsTest {
         final var storedHash = user.password;
         user.banned = kind == Ineligible.BANNED;
         user.activated = kind != Ineligible.NOT_ACTIVATED;
-        final var username = kind == Ineligible.UNKNOWN ? "unknown_" + UUID.randomUUID() : user.username;
+        final var username =
+                kind == Ineligible.UNKNOWN ? "unknown_" + UUID.randomUUID() : Objects.requireNonNull(user.username);
         final var client = AuthServiceLoginThrottleTest.randomDocumentationIpv6();
-        final var clientKey = ClientIpUtil.loginClientKey(client);
+        final var clientKey = Objects.requireNonNull(ClientIpUtil.loginClientKey(client));
 
         final var result = AuthServiceLoginThrottleTest.authenticateFrom(this.authService, mock(VaadinSession.class),
                 username, PASSWORD, client);
@@ -307,7 +306,6 @@ class AuthServiceFailurePathsTest {
         verify(this.passwordHashingService, never()).verifyPassword(anyString(), anyString());
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @DisplayName("a failure while completing the login answers that the service is unavailable and signs nobody in")
     @TestTransaction
@@ -324,7 +322,7 @@ class AuthServiceFailurePathsTest {
             mockedService.when(() -> VaadinService.reinitializeSession(any()))
                     .thenThrow(new IllegalStateException("session store is down"));
 
-            final var result = this.authService.authenticate(user.username, PASSWORD);
+            final var result = this.authService.authenticate(Objects.requireNonNull(user.username), PASSWORD);
 
             assertEquals(AuthResultDto.Status.BACKEND_UNAVAILABLE, result.getStatus());
             assertEquals(UNAVAILABLE, result.getMessage());
@@ -333,7 +331,6 @@ class AuthServiceFailurePathsTest {
         verify(session, never()).setAttribute(eq(AppConstants.SESSION_KEY_USER_PUBLIC_ID), any());
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @DisplayName("isAuthenticated checks the database again once the last check is older than the cache window")
     @TestTransaction
