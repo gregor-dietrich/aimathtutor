@@ -78,16 +78,16 @@
       <artifactId>quarkus-hibernate-validator</artifactId>
     </dependency>
 
-    <!-- JSON processing -->
-    <dependency>
-      <groupId>io.quarkus</groupId>
-      <artifactId>quarkus-rest-jackson</artifactId>
-    </dependency>
-
     <!-- JSON-B API (for SpotBugs analysis of transitive dependencies) -->
     <dependency>
       <groupId>jakarta.json.bind</groupId>
       <artifactId>jakarta.json.bind-api</artifactId>
+    </dependency>
+
+    <!-- JSON processing: the injected ObjectMapper and the Jackson annotations -->
+    <dependency>
+      <groupId>io.quarkus</groupId>
+      <artifactId>quarkus-jackson</artifactId>
     </dependency>
 
     <!-- REST Client for AI API calls -->

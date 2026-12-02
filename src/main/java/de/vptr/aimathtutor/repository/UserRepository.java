@@ -58,17 +58,6 @@ public class UserRepository extends AbstractRepository {
     }
 
     /**
-     * Retrieves an optional user by its unique identifier.
-     *
-     * @param id
-     *            the user ID
-     * @return an {@link Optional} containing the user if found, empty otherwise
-     */
-    public Optional<UserEntity> findByIdOptional(final Long id) {
-        return Optional.ofNullable(this.findById(id));
-    }
-
-    /**
      * Retrieves a user by their public identifier.
      *
      * @param publicId
@@ -162,24 +151,6 @@ public class UserRepository extends AbstractRepository {
      */
     public List<UserEntity> findAll() {
         final var q = this.em.createNamedQuery("User.findAllOrdered", UserEntity.class);
-        return q.getResultList();
-    }
-
-    /**
-     * Retrieves a paginated slice of users ordered by creation date descending. Rank is eagerly fetched.
-     *
-     * @param page
-     *            zero-indexed page number
-     * @param pageSize
-     *            number of users per page
-     * @return a paginated list of {@link UserEntity} objects
-     */
-    public List<UserEntity> findAll(final int page, final int pageSize) {
-        final int sanitizedPage = Math.max(0, page);
-        final int sanitizedPageSize = pageSize <= 0 ? 10 : pageSize;
-        final var q = this.em.createNamedQuery("User.findAllOrdered", UserEntity.class);
-        q.setFirstResult(sanitizedPage * sanitizedPageSize);
-        q.setMaxResults(sanitizedPageSize);
         return q.getResultList();
     }
 

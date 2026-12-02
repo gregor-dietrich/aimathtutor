@@ -2,26 +2,16 @@ package de.vptr.aimathtutor.dto;
 
 import jakarta.annotation.Nullable;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
-
 /**
- * Data Transfer Object for updating AI configuration. Minimal DTO used when submitting configuration updates from the
- * frontend.
+ * One AI configuration update: a key and its new value. The settings page saves a list of them, and the reset to
+ * defaults builds one per built-in default.
  */
 public class AiConfigUpdateDto {
-    @JsonProperty("config_key")
     @Nullable
     public String configKey;
 
-    @JsonProperty("config_value")
     @Nullable
     public String configValue;
-
-    /**
-     * Default constructor for deserialization.
-     */
-    public AiConfigUpdateDto() {
-    }
 
     /**
      * Constructor with key and value.

@@ -11,8 +11,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import java.util.List;
-
 import jakarta.inject.Inject;
 
 import org.junit.jupiter.api.DisplayName;
@@ -21,7 +19,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import de.vptr.aimathtutor.dto.OllamaResponseDto;
-import de.vptr.aimathtutor.dto.OllamaTagsResponseDto;
 import de.vptr.aimathtutor.exception.NonRetryableProviderException;
 import de.vptr.aimathtutor.exception.ProviderException;
 import de.vptr.aimathtutor.util.RetryAnnotationVerifier;
@@ -97,22 +94,6 @@ class OllamaServiceTest extends AbstractJaxRsAiServiceTest {
     }
 
     @Test
-    @DisplayName("isModelInstalled should check tags endpoint")
-    void testIsModelInstalled() {
-        when(this.mockResponse.getStatus()).thenReturn(200);
-
-        final var tagsResponse = new OllamaTagsResponseDto();
-        final var model = new OllamaTagsResponseDto.ModelInfo();
-        model.name = "llama3.2:3b";
-        tagsResponse.models = List.of(model);
-
-        when(this.mockResponse.readEntity(OllamaTagsResponseDto.class)).thenReturn(tagsResponse);
-
-        assertTrue(this.ollamaService.isModelInstalled("llama3.2:3b"));
-        assertFalse(this.ollamaService.isModelInstalled("non-existent"));
-    }
-
-    @Test
     @DisplayName("Should expose model name from config (default llama3.2:3b)")
     void shouldReturnConfiguredModel() {
         final String model = this.ollamaService.getModel();
@@ -160,14 +141,6 @@ class OllamaServiceTest extends AbstractJaxRsAiServiceTest {
     void testIsAvailableRejectedUrl() {
         this.rejectProviderUrl(AiConfigService.ProviderType.OLLAMA);
         assertFalse(this.ollamaService.isAvailable());
-        this.assertValidatorRejectedAndClientUnused();
-    }
-
-    @Test
-    @DisplayName("isModelInstalled should return false without calling the client when the URL is rejected")
-    void testIsModelInstalledRejectedUrl() {
-        this.rejectProviderUrl(AiConfigService.ProviderType.OLLAMA);
-        assertFalse(this.ollamaService.isModelInstalled("llama3"));
         this.assertValidatorRejectedAndClientUnused();
     }
 

@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import java.util.List;
 import java.util.Objects;
 
 import jakarta.inject.Inject;
@@ -18,6 +19,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import de.vptr.aimathtutor.dto.AiConfigDto.ConfigCategory;
 import de.vptr.aimathtutor.dto.AiConfigDto.ConfigType;
+import de.vptr.aimathtutor.dto.AiConfigUpdateDto;
 import de.vptr.aimathtutor.dto.SessionCredentials;
 import de.vptr.aimathtutor.entity.AiConfigEntity;
 import de.vptr.aimathtutor.repository.AiConfigRepository;
@@ -69,7 +71,8 @@ class AiConfigValueTypeTest {
     void testBooleanIgnoresCaseAndWhitespace(final String value) {
         this.persistTypedConfig(ConfigType.BOOLEAN);
 
-        assertDoesNotThrow(() -> this.aiConfigService.updateConfig(KEY, value, this.credentials));
+        assertDoesNotThrow(() -> this.aiConfigService.updateMultipleConfigs(List.of(new AiConfigUpdateDto(KEY, value)),
+                this.credentials));
     }
 
     @ParameterizedTest(name = "{0}")
@@ -82,8 +85,8 @@ class AiConfigValueTypeTest {
     void testRefusalMessages(final ConfigType type, final String value, final String expectedMessage) {
         this.persistTypedConfig(type);
 
-        final var ex = assertThrows(ValidationException.class,
-                () -> this.aiConfigService.updateConfig(KEY, value, this.credentials));
+        final var ex = assertThrows(ValidationException.class, () -> this.aiConfigService
+                .updateMultipleConfigs(List.of(new AiConfigUpdateDto(KEY, value)), this.credentials));
         assertEquals(expectedMessage, ex.getMessage());
     }
 }

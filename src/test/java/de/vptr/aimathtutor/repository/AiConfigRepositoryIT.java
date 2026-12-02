@@ -1,6 +1,5 @@
 package de.vptr.aimathtutor.repository;
 
-import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
@@ -34,15 +33,6 @@ public class AiConfigRepositoryIT {
 
     @Test
     @TestTransaction
-    public void testFindAll_returnsConfigs() {
-        final AiConfigEntity config = this.createConfig("fall");
-        final List<AiConfigEntity> all = this.aiConfigRepository.findAll();
-        Assertions.assertFalse(all.isEmpty());
-        Assertions.assertTrue(all.stream().anyMatch(c -> Objects.equals(c.id, config.id)));
-    }
-
-    @Test
-    @TestTransaction
     public void testFindByConfigKey_found() {
         final AiConfigEntity config = this.createConfig("fkey");
         final Optional<AiConfigEntity> found =
@@ -51,34 +41,16 @@ public class AiConfigRepositoryIT {
         Assertions.assertEquals(config.configKey, found.get().configKey);
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @TestTransaction
     public void testFindByConfigKey_notFound() {
         Assertions.assertTrue(this.aiConfigRepository.findByConfigKey("nonexistent.key").isEmpty());
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @TestTransaction
     public void testFindByConfigKey_null() {
         Assertions.assertTrue(this.aiConfigRepository.findByConfigKey(null).isEmpty());
-    }
-
-    @Test
-    @TestTransaction
-    public void testFindByCategory_returnsConfigsInCategory() {
-        final AiConfigEntity config = this.createConfig("fcat");
-        final List<AiConfigEntity> results = this.aiConfigRepository.findByCategory(ConfigCategory.GENERAL);
-        Assertions.assertFalse(results.isEmpty());
-        Assertions.assertTrue(results.stream().anyMatch(c -> Objects.equals(c.id, config.id)));
-    }
-
-    @SuppressWarnings("NullAway")
-    @Test
-    @TestTransaction
-    public void testFindByCategory_null() {
-        Assertions.assertTrue(this.aiConfigRepository.findByCategory(null).isEmpty());
     }
 
     @Test

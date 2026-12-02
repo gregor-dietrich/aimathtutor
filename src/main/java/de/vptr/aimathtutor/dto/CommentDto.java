@@ -6,13 +6,10 @@ import jakarta.validation.constraints.Size;
 import com.fasterxml.jackson.annotation.JsonValue;
 
 import de.vptr.aimathtutor.util.AppConstants;
-import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 
 /**
  * DTO for exercise comments.
  */
-@SuppressFBWarnings(value = "PA_PUBLIC_PRIMITIVE_ATTRIBUTE",
-        justification = "DTO public fields intentionally used for JSON mapping and simplicity")
 public class CommentDto {
 
     /**
@@ -93,43 +90,4 @@ public class CommentDto {
     // NEW: For tracking which session the comment was made during
     @Nullable
     public String sessionId;
-
-    // Helper field for compatibility with old code that used nested objects
-    @Nullable
-    public ExerciseField exercise;
-
-    /**
-     * Nested field representing an exercise reference.
-     */
-    public static class ExerciseField {
-        @Nullable
-        public String publicId;
-
-        /**
-         * Default constructor for JSON mapping.
-         */
-        public ExerciseField() {
-        }
-
-        /**
-         * Constructs an ExerciseField with the given public ID.
-         *
-         * @param publicId
-         *            the exercise's public identifier
-         */
-        public ExerciseField(final String publicId) {
-            this.publicId = publicId;
-        }
-    }
-
-    /**
-     * Synchronizes the nested exercise field with the flat exercisePublicId field.
-     */
-    public void syncExercise() {
-        if (this.exercise != null && this.exercise.publicId != null) {
-            this.exercisePublicId = this.exercise.publicId;
-        } else if (this.exercisePublicId != null) {
-            this.exercise = new ExerciseField(this.exercisePublicId);
-        }
-    }
 }

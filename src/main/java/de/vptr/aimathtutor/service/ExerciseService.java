@@ -144,23 +144,15 @@ public class ExerciseService {
     }
 
     /**
-     * Retrieves all published exercises grouped by lesson ID. Used to avoid N+1 queries when loading lesson cards.
-     *
-     * @return a map of lesson ID to list of published {@link ExerciseViewDto}s
-     */
-    @Transactional
-    public Map<String, List<ExerciseViewDto>> findPublishedExercisesByLessonMap() {
-        return this.findPublishedExercisesByLessonMap(this.authService.getUserId());
-    }
-
-    /**
-     * Retrieves all published exercises grouped by lesson ID, enriched with completion data for the given user. Use
-     * this overload from background threads (e.g. {@code AsyncDataLoader} suppliers): resolve the user id on the UI
-     * thread first, because {@code VaadinSession} is unavailable off the UI thread.
+     * Retrieves all published exercises grouped by lesson public ID, enriched with completion data for the given user.
+     * Used to avoid N+1 queries when loading lesson cards. Callers on background threads (e.g. {@code AsyncDataLoader}
+     * suppliers) resolve the user id on the UI thread first, because {@code VaadinSession} is unavailable off the UI
+     * thread.
      *
      * @param userId
      *            the id of the user whose completion data should be applied; null leaves it unset
-     * @return a map of lesson ID to list of published {@link ExerciseViewDto}s
+     * @return a map of lesson public ID to list of published {@link ExerciseViewDto}s; exercises without a lesson are
+     *         under the {@code null} key
      */
     @Transactional
     public Map<String, List<ExerciseViewDto>> findPublishedExercisesByLessonMap(@Nullable final Long userId) {

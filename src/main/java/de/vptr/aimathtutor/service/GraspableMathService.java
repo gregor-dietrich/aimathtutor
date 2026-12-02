@@ -82,18 +82,6 @@ public class GraspableMathService {
     }
 
     /**
-     * Retrieves a session by its ID.
-     * 
-     * @param sessionId
-     *            The session ID
-     * @return The session entity, or null if not found
-     */
-    @Nullable
-    public StudentSessionEntity getSession(final String sessionId) {
-        return this.studentSessionRepository.findBySessionId(sessionId);
-    }
-
-    /**
      * Processes a Graspable Math event and updates session statistics. UI thread only.
      * 
      * @param event
@@ -128,21 +116,6 @@ public class GraspableMathService {
     }
 
     /**
-     * Marks a session as completed. UI thread only.
-     * 
-     * @param sessionId
-     *            The session ID
-     * @throws ValidationException
-     *             if the user's session has ended or the session belongs to another user
-     */
-    @Transactional
-    public void completeSession(final String sessionId) {
-        if (this.doCompleteSession(sessionId)) {
-            LOG.infof("Completed session: %s", LogUtil.safe(sessionId));
-        }
-    }
-
-    /**
      * Increments the hints used counter for a session. UI thread only.
      * 
      * @param sessionId
@@ -158,23 +131,6 @@ public class GraspableMathService {
             this.studentSessionRepository.persist(session);
             LOG.debugf("Hint used in session: %s", LogUtil.safe(sessionId));
         }
-    }
-
-    /**
-     * Calculates the accuracy rate for a session.
-     * 
-     * @param sessionId
-     *            The session ID
-     * @return Accuracy as a percentage (0-100), or null if session not found
-     */
-    @Nullable
-    public Double getSessionAccuracy(final String sessionId) {
-        final var session = this.studentSessionRepository.findBySessionId(sessionId);
-        if (session == null || session.actionsCount == 0) {
-            return null;
-        }
-
-        return (double) session.correctActions / session.actionsCount * 100.0;
     }
 
     /**

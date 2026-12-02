@@ -185,7 +185,6 @@ class AiConfigSessionEndedTest {
         // A broken transaction interceptor would surface as a TransactionalException instead
         for (final Runnable write : List.<Runnable>of(
                 () -> this.aiConfigService.updateMultipleConfigs(updates, credentials),
-                () -> this.aiConfigService.updateConfig(EXTERNAL_URL_KEY, EXTERNAL_URL, credentials),
                 () -> this.aiConfigService.resetToDefaults(credentials))) {
             final var ex = assertThrows(ValidationException.class, write::run);
             assertEquals(AppConstants.SESSION_ENDED_MESSAGE, ex.getMessage());
@@ -218,12 +217,9 @@ class AiConfigSessionEndedTest {
         final var admin = this.seedValueAndGetAdmin();
         final var credentials = this.credentialsFor(admin, true);
 
-        final var multiple = assertThrows(ValidationException.class, () -> this.aiConfigService
+        final var ex = assertThrows(ValidationException.class, () -> this.aiConfigService
                 .persistMultipleConfigUpdates(List.of(new AiConfigUpdateDto(KEY, "0.3")), credentials));
-        assertEquals(AppConstants.SESSION_ENDED_MESSAGE, multiple.getMessage());
-        final var single = assertThrows(ValidationException.class,
-                () -> this.aiConfigService.persistConfigUpdate(KEY, "0.3", credentials));
-        assertEquals(AppConstants.SESSION_ENDED_MESSAGE, single.getMessage());
+        assertEquals(AppConstants.SESSION_ENDED_MESSAGE, ex.getMessage());
 
         this.entityManager.flush();
         this.entityManager.clear();

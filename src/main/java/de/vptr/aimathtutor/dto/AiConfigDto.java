@@ -1,20 +1,16 @@
 package de.vptr.aimathtutor.dto;
 
-import java.time.LocalDateTime;
-import java.time.ZoneId;
-
 import jakarta.annotation.Nullable;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonValue;
 
 /**
- * Data Transfer Object for AI configuration. Used for transferring AI configuration data between backend and frontend.
+ * Holds the type and category enums of an AI configuration entry.
  */
 public class AiConfigDto {
 
     /**
-     * Enumeration of configuration value types. Maps to string values stored in the database and used in UI components.
+     * Enumeration of configuration value types.
      */
     public enum ConfigType {
         STRING("STRING"), INTEGER("INTEGER"), DOUBLE("DOUBLE"), BOOLEAN("BOOLEAN"), TEXT("TEXT");
@@ -57,7 +53,7 @@ public class AiConfigDto {
     }
 
     /**
-     * Enumeration of configuration categories. Maps to string values stored in the database and used in UI components.
+     * Enumeration of configuration categories.
      */
     public enum ConfigCategory {
         GENERAL("GENERAL"), GOOGLE("GOOGLE"), OPENAI("OPENAI"), OLLAMA("OLLAMA"), PROMPTS("PROMPTS");
@@ -97,69 +93,5 @@ public class AiConfigDto {
             }
             return null;
         }
-    }
-
-    @Nullable
-    public String publicId;
-
-    @JsonProperty("config_key")
-    @Nullable
-    public String configKey;
-
-    @JsonProperty("config_value")
-    @Nullable
-    public String configValue;
-
-    @JsonProperty("config_type")
-    @Nullable
-    public ConfigType configType;
-
-    @Nullable
-    public ConfigCategory category;
-
-    @Nullable
-    public String description;
-
-    @JsonProperty("last_updated_at")
-    @Nullable
-    public LocalDateTime lastUpdatedAt;
-
-    @JsonProperty("last_updated_by")
-    @Nullable
-    public String lastUpdatedBy; // Username for display
-
-    /**
-     * Default constructor for serialization.
-     */
-    public AiConfigDto() {
-    }
-
-    /**
-     * Constructor with required fields.
-     */
-    public AiConfigDto(final String configKey, final String configValue, final ConfigType configType,
-            final ConfigCategory category) {
-        this.configKey = configKey;
-        this.configValue = configValue;
-        this.configType = configType;
-        this.category = category;
-        this.lastUpdatedAt = LocalDateTime.now(ZoneId.systemDefault());
-    }
-
-    /**
-     * Constructor with all fields.
-     */
-    public AiConfigDto(@Nullable final String publicId, @Nullable final String configKey,
-            @Nullable final String configValue, @Nullable final ConfigType configType,
-            @Nullable final ConfigCategory category, @Nullable final String description,
-            @Nullable final LocalDateTime lastUpdatedAt, @Nullable final String lastUpdatedBy) {
-        this.publicId = publicId;
-        this.configKey = configKey;
-        this.configValue = configValue;
-        this.configType = configType;
-        this.category = category;
-        this.description = description;
-        this.lastUpdatedAt = lastUpdatedAt;
-        this.lastUpdatedBy = lastUpdatedBy;
     }
 }

@@ -1,6 +1,5 @@
 package de.vptr.aimathtutor.service.security;
 
-import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -104,46 +103,5 @@ public class RateLimitService {
         });
 
         return allowed[0];
-    }
-
-    /**
-     * Returns the number of seconds until the next call is allowed, or 0 if calls are currently allowed. Uses
-     * map.compute to avoid race conditions with list modifications.
-     *
-     * @param userId
-     *            the user identifier
-     * @return remaining cooldown in seconds
-     */
-    public long getRemainingCooldownSeconds(final String userId) {
-        if (userId == null || userId.isBlank()) {
-            return 0;
-        }
-
-        final long[] cooldown = { 0 };
-
-        this.userCallTimestamps.computeIfPresent(userId, (ignored, timestamps) -> {
-            final Instant now = Instant.now();
-            final Instant windowStart = now.minusSeconds(WINDOW_SECONDS);
-
-            // Prune expired timestamps
-            timestamps.removeIf(ts -> ts.isBefore(windowStart));
-
-            if (timestamps.isEmpty()) {
-                cooldown[0] = 0;
-                return null; // Remove empty list
-            }
-
-            if (timestamps.size() < AI_CALLS_PER_MINUTE) {
-                cooldown[0] = 0;
-            } else {
-                final Instant oldest = timestamps.get(0);
-                final long elapsed = Duration.between(oldest, now).toSeconds();
-                cooldown[0] = Math.max(0, WINDOW_SECONDS - elapsed);
-            }
-
-            return timestamps;
-        });
-
-        return cooldown[0];
     }
 }

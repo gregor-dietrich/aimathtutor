@@ -3,8 +3,6 @@ package de.vptr.aimathtutor.service.ai;
 import static de.vptr.aimathtutor.service.ai.AiConfigTestSupport.setStoredValue;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -68,6 +66,11 @@ class AiConfigServiceTest {
     @AfterEach
     void tearDown() {
         this.aiConfigService.clearCache();
+    }
+
+    /** Saves one value through the settings page's write path, as the seeded admin. */
+    private void update(final String key, final String value) {
+        this.aiConfigService.updateMultipleConfigs(List.of(new AiConfigUpdateDto(key, value)), this.credentials);
     }
 
     @Test
@@ -191,26 +194,6 @@ class AiConfigServiceTest {
         assertEquals(false, value);
     }
 
-    @SuppressWarnings("NullAway")
-    @Test
-    @DisplayName("Update single configuration value")
-    @TestTransaction
-    void testUpdateConfig() {
-        // Create initial config
-        final var entity =
-                new AiConfigEntity("update.test", "initial_value", ConfigType.STRING, ConfigCategory.GENERAL);
-        entity.lastUpdatedBy = this.adminUser;
-        this.aiConfigRepository.persist(entity);
-
-        // Update it
-        this.aiConfigService.updateConfig("update.test", "updated_value", this.credentials);
-
-        // Verify update
-        final var updated = this.aiConfigService.getConfigValue("update.test", "NOT_FOUND");
-        assertEquals("updated_value", updated);
-    }
-
-    @SuppressWarnings("NullAway")
     @Test
     @DisplayName("Update multiple configurations at once")
     @TestTransaction
@@ -251,14 +234,13 @@ class AiConfigServiceTest {
         this.aiConfigRepository.persist(entity);
 
         // Valid integer update
-        assertDoesNotThrow(() -> this.aiConfigService.updateConfig("test.integer", "200", this.credentials));
+        assertDoesNotThrow(() -> this.update("test.integer", "200"));
 
         // Invalid integer (not a number)
-        assertThrows(ValidationException.class,
-                () -> this.aiConfigService.updateConfig("test.integer", "not_a_number", this.credentials));
+        assertThrows(ValidationException.class, () -> this.update("test.integer", "not_a_number"));
 
         // Empty value is allowed
-        assertDoesNotThrow(() -> this.aiConfigService.updateConfig("test.integer", "", this.credentials));
+        assertDoesNotThrow(() -> this.update("test.integer", ""));
     }
 
     @SuppressWarnings("NullAway")
@@ -273,14 +255,13 @@ class AiConfigServiceTest {
         this.aiConfigRepository.persist(entity);
 
         // Valid double update
-        assertDoesNotThrow(() -> this.aiConfigService.updateConfig("test.double", "2.71", this.credentials));
+        assertDoesNotThrow(() -> this.update("test.double", "2.71"));
 
         // Invalid double (not a number)
-        assertThrows(ValidationException.class,
-                () -> this.aiConfigService.updateConfig("test.double", "not_a_double", this.credentials));
+        assertThrows(ValidationException.class, () -> this.update("test.double", "not_a_double"));
 
         // Empty value is allowed
-        assertDoesNotThrow(() -> this.aiConfigService.updateConfig("test.double", "", this.credentials));
+        assertDoesNotThrow(() -> this.update("test.double", ""));
     }
 
     @SuppressWarnings("NullAway")
@@ -295,17 +276,16 @@ class AiConfigServiceTest {
         this.aiConfigRepository.persist(entity);
 
         // Valid boolean values
-        assertDoesNotThrow(() -> this.aiConfigService.updateConfig("test.boolean", "true", this.credentials));
-        assertDoesNotThrow(() -> this.aiConfigService.updateConfig("test.boolean", "false", this.credentials));
-        assertDoesNotThrow(() -> this.aiConfigService.updateConfig("test.boolean", "1", this.credentials));
-        assertDoesNotThrow(() -> this.aiConfigService.updateConfig("test.boolean", "0", this.credentials));
+        assertDoesNotThrow(() -> this.update("test.boolean", "true"));
+        assertDoesNotThrow(() -> this.update("test.boolean", "false"));
+        assertDoesNotThrow(() -> this.update("test.boolean", "1"));
+        assertDoesNotThrow(() -> this.update("test.boolean", "0"));
 
         // Invalid boolean value
-        assertThrows(ValidationException.class,
-                () -> this.aiConfigService.updateConfig("test.boolean", "maybe", this.credentials));
+        assertThrows(ValidationException.class, () -> this.update("test.boolean", "maybe"));
 
         // Empty value is allowed
-        assertDoesNotThrow(() -> this.aiConfigService.updateConfig("test.boolean", "", this.credentials));
+        assertDoesNotThrow(() -> this.update("test.boolean", ""));
     }
 
     @SuppressWarnings("NullAway")
@@ -320,15 +300,14 @@ class AiConfigServiceTest {
         this.aiConfigRepository.persist(entity);
 
         // STRING type accepts any value (no format constraints)
-        assertDoesNotThrow(() -> this.aiConfigService.updateConfig("test.string", "anything goes!", this.credentials));
-        assertDoesNotThrow(() -> this.aiConfigService.updateConfig("test.string", "123", this.credentials));
-        assertDoesNotThrow(() -> this.aiConfigService.updateConfig("test.string", "true", this.credentials));
+        assertDoesNotThrow(() -> this.update("test.string", "anything goes!"));
+        assertDoesNotThrow(() -> this.update("test.string", "123"));
+        assertDoesNotThrow(() -> this.update("test.string", "true"));
 
         // Empty value is allowed
-        assertDoesNotThrow(() -> this.aiConfigService.updateConfig("test.string", "", this.credentials));
+        assertDoesNotThrow(() -> this.update("test.string", ""));
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @DisplayName("Cache invalidation on update")
     @TestTransaction
@@ -343,7 +322,7 @@ class AiConfigServiceTest {
         assertEquals("original", value);
 
         // Update the config
-        this.aiConfigService.updateConfig("cache.test", "updated", this.credentials);
+        this.update("cache.test", "updated");
 
         // Get value again (should reflect updated value due to cache invalidation)
         value = this.aiConfigService.getConfigValue("cache.test", "NOT_FOUND");
@@ -376,8 +355,7 @@ class AiConfigServiceTest {
     @TestTransaction
     void testNullValidation() {
         // Null key must throw exception
-        assertThrows(ValidationException.class,
-                () -> this.aiConfigService.updateConfig(null, "value", this.credentials));
+        assertThrows(ValidationException.class, () -> this.update(null, "value"));
     }
 
     @SuppressWarnings("NullAway")
@@ -391,19 +369,16 @@ class AiConfigServiceTest {
         this.aiConfigRepository.persist(entity);
 
         // Valid temperature
-        assertDoesNotThrow(() -> this.aiConfigService.updateConfig("test.temperature", "1.5", this.credentials));
+        assertDoesNotThrow(() -> this.update("test.temperature", "1.5"));
 
         // Too high
-        assertThrows(ValidationException.class,
-                () -> this.aiConfigService.updateConfig("test.temperature", "3.0", this.credentials));
+        assertThrows(ValidationException.class, () -> this.update("test.temperature", "3.0"));
 
         // NaN fails every comparison, so it must be refused explicitly
-        assertThrows(ValidationException.class,
-                () -> this.aiConfigService.updateConfig("test.temperature", "NaN", this.credentials));
+        assertThrows(ValidationException.class, () -> this.update("test.temperature", "NaN"));
 
         // Too low
-        assertThrows(ValidationException.class,
-                () -> this.aiConfigService.updateConfig("test.temperature", "-0.5", this.credentials));
+        assertThrows(ValidationException.class, () -> this.update("test.temperature", "-0.5"));
     }
 
     @Test
@@ -486,33 +461,6 @@ class AiConfigServiceTest {
 
     @SuppressWarnings("NullAway")
     @Test
-    @DisplayName("getAllConfigsByCategory with null returns empty map")
-    @TestTransaction
-    void testGetAllConfigsByCategory_null() {
-        final var result = this.aiConfigService.getAllConfigsByCategory(null);
-        assertNotNull(result);
-        assertTrue(result.isEmpty());
-    }
-
-    @Test
-    @DisplayName("getAllConfigs returns non-null list")
-    @TestTransaction
-    void testGetAllConfigs() {
-        final var configs = this.aiConfigService.getAllConfigs();
-        assertNotNull(configs);
-        assertFalse(configs.isEmpty(), "Should have at least the seeded configs");
-    }
-
-    @Test
-    @DisplayName("getConfigsByCategory returns configs in that category")
-    @TestTransaction
-    void testGetConfigsByCategory() {
-        final var configs = this.aiConfigService.getConfigsByCategory(ConfigCategory.GENERAL);
-        assertNotNull(configs);
-    }
-
-    @SuppressWarnings("NullAway")
-    @Test
     @DisplayName("updateMultipleConfigs with null/empty list does nothing")
     @TestTransaction
     void testUpdateMultipleConfigs_nullOrEmpty() {
@@ -525,7 +473,7 @@ class AiConfigServiceTest {
     @DisplayName("resetToDefaults restores factory defaults")
     @TestTransaction
     void testResetToDefaults() {
-        this.aiConfigService.updateConfig(AiConfigKeys.AI_TUTOR_ENABLED, "false", this.credentials);
+        this.update(AiConfigKeys.AI_TUTOR_ENABLED, "false");
         assertEquals("false", this.aiConfigService.getConfigValue(AiConfigKeys.AI_TUTOR_ENABLED, ""));
 
         this.aiConfigService.resetToDefaults(this.credentials);
@@ -551,8 +499,7 @@ class AiConfigServiceTest {
         entity.lastUpdatedBy = this.adminUser;
         this.aiConfigRepository.persist(entity);
 
-        assertThrows(ValidationException.class,
-                () -> this.aiConfigService.updateConfig("test.nonoptional", "", this.credentials));
+        assertThrows(ValidationException.class, () -> this.update("test.nonoptional", ""));
     }
 
     @SuppressWarnings("NullAway")
@@ -561,12 +508,11 @@ class AiConfigServiceTest {
     @TestTransaction
     void testUrlValidationUnresolvableHostOllamaAllowlist() {
         // 'ollama' is in the default allow-list
-        assertDoesNotThrow(
-                () -> this.aiConfigService.updateConfig("ollama.base-url", "http://ollama:11434/", this.credentials));
+        assertDoesNotThrow(() -> this.update("ollama.base-url", "http://ollama:11434/"));
 
         // 'nonexistent-host' is NOT in the allow-list and is rejected without being resolved
-        assertThrows(ValidationException.class, () -> this.aiConfigService.updateConfig("ollama.base-url",
-                "http://nonexistent-host.invalid/", this.credentials));
+        assertThrows(ValidationException.class,
+                () -> this.update("ollama.base-url", "http://nonexistent-host.invalid/"));
     }
 
     @SuppressWarnings("NullAway")
@@ -574,8 +520,8 @@ class AiConfigServiceTest {
     @DisplayName("URL validation - host outside the provider allow-list rejected for non-Ollama providers")
     @TestTransaction
     void testUrlValidationUnlistedHostRejectedForNonOllama() {
-        assertThrows(ValidationException.class, () -> this.aiConfigService.updateConfig("google.base-url",
-                "https://nonexistent-google-host.invalid/", this.credentials));
+        assertThrows(ValidationException.class,
+                () -> this.update("google.base-url", "https://nonexistent-google-host.invalid/"));
     }
 
     @Test
@@ -634,12 +580,12 @@ class AiConfigServiceTest {
 
     @SuppressWarnings("NullAway")
     @Test
-    @DisplayName("updateConfig - non-provider URL key falls through to generic loopback check")
+    @DisplayName("updateMultipleConfigs - non-provider URL key falls through to generic loopback check")
     @TestTransaction
-    void testUpdateConfigGenericUrlKeyRejectsLoopback() {
+    void testUpdateMultipleConfigsGenericUrlKeyRejectsLoopback() {
         // 'custom.url' does not match any provider keyword, so the generic-URL fallback is exercised.
-        final var ex = assertThrows(ValidationException.class,
-                () -> this.aiConfigService.updateConfig("custom.url", "https://127.0.0.1:8080/", this.credentials));
+        final var ex =
+                assertThrows(ValidationException.class, () -> this.update("custom.url", "https://127.0.0.1:8080/"));
         assertTrue(Objects.requireNonNull(ex.getMessage()).contains("Loopback addresses are not allowed"),
                 ex.getMessage());
     }
@@ -677,14 +623,12 @@ class AiConfigServiceTest {
         this.aiConfigRepository.persist(entity);
 
         // Valid max-tokens
-        assertDoesNotThrow(() -> this.aiConfigService.updateConfig("test.max-tokens", "4096", this.credentials));
+        assertDoesNotThrow(() -> this.update("test.max-tokens", "4096"));
 
         // Too high
-        assertThrows(ValidationException.class,
-                () -> this.aiConfigService.updateConfig("test.max-tokens", "10000", this.credentials));
+        assertThrows(ValidationException.class, () -> this.update("test.max-tokens", "10000"));
 
         // Too low
-        assertThrows(ValidationException.class,
-                () -> this.aiConfigService.updateConfig("test.max-tokens", "0", this.credentials));
+        assertThrows(ValidationException.class, () -> this.update("test.max-tokens", "0"));
     }
 }

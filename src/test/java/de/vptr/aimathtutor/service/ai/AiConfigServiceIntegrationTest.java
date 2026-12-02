@@ -2,12 +2,11 @@ package de.vptr.aimathtutor.service.ai;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.util.Map;
+import java.util.List;
 
 import jakarta.inject.Inject;
 import jakarta.validation.ValidationException;
@@ -19,6 +18,7 @@ import org.junit.jupiter.api.Test;
 
 import de.vptr.aimathtutor.dto.AiConfigDto.ConfigCategory;
 import de.vptr.aimathtutor.dto.AiConfigDto.ConfigType;
+import de.vptr.aimathtutor.dto.AiConfigUpdateDto;
 import de.vptr.aimathtutor.dto.SessionCredentials;
 import de.vptr.aimathtutor.entity.AiConfigEntity;
 import de.vptr.aimathtutor.entity.UserEntity;
@@ -88,38 +88,12 @@ class AiConfigServiceIntegrationTest {
     }
 
     @Test
-    @DisplayName("Update config and read back updated value")
-    @TestTransaction
-    void testUpdateConfigAndReadBack() {
-        // Create a test config
-        final var entity = new AiConfigEntity(TEST_KEY, "initial", ConfigType.STRING, ConfigCategory.GENERAL);
-        entity.lastUpdatedBy = this.userRepository.findByUsername(ADMIN_USERNAME);
-        this.aiConfigRepository.persist(entity);
-
-        // Update via service
-        this.aiConfigService.updateConfig(TEST_KEY, "updated", this.credentialsFor(ADMIN_USERNAME));
-
-        // Read back
-        final String value = this.aiConfigService.getConfigValue(TEST_KEY, "NOT_FOUND");
-        assertEquals("updated", value);
-    }
-
-    @Test
-    @DisplayName("Get all configs by category using seeded data")
-    @TestTransaction
-    void testGetAllConfigsByCategory() {
-        final Map<String, String> googleConfigs = this.aiConfigService.getAllConfigsByCategory(ConfigCategory.GOOGLE);
-        assertFalse(googleConfigs.isEmpty());
-        assertTrue(googleConfigs.containsKey("google.model"));
-        assertEquals("gemini-3.1-flash-lite", googleConfigs.get("google.model"));
-    }
-
-    @Test
     @DisplayName("Reset to defaults restores seeded values")
     @TestTransaction
     void testResetToDefaults() {
         // Change a seeded value away from default
-        this.aiConfigService.updateConfig("google.temperature", "1.5", this.credentialsFor(ADMIN_USERNAME));
+        this.aiConfigService.updateMultipleConfigs(List.of(new AiConfigUpdateDto("google.temperature", "1.5")),
+                this.credentialsFor(ADMIN_USERNAME));
         assertEquals("1.5", this.aiConfigService.getConfigValue("google.temperature", ""));
 
         // Reset all to defaults
@@ -143,7 +117,8 @@ class AiConfigServiceIntegrationTest {
         assertEquals("v1", this.aiConfigService.getConfigValue(TEST_KEY, ""));
 
         // Update via service (should invalidate cache)
-        this.aiConfigService.updateConfig(TEST_KEY, "v2", this.credentialsFor(ADMIN_USERNAME));
+        this.aiConfigService.updateMultipleConfigs(List.of(new AiConfigUpdateDto(TEST_KEY, "v2")),
+                this.credentialsFor(ADMIN_USERNAME));
 
         // Read again — should see updated value without stale cache
         assertEquals("v2", this.aiConfigService.getConfigValue(TEST_KEY, ""));
@@ -153,16 +128,20 @@ class AiConfigServiceIntegrationTest {
     @DisplayName("Validation rejects out-of-range max-tokens")
     @TestTransaction
     void testValidationRejectsOutOfRangeMaxTokens() {
-        assertThrows(ValidationException.class, () -> this.aiConfigService.updateConfig("google.max-tokens", "99999",
-                this.credentialsFor(ADMIN_USERNAME)));
+        assertThrows(ValidationException.class,
+                () -> this.aiConfigService.updateMultipleConfigs(
+                        List.of(new AiConfigUpdateDto("google.max-tokens", "99999")),
+                        this.credentialsFor(ADMIN_USERNAME)));
     }
 
     @Test
     @DisplayName("Validation failure is a ValidationException that keeps the validation message")
     @TestTransaction
     void testValidationFailureKeepsMessage() {
-        final var ex = assertThrows(ValidationException.class, () -> this.aiConfigService
-                .updateConfig("google.temperature", "5.0", this.credentialsFor(ADMIN_USERNAME)));
+        final var ex = assertThrows(ValidationException.class,
+                () -> this.aiConfigService.updateMultipleConfigs(
+                        List.of(new AiConfigUpdateDto("google.temperature", "5.0")),
+                        this.credentialsFor(ADMIN_USERNAME)));
         assertNotNull(ex.getMessage());
         assertTrue(ex.getCause() instanceof IllegalArgumentException);
         assertEquals(ex.getCause().getMessage(), ex.getMessage());
@@ -172,8 +151,8 @@ class AiConfigServiceIntegrationTest {
     @DisplayName("Validation accepts in-range temperature")
     @TestTransaction
     void testValidationAcceptsInRangeTemperature() {
-        assertDoesNotThrow(() -> this.aiConfigService.updateConfig("google.temperature", "1.2",
-                this.credentialsFor(ADMIN_USERNAME)));
+        assertDoesNotThrow(() -> this.aiConfigService.updateMultipleConfigs(
+                List.of(new AiConfigUpdateDto("google.temperature", "1.2")), this.credentialsFor(ADMIN_USERNAME)));
     }
 
     @Test
@@ -185,7 +164,9 @@ class AiConfigServiceIntegrationTest {
         final var student = this.userRepository.findByUsername(studentUsername);
         assertNotNull(student, "Student user should exist");
 
-        assertThrows(PermissionDeniedException.class, () -> this.aiConfigService.updateConfig("google.temperature",
-                "0.5", this.credentialsFor(studentUsername)));
+        assertThrows(PermissionDeniedException.class,
+                () -> this.aiConfigService.updateMultipleConfigs(
+                        List.of(new AiConfigUpdateDto("google.temperature", "0.5")),
+                        this.credentialsFor(studentUsername)));
     }
 }

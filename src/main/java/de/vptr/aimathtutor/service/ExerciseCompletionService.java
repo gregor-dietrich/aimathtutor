@@ -82,20 +82,8 @@ public class ExerciseCompletionService {
     }
 
     /**
-     * Batch-enriches a list of ExerciseViewDtos with completion data for the current user. Uses a single query to load
-     * all user sessions and avoid N+1 patterns.
-     *
-     * @param dtos
-     *            The exercise DTOs to enrich
-     * @return The enriched DTOs
-     */
-    public List<ExerciseViewDto> enrichListWithCompletionData(final List<ExerciseViewDto> dtos) {
-        return this.enrichListWithCompletionData(dtos, this.authService.getUserId());
-    }
-
-    /**
-     * Batch-enriches a list of ExerciseViewDtos with completion data for the given user. Prefer this overload from
-     * background threads (e.g. {@code AsyncDataLoader} suppliers): resolve the user id on the UI thread first, because
+     * Batch-enriches a list of ExerciseViewDtos with completion data for the given user. Callers on background threads
+     * (e.g. {@code AsyncDataLoader} suppliers) resolve the user id on the UI thread first, because
      * {@code VaadinSession} — and therefore {@code AuthService.getUserId()} — is unavailable off the UI thread.
      *
      * @param dtos

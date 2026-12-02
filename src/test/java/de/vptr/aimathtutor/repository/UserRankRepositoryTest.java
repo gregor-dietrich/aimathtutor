@@ -32,7 +32,7 @@ class UserRankRepositoryTest {
     @Test
     @DisplayName("findAll returns non-null list with seeded entries")
     void testFindAll() {
-        final var all = this.userRankRepository.findAll(0, 100);
+        final var all = this.userRankRepository.findAll();
         assertNotNull(all);
     }
 

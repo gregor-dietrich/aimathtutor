@@ -59,17 +59,8 @@ public class UserRepositoryIT {
 
     @Test
     @TestTransaction
-    public void testFindByIdOptional_found() {
-        final UserEntity user = this.createUser("fido");
-        final Optional<UserEntity> found = this.userRepository.findByIdOptional(Objects.requireNonNull(user.id));
-        Assertions.assertTrue(found.isPresent());
-        Assertions.assertEquals(user.username, found.get().username);
-    }
-
-    @Test
-    @TestTransaction
-    public void testFindByIdOptional_notFound() {
-        Assertions.assertTrue(this.userRepository.findByIdOptional(999_999L).isEmpty());
+    public void testFindById_notFound() {
+        Assertions.assertNull(this.userRepository.findById(999_999L));
     }
 
     @Test
