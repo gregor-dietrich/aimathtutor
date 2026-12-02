@@ -22,7 +22,7 @@ public class PasswordHashingService {
      *            the plain text password
      * @return the bcrypt hash (includes embedded salt and cost factor)
      * @throws IllegalArgumentException
-     *             if password is null or empty
+     *             if password is null or blank
      */
     public String hashPassword(final String password) {
         if (password == null || password.isBlank()) {

@@ -574,9 +574,9 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
   rate-limit key and interaction log, and the lesson list's completion badges).
   Admin reads of user data (user, group, comment, session and exercise listings,
   session details and progress summaries) and the rank listings, although they
-  hold none, call `PermissionService.requireAdminView(credentials)`; the
-  dashboard's aggregate counts and charts do not, nor do lesson listings, which
-  hold no user data and
+  hold none, call
+  `PermissionService.requireAdminView(credentials)`; the dashboard's aggregate
+  counts and charts do not, nor do lesson listings, which hold no user data and
   which the student lesson list shares. An exercise's discussion, open to every
   signed-in user, is read through `CommentService.listCommentThreads` (a page of
   threads, each with its newest replies) and `CommentService.listReplies` (every

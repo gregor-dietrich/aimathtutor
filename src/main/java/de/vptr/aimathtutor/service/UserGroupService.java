@@ -269,7 +269,7 @@ public class UserGroupService {
 
     /**
      * Searches groups by name using the provided query string (case-insensitive). Returns all groups if query is null
-     * or empty.
+     * or blank.
      *
      * @param credentials
      *            the credentials of the calling session, captured on the UI thread

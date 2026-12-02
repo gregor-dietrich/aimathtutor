@@ -34,9 +34,9 @@ public class LessonService {
     PermissionService permissionService;
 
     /**
-     * Retrieves all lessons in the system ordered by hierarchy.
+     * Retrieves the first 500 lessons, ordered by descending ID.
      *
-     * @return a list of all {@link LessonViewDto}s
+     * @return a list of at most 500 {@link LessonViewDto}s
      */
     @Transactional
     public List<LessonViewDto> getAllLessons() {
@@ -184,8 +184,8 @@ public class LessonService {
     }
 
     /**
-     * Searches lessons by name using the provided query string (case-insensitive). Returns all lessons if query is null
-     * or empty.
+     * Searches lessons by name using the provided query string (case-insensitive). Returns the first 500 lessons if
+     * query is null or blank.
      *
      * @param query
      *            the search query string (lesson name match)
