@@ -214,7 +214,7 @@ public class CommentService {
         final String exercisePublicId = requireExercisePublicId(dto, authorId);
 
         // 2. Check rate limiting
-        this.commentRateLimitService.checkRateLimit(authorId);
+        final boolean reachesDailyLimit = this.commentRateLimitService.checkRateLimit(authorId);
 
         // 3. Validate exercise exists and allows comments
         final ExerciseEntity exercise = this.requireCommentableExercise(exercisePublicId, authorId);
@@ -234,6 +234,10 @@ public class CommentService {
         comment.status = CommentStatus.VISIBLE;
         comment.flagsCount = 0;
         this.commentRepository.persist(comment);
+        if (reachesDailyLimit) {
+            LOG.warnf("Daily comment limit reached: authorId=%s; further comments are refused until older ones are"
+                    + " a day old", LogUtil.safe(authorId));
+        }
 
         // 6. Fire CDI event for real-time updates
         this.fireCommentCreated(comment, exercise, author);

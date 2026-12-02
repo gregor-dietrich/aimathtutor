@@ -7,7 +7,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
@@ -60,6 +59,7 @@ import de.vptr.aimathtutor.service.ExerciseService;
 import de.vptr.aimathtutor.service.security.AuthService;
 import de.vptr.aimathtutor.service.security.PermissionService;
 import de.vptr.aimathtutor.util.AppConstants;
+import de.vptr.aimathtutor.util.TestLogCapture;
 import de.vptr.aimathtutor.util.UlidUtil;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.TestTransaction;
@@ -108,7 +108,7 @@ class CommentServiceTest {
 
     @BeforeEach
     void setUpRateLimit() {
-        doNothing().when(this.commentRateLimitService).checkRateLimit(anyLong());
+        doReturn(false).when(this.commentRateLimitService).checkRateLimit(anyLong());
         doReturn(this.userRepository.findByUsername("teacher")).when(this.authService).requireCurrentUser();
     }
 
@@ -1132,6 +1132,62 @@ class CommentServiceTest {
 
         final var ex = assertThrows(ValidationException.class, () -> this.as(student).createComment(dto));
         assertEquals("Exercise not found", ex.getMessage());
+    }
+
+    private static boolean isDailyLimitWarning(final String message) {
+        return message.contains("Daily comment limit reached");
+    }
+
+    @SuppressWarnings("NullAway")
+    @Test
+    @DisplayName("createComment logs one warning naming the author when it brings the author to the daily limit")
+    @TestTransaction
+    void testCreateComment_logsWarningAtDailyLimit() {
+        final var exercise = this.createCommentableExercise();
+        final var student = this.userRepository.findByUsername("student1");
+        doReturn(true).when(this.commentRateLimitService).checkRateLimit(anyLong());
+        final var dto = new CommentDto();
+        dto.content = "the last allowed comment";
+        dto.exercisePublicId = exercise.publicId;
+
+        final var warnings = TestLogCapture.warnings(CommentService.class, () -> this.as(student).createComment(dto))
+                .stream().filter(CommentServiceTest::isDailyLimitWarning).toList();
+
+        assertEquals(1, warnings.size());
+        assertTrue(warnings.get(0).contains("authorId=" + student.id));
+    }
+
+    @SuppressWarnings("NullAway")
+    @Test
+    @DisplayName("createComment logs no daily-limit warning for a post refused after the rate-limit check")
+    @TestTransaction
+    void testCreateComment_noLimitWarningWhenRefused() {
+        final var student = this.userRepository.findByUsername("student1");
+        doReturn(true).when(this.commentRateLimitService).checkRateLimit(anyLong());
+        final var dto = new CommentDto();
+        dto.content = "nowhere";
+        dto.exercisePublicId = UlidUtil.generate();
+
+        final var warnings = TestLogCapture.warnings(CommentService.class,
+                () -> assertThrows(ValidationException.class, () -> this.as(student).createComment(dto)));
+
+        assertTrue(warnings.stream().noneMatch(CommentServiceTest::isDailyLimitWarning));
+    }
+
+    @SuppressWarnings("NullAway")
+    @Test
+    @DisplayName("createComment logs no daily-limit warning below the limit")
+    @TestTransaction
+    void testCreateComment_noLimitWarningBelowLimit() {
+        final var exercise = this.createCommentableExercise();
+        final var student = this.userRepository.findByUsername("student1");
+        final var dto = new CommentDto();
+        dto.content = "an ordinary comment";
+        dto.exercisePublicId = exercise.publicId;
+
+        final var warnings = TestLogCapture.warnings(CommentService.class, () -> this.as(student).createComment(dto));
+
+        assertTrue(warnings.stream().noneMatch(CommentServiceTest::isDailyLimitWarning));
     }
 
     @SuppressWarnings("NullAway")

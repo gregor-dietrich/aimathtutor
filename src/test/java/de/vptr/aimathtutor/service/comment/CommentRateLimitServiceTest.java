@@ -1,8 +1,9 @@
 package de.vptr.aimathtutor.service.comment;
 
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
@@ -18,6 +19,7 @@ import de.vptr.aimathtutor.entity.UserEntity;
 import de.vptr.aimathtutor.repository.CommentRepository;
 import de.vptr.aimathtutor.repository.ExerciseRepository;
 import de.vptr.aimathtutor.repository.UserRepository;
+import de.vptr.aimathtutor.util.TestLogCapture;
 import io.quarkus.test.TestTransaction;
 import io.quarkus.test.junit.QuarkusTest;
 
@@ -53,7 +55,7 @@ class CommentRateLimitServiceTest {
     @TestTransaction
     void shouldPassWhenNoRecentComments() {
         final UserEntity user = this.userRepository.findById(1L);
-        assertDoesNotThrow(() -> this.rateLimitService.checkRateLimit(user.id));
+        assertFalse(this.rateLimitService.checkRateLimit(user.id));
     }
 
     @SuppressWarnings("NullAway")
@@ -82,9 +84,45 @@ class CommentRateLimitServiceTest {
     @TestTransaction
     void shouldRejectWhenReachedDailyLimit() {
         final UserEntity user = this.userRepository.findById(1L);
-        final ExerciseEntity exercise = this.exerciseRepository.findById(1L);
 
-        for (int i = 0; i < 200; i++) {
+        this.seedBackdatedComments(user, 200);
+
+        final var ex = assertThrows(ValidationException.class, () -> this.rateLimitService.checkRateLimit(user.id));
+        assertEquals("Daily comment limit exceeded", ex.getMessage());
+
+        final Runnable refused =
+                () -> assertThrows(ValidationException.class, () -> this.rateLimitService.checkRateLimit(user.id));
+        assertEquals(0, TestLogCapture.warnings(CommentRateLimitService.class, refused).size());
+        assertEquals(1, TestLogCapture.debug(CommentRateLimitService.class, refused).size());
+    }
+
+    @SuppressWarnings("NullAway")
+    @Test
+    @DisplayName("Should report that the admitted comment reaches the daily limit")
+    @TestTransaction
+    void shouldReportWhenAdmittedCommentReachesDailyLimit() {
+        final UserEntity user = this.userRepository.findById(1L);
+        this.seedBackdatedComments(user, 199);
+
+        assertTrue(this.rateLimitService.checkRateLimit(user.id));
+    }
+
+    @SuppressWarnings("NullAway")
+    @Test
+    @DisplayName("Should report nothing when the admitted comment stays below the daily limit")
+    @TestTransaction
+    void shouldReportNothingBelowDailyLimit() {
+        final UserEntity user = this.userRepository.findById(1L);
+        this.seedBackdatedComments(user, 198);
+
+        assertFalse(this.rateLimitService.checkRateLimit(user.id));
+    }
+
+    /** Persists {@code count} comments by {@code user} on exercise 1, backdated so the 5-second window is clear. */
+    @SuppressWarnings("NullAway")
+    private void seedBackdatedComments(final UserEntity user, final int count) {
+        final ExerciseEntity exercise = this.exerciseRepository.findById(1L);
+        for (int i = 0; i < count; i++) {
             final var comment = new CommentEntity();
             comment.content = "Bulk comment " + i;
             comment.exercise = exercise;
@@ -94,13 +132,9 @@ class CommentRateLimitServiceTest {
         }
         this.em.flush();
 
-        // Backdate all comments so the 5-second window does not trigger first
         this.em.createNativeQuery(
                 "UPDATE comments SET created = CURRENT_TIMESTAMP - interval '10 seconds' WHERE user_id = ?1")
                 .setParameter(1, user.id).executeUpdate();
         this.em.flush();
-
-        final var ex = assertThrows(ValidationException.class, () -> this.rateLimitService.checkRateLimit(user.id));
-        assertEquals("Daily comment limit exceeded", ex.getMessage());
     }
 }
