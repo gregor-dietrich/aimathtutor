@@ -10,7 +10,7 @@ import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
  * DTO for lessons. A parent is identified by its public ID.
  */
 @SuppressFBWarnings(value = "PA_PUBLIC_PRIMITIVE_ATTRIBUTE",
-        justification = "DTO public fields intentionally used for JSON mapping and convenience")
+        justification = "DTO public fields intentionally used for UI binding and convenience")
 public class LessonDto {
 
     @Nullable
@@ -35,7 +35,7 @@ public class LessonDto {
         public String publicId;
 
         /**
-         * Default constructor for JSON mapping.
+         * Creates an empty parent reference.
          */
         public ParentField() {
         }

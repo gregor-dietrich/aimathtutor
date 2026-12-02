@@ -25,12 +25,6 @@ public class LessonViewDto {
     public List<String> childrenPublicIds;
 
     /**
-     * Default constructor for JSON mapping.
-     */
-    public LessonViewDto() {
-    }
-
-    /**
      * Constructs a LessonViewDto from a lesson entity.
      *
      * @param entity

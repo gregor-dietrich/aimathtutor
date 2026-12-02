@@ -17,7 +17,7 @@ import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
  * DTO for exercise data.
  */
 @SuppressFBWarnings(value = "PA_PUBLIC_PRIMITIVE_ATTRIBUTE",
-        justification = "DTO used for JSON mapping and UI binding; public fields are intentional")
+        justification = "DTO used for UI binding; public fields are intentional")
 public class ExerciseDto {
 
     private static final Logger LOG = Logger.getLogger(ExerciseDto.class);
@@ -99,7 +99,7 @@ public class ExerciseDto {
     public LessonField lesson;
 
     /**
-     * Default constructor for JSON mapping.
+     * Creates an empty DTO.
      */
     public ExerciseDto() {
     }
@@ -138,7 +138,7 @@ public class ExerciseDto {
         public String name;
 
         /**
-         * Default constructor for JSON mapping.
+         * Creates an empty lesson reference.
          */
         public LessonField() {
         }
