@@ -20,7 +20,6 @@ import static org.mockito.Mockito.when;
 
 import java.sql.SQLException;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
@@ -233,6 +232,10 @@ class UserRankServiceTest {
         final List<UserRankViewDto> results = this.userRankService.searchRanks(CREDENTIALS, "admin");
 
         assertTrue(results.stream().anyMatch(r -> "TestAdminRank123".equals(r.name)));
+
+        // The query is normalized as names are: a full-width first letter still finds it
+        final var fullWidth = this.userRankService.searchRanks(CREDENTIALS, "\uFF34estAdminRank"); // U+FF34
+        assertTrue(fullWidth.stream().anyMatch(r -> "TestAdminRank123".equals(r.name)));
     }
 
     @SuppressWarnings("NullAway")
@@ -466,34 +469,50 @@ class UserRankServiceTest {
     }
 
     /**
-     * Each row: label, the name of a rank created first (null for none), the name to create, and the outcome: TAKEN,
-     * INVALID, or the name stored. A {@code %s} stands for a suffix unique to the case.
+     * Each row: label, the name of a rank created first (empty for none), the name to create, and the outcome:
+     * {@code TAKEN} (refused with the name-taken message), {@code LENGTH} (refused with the length message), a value
+     * starting {@code U+} (refused with the character message naming that code point), or anything else, the stored
+     * name. A {@code %s} stands for a suffix unique to the case.
      */
     @SuppressWarnings("NullAway")
     @ParameterizedTest(name = "{0}")
     @CsvSource(delimiter = '|', ignoreLeadingAndTrailingWhitespace = false,
-            value = { "extra spaces||Tea  cher %s |Tea cher %s", // stored
-                    "ideographic spaces||\u3000Rank %s |Rank %s", // stored
-                    "decomposed letter||Schu\u0308ler %s|Sch\u00FCler %s", // stored
-                    "full-width letter||\uFF34utor %s|Tutor %s", // stored
-                    "sharp s||Stra\u00DFe %s|Stra\u00DFe %s", // stored
-                    "extra spaces held|Dup Rank %s|  Dup   Rank %s |TAKEN", // taken
-                    "trailing space held|Twin %s|Twin %s |TAKEN", // taken
-                    "leading space held|Twin %s| Twin %s|TAKEN", // taken
-                    "non-breaking space held|Twin %s|Twin\u00A0%s|TAKEN", // taken
-                    "ideographic space held|Twin %s|Twin\u3000%s|TAKEN", // taken
-                    "full-width letter held|Twin %s|\uFF34win %s|TAKEN", // taken
-                    "decomposed letter held|Sch\u00FCler %s|Schu\u0308ler %s|TAKEN", // taken
-                    "zero-width space||Rank \u200B%s|INVALID", // invalid
-                    "byte order mark||Rank \uFEFF%s|INVALID", // invalid
-                    "soft hyphen||Rank \u00AD%s|INVALID", // invalid
-                    "Hangul filler||Rank \u3164%s|INVALID", // invalid
-                    "variation selector||Rank \uFE0F%s|INVALID", // invalid
-                    "Braille blank||Rank \u2800%s|INVALID", // invalid
-                    "grapheme joiner||Rank \u034F%s|INVALID", // invalid
-                    "bell||Rank \u0007%s|INVALID", // invalid
-                    "Cyrillic letter||T\u0435acher %s|INVALID", // invalid
-                    "emoji sequence||\uD83D\uDC69\u200D\uD83C\uDFEB %s|INVALID" // invalid
+            value = { "non-ASCII spaces||Tea\u00A0\u2003cher %s\u00A0|Tea cher %s", // U+00A0 U+2003
+                    "ideographic and Ogham spaces||\u3000Rank\u1680%s|Rank %s", // U+3000 U+1680
+                    "extra ASCII spaces||Tea  cher %s |Tea cher %s", // ASCII only
+                    "decomposed letter||Schu\u0308ler %s|Sch\u00FCler %s", // U+0308 U+00FC
+                    "full-width letter||\uFF34utor %s|Tutor %s", // U+FF34
+                    "sharp s||Stra\u00DFe %s|Stra\u00DFe %s", // U+00DF
+                    "Polish letters||\u0141\u00F3d\u017A %s|\u0141\u00F3d\u017A %s", // U+0141 U+00F3 U+017A
+                    "Turkish dotted capital I||\u0130stanbul %s|\u0130stanbul %s", // U+0130
+                    "extra spaces held|Dup Rank %s|  Dup   Rank %s |TAKEN", // ASCII only
+                    "trailing no-break space held|Twin %s|Twin %s\u00A0|TAKEN", // U+00A0
+                    "leading no-break space held|Twin %s|\u00A0Twin %s|TAKEN", // U+00A0
+                    "no-break space held|Twin %s|Twin\u00A0%s|TAKEN", // U+00A0
+                    "ideographic space held|Twin %s|Twin\u3000%s|TAKEN", // U+3000
+                    "Ogham space held|Twin %s|Twin\u1680%s|TAKEN", // U+1680, which NFKC keeps
+                    "full-width letter held|Twin %s|\uFF34win %s|TAKEN", // U+FF34
+                    "decomposed letter held|Sch\u00FCler %s|Schu\u0308ler %s|TAKEN", // U+00FC U+0308
+                    "leading control held|Twin %s|\u0007Twin %s|TAKEN", // U+0007, which trim removes
+                    "NFKC expansion past 100||\uFDFA\uFDFA\uFDFA\uFDFA\uFDFA\uFDFA%s|LENGTH", // U+FDFA is 18 chars
+                    "zero-width space||Rank \u200B%s|U+200B", // U+200B
+                    "byte order mark||Rank \uFEFF%s|U+FEFF", // U+FEFF
+                    "soft hyphen||Rank \u00AD%s|U+00AD", // U+00AD
+                    "Hangul filler||Rank \u3164%s|U+1160", // U+3164, which NFKC maps to U+1160
+                    "variation selector||Rank \uFE0F%s|U+FE0F", // U+FE0F
+                    "Braille blank||Rank \u2800%s|U+2800", // U+2800
+                    "grapheme joiner||Rank \u034F%s|U+034F", // U+034F
+                    "bell||Rank \u0007%s|U+0007", // U+0007
+                    "delete||Rank \u007F%s|U+007F", // U+007F
+                    "bidi override||\u202ERank %s|U+202E", // U+202E
+                    "accent without precomposed form||Rank x\u0301%s|U+0301", // U+0301
+                    "Cyrillic letter||T\u0435acher %s|U+0435", // U+0435
+                    "small capital||Tea\u1D04her %s|U+1D04", // U+1D04
+                    "IPA letter||Tea\u0261her %s|U+0261", // U+0261
+                    "click letter||Tea\u01C0her %s|U+01C0", // U+01C0
+                    "comma-below s||Rank \u0219%s|U+0219", // U+0219
+                    "typographic apostrophe||Teacher\u2019s %s|U+2019", // U+2019
+                    "emoji sequence||\uD83D\uDC69\u200D\uD83C\uDFEB %s|U+1F469" // U+1F469 U+200D U+1F3EB
             })
     @DisplayName("createRank stores a name in canonical form and refuses a taken or invalid one")
     @TestTransaction
@@ -504,11 +523,14 @@ class UserRankServiceTest {
             this.userRankService.createRank(new UserRankDto(held.formatted(suffix)));
         }
         final var dto = new UserRankDto(name.formatted(suffix));
-        final String refusal = Map.of("TAKEN", NAME_TAKEN, "INVALID", NAME_CHARACTERS).get(outcome);
+        final String refusal = "TAKEN".equals(outcome) ? NAME_TAKEN
+                : "LENGTH".equals(outcome) ? "Name must be between 1 and 100 characters"
+                : outcome.startsWith("U+") ? NAME_CHARACTERS + " (found " + outcome + ")" : null;
 
         if (refusal == null) {
             final var created = this.userRankService.createRank(dto);
             assertEquals(outcome.formatted(suffix), created.name);
+            this.em.clear();
             assertEquals(outcome.formatted(suffix),
                     this.userRankRepository.findByPublicId(created.publicId).orElseThrow().name);
         } else {
@@ -519,11 +541,12 @@ class UserRankServiceTest {
     }
 
     @SuppressWarnings("NullAway")
-    @ParameterizedTest(name = "{index}")
-    @ValueSource(strings = { "", "\u00A0" })
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', ignoreLeadingAndTrailingWhitespace = false,
+            value = { "same name|''", "no-break space added|\u00A0" })
     @DisplayName("updateRank refuses a rename to another rank's name, also with a non-breaking space added")
     @TestTransaction
-    void testUpdateRank_nameTaken(final String difference) {
+    void testUpdateRank_nameTaken(final String label, final String difference) {
         final UserRankViewDto a = this.createRank("TakenA_");
         final UserRankViewDto b = this.createRank("TakenB_");
 
@@ -551,7 +574,7 @@ class UserRankServiceTest {
 
         final var ex =
                 assertThrows(ValidationException.class, () -> this.userRankService.updateRank(created.publicId, dto));
-        assertEquals(NAME_CHARACTERS, ex.getMessage());
+        assertEquals(NAME_CHARACTERS + " (found U+200B)", ex.getMessage());
 
         dto.name = "Legacy " + suffix;
         final var updated = this.userRankService.updateRank(created.publicId, dto);

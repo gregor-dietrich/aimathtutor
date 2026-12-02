@@ -204,7 +204,7 @@
 
   <!--
     IMPROPER_UNICODE:
-    The case conversions here already pass Locale.ROOT; the detector reports any
+    The case conversions among these already pass Locale.ROOT; the detector reports any
     conversion or equalsIgnoreCase on a value it cannot trace to a constant. Each
     one but GraspableMathService.normalizeExpression (below) compares a value with ASCII-only tokens (enum constant names, "true", "https", AI
     provider names, event types, moderation actions). A non-ASCII
@@ -215,10 +215,12 @@
     before the comparison. GraspableMathService.normalizeExpression lowercases two
     expressions to compare them with each other; the client sends the current one itself,
     so a folded letter grants nothing it could not send.
-    UserRankService.normalizeRankName is reported because the detector reports every
-    Normalizer.normalize call. The rank name is normalised first, and every check (the
-    character allowlist, the length, the duplicate lookup and the unique constraint) runs
-    on the normalised value, which is the value stored.
+    UserRankService.normalizeRankName converts no case: the detector also reports every
+    Normalizer.normalize call. The rank name is normalised first, and every check the
+    service runs on it (the character allowlist, the length, the duplicate lookup and the
+    unique constraint) uses the normalised value, which is the value stored. The DTO's
+    size limit and the dialog's blank check see the raw input, but can only refuse it.
+    The rank search normalises its query through the same method.
   -->
   <Match>
     <Bug pattern="IMPROPER_UNICODE" />
