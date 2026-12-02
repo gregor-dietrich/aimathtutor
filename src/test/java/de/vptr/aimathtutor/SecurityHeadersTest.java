@@ -47,7 +47,7 @@ class SecurityHeadersTest {
                                 + "https://graspablemath.com https://www.youtube.com; style-src 'self' 'unsafe-inline' "
                                 + "https://cdn.jsdelivr.net https://graspablemath.com https://fonts.googleapis.com; "
                                 + "font-src 'self' data: https://cdn.jsdelivr.net https://graspablemath.com "
-                                + "https://fonts.gstatic.com; connect-src 'self' ws: wss: https://graspablemath.com; "
+                                + "https://fonts.gstatic.com; connect-src 'self' https://graspablemath.com; "
                                 + "frame-src https://graspablemath.com https://www.youtube.com; "
                                 + "img-src 'self' data: https://graspablemath.com; object-src 'none'; "
                                 + "base-uri 'self'; frame-ancestors 'none';"),
