@@ -40,7 +40,7 @@ public class UserRankService {
      * Quarkus cache name for the rank-list read path. Ranks change rarely (admin action) but are read on most admin
      * page loads, so we cache aggressively and invalidate on every write.
      */
-    static final String RANK_CACHE = "user-ranks";
+    private static final String RANK_CACHE = "user-ranks";
 
     @Inject
     UserRankRepository userRankRepository;

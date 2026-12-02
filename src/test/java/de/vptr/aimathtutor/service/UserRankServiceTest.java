@@ -91,7 +91,7 @@ class UserRankServiceTest {
     PermissionService permissionService;
 
     @Inject
-    @CacheName(UserRankService.RANK_CACHE)
+    @CacheName("user-ranks")
     Cache rankCache;
 
     @SuppressWarnings("NullAway")
