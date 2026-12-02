@@ -885,8 +885,11 @@ Encrypted columns cannot use SQL `LIKE`. Equality lookups use a companion
   after completion, when the transaction is not active. A write evicts its keys
   in its transaction and again in an `AFTER_COMPLETION` observer of
   `AiConfigChangedEvent`, also on rollback, for readers outside the writing
-  transaction. Do not narrow that observer to `AFTER_SUCCESS` or drop the
-  generation check; `AiConfigCacheRaceTest` pins both. The settings page loads
+  transaction. Do not drop the generation check or either eviction;
+  `AiConfigCacheRaceTest` pins all three. Do not narrow the observer to
+  `AFTER_SUCCESS` either, although no test catches that while no fill inside a
+  transaction is cached: its eviction on rollback is the safeguard for when one
+  is. The settings page loads
   its values through `AiConfigService.getEffectiveConfig()` off the UI thread;
   that method stays non-transactional so its reads fill the cache.
 - **Host resolution:** the SSRF checks resolve hosts only through `HostResolver`;

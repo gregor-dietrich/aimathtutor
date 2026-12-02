@@ -28,6 +28,8 @@ import de.vptr.aimathtutor.component.button.ReportButton;
 import de.vptr.aimathtutor.dto.CommentDto.CommentStatus;
 import de.vptr.aimathtutor.dto.CommentThreadDto;
 import de.vptr.aimathtutor.dto.CommentViewDto;
+import de.vptr.aimathtutor.entity.CommentEntity;
+import de.vptr.aimathtutor.entity.UserEntity;
 
 @DisplayName("CommentThreadView - items, actions and Show earlier replies")
 class CommentThreadViewTest {
@@ -69,13 +71,15 @@ class CommentThreadViewTest {
 
     private static CommentViewDto comment(final String id, final Long authorId, final CommentStatus status,
             final String content) {
-        final var dto = new CommentViewDto();
-        dto.publicId = id;
-        dto.authorId = authorId;
-        dto.status = status;
-        dto.content = content;
-        dto.username = "user" + authorId;
-        return dto;
+        final var author = new UserEntity();
+        author.id = authorId;
+        author.username = "user" + authorId;
+        final var entity = new CommentEntity();
+        entity.publicId = id;
+        entity.user = author;
+        entity.status = status;
+        entity.content = content;
+        return new CommentViewDto(entity);
     }
 
     private static <T extends Component> List<T> all(final Component root, final Class<T> type) {

@@ -50,12 +50,6 @@ public class CommentViewDto {
     public Long authorId;
 
     /**
-     * Default constructor for JSON mapping.
-     */
-    public CommentViewDto() {
-    }
-
-    /**
      * Constructs a CommentViewDto from a comment entity.
      *
      * @param entity

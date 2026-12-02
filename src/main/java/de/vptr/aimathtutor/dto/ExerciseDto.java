@@ -7,8 +7,6 @@ import jakarta.validation.constraints.Size;
 
 import org.jboss.logging.Logger;
 
-import com.fasterxml.jackson.annotation.JsonValue;
-
 import de.vptr.aimathtutor.util.AppConstants;
 import de.vptr.aimathtutor.util.LogUtil;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
@@ -17,14 +15,14 @@ import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
  * DTO for exercise data.
  */
 @SuppressFBWarnings(value = "PA_PUBLIC_PRIMITIVE_ATTRIBUTE",
-        justification = "DTO used for JSON mapping and UI binding; public fields are intentional")
+        justification = "DTO used for UI binding; public fields are intentional")
 public class ExerciseDto {
 
     private static final Logger LOG = Logger.getLogger(ExerciseDto.class);
 
     /**
-     * Enumeration of difficulty levels for exercises and math problems. Maps to string values stored in the database
-     * and used in UI components.
+     * Enumeration of difficulty levels for exercises and math problems. The database stores the constant names; the
+     * lowercase values are the text UI components show.
      */
     public enum DifficultyLevel {
 
@@ -36,7 +34,6 @@ public class ExerciseDto {
             this.value = value;
         }
 
-        @JsonValue
         public String getValue() {
             return this.value;
         }
@@ -99,7 +96,7 @@ public class ExerciseDto {
     public LessonField lesson;
 
     /**
-     * Default constructor for JSON mapping.
+     * Creates an empty DTO.
      */
     public ExerciseDto() {
     }
@@ -138,7 +135,7 @@ public class ExerciseDto {
         public String name;
 
         /**
-         * Default constructor for JSON mapping.
+         * Creates an empty lesson reference.
          */
         public LessonField() {
         }
@@ -163,8 +160,8 @@ public class ExerciseDto {
     }
 
     /**
-     * Synchronizes the nested user and lesson fields with their flat public ID fields. When both a nested object and
-     * its corresponding flat field are present and non-null, the nested object's publicId takes precedence and will
+     * Synchronizes the nested lesson field with the flat lessonPublicId field. When both a nested object and its
+     * corresponding flat field are present and non-null, the nested object's publicId takes precedence and will
      * overwrite the flat field. A warning is logged when the two values differ.
      */
     public void syncNestedFields() {

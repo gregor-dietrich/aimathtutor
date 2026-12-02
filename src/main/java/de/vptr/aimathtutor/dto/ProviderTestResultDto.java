@@ -11,12 +11,6 @@ public class ProviderTestResultDto {
     public String message;
 
     /**
-     * Default constructor for serialization.
-     */
-    public ProviderTestResultDto() {
-    }
-
-    /**
      * Constructor with all fields.
      */
     public ProviderTestResultDto(final boolean success, final String message) {

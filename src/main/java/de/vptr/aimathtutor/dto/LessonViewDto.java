@@ -7,7 +7,7 @@ import jakarta.annotation.Nullable;
 import de.vptr.aimathtutor.entity.LessonEntity;
 
 /**
- * Response DTO for lesson operations. Contains computed fields and safe data for client responses.
+ * View DTO for lessons used in UI trees and lists, with computed child and published-exercise counts.
  */
 public class LessonViewDto {
     @Nullable
@@ -23,12 +23,6 @@ public class LessonViewDto {
     public int exercisesCount;
     @Nullable
     public List<String> childrenPublicIds;
-
-    /**
-     * Default constructor for JSON mapping.
-     */
-    public LessonViewDto() {
-    }
 
     /**
      * Constructs a LessonViewDto from a lesson entity.

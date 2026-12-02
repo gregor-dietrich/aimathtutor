@@ -16,14 +16,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import de.vptr.aimathtutor.dto.AiConfigDto.ConfigCategory;
-import de.vptr.aimathtutor.dto.AiConfigDto.ConfigType;
 import de.vptr.aimathtutor.dto.AiConfigUpdateDto;
 import de.vptr.aimathtutor.dto.SessionCredentials;
-import de.vptr.aimathtutor.entity.AiConfigEntity;
 import de.vptr.aimathtutor.entity.UserEntity;
 import de.vptr.aimathtutor.exception.PermissionDeniedException;
-import de.vptr.aimathtutor.repository.AiConfigRepository;
 import de.vptr.aimathtutor.repository.UserRepository;
 import de.vptr.aimathtutor.util.TestSessionCredentials;
 import io.quarkus.test.TestTransaction;
@@ -36,13 +32,9 @@ class AiConfigServiceIntegrationTest {
     AiConfigService aiConfigService;
 
     @Inject
-    AiConfigRepository aiConfigRepository;
-
-    @Inject
     UserRepository userRepository;
 
     private static final String ADMIN_USERNAME = "admin";
-    private static final String TEST_KEY = "it.test.config";
 
     @SuppressWarnings("NullAway")
     private SessionCredentials credentialsFor(final String username) {
@@ -102,26 +94,6 @@ class AiConfigServiceIntegrationTest {
         // Verify restored
         final String restored = this.aiConfigService.getConfigValue("google.temperature", "");
         assertEquals("0.7", restored);
-    }
-
-    @Test
-    @DisplayName("Cache invalidation after update reflects new value immediately")
-    @TestTransaction
-    void testCacheInvalidation() {
-        // Create test config
-        final var entity = new AiConfigEntity(TEST_KEY, "v1", ConfigType.STRING, ConfigCategory.GENERAL);
-        entity.lastUpdatedBy = this.userRepository.findByUsername(ADMIN_USERNAME);
-        this.aiConfigRepository.persist(entity);
-
-        // Read to populate cache
-        assertEquals("v1", this.aiConfigService.getConfigValue(TEST_KEY, ""));
-
-        // Update via service (should invalidate cache)
-        this.aiConfigService.updateMultipleConfigs(List.of(new AiConfigUpdateDto(TEST_KEY, "v2")),
-                this.credentialsFor(ADMIN_USERNAME));
-
-        // Read again — should see updated value without stale cache
-        assertEquals("v2", this.aiConfigService.getConfigValue(TEST_KEY, ""));
     }
 
     @Test

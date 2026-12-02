@@ -3,8 +3,6 @@ package de.vptr.aimathtutor.dto;
 import jakarta.annotation.Nullable;
 import jakarta.validation.constraints.Size;
 
-import com.fasterxml.jackson.annotation.JsonValue;
-
 import de.vptr.aimathtutor.util.AppConstants;
 
 /**
@@ -24,7 +22,6 @@ public class CommentDto {
             this.value = value;
         }
 
-        @JsonValue
         public String getValue() {
             return this.value;
         }
