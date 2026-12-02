@@ -98,8 +98,8 @@ public class AuthService {
 
     // Pre-computed bcrypt hash used for constant-time dummy verification on early-exit
     // authentication paths (user not found, banned, not activated). Prevents username
-    // enumeration via timing side-channel by ensuring every authenticate() call pays
-    // approximately one bcrypt cost regardless of whether the user exists.
+    // enumeration via timing side-channel by ensuring every sign-in that reaches the user
+    // lookup pays approximately one bcrypt cost regardless of whether the user exists.
     private static final String DUMMY_BCRYPT_HASH = "$2a$10$EixZaYVK1fsbw1ZfbX3OXePaWxn96p36zLdGaohNuXiUeKMTfXrvy";
 
     /** The length of the {@code users.username} column: no stored username is longer. */
@@ -277,7 +277,7 @@ public class AuthService {
 
         final String usernameKey = username.toLowerCase(Locale.ROOT).trim();
         // No account has a longer username, so a longer one is refused before the throttle, whose keys would keep
-        // every character of it for up to an hour
+        // every character of it
         if (usernameKey.length() > USERNAME_COLUMN_LENGTH) {
             LOG.trace("Username is longer than any stored one");
             return AuthResultDto.invalidCredentials();
@@ -314,8 +314,8 @@ public class AuthService {
      * Checks the password and commits the outcome to the throttle. The sign-in is completed only for a right password
      * whose success the throttle did not withhold.
      *
-     * @return the sign-in's result: a refusal for a wrong password or a withheld outcome, otherwise the completed
-     *         sign-in
+     * @return the sign-in's result: a refusal for a wrong password or a withheld outcome, otherwise the result of
+     *         {@code completeLogin}
      */
     private AuthResultDto signIn(final UserEntity user, final String password, final String usernameKey,
             final String usernameIpKey, @Nullable final String clientKey) {

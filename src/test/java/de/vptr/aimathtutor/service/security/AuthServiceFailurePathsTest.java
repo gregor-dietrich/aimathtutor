@@ -46,7 +46,7 @@ import io.quarkus.test.junit.QuarkusMock;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.mockito.InjectSpy;
 
-/** Tests of the sign-in paths that refuse or fail. */
+/** Tests of the sign-in paths that refuse or fail, and of the auth cache window. */
 @QuarkusTest
 class AuthServiceFailurePathsTest {
 
@@ -158,14 +158,14 @@ class AuthServiceFailurePathsTest {
      */
     private void assertOutcomeWithheldWhenAccountLocksDuringPasswordCheck(final String password) {
         final var user = this.persistUser();
-        this.assertOutcomeWithheld(Objects.requireNonNull(user.username), password, 1);
+        this.assertOutcomeWithheld(Objects.requireNonNull(user.username), password);
     }
 
     /**
      * Signs in as {@code username} with an account bucket that is unlocked at {@code check} and locked at the commit,
-     * and asserts the outcome is withheld, {@code passwordChecks} password checks ran and nothing is recorded.
+     * and asserts the outcome is withheld after one password check and nothing is recorded.
      */
-    private void assertOutcomeWithheld(final String username, final String password, final int passwordChecks) {
+    private void assertOutcomeWithheld(final String username, final String password) {
         doReturn(false).doReturn(true).when(this.loginAttemptService)
                 .isAccountLockedOut(username.toLowerCase(Locale.ROOT));
         final var session = mock(VaadinSession.class);
@@ -175,7 +175,7 @@ class AuthServiceFailurePathsTest {
 
         assertEquals(AuthResultDto.Status.THROTTLED, result.getStatus());
         assertEquals("Too many failed attempts. Try again later.", result.getMessage());
-        verify(this.passwordHashingService, times(passwordChecks)).verifyPassword(eq(password), anyString());
+        verify(this.passwordHashingService, times(1)).verifyPassword(eq(password), anyString());
         verify(this.loginAttemptService, never()).recordFailedAccountAttempt(anyString());
         verify(this.loginAttemptService, never()).recordFailedAttempt(anyString());
         verify(this.loginAttemptService, never()).recordSuccessfulAccountLogin(anyString());
@@ -184,7 +184,6 @@ class AuthServiceFailurePathsTest {
         verify(session, never()).setAttribute(eq(AppConstants.SESSION_KEY_USER_PUBLIC_ID), any());
     }
 
-    @SuppressWarnings("NullAway")
     @ParameterizedTest
     @EnumSource(Ineligible.class)
     @DisplayName("an unknown, banned or not activated user whose account locked during the dummy check is refused")
@@ -193,9 +192,10 @@ class AuthServiceFailurePathsTest {
         final var user = this.persistUser();
         user.banned = kind == Ineligible.BANNED;
         user.activated = kind != Ineligible.NOT_ACTIVATED;
-        final var username = kind == Ineligible.UNKNOWN ? "unknown_" + UUID.randomUUID() : user.username;
+        final var username =
+                kind == Ineligible.UNKNOWN ? "unknown_" + UUID.randomUUID() : Objects.requireNonNull(user.username);
 
-        this.assertOutcomeWithheld(username, PASSWORD, 1);
+        this.assertOutcomeWithheld(username, PASSWORD);
     }
 
     @Test
@@ -211,13 +211,14 @@ class AuthServiceFailurePathsTest {
     }
 
     @Test
-    @DisplayName("a username as long as its column still gets the dummy check and a recorded failure")
+    @DisplayName("a username as long as its column once trimmed still gets the dummy check and a recorded failure")
     void columnLengthUsernameGetsTheDummyCheck() {
         final var unique = "unknown_" + UUID.randomUUID();
         final var username = unique + "u".repeat(255 - unique.length());
 
+        // Padded to 258 characters: the bound applies to the trimmed name, as the throttle keys it
         final var result = AuthServiceLoginThrottleTest.authenticateFrom(this.authService, mock(VaadinSession.class),
-                username, PASSWORD, AuthServiceLoginThrottleTest.randomDocumentationIpv6());
+                "  " + username + " ", PASSWORD, AuthServiceLoginThrottleTest.randomDocumentationIpv6());
 
         assertEquals("Invalid username or password", result.getMessage());
         verify(this.passwordHashingService, times(1)).verifyPassword(eq(PASSWORD), anyString());

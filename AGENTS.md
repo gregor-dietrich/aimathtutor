@@ -550,9 +550,12 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
     before the lookup, so that a bucket admits no more sign-ins at once than it
     can take failures; its cost: an account holder at a shared address could
     then keep everyone else there out with correct sign-ins alone) if many
-    sign-ins at once for one account or one client are reported, a timing
-    difference between known and unknown usernames is measured, or a stored
-    hash of another cost, or an empty or malformed one, is found.
+    sign-ins at once at one account or one client are reported. Consecutive
+    sign-ins sample the timing difference too, so reserving places does not
+    close it: if one is measured, make an unknown username's lookup and check
+    cost what a known one's do, and if a stored hash of another cost, or an
+    empty or malformed one, is found, repair it and check an unusable hash
+    against the dummy.
   - **Total sign-in load (accepted risk):** the buckets bound outcomes per
     account and per client, not how many sign-ins run: an attacker spraying
     fresh usernames from fresh addresses (an IPv6 /64 each) meets empty buckets
@@ -560,10 +563,10 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
     enlisted connection only when its transaction ends, so each sign-in holds a
     pooled database connection across its password check. More sign-ins at
     once than the pool holds (50 by default) make every database access wait up
-    to the acquisition timeout (5 s) and fail. A rate limit at the reverse proxy
-    is the place to bound them. Reopen it (read the user in a short transaction
-    of its own and check the password outside it, or bound concurrent sign-ins)
-    if connection-pool exhaustion or sign-in CPU load is reported.
+    to the acquisition timeout (5 s) and fail. Reopen it (read the user in a
+    short transaction of its own and check the password outside it, or bound
+    concurrent sign-ins) if connection-pool exhaustion or sign-in CPU load is
+    reported.
 - **`X-Forwarded-Proto` only marks the session cookie `Secure`**
   (`SessionCookieHardening`): its first element counts (`https`, or `wss`),
   from any sender, listed in `app.security.trusted-proxy-ips` or not. Another
