@@ -199,6 +199,32 @@ class AuthServiceFailurePathsTest {
     }
 
     @Test
+    @DisplayName("a username longer than its column is refused before the throttle, which keeps nothing of it")
+    void overLongUsernameRefusedBeforeTheThrottle() {
+        final var result = AuthServiceLoginThrottleTest.authenticateFrom(this.authService, mock(VaadinSession.class),
+                "u".repeat(256), PASSWORD, AuthServiceLoginThrottleTest.randomDocumentationIpv6());
+
+        assertEquals("Invalid username or password", result.getMessage());
+        verify(this.passwordHashingService, never()).verifyPassword(anyString(), anyString());
+        verify(this.loginAttemptService, never()).isAccountLockedOut(anyString());
+        verify(this.loginAttemptService, never()).makeRoom(anyString(), anyString(), any());
+    }
+
+    @Test
+    @DisplayName("a username as long as its column still gets the dummy check and a recorded failure")
+    void columnLengthUsernameGetsTheDummyCheck() {
+        final var unique = "unknown_" + UUID.randomUUID();
+        final var username = unique + "u".repeat(255 - unique.length());
+
+        final var result = AuthServiceLoginThrottleTest.authenticateFrom(this.authService, mock(VaadinSession.class),
+                username, PASSWORD, AuthServiceLoginThrottleTest.randomDocumentationIpv6());
+
+        assertEquals("Invalid username or password", result.getMessage());
+        verify(this.passwordHashingService, times(1)).verifyPassword(eq(PASSWORD), anyString());
+        verify(this.loginAttemptService).recordFailedAccountAttempt(username);
+    }
+
+    @Test
     @DisplayName("a right password whose account locked during the password check is refused, and nothing is recorded")
     @TestTransaction
     void rightPasswordWithheldWhenAccountLocksDuringCheck() {

@@ -102,6 +102,9 @@ public class AuthService {
     // approximately one bcrypt cost regardless of whether the user exists.
     private static final String DUMMY_BCRYPT_HASH = "$2a$10$EixZaYVK1fsbw1ZfbX3OXePaWxn96p36zLdGaohNuXiUeKMTfXrvy";
 
+    /** The length of the {@code users.username} column: no stored username is longer. */
+    private static final int USERNAME_COLUMN_LENGTH = 255;
+
     /**
      * How long an {@link #isAuthenticated()} result may be served from the session without re-validating against the
      * database. Keeps {@code beforeEnter} navigation checks off the DB while still picking up bans/deactivations within
@@ -273,6 +276,13 @@ public class AuthService {
         }
 
         final String usernameKey = username.toLowerCase(Locale.ROOT).trim();
+        // No account has a longer username, so a longer one is refused before the throttle, whose keys would keep
+        // every character of it for up to an hour
+        if (usernameKey.length() > USERNAME_COLUMN_LENGTH) {
+            LOG.trace("Username is longer than any stored one");
+            return AuthResultDto.invalidCredentials();
+        }
+
         final String clientKey = ClientIpUtil.loginClientKey(this.extractClientIp());
         final String usernameIpKey = usernameKey + ":" + Objects.requireNonNullElse(clientKey, "unknown");
 

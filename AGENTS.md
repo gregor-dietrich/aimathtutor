@@ -531,6 +531,10 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
     outcome withheld, in the same line whether the withheld password was right
     or wrong. A refusal is a `THROTTLED` result, which the sign-in page shows as
     a notification.
+  - `AuthService` refuses a username longer than the `users.username` column
+    (255 characters) as invalid credentials, before the throttle: no account
+    has one, and the size cap counts keys, not bytes, so the throttle never
+    keeps one.
   - **Password checks of overlapping sign-ins (accepted risk):** the check
     before the user lookup only reads the buckets, so every sign-in that starts
     while they are unlocked gets the lookup and a password check; one committed
