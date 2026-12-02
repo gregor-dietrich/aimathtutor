@@ -161,6 +161,27 @@ class UserRankServiceTest {
         assertFalse(this.userRankService.getAllRanks().stream().anyMatch(r -> name.equals(r.name)));
     }
 
+    @SuppressWarnings("NullAway")
+    @Test
+    @DisplayName("A rank list read by another transaction during a rank write does not outlive its commit")
+    void testGetAllRanks_afterCommittedWrite() {
+        final String name = "Committed_" + UUID.randomUUID().toString().substring(0, 8);
+        try {
+            QuarkusTransaction.requiringNew().run(() -> {
+                this.userRankService.createRank(new UserRankDto(name));
+                // Another request's read while the write is still open sees the ranks as they were before it
+                assertFalse(QuarkusTransaction.requiringNew().call(this.userRankService::getAllRanks).stream()
+                        .anyMatch(r -> name.equals(r.name)));
+            });
+
+            assertTrue(this.userRankService.getAllRanks().stream().anyMatch(r -> name.equals(r.name)));
+        } finally {
+            QuarkusTransaction.requiringNew()
+                    .run(() -> this.userRankService.getAllRanks().stream().filter(r -> name.equals(r.name))
+                            .forEach(r -> this.userRankRepository.deleteByPublicId(r.publicId)));
+        }
+    }
+
     @Test
     @DisplayName("Search ranks by query")
     @TestTransaction
