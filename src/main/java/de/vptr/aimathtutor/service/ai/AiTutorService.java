@@ -137,7 +137,7 @@ public class AiTutorService {
         final var provider = aiProvider.toLowerCase(Locale.ROOT);
 
         // Apply per-user rate limiting for non-mock providers
-        if (!"mock".equals(provider) && !this.checkAiRateLimit(userIdStr)) {
+        if (!"mock".equals(provider) && !this.rateLimitService.tryConsume(userIdStr)) {
             return AiFeedbackDto.hint("I'm receiving too many requests. Please wait a moment before your next action.");
         }
 
@@ -188,21 +188,6 @@ public class AiTutorService {
         final var message = congratulatoryMessages[index];
 
         return AiFeedbackDto.positive(message);
-    }
-
-    /**
-     * Checks per-user rate limiting for AI tutor calls. Atomically checks and records the call if allowed.
-     *
-     * @param userIdStr
-     *            the user ID as a string
-     * @return true if the call is within the rate limit and was recorded
-     */
-    private boolean checkAiRateLimit(final String userIdStr) {
-        if (!this.rateLimitService.tryConsume(userIdStr)) {
-            LOG.warnf("AI tutor rate limit exceeded for user: %s", LogUtil.safe(userIdStr));
-            return false;
-        }
-        return true;
     }
 
     /**
@@ -276,7 +261,7 @@ public class AiTutorService {
         final var provider = aiProvider.toLowerCase(Locale.ROOT);
 
         // Apply per-user rate limiting for non-mock providers
-        if (!"mock".equals(provider) && !this.checkAiRateLimit(userIdStr)) {
+        if (!"mock".equals(provider) && !this.rateLimitService.tryConsume(userIdStr)) {
             return ChatMessageDto
                     .aiAnswer("I'm receiving too many requests right now. Please wait a moment before asking again.");
         }

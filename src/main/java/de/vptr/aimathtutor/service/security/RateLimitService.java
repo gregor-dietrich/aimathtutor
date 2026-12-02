@@ -1,17 +1,23 @@
 package de.vptr.aimathtutor.service.security;
 
+import java.time.Clock;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Stream;
 
+import jakarta.annotation.Nullable;
 import jakarta.annotation.PreDestroy;
 import jakarta.enterprise.context.ApplicationScoped;
 
+import org.jboss.logging.Logger;
+
 import de.vptr.aimathtutor.util.ExecutorShutdownUtil;
+import de.vptr.aimathtutor.util.LogUtil;
 
 /**
  * In-memory per-user rate limiting service using a sliding window. Tracks timestamps of user actions and enforces
@@ -20,12 +26,16 @@ import de.vptr.aimathtutor.util.ExecutorShutdownUtil;
 @ApplicationScoped
 public class RateLimitService {
 
+    private static final Logger LOG = Logger.getLogger(RateLimitService.class);
     private static final int AI_CALLS_PER_MINUTE = 10;
     private static final long WINDOW_SECONDS = 60;
     private static final long CLEANUP_INTERVAL_SECONDS = 300; // Run cleanup every 5 minutes
 
-    private final Map<String, CopyOnWriteArrayList<Instant>> userCallTimestamps = new ConcurrentHashMap<>();
+    private final Map<String, UserState> userStates = new ConcurrentHashMap<>();
     private final ScheduledExecutorService cleanupExecutor;
+
+    /** Time source; replaced in tests to cross the window without waiting. */
+    Clock clock = Clock.systemUTC();
 
     /**
      * Creates a new RateLimitService and starts the cleanup executor.
@@ -42,18 +52,15 @@ public class RateLimitService {
     }
 
     /**
-     * Removes user entries where all timestamps are older than the rate window. This prevents unbounded memory growth
-     * from one-off user IDs.
+     * Removes user entries whose calls and last refusal are all older than the rate window. This prevents unbounded
+     * memory growth from one-off user IDs. A recent refusal keeps its entry, so the refusal log level stays right.
      */
-    private void cleanupStaleEntries() {
-        final Instant cutoff = Instant.now().minusSeconds(WINDOW_SECONDS);
-        this.userCallTimestamps.entrySet().removeIf(entry -> {
-            final CopyOnWriteArrayList<Instant> timestamps = entry.getValue();
-            if (timestamps == null || timestamps.isEmpty()) {
-                return true;
-            }
-            // Check if all timestamps are stale
-            return timestamps.stream().allMatch(ts -> ts.isBefore(cutoff));
+    void cleanupStaleEntries() {
+        final Instant windowStart = this.clock.instant().minusSeconds(WINDOW_SECONDS);
+        this.userStates.values().removeIf(state -> {
+            final Instant lastRefusal = state.lastRefusal();
+            return state.calls().stream().allMatch(ts -> ts.isBefore(windowStart))
+                    && (lastRefusal == null || lastRefusal.isBefore(windowStart));
         });
     }
 
@@ -67,7 +74,11 @@ public class RateLimitService {
 
     /**
      * Atomically checks if the user is allowed to make another AI tutor call, and if so, records it. This prevents race
-     * conditions between check and record. Uses map.compute to ensure no orphaned list writes can occur.
+     * conditions between check and record. Uses map.compute so each user's state is replaced in one step.
+     *
+     * <p>
+     * A refusal is logged at WARN when the user had no refusal in the preceding window, and at DEBUG otherwise, so a
+     * user who keeps retrying writes one WARN per limited stretch.
      *
      * @param userId
      *            the user identifier
@@ -75,33 +86,42 @@ public class RateLimitService {
      */
     public boolean tryConsume(final String userId) {
         if (userId == null || userId.isBlank()) {
+            LOG.warn("Refused an AI tutor call without a user ID");
             return false;
         }
 
-        final Instant now = Instant.now();
+        final Instant now = this.clock.instant();
         final Instant windowStart = now.minusSeconds(WINDOW_SECONDS);
 
-        final boolean[] allowed = { false };
+        final Outcome[] outcome = { Outcome.ALLOWED };
 
-        this.userCallTimestamps.compute(userId, (ignored, timestamps) -> {
-            CopyOnWriteArrayList<Instant> list = timestamps;
-            if (list == null) {
-                list = new CopyOnWriteArrayList<>();
+        this.userStates.compute(userId, (ignored, state) -> {
+            final List<Instant> recent = (state == null ? List.<Instant>of() : state.calls()).stream()
+                    .filter(ts -> !ts.isBefore(windowStart)).toList();
+            final Instant lastRefusal = state == null ? null : state.lastRefusal();
+
+            if (recent.size() < AI_CALLS_PER_MINUTE) {
+                return new UserState(Stream.concat(recent.stream(), Stream.of(now)).toList(), lastRefusal);
             }
-
-            // Prune expired timestamps
-            list.removeIf(ts -> ts.isBefore(windowStart));
-
-            // Check if allowed and add timestamp if so
-            if (list.size() < AI_CALLS_PER_MINUTE) {
-                list.add(now);
-                allowed[0] = true;
-            }
-
-            // Return null to remove empty lists, otherwise return the list
-            return list.isEmpty() ? null : list;
+            outcome[0] = lastRefusal == null || lastRefusal.isBefore(windowStart) ? Outcome.REFUSED_FIRST
+                    : Outcome.REFUSED_AGAIN;
+            return new UserState(recent, now);
         });
 
-        return allowed[0];
+        if (outcome[0] == Outcome.REFUSED_FIRST) {
+            LOG.warnf("AI tutor rate limit reached for user %s; further refusals are logged at DEBUG until a minute "
+                    + "passes without one", LogUtil.safe(userId));
+        } else if (outcome[0] == Outcome.REFUSED_AGAIN) {
+            LOG.debugf("AI tutor rate limit refused a call for user %s", LogUtil.safe(userId));
+        }
+        return outcome[0] == Outcome.ALLOWED;
+    }
+
+    private enum Outcome {
+        ALLOWED, REFUSED_FIRST, REFUSED_AGAIN
+    }
+
+    /** A user's calls inside the window (unmodifiable) and the instant of their latest refusal, if any. */
+    private record UserState(List<Instant> calls, @Nullable Instant lastRefusal) {
     }
 }
