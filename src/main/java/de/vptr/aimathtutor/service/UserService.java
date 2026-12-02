@@ -519,7 +519,7 @@ public class UserService {
 
     /**
      * Searches users by username or email using the provided query string (case-insensitive). Returns all users if
-     * query is null or empty.
+     * query is null or blank.
      *
      * @param credentials
      *            the credentials of the calling session, captured on the UI thread

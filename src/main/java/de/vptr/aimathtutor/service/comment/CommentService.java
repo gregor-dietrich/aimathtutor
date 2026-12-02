@@ -540,7 +540,7 @@ public class CommentService {
 
     /**
      * Searches comments by content using the provided query string (case-insensitive). Returns an empty list if query
-     * is null or empty to avoid loading full datasets.
+     * is null or blank to avoid loading full datasets.
      *
      * @param credentials
      *            the credentials of the calling session, captured on the UI thread

@@ -80,7 +80,7 @@ public class LessonRepository extends AbstractRepository {
      * Searches for lessons matching the given search term in their names.
      *
      * @param searchTerm
-     *            the search term to match against lesson names; if null or empty, returns all lessons ordered
+     *            the search term to match against lesson names; if null or blank, returns all lessons ordered
      * @return a list of {@link LessonEntity} objects matching the search term
      */
     public List<LessonEntity> search(final String searchTerm) {

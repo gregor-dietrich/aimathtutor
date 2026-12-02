@@ -333,6 +333,12 @@ public class AdminUserGroupsView extends AbstractAdminView {
     }
 
     private void loadGroupUsers() {
+        this.loadGroupUsers(() -> {
+        });
+    }
+
+    /** Loads the dialog's lists, then runs {@code afterLoad}, which a refused or failed load never reaches. */
+    private void loadGroupUsers(final Runnable afterLoad) {
         final var credentials = this.authService.currentSessionCredentials();
         final var groupPublicId = this.selectedGroup.publicId;
         AsyncDataLoader.load(() -> {
@@ -344,6 +350,7 @@ public class AdminUserGroupsView extends AbstractAdminView {
         }, this, result -> {
             this.userGrid.setItems(result.members());
             this.availableUsersCombo.setItems(result.available());
+            afterLoad.run();
         }, "Failed to load group members. Please try again.");
     }
 
@@ -368,10 +375,8 @@ public class AdminUserGroupsView extends AbstractAdminView {
         ServiceRejectionUtil.runWrite(() -> {
             this.groupService.addUserToGroup(selectedUser.publicId, this.selectedGroup.publicId);
             NotificationUtil.showSuccess("User added to group successfully");
-            // Refresh user lists for the dialog
-            this.loadGroupUsers();
-            // Also refresh the main groups grid so computed columns (user count) update
-            this.loadGroupsAsync();
+            // The dialog's lists, then the groups grid's user counts: one after the other, so a refusal shows once
+            this.loadGroupUsers(this::loadGroupsAsync);
             this.availableUsersCombo.clear();
         }, "Failed to add user to group.");
     }
@@ -380,10 +385,8 @@ public class AdminUserGroupsView extends AbstractAdminView {
         ServiceRejectionUtil.runWrite(() -> {
             if (this.groupService.removeUserFromGroup(user.publicId, this.selectedGroup.publicId)) {
                 NotificationUtil.showSuccess("User removed from group successfully");
-                // Refresh user lists for the dialog
-                this.loadGroupUsers();
-                // Also refresh the main groups grid so computed columns (user count) update
-                this.loadGroupsAsync();
+                // The dialog's lists, then the groups grid's user counts: one after the other, so a refusal shows once
+                this.loadGroupUsers(this::loadGroupsAsync);
             } else {
                 NotificationUtil.showError("Failed to remove user from group");
             }

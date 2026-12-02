@@ -72,8 +72,9 @@ public class AdminUserRanksView extends AbstractAdminView {
 
     private void loadRanksAsync() {
         LOG.info("Starting async rank loading");
-        AsyncDataLoader.load(() -> this.userRankService.getAllRanks(), this, ranks -> this.grid.setItems(ranks),
-                "Failed to load ranks. Please try again.");
+        final var credentials = this.authService.currentSessionCredentials();
+        AsyncDataLoader.load(() -> this.userRankService.getAllRanks(credentials), this,
+                ranks -> this.grid.setItems(ranks), "Failed to load ranks. Please try again.");
     }
 
     /**
@@ -309,7 +310,8 @@ public class AdminUserRanksView extends AbstractAdminView {
         }
 
         LOG.debugf("Starting async rank search with query length: %s", query.length());
-        this.loadSearch(this.searchButton, () -> this.userRankService.searchRanks(query),
+        final var credentials = this.authService.currentSessionCredentials();
+        this.loadSearch(this.searchButton, () -> this.userRankService.searchRanks(credentials, query),
                 ranks -> this.grid.setItems(ranks), "Failed to search ranks. Please try again.");
     }
 }

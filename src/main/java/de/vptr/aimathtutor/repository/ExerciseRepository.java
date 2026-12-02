@@ -20,9 +20,9 @@ import de.vptr.aimathtutor.util.SearchPatternUtil;
 public class ExerciseRepository extends AbstractRepository {
 
     /**
-     * Retrieves all exercises from the database in a defined order.
+     * Retrieves the first 500 exercises from the database in a defined order.
      *
-     * @return a list of all {@link ExerciseEntity} objects ordered
+     * @return a list of at most 500 {@link ExerciseEntity} objects ordered
      */
     public List<ExerciseEntity> findAllOrdered() {
         return this.findAllOrdered(0, 500);
@@ -146,7 +146,8 @@ public class ExerciseRepository extends AbstractRepository {
      * Searches for exercises matching the given query term.
      *
      * @param query
-     *            the search query to match against exercise properties; if null or empty, returns all exercises ordered
+     *            the search query to match against exercise properties; if null or blank, returns the first 500
+     *            exercises ordered
      * @return a list of {@link ExerciseEntity} objects matching the search query
      */
     public List<ExerciseEntity> search(final String query) {
