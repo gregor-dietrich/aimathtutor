@@ -204,9 +204,9 @@
 
   <!--
     IMPROPER_UNICODE:
-    The case conversions among these already pass Locale.ROOT; the detector reports any
-    conversion or equalsIgnoreCase on a value it cannot trace to a constant. Each
-    one but GraspableMathService.normalizeExpression (below) compares a value with ASCII-only tokens (enum constant names, "true", "https", AI
+    The case conversions among these already pass Locale.ROOT, and the detector reports
+    them anyway. Each one but GraspableMathService.normalizeExpression (below) compares
+    a value with ASCII-only tokens (enum constant names, "true", "https", AI
     provider names, event types, moderation actions). A non-ASCII
     letter that folds to an ASCII one (U+0131, U+212A) only widens an accepted spelling
     of such a token and decides nothing about authorisation. The URL checks in

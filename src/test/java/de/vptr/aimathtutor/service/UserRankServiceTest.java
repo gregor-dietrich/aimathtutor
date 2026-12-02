@@ -81,8 +81,8 @@ class UserRankServiceTest {
 
     private static final String NAME_TAKEN = "A rank with this name already exists";
 
-    private static final String NAME_CHARACTERS =
-            "Name may contain only Latin letters, digits, spaces and ASCII punctuation";
+    private static final String NAME_CHARACTERS = "Name may contain only letters a-z, the accented letters of"
+            + " most European languages, digits, spaces and ASCII punctuation";
 
     private static final String ADMIN_RANK_PUBLIC_ID = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
 
@@ -485,6 +485,9 @@ class UserRankServiceTest {
                     "sharp s||Stra\u00DFe %s|Stra\u00DFe %s", // U+00DF
                     "Polish letters||\u0141\u00F3d\u017A %s|\u0141\u00F3d\u017A %s", // U+0141 U+00F3 U+017A
                     "Turkish dotted capital I||\u0130stanbul %s|\u0130stanbul %s", // U+0130
+                    "Latin-1 range edges||\u00C0\u00D6\u00D8 %s|\u00C0\u00D6\u00D8 %s", // U+00C0 U+00D6 U+00D8
+                    "upper range edges||\u00F6\u00F8\u017E %s|\u00F6\u00F8\u017E %s", // U+00F6 U+00F8 U+017E
+                    "long s||Ma\u017Fter %s|Master %s", // U+017F, which NFKC maps to s
                     "extra spaces held|Dup Rank %s|  Dup   Rank %s |TAKEN", // ASCII only
                     "trailing no-break space held|Twin %s|Twin %s\u00A0|TAKEN", // U+00A0
                     "leading no-break space held|Twin %s|\u00A0Twin %s|TAKEN", // U+00A0
@@ -494,7 +497,7 @@ class UserRankServiceTest {
                     "full-width letter held|Twin %s|\uFF34win %s|TAKEN", // U+FF34
                     "decomposed letter held|Sch\u00FCler %s|Schu\u0308ler %s|TAKEN", // U+00FC U+0308
                     "leading control held|Twin %s|\u0007Twin %s|TAKEN", // U+0007, which trim removes
-                    "NFKC expansion past 100||\uFDFA\uFDFA\uFDFA\uFDFA\uFDFA\uFDFA%s|LENGTH", // U+FDFA is 18 chars
+                    "expansion past 100||\uFDFA\uFDFA\uFDFA\uFDFA\uFDFA\uFDFA%s|LENGTH", // U+FDFA: NFKC gives 18 chars
                     "zero-width space||Rank \u200B%s|U+200B", // U+200B
                     "byte order mark||Rank \uFEFF%s|U+FEFF", // U+FEFF
                     "soft hyphen||Rank \u00AD%s|U+00AD", // U+00AD
@@ -510,6 +513,11 @@ class UserRankServiceTest {
                     "small capital||Tea\u1D04her %s|U+1D04", // U+1D04
                     "IPA letter||Tea\u0261her %s|U+0261", // U+0261
                     "click letter||Tea\u01C0her %s|U+01C0", // U+01C0
+                    "multiplication sign||Ta\u00D7i %s|U+00D7", // U+00D7
+                    "division sign||Rank \u00F7%s|U+00F7", // U+00F7
+                    "inverted question mark||Rank \u00BF%s|U+00BF", // U+00BF, just below the range
+                    "b with stroke||Rank \u0180%s|U+0180", // U+0180, just above the range
+                    "L with middle dot||Rank \u013F%s|U+00B7", // U+013F, which NFKC splits into L and U+00B7
                     "comma-below s||Rank \u0219%s|U+0219", // U+0219
                     "typographic apostrophe||Teacher\u2019s %s|U+2019", // U+2019
                     "emoji sequence||\uD83D\uDC69\u200D\uD83C\uDFEB %s|U+1F469" // U+1F469 U+200D U+1F3EB
