@@ -3,9 +3,12 @@ package de.vptr.aimathtutor.util;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Predicate;
 import java.util.logging.Handler;
+import java.util.logging.Level;
 import java.util.logging.LogManager;
 import java.util.logging.LogRecord;
+import java.util.logging.SimpleFormatter;
 
 /** Captures a component's log records for the duration of a test action. */
 public final class TestLogCapture {
@@ -42,5 +45,22 @@ public final class TestLogCapture {
             logger.removeHandler(handler);
         }
         return records;
+    }
+
+    /** Returns the formatted messages of the WARNING records the named component emits while the action runs. */
+    public static List<String> warnings(final Class<?> source, final Runnable action) {
+        return messages(source, action, level -> level.equals(Level.WARNING));
+    }
+
+    /**
+     * Returns the formatted messages of the records at INFO or above the named component emits while the action runs.
+     */
+    public static List<String> infoOrAbove(final Class<?> source, final Runnable action) {
+        return messages(source, action, level -> level.intValue() >= Level.INFO.intValue());
+    }
+
+    private static List<String> messages(final Class<?> source, final Runnable action, final Predicate<Level> kept) {
+        return capture(source, action).stream().filter(r -> kept.test(r.getLevel()))
+                .map(r -> new SimpleFormatter().formatMessage(r)).toList();
     }
 }

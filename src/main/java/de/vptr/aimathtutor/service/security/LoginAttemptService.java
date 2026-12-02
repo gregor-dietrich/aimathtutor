@@ -157,14 +157,17 @@ public class LoginAttemptService {
      *
      * @param username
      *            the username
+     * @return the lockout duration in seconds this failure starts, or 0 if it does not lock the account
      */
-    public void recordFailedAccountAttempt(final String username) {
+    public long recordFailedAccountAttempt(final String username) {
         if (this.accountAttempts.size() >= MAX_CACHE_SIZE && !this.accountAttempts.containsKey(username)) {
             this.cleanupExpiredEntries();
         }
 
         final var now = this.clock.instant();
-        this.accountAttempts.compute(username, (k, v) -> WindowedAttempt.after(v, ACCOUNT_POLICY, now));
+        final var attempt =
+                this.accountAttempts.compute(username, (k, v) -> WindowedAttempt.after(v, ACCOUNT_POLICY, now));
+        return attempt.count >= ACCOUNT_POLICY.maxAttempts ? ACCOUNT_POLICY.lockSeconds : 0;
     }
 
     /**

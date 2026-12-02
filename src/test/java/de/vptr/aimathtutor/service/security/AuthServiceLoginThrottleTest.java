@@ -13,8 +13,6 @@ import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
-import java.util.logging.Level;
-import java.util.logging.SimpleFormatter;
 
 import jakarta.inject.Inject;
 
@@ -94,9 +92,12 @@ class AuthServiceLoginThrottleTest {
             this.authenticateFrom(UUID.randomUUID().toString(), "wrong-" + PASSWORD, prefix + "::" + (i + 1));
         }
         assertTrue(this.loginAttemptService.isLockedOut(clientKey));
-        final var result =
-                this.authenticateFrom(UUID.randomUUID().toString(), "wrong-" + PASSWORD, prefix + ":0:0:0:ffff");
-        assertTrue(result.getMessage().contains("Too many failed attempts"), result.getMessage());
+        final var logged = TestLogCapture.infoOrAbove(LoginThrottle.class, () -> {
+            final var result =
+                    this.authenticateFrom(UUID.randomUUID().toString(), "wrong-" + PASSWORD, prefix + ":0:0:0:ffff");
+            assertEquals(AuthResultDto.Status.THROTTLED, result.getStatus(), result.getMessage());
+        });
+        assertEquals(List.of(), logged, "a refusal by the client bucket logs nothing above DEBUG");
     }
 
     @Test
@@ -154,15 +155,31 @@ class AuthServiceLoginThrottleTest {
     }
 
     @Test
+    @DisplayName("the failure that locks a bucket logs a warning naming it, and the attempts a lock refuses log none")
+    void lockWarnsAsItStarts() {
+        final var client = randomDocumentationIpv6();
+        final var clientKey = Objects.requireNonNull(ClientIpUtil.loginClientKey(client));
+        final var username = UUID.randomUUID().toString();
+        final var logged = TestLogCapture.infoOrAbove(LoginThrottle.class, () -> {
+            for (var i = 0; i < 8; i++) {
+                this.authenticateFrom(username, "wrong-" + PASSWORD, client);
+            }
+        });
+        assertEquals(List.of("Sign-ins to one account from one client are locked for 30s after repeated failures",
+                "Sign-ins from client " + clientKey + " are locked for 30s after repeated failures"), logged);
+        assertEquals(AuthResultDto.Status.THROTTLED,
+                this.authenticateFrom(username, "wrong-" + PASSWORD, client).getStatus());
+    }
+
+    @Test
     @DisplayName("a sign-in carrying X-Forwarded-For warns about an untrusted peer, not about a trusted proxy")
     void forwardedForFromUntrustedPeerWarns() {
         // A fresh /64, so that no other report in this window has taken its key
         final var peer = randomDocumentationIpv6();
-        final var warnings = TestLogCapture.capture(ForwarderWarnings.class, () -> {
+        final var warnings = TestLogCapture.warnings(ForwarderWarnings.class, () -> {
             this.failSignInForwarded("127.0.0.1");
             this.failSignInForwarded(peer);
-        }).stream().filter(r -> r.getLevel().equals(Level.WARNING)).map(r -> new SimpleFormatter().formatMessage(r))
-                .toList();
+        });
         assertEquals(1, warnings.size(), warnings.toString());
         assertTrue(
                 warnings.getFirst().contains(

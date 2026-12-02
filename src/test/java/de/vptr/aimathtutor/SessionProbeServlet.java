@@ -17,7 +17,8 @@ import jakarta.servlet.http.HttpServletResponse;
  * <li>none: opens a session and answers 204;
  * <li>{@code renew}: opens a session, invalidates it and opens a new one, as Vaadin's {@code reinitializeSession} does,
  * then answers 200 with a short text body;
- * <li>{@code error}: opens a session, then throws an unchecked exception, so the container answers 500.
+ * <li>{@code error}: opens a session, then throws an unchecked exception, so the container answers 500;
+ * <li>{@code senderror}: opens a session, then answers 500 through {@code sendError}.
  * </ul>
  */
 @WebServlet(urlPatterns = "/session-probe")
@@ -29,6 +30,10 @@ public class SessionProbeServlet extends HttpServlet {
         resp.addCookie(new Cookie("probe", "1"));
         if (req.getParameter("error") != null) {
             throw new IllegalStateException("probe error");
+        }
+        if (req.getParameter("senderror") != null) {
+            resp.sendError(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
+            return;
         }
         if (req.getParameter("renew") != null) {
             session.invalidate();

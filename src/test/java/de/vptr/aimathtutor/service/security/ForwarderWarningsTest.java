@@ -7,9 +7,6 @@ import java.net.InetAddress;
 import java.time.Duration;
 import java.util.List;
 import java.util.Set;
-import java.util.logging.Level;
-import java.util.logging.LogRecord;
-import java.util.logging.SimpleFormatter;
 import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.DisplayName;
@@ -36,9 +33,8 @@ class ForwarderWarningsTest {
         return warner;
     }
 
-    private static List<LogRecord> warnings(final Runnable action) {
-        return TestLogCapture.capture(ForwarderWarnings.class, action).stream()
-                .filter(r -> r.getLevel().equals(Level.WARNING)).toList();
+    private static List<String> warnings(final Runnable action) {
+        return TestLogCapture.warnings(ForwarderWarnings.class, action);
     }
 
     @Test
@@ -48,7 +44,7 @@ class ForwarderWarningsTest {
         final var peer = PEERS.getFirst();
         final var first = warnings(() -> warner.warnIfUntrusted(peer, FORWARDED));
         assertEquals(1, first.size());
-        final var message = new SimpleFormatter().formatMessage(first.getFirst());
+        final var message = first.getFirst();
         assertTrue(message.contains("from " + peer + ", which"), message);
         assertTrue(message.contains("app.security.trusted-proxy-ips"), message);
         assertTrue(warnings(() -> warner.warnIfUntrusted(peer, FORWARDED)).isEmpty());
@@ -95,7 +91,7 @@ class ForwarderWarningsTest {
         final var warner = warnerAt(new LoginAttemptServiceTest.MutableClock());
         final var first = warnings(() -> warner.warnIfUntrusted("2001:db8:1:2::1", FORWARDED));
         assertEquals(1, first.size());
-        assertTrue(new SimpleFormatter().formatMessage(first.getFirst()).contains("from 2001:db8:1:2:0:0:0:1, which"));
+        assertTrue(first.getFirst().contains("from 2001:db8:1:2:0:0:0:1, which"), first.getFirst());
         assertTrue(warnings(() -> warner.warnIfUntrusted("2001:db8:1:2::ffff", FORWARDED)).isEmpty());
         assertEquals(1, warnings(() -> warner.warnIfUntrusted("2001:db8:1:3::1", FORWARDED)).size());
     }

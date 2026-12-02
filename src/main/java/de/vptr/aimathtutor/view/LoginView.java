@@ -104,10 +104,8 @@ public class LoginView extends VerticalLayout {
                         passwordField.clear();
                         passwordField.focus();
                     }
-                    case BACKEND_UNAVAILABLE -> {
-                        LOG.error("Backend unavailable during login, redirecting to error page");
-                        this.getUI().ifPresent(ui -> ui.navigate("backend-error"));
-                    }
+                    // The service logs a backend failure itself, and the throttle logs a refused attempt at DEBUG
+                    case THROTTLED, BACKEND_UNAVAILABLE -> NotificationUtil.showError(result.getMessage());
                     case INVALID_INPUT -> {
                         LOG.trace("Invalid input, showing warning");
                         NotificationUtil.showWarning(result.getMessage());

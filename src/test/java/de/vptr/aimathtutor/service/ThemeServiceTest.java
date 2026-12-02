@@ -15,7 +15,6 @@ import static org.mockito.Mockito.when;
 
 import java.util.Arrays;
 import java.util.List;
-import java.util.logging.Level;
 
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
@@ -173,12 +172,12 @@ class ThemeServiceTest {
     void renderMissingActiveLink() {
         final var doc = Jsoup.parse("<html><head><link href=\"/lumo/lumo.css\" rel=\"stylesheet\"></head></html>");
 
-        final var records = TestLogCapture.capture(ThemeService.class,
+        final var warnings = TestLogCapture.warnings(ThemeService.class,
                 () -> assertDoesNotThrow(() -> ThemeService.render(doc, Appearance.DEFAULT)));
 
         assertTrue(hrefs(doc).isEmpty());
         assertEquals("aura", doc.selectFirst("html").attr("data-base"));
-        assertEquals(1, records.stream().filter(r -> r.getLevel().equals(Level.WARNING)).count());
+        assertEquals(1, warnings.size());
     }
 
     @SuppressWarnings("NullAway")
