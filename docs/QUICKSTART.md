@@ -183,7 +183,9 @@ To upgrade later, download the Compose file again (step 2), then run
 >
 > The proxy should send `X-Forwarded-Proto` so that the session cookie is marked
 > `Secure`. Nginx Proxy Manager and Traefik do; nginx needs
-> `proxy_set_header X-Forwarded-Proto $scheme;`.
+> `proxy_set_header X-Forwarded-Proto $scheme;`. Unlike `X-Forwarded-For`, only
+> the proxy that terminates HTTPS sets it: a proxy behind that one passes it on
+> unchanged, since setting it from its own connection would turn it into `http`.
 >
 > If the request passes through several proxies, list each one's address,
 > separated by commas. Every proxy must add the address it received the request
@@ -192,7 +194,12 @@ To upgrade later, download the Compose file again (step 2), then run
 > one that passes the header on unchanged. Only IP addresses are accepted, not
 > hostnames or address ranges. A proxy that is missing from the list or appends
 > a port makes all sign-ins share one lockout of up to an hour; a proxy missing
-> from the list is reported in the log at the first sign-in through it. Leave
+> from the list is reported in the log, at most once an hour. Add the address
+> that warning names only after checking that it is your reverse proxy (for
+> example the gateway above): anyone who reaches the application directly, and
+> a network's own web filter, can trigger the same warning, and a listed address
+> can name any client in `X-Forwarded-For`, so its sign-ins could escape their
+> own lockout or lock out the address they name. Leave
 > Quarkus's own `QUARKUS_HTTP_PROXY_PROXY_ADDRESS_FORWARDING` unset.
 
 #### 4. Configure AI Provider Settings

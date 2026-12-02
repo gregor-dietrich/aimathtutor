@@ -20,13 +20,17 @@ import io.vertx.core.MultiMap;
  * sent, so they live in one place.
  *
  * <p>
- * A request counts as HTTPS when the connection itself is TLS or the {@code X-Forwarded-Proto} header says so. The
- * header is honoured from any sender, not only from {@code app.security.trusted-proxy-ips}, and that is deliberate: a
- * forged value changes only the sender's own cookie, because a forged {@code https} over plain HTTP only stops the
- * sender's own browser from sending the cookie back; a page cannot add the header to a victim's requests. A plain-HTTP
- * deployment, dev mode included, therefore never gets {@code Secure}, and a TLS-terminating proxy that sends the header
- * (Nginx Proxy Manager and Traefik do by default) gets it whether or not the proxy is listed in
- * {@code app.security.trusted-proxy-ips}.
+ * A request counts as HTTPS when the connection itself is TLS or the first element of its {@code X-Forwarded-Proto}
+ * header is {@code https}. Only the first element counts because it names the protocol the client used: a client on
+ * plain HTTP behind a proxy that appends to the header must not get a cookie its browser would refuse.
+ * <p>
+ * The header is honoured from any sender, not only from {@code app.security.trusted-proxy-ips}, and that is deliberate.
+ * A page on another site cannot add it to a victim's request, since it is not a CORS-safelisted header and the
+ * application allows no cross-origin requests; a script in the application's own page can, but could already act as the
+ * user; anyone else forges only their own request, and a forged {@code https} over plain HTTP only makes their own
+ * browser refuse the cookie. A plain-HTTP deployment, dev mode included, therefore never gets {@code Secure}, and a
+ * TLS-terminating proxy that sends the header (Nginx Proxy Manager and Traefik do) gets it whether or not it is listed
+ * in {@code app.security.trusted-proxy-ips}.
  */
 @ApplicationScoped
 public class SessionCookieHardening {
@@ -35,7 +39,7 @@ public class SessionCookieHardening {
     private static final String SESSION_COOKIE = "JSESSIONID";
     private static final Pattern HTTP_ONLY = Pattern.compile("(?i);\\s*HttpOnly\\s*(;|=|$)");
     private static final Pattern SAME_SITE = Pattern.compile("(?i);\\s*SameSite\\s*=");
-    // The first element of the header, ASCII case-insensitively, without a locale-dependent case mapping
+    // https as the header's first element, ASCII case-insensitively, without a locale-dependent case mapping
     private static final Pattern HTTPS_FIRST = Pattern.compile("\\s*https\\s*(,.*)?", Pattern.CASE_INSENSITIVE);
     private static final Pattern SECURE = Pattern.compile("(?i);\\s*Secure\\s*(;|$)");
 

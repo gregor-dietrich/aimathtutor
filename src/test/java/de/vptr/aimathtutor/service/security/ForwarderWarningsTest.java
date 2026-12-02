@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.net.InetAddress;
+import java.time.Duration;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -31,6 +32,12 @@ class ForwarderWarningsTest {
     private static String randomPeer() {
         final var random = ThreadLocalRandom.current();
         return "10." + random.nextInt(256) + "." + random.nextInt(256) + "." + random.nextInt(1, 255);
+    }
+
+    private static ForwarderWarnings warnerAt(final LoginAttemptServiceTest.MutableClock clock) {
+        final var warner = new ForwarderWarnings(TRUSTED);
+        warner.clock = clock;
+        return warner;
     }
 
     private static List<LogRecord> warnings(final Runnable action) {
@@ -75,5 +82,35 @@ class ForwarderWarningsTest {
         final var reported = warnings(() -> ordered.subList(0, 16).forEach(p -> warner.warnIfUntrusted(p, FORWARDED)));
         assertEquals(16, reported.size());
         assertTrue(warnings(() -> warner.warnIfUntrusted(ordered.get(16), FORWARDED)).isEmpty());
+    }
+
+    @Test
+    @DisplayName("an hour later the same peer is reported again and the cap starts over")
+    void testWarnIfUntrusted_windowStartsOver() {
+        final var clock = new LoginAttemptServiceTest.MutableClock();
+        final var warner = warnerAt(clock);
+        final var peers = new HashSet<String>();
+        while (peers.size() < 17) {
+            peers.add(randomPeer());
+        }
+        final var ordered = List.copyOf(peers);
+        assertEquals(16,
+                warnings(() -> ordered.subList(0, 16).forEach(p -> warner.warnIfUntrusted(p, FORWARDED))).size());
+        clock.advance(Duration.ofMinutes(59));
+        assertTrue(warnings(() -> warner.warnIfUntrusted(ordered.get(16), FORWARDED)).isEmpty());
+        clock.advance(Duration.ofMinutes(1));
+        assertEquals(1, warnings(() -> warner.warnIfUntrusted(ordered.get(16), FORWARDED)).size());
+        assertEquals(1, warnings(() -> warner.warnIfUntrusted(ordered.getFirst(), FORWARDED)).size());
+    }
+
+    @Test
+    @DisplayName("IPv6 peers in one /64 are reported once, by the first address")
+    void testWarnIfUntrusted_ipv6PrefixReportedOnce() {
+        final var warner = warnerAt(new LoginAttemptServiceTest.MutableClock());
+        final var first = warnings(() -> warner.warnIfUntrusted("2001:db8:1:2::1", FORWARDED));
+        assertEquals(1, first.size());
+        assertTrue(new SimpleFormatter().formatMessage(first.getFirst()).contains("from 2001:db8:1:2:0:0:0:1 carried"));
+        assertTrue(warnings(() -> warner.warnIfUntrusted("2001:db8:1:2::ffff", FORWARDED)).isEmpty());
+        assertEquals(1, warnings(() -> warner.warnIfUntrusted("2001:db8:1:3::1", FORWARDED)).size());
     }
 }

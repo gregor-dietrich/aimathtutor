@@ -489,10 +489,12 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
     is not an IP address, the direct peer counts. Never skip such an entry
     instead: behind a proxy that appends a port, skipping lets the client pick
     its own address. A sign-in whose `X-Forwarded-For` comes from an unlisted
-    peer logs a warning, once per peer and for at most 16 peers.
+    peer logs a warning, at most once an hour per peer (IPv6 by its /64) and
+    for at most 16 peers an hour.
   - `X-Forwarded-Proto` is read only to mark the session cookie `Secure`
-    (`SessionCookieHardening`), and from any sender, listed or not: a forged
-    value changes only the sender's own cookie.
+    (`SessionCookieHardening`): its first element counts, from any sender,
+    listed or not. Another site cannot add it to a victim's request, and a
+    forged `https` only makes the sender's own browser refuse the cookie.
   - Addresses are parsed only with `InetAddress.ofLiteral` (never a DNS lookup),
     IPv4 only in four-part dotted form.
   - The client and username+client buckets key an IPv6 client by its /64
