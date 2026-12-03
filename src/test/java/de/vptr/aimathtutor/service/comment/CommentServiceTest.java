@@ -62,6 +62,7 @@ import de.vptr.aimathtutor.service.security.AuthService;
 import de.vptr.aimathtutor.service.security.PermissionService;
 import de.vptr.aimathtutor.util.AppConstants;
 import de.vptr.aimathtutor.util.TestLogCapture;
+import de.vptr.aimathtutor.util.TestTexts;
 import de.vptr.aimathtutor.util.UlidUtil;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.InjectMock;
@@ -187,11 +188,6 @@ class CommentServiceTest {
         });
     }
 
-    /** Text with characters the HTML sanitizer used to encode or drop, which is stored as typed. */
-    private static String typedContent() {
-        return "a & b + c = d <b>x</b> " + Character.toString(0x1F600) + " x" + Character.toString(0x2260) + "y";
-    }
-
     @SuppressWarnings("NullAway")
     @Test
     @DisplayName("Should store comment content as typed on create, trimmed")
@@ -200,13 +196,16 @@ class CommentServiceTest {
         final ExerciseViewDto exercise = this.createCommentableExercise();
 
         final var dto = new CommentDto();
-        dto.content = "  " + typedContent() + "  ";
+        dto.content = "  " + TestTexts.typedContent() + "  ";
         dto.exercisePublicId = exercise.publicId;
 
         final CommentViewDto created = this.as(this.userRepository.findByUsername("student1")).createComment(dto);
 
-        assertEquals(typedContent(), created.content);
-        assertEquals(typedContent(), this.commentRepository.findByPublicId(created.publicId).orElseThrow().content);
+        assertEquals(TestTexts.typedContent(), created.content);
+        this.entityManager.flush();
+        this.entityManager.clear();
+        assertEquals(TestTexts.typedContent(),
+                this.commentRepository.findByPublicId(created.publicId).orElseThrow().content);
         verify(this.permissionService).requireCommentAdd();
     }
 
@@ -260,11 +259,14 @@ class CommentServiceTest {
         final CommentViewDto created = this.as(student).createComment(this.commentDto("before"));
 
         final var editDto = new CommentDto();
-        editDto.content = typedContent();
+        editDto.content = TestTexts.typedContent();
         final CommentViewDto edited = this.as(student).editComment(created.publicId, editDto);
 
-        assertEquals(typedContent(), edited.content);
-        assertEquals(typedContent(), this.commentRepository.findByPublicId(created.publicId).orElseThrow().content);
+        assertEquals(TestTexts.typedContent(), edited.content);
+        this.entityManager.flush();
+        this.entityManager.clear();
+        assertEquals(TestTexts.typedContent(),
+                this.commentRepository.findByPublicId(created.publicId).orElseThrow().content);
     }
 
     @SuppressWarnings("NullAway")

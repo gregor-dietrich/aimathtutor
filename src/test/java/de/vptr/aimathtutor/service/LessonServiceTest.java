@@ -29,7 +29,7 @@ import de.vptr.aimathtutor.dto.LessonViewDto;
 import de.vptr.aimathtutor.entity.LessonEntity;
 import de.vptr.aimathtutor.service.security.PermissionService;
 import de.vptr.aimathtutor.util.AppConstants;
-import de.vptr.aimathtutor.util.TestBlankNames;
+import de.vptr.aimathtutor.util.TestTexts;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.TestTransaction;
 import io.quarkus.test.junit.QuarkusTest;
@@ -250,7 +250,7 @@ class LessonServiceTest {
     }
 
     static Stream<String> blankNames() {
-        return TestBlankNames.issueCharacters();
+        return TestTexts.blankLookingCharacters();
     }
 
     @ParameterizedTest

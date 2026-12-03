@@ -10,6 +10,7 @@ import java.util.UUID;
 import java.util.stream.Stream;
 
 import jakarta.inject.Inject;
+import jakarta.persistence.EntityManager;
 import jakarta.validation.ValidationException;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -27,7 +28,7 @@ import de.vptr.aimathtutor.repository.UserRepository;
 import de.vptr.aimathtutor.service.security.AuthService;
 import de.vptr.aimathtutor.service.security.PermissionService;
 import de.vptr.aimathtutor.util.AppConstants;
-import de.vptr.aimathtutor.util.TestBlankNames;
+import de.vptr.aimathtutor.util.TestTexts;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.TestTransaction;
 import io.quarkus.test.junit.QuarkusTest;
@@ -41,6 +42,9 @@ class ExerciseServiceContentTest {
 
     @Inject
     private UserRepository userRepository;
+
+    @Inject
+    private EntityManager em;
 
     @InjectMock
     private PermissionService permissionService;
@@ -61,11 +65,6 @@ class ExerciseServiceContentTest {
         return new ExerciseDto("Exercise " + suffix, "Content for " + suffix, null, published, false);
     }
 
-    /** Text with characters the HTML sanitizer used to encode or drop, which is stored as typed. */
-    private static String typedContent() {
-        return "a & b + c = d <b>x</b> " + Character.toString(0x1F600) + " x" + Character.toString(0x2260) + "y";
-    }
-
     /** An exercise carrying every flag and Graspable field, to see that an update replaces them. */
     private ExerciseViewDto createFullExercise() {
         final ExerciseDto dto = this.buildDto(true);
@@ -80,8 +79,11 @@ class ExerciseServiceContentTest {
 
     @SuppressWarnings("NullAway")
     private void assertTypedContent(final ExerciseViewDto written) {
-        assertEquals(typedContent(), written.content);
-        assertEquals(typedContent(), this.exerciseService.findByPublicId(written.publicId).orElseThrow().content);
+        assertEquals(TestTexts.typedContent(), written.content);
+        this.em.flush();
+        this.em.clear();
+        assertEquals(TestTexts.typedContent(),
+                this.exerciseService.findByPublicId(written.publicId).orElseThrow().content);
     }
 
     @Test
@@ -89,7 +91,7 @@ class ExerciseServiceContentTest {
     @TestTransaction
     void createExercise_storesContentAsTyped() {
         final ExerciseDto dto = this.buildDto(true);
-        dto.content = typedContent();
+        dto.content = TestTexts.typedContent();
 
         this.assertTypedContent(this.exerciseService.createExercise(dto));
     }
@@ -101,7 +103,7 @@ class ExerciseServiceContentTest {
     void updateExercise_storesContentAsTyped() {
         final ExerciseViewDto created = this.exerciseService.createExercise(this.buildDto(true));
         final ExerciseDto update = this.buildDto(true);
-        update.content = typedContent();
+        update.content = TestTexts.typedContent();
 
         this.assertTypedContent(this.exerciseService.updateExercise(created.publicId, update));
     }
@@ -135,7 +137,7 @@ class ExerciseServiceContentTest {
     }
 
     static Stream<String> blankNames() {
-        return TestBlankNames.issueCharacters();
+        return TestTexts.blankLookingCharacters();
     }
 
     @SuppressWarnings("NullAway")
