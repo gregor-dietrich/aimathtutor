@@ -24,6 +24,12 @@
   components still suppress NP_NULL_ON_SOME_PATH at the site with
   @SuppressFBWarnings, each saying the field is built before it is read; prefer the
   local over adding another.
+
+  Not seen, an accepted limit: SpotBugs reports no unread field annotated
+  jakarta.annotation.Nullable; the same field without the annotation is reported as
+  URF_UNREAD_PUBLIC_OR_PROTECTED_FIELD. The NullAway convention makes most entity
+  and DTO reference fields @Nullable, so the unread-field patterns pass over them:
+  check by hand that a field you add is read.
 -->
 <FindBugsFilter xmlns="http://findbugs.sourceforge.net/filter/3.0.0">
 
@@ -41,15 +47,6 @@
     <Field name="publicId" />
   </Match>
 
-  <!--
-    DM_EXIT:
-    PasswordUtil is a CLI utility (make password) where System.exit is appropriate.
-  -->
-  <Match>
-    <Bug pattern="DM_EXIT" />
-    <Class name="de.vptr.aimathtutor.util.PasswordUtil" />
-  </Match>
-
   <!-- ============================== 2. VAADIN UI =============================== -->
 
   <!--
@@ -64,6 +61,15 @@
   </Match>
 
   <!-- ========================= 3. PROJECT-SPECIFIC ========================== -->
+
+  <!--
+    DM_EXIT:
+    PasswordUtil is a CLI utility (make password) where System.exit is appropriate.
+  -->
+  <Match>
+    <Bug pattern="DM_EXIT" />
+    <Class name="de.vptr.aimathtutor.util.PasswordUtil" />
+  </Match>
 
   <!--
     EI_EXPOSE_REP:
