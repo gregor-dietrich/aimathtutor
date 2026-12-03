@@ -25,6 +25,8 @@ public class CommentRateLimitService {
 
     /**
      * Checks rate limiting for a user. Enforces a 5-second window between comments and a daily limit of 200 comments.
+     * The author's comment writes are serialised until commit, so the counts include every earlier post of the author
+     * and exactly one post brings the author to the daily limit.
      *
      * @param userId
      *            the user ID
@@ -39,6 +41,7 @@ public class CommentRateLimitService {
         if (userId == null) {
             throw new IllegalArgumentException("User ID is required");
         }
+        this.commentRepository.lockCommentsOf(userId);
         // Check 5-second window using DB time to avoid timezone mismatches
         final long recentCount =
                 this.commentRepository.countByUserInLastSeconds(userId, (int) RATE_LIMIT_WINDOW_SECONDS);

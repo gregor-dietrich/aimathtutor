@@ -4,6 +4,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
 
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
@@ -22,6 +25,7 @@ import de.vptr.aimathtutor.repository.UserRepository;
 import de.vptr.aimathtutor.util.TestLogCapture;
 import io.quarkus.test.TestTransaction;
 import io.quarkus.test.junit.QuarkusTest;
+import io.quarkus.test.junit.mockito.InjectSpy;
 
 @QuarkusTest
 class CommentRateLimitServiceTest {
@@ -29,7 +33,7 @@ class CommentRateLimitServiceTest {
     @Inject
     CommentRateLimitService rateLimitService;
 
-    @Inject
+    @InjectSpy
     CommentRepository commentRepository;
 
     @Inject
@@ -104,7 +108,26 @@ class CommentRateLimitServiceTest {
         final UserEntity user = this.userRepository.findById(1L);
         this.seedBackdatedComments(user, 199);
 
-        assertTrue(this.rateLimitService.checkRateLimit(user.id));
+        final var warnings = TestLogCapture.warnings(CommentRateLimitService.class,
+                () -> assertTrue(this.rateLimitService.checkRateLimit(user.id)));
+
+        // The warning belongs after the persist, in CommentService
+        assertEquals(0, warnings.size());
+    }
+
+    @SuppressWarnings("NullAway")
+    @Test
+    @DisplayName("Should take the author's lock before counting")
+    @TestTransaction
+    void shouldLockBeforeCounting() {
+        final UserEntity user = this.userRepository.findById(1L);
+
+        this.rateLimitService.checkRateLimit(user.id);
+
+        final var order = inOrder(this.commentRepository);
+        order.verify(this.commentRepository).lockCommentsOf(user.id);
+        order.verify(this.commentRepository).countByUserInLastSeconds(eq(user.id), anyInt());
+        order.verify(this.commentRepository).countByUserInLastDays(eq(user.id), anyInt());
     }
 
     @SuppressWarnings("NullAway")
@@ -121,6 +144,11 @@ class CommentRateLimitServiceTest {
     /** Persists {@code count} comments by {@code user} on exercise 1, backdated so the 5-second window is clear. */
     @SuppressWarnings("NullAway")
     private void seedBackdatedComments(final UserEntity user, final int count) {
+        assertEquals(0L,
+                this.em.createQuery("SELECT COUNT(c) FROM CommentEntity c WHERE c.user.id = :id", Long.class)
+                        .setParameter("id", user.id).getSingleResult(),
+                "The exact-count tests need a user without comments: the backdating UPDATE moves every comment of the"
+                        + " user into the window");
         final ExerciseEntity exercise = this.exerciseRepository.findById(1L);
         for (int i = 0; i < count; i++) {
             final var comment = new CommentEntity();

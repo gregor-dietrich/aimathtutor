@@ -39,6 +39,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import de.vptr.aimathtutor.dto.CommentDto;
 import de.vptr.aimathtutor.dto.CommentDto.CommentStatus;
@@ -108,7 +109,6 @@ class CommentServiceTest {
 
     @BeforeEach
     void setUpRateLimit() {
-        doReturn(false).when(this.commentRateLimitService).checkRateLimit(anyLong());
         doReturn(this.userRepository.findByUsername("teacher")).when(this.authService).requireCurrentUser();
     }
 
@@ -1145,7 +1145,7 @@ class CommentServiceTest {
     void testCreateComment_logsWarningAtDailyLimit() {
         final var exercise = this.createCommentableExercise();
         final var student = this.userRepository.findByUsername("student1");
-        doReturn(true).when(this.commentRateLimitService).checkRateLimit(anyLong());
+        when(this.commentRateLimitService.checkRateLimit(anyLong())).thenReturn(true);
         final var dto = new CommentDto();
         dto.content = "the last allowed comment";
         dto.exercisePublicId = exercise.publicId;
@@ -1154,23 +1154,27 @@ class CommentServiceTest {
                 .stream().filter(CommentServiceTest::isDailyLimitWarning).toList();
 
         assertEquals(1, warnings.size());
-        assertTrue(warnings.get(0).contains("authorId=" + student.id));
+        assertTrue(warnings.get(0).contains("userId=" + student.id));
     }
 
     @SuppressWarnings("NullAway")
-    @Test
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = { "unknown exercise", "unknown parent" })
     @DisplayName("createComment logs no daily-limit warning for a post refused after the rate-limit check")
     @TestTransaction
-    void testCreateComment_noLimitWarningWhenRefused() {
+    void testCreateComment_noLimitWarningWhenRefused(final String refusal) {
         final var student = this.userRepository.findByUsername("student1");
-        doReturn(true).when(this.commentRateLimitService).checkRateLimit(anyLong());
+        when(this.commentRateLimitService.checkRateLimit(anyLong())).thenReturn(true);
         final var dto = new CommentDto();
         dto.content = "nowhere";
-        dto.exercisePublicId = UlidUtil.generate();
+        final var unknownParent = "unknown parent".equals(refusal);
+        dto.exercisePublicId = unknownParent ? this.createCommentableExercise().publicId : UlidUtil.generate();
+        dto.parentCommentPublicId = unknownParent ? UlidUtil.generate() : null;
 
         final var warnings = TestLogCapture.warnings(CommentService.class,
                 () -> assertThrows(ValidationException.class, () -> this.as(student).createComment(dto)));
 
+        verify(this.commentRateLimitService).checkRateLimit(student.id);
         assertTrue(warnings.stream().noneMatch(CommentServiceTest::isDailyLimitWarning));
     }
 

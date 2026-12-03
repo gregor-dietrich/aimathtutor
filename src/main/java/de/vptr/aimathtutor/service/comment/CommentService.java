@@ -235,7 +235,7 @@ public class CommentService {
         comment.flagsCount = 0;
         this.commentRepository.persist(comment);
         if (reachesDailyLimit) {
-            LOG.warnf("Daily comment limit reached: authorId=%s; further comments are refused until older ones are"
+            LOG.warnf("Daily comment limit reached: userId=%s; further comments are refused until older ones are"
                     + " a day old", LogUtil.safe(authorId));
         }
 

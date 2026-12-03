@@ -20,6 +20,12 @@ import de.vptr.aimathtutor.entity.CommentEntity;
 public class CommentRepository extends AbstractRepository {
 
     /**
+     * First key of the advisory lock taken by {@link #lockCommentsOf(Long)}, ASCII {@code CMNT}. Any constant works as
+     * long as no other code takes a two-key advisory lock with it.
+     */
+    private static final int COMMENT_LOCK_KEY = 0x434D_4E54;
+
+    /**
      * Fetch comments with related user, exercise and parentComment eagerly, using pagination.
      *
      * @param page
@@ -285,5 +291,21 @@ public class CommentRepository extends AbstractRepository {
         final var q = this.em.createNamedQuery("Comment.findFlaggedComments", CommentEntity.class);
         q.setParameter("m", minFlags);
         return q.getResultList();
+    }
+
+    /**
+     * Takes the transaction-scoped PostgreSQL advisory lock that serializes one author's comment writes; it is held
+     * until the transaction ends. Its two-key form has a key space separate from the one-key lock
+     * {@code UserRepository.lockAdministrators()} takes, and two authors whose IDs share a hash only wait for each
+     * other. Callers take it before counting the author's comments, so that under READ COMMITTED the counts include the
+     * previous holder's committed comment.
+     *
+     * @param userId
+     *            the author's ID
+     */
+    @Transactional(Transactional.TxType.MANDATORY)
+    public void lockCommentsOf(final Long userId) {
+        this.em.createNativeQuery("SELECT 1 FROM pg_advisory_xact_lock(?1, ?2)").setParameter(1, COMMENT_LOCK_KEY)
+                .setParameter(2, Long.hashCode(userId)).getSingleResult();
     }
 }

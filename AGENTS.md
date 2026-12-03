@@ -338,9 +338,11 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
   thread's newest three replies, but its window query ranks every visible reply
   of the page's threads, and "Show earlier replies" (`listReplies`) returns and
   renders a whole thread, unpaged. Replies grow at most one per 5 s and 200 a
-  day per poster. Reopen it (page `listReplies`, or a per-thread limited read)
-  if the discussion or "Show earlier replies" is reported slow, or a thread's
-  replies reach the thousands.
+  day per poster, across all of the poster's sessions: the comment rate check
+  takes `CommentRepository.lockCommentsOf` before it counts, so an author's
+  posts commit one at a time. Reopen it (page `listReplies`, or a per-thread
+  limited read) if the discussion or "Show earlier replies" is reported slow,
+  or a thread's replies reach the thousands.
 - **Settings page lookup (accepted risk):** `UserSettingsView.beforeEnter`
   reads the user through `getCurrentUserEntity()`, which does not check ban or
   activation, so an account banned or deactivated as it opens Settings sees its
