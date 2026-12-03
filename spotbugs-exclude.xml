@@ -4,7 +4,7 @@
 
   Structure:
 
-    1. SHARED BASELINE  - framework idioms (Panache, Jackson) that hold in every
+    1. SHARED BASELINE  - framework idioms (Panache) that hold in every
                           module. Not tied to any one class.
     2. VAADIN UI        - idioms that only hold where Vaadin Flow is on the classpath.
                           The generic Vaadin patterns (serialization, overridable calls
