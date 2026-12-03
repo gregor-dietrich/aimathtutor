@@ -145,5 +145,23 @@ paths:
   it would not cover `docker run`. IPv6 clients go through a reverse proxy on
   the host. Reopen it (IPv6 on the network) if direct IPv6 access is asked for
   and a remote IPv6 client is shown to reach the app with its own address.
+  - **Hosts that publish on loopback by default (accepted risk):** a host
+    whose Docker publishes ports on `127.0.0.1` by default, and that upgrades
+    without the Upgrade Notes' check, serves plain HTTP on every IPv4 address,
+    past its reverse proxy. The app cannot see how its port was published, and
+    no mapping is known that publishes on IPv4 only while keeping the host's
+    default address. Reopen it (for example, take the host address from
+    `.env`) if such an exposure is reported.
+  - **A recreated proxy container (accepted risk):** a proxy container listed
+    in `app.security.trusted-proxy-ips` by the address Docker gave it can get
+    another one when it is recreated. The new address is not listed, so its
+    clients share one sign-in client bucket and `ForwarderWarnings` logs the
+    proxy at sign-in; only a container that later gets the old address could
+    name clients in `X-Forwarded-For`, and no other service of the stack sends
+    HTTP to the app. Pinning the address (`ipv4_address`) would need a fixed
+    subnet in the shipped file, since Docker picks the network's subnet when
+    it creates the network. Reopen it if the stack gains a service that sends
+    HTTP to the app, or a recreated proxy's old address is reported still
+    trusted.
 - **The encryption key** stays on the `aimathtutor_keys` volume at the
   `app.security.encryption-key-file` path; see `AGENTS.md`, "Docker".
