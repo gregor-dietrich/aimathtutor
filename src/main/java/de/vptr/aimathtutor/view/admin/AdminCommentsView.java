@@ -189,7 +189,7 @@ public class AdminCommentsView extends AbstractAdminView {
             if (e.getValue() == null || e.getValue().isBlank()) {
                 this.loadCommentsAsync();
             }
-        }, ignored -> this.searchComments(), "Search by author or content...", "Search Comments");
+        }, ignored -> this.searchComments(), "Search by content...", "Search Comments");
 
         this.searchButton = searchLayout.getButton();
         this.searchField = searchLayout.getTextfield();

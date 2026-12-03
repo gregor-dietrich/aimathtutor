@@ -930,8 +930,10 @@ Encrypted columns cannot use SQL `LIKE`. Equality lookups use a companion
 - `findByEmailOptional()` queries by blind index, not by the encrypted column.
 - Input is lowercased before hashing (`Locale.ROOT`) to support case-insensitive
   equality.
-- Admin user search no longer includes email (LIKE on encrypted data is
-  impossible) — username search only.
+- The admin user and progress searches (`UserRepository.search`) take a term
+  containing `@` as a whole email address and look it up through
+  `findByEmailOptional()`, since `LIKE` on encrypted data is impossible; any
+  other term finds the usernames that contain it.
 
 ### Schema
 

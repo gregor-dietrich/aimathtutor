@@ -239,15 +239,17 @@ public class CommentRepository extends AbstractRepository {
     }
 
     /**
-     * Searches for comments matching the given search term.
+     * Searches comments that are not deleted and whose content matches a {@code LIKE} pattern, case-insensitively
+     * (PostgreSQL lowers both), newest first, with their author, exercise and parent comment loaded.
      *
-     * @param searchTerm
-     *            the search term to match against comment properties
-     * @return a list of {@link CommentEntity} objects matching the search term
+     * @param pattern
+     *            a {@code LIKE} pattern with {@code !} as its escape character, as
+     *            {@code SearchPatternUtil.containsPattern} builds it
+     * @return the matching comments
      */
-    public List<CommentEntity> search(final String searchTerm) {
+    public List<CommentEntity> search(final String pattern) {
         final var q = this.em.createNamedQuery("Comment.searchByTerm", CommentEntity.class);
-        q.setParameter("s", searchTerm);
+        q.setParameter("s", pattern);
         return q.getResultList();
     }
 

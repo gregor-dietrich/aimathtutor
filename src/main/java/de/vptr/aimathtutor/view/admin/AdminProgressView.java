@@ -115,7 +115,7 @@ public class AdminProgressView extends AbstractAdminView {
     private HorizontalLayout createSearchLayout() {
         final var components = new AdminSearchLayoutFactory.Components();
         final var searchLayout = AdminSearchLayoutFactory.create(this::loadProgressData, this::searchStudents,
-                "Search by username...", "Search Students", this::filterByDateRange, this::resetFilters,
+                "Search by username or email...", "Search Students", this::filterByDateRange, this::resetFilters,
                 this::loadProgressData, components);
         this.searchField = components.searchField;
         this.startDatePicker = components.startDatePicker;
