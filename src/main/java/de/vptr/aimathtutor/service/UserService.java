@@ -519,13 +519,13 @@ public class UserService {
     }
 
     /**
-     * Searches users by username or email using the provided query string (case-insensitive). Returns all users if
-     * query is null or blank.
+     * Searches users whose username contains the query, or whose email address is the query when it contains {@code @},
+     * case-insensitively. Returns all users if the query is null or blank.
      *
      * @param credentials
      *            the credentials of the calling session, captured on the UI thread
      * @param query
-     *            the search query string (username/email match)
+     *            the raw search term: part of a username, or a whole email address
      * @return a list of matching {@link UserViewDto}s
      * @throws ValidationException
      *             if the session has ended

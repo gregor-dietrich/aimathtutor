@@ -142,11 +142,11 @@ public class ExerciseRepository extends AbstractRepository {
     }
 
     /**
-     * Searches for exercises matching the given query term.
+     * Searches exercises whose title or content contains the query, case-insensitively (PostgreSQL lowers both), newest
+     * first, with their author and lesson loaded.
      *
      * @param query
-     *            the search query to match against exercise properties; if null or blank, returns the first 500
-     *            exercises ordered
+     *            the raw search term; if null or blank, returns the first 500 exercises ordered
      * @return a list of {@link ExerciseEntity} objects matching the search query
      */
     public List<ExerciseEntity> search(final String query) {
