@@ -17,6 +17,7 @@ import de.vptr.aimathtutor.dto.CommentDto.CommentStatus;
 import de.vptr.aimathtutor.entity.CommentEntity;
 import de.vptr.aimathtutor.entity.ExerciseEntity;
 import de.vptr.aimathtutor.entity.UserEntity;
+import de.vptr.aimathtutor.util.SearchPatternUtil;
 import io.quarkus.test.TestTransaction;
 import io.quarkus.test.junit.QuarkusTest;
 
@@ -120,8 +121,9 @@ public class CommentRepositoryIT extends AbstractRepositoryIT {
         comment.user = user;
         this.commentRepository.persist(comment);
 
-        final List<CommentEntity> result = this.commentRepository.search("UniqueSearchableContent_XYZ");
-        Assertions.assertFalse(result.isEmpty(), "Search should find the comment by content");
+        final List<CommentEntity> result =
+                this.commentRepository.search(SearchPatternUtil.containsPattern("SearchableContent"));
+        Assertions.assertFalse(result.isEmpty(), "Search should find the comment by part of its content");
         Assertions.assertTrue(result.stream().anyMatch(c -> "UniqueSearchableContent_XYZ".equals(c.content)));
     }
 

@@ -387,15 +387,16 @@ class UserGroupServiceTest {
     }
 
     @Test
-    @DisplayName("searchGroups with matching query returns results")
+    @DisplayName("searchGroups finds a group by part of its name")
     @TestTransaction
     void testSearchGroups_match() {
         final UserGroupDto dto = this.buildDto();
-        final String uniqueName = "AlgebraSearchGroup_" + UUID.randomUUID().toString().substring(0, 8);
+        final String id = UUID.randomUUID().toString().substring(0, 8);
+        final String uniqueName = "AlgebraSearchGroup_" + id;
         dto.name = uniqueName;
         this.userGroupService.createGroup(dto);
 
-        final var results = this.userGroupService.searchGroups(CREDENTIALS, uniqueName);
+        final var results = this.userGroupService.searchGroups(CREDENTIALS, "SearchGroup_" + id.substring(0, 4));
         assertNotNull(results);
         assertFalse(results.isEmpty());
         assertTrue(results.stream().anyMatch(g -> uniqueName.equals(g.name)));
