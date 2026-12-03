@@ -573,8 +573,8 @@ public class CommentService {
         if (query == null || query.isBlank()) {
             return List.of();
         }
-        final var searchTerm = SearchPatternUtil.containsPattern(query.trim());
-        final List<CommentEntity> comments = this.commentRepository.search(searchTerm);
+        final var pattern = SearchPatternUtil.containsPattern(query.trim());
+        final List<CommentEntity> comments = this.commentRepository.search(pattern);
         return comments.stream().map(CommentViewDto::new).collect(Collectors.toList());
     }
 

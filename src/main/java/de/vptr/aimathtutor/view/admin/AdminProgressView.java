@@ -125,7 +125,8 @@ public class AdminProgressView extends AbstractAdminView {
     }
 
     /**
-     * Search for students by username and update the grid with results. Pushes username filtering to the database.
+     * Searches students by a username substring, or by a whole email address for a term containing {@code @}, and
+     * updates the grid with the results. The search runs in the database.
      */
     private void searchStudents() {
         final String searchTerm = this.searchField.getValue();

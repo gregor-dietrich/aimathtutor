@@ -290,7 +290,7 @@ public class UserGroupService {
         if (query == null || query.isBlank()) {
             return this.findAllGroups();
         }
-        final var searchTerm = SearchPatternUtil.containsPattern(query.trim());
-        return this.userGroupRepository.search(searchTerm).stream().map(UserGroupViewDto::new).toList();
+        final var pattern = SearchPatternUtil.containsPattern(query.trim());
+        return this.userGroupRepository.search(pattern).stream().map(UserGroupViewDto::new).toList();
     }
 }
