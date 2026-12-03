@@ -104,15 +104,18 @@ jobs:
 
   security:
     runs-on: ubuntu-latest
-    # Accepted risk: make audit fetches the NVD changes since the data it restores was saved. A run
-    # that finds no data for its dependency-check version (after a version change, or after GitHub
-    # evicted the data: seven days unused, or the repository's cache limit) downloads the whole NVD
-    # database, and so does every run after it until an audit runs to its end on main or, for a
-    # pull request, in that pull request. On slow days in October 2026 that took up to 5.7 hours,
-    # which only a limit near GitHub's six-hour default would cover; saved data also ages while no
-    # audit on main runs to its end. A slowdown ends this job at the limit, saving nothing, and
-    # build, which needs it, does not run. Reopen it (update the NVD data in a job with a limit of
-    # its own, which needs a devkit target that only updates) if a run reaches the limit.
+    # Accepted risk: make audit fetches the NVD changes since the last update its restored data
+    # completed. A run without such data for its dependency-check version (after a version change,
+    # or after GitHub evicted the data: seven days unused, or the repository's cache limit)
+    # downloads the whole NVD database, and so does every run after it until one completes that
+    # download and runs its audit to the end, on main or, for a pull request, in that pull request.
+    # A whole download that fails part-way still saves the part it got under that day's key, so the
+    # rest of that day's runs there download it all again and cannot save. On slow days in October
+    # 2026 such runs took up to 5.7 hours, which only a limit near GitHub's six-hour default would
+    # cover; saved data also ages while no audit on main completes its update. A slowdown ends this
+    # job at the limit, saving nothing, and build, which needs it, does not run. Reopen it (update
+    # the NVD data in a job with a limit of its own, which needs a devkit target that only
+    # updates) if a run reaches the limit.
     timeout-minutes: 60
     permissions:
       contents: read
@@ -161,10 +164,11 @@ jobs:
       # dependency-check keeps its NVD data under the local repository, which the Maven cache,
       # shared with test and build, does not reliably keep. This entry of its own, one per day and
       # plugin version (a new version can change the database's schema directory), lets the audit
-      # fetch only the NVD changes since the data it restores was saved. An audit that wrote its
-      # report saves, pass or fail: dependency-check records an update only once it completes, so
-      # an unfinished one is fetched again. A cancelled run, or one with no report, saves nothing.
-      # Deleting the Linux-nvd- cache entries starts over with a whole download.
+      # fetch only the NVD changes since the last update the restored data completed. An audit that
+      # wrote its report saves, pass or fail: dependency-check records an update only once it
+      # completes, so an unfinished one is fetched again. A cancelled run, an exact hit or a run
+      # with no report saves nothing. Deleting the Linux-nvd- cache entries starts over with a
+      # whole download.
       - name: Read the NVD data cache key
         if: env.HAS_NVD_KEY == 'true'
         id: nvd
