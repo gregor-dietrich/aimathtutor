@@ -205,6 +205,20 @@ however.
   `view/` (Vaadin), `dto/`, `event/`, `exception/`,
   `util/`, `component/`.
 - **Graspable Math** workspace embedded via Vaadin + JavaScript API.
+  - **Trust in graspablemath.com (accepted risk):** `js/graspable-math-init.js`
+    loads the version-pinned library from graspablemath.com with Subresource
+    Integrity, but its two stylesheets (`shared/fonts/fonts.css`,
+    `shared/css/canvas.css`) without: their URLs are unversioned, so a hash
+    would break whenever they change.
+  - The script points the library's `resource_path` and server at that
+    origin, falls back to an iframe of its canvas page there when the library
+    fails to load, and the Content-Security-Policy admits scripts, styles,
+    fonts, frames and connections from it, so the workspace rests on that site
+    either way.
+  - Reopen it if graspablemath.com serves the stylesheets under versioned URLs
+    (add integrity hashes), or once nothing else of the workspace loads from
+    that origin: the library, its `resource_path` assets, its server and the
+    fallback iframe. Self-hosting the library alone leaves the rest there.
 - **Appearance:** each user's design and colour mode are `users.design` and
   `users.color_mode` (`Appearance.Design`/`ColorMode`, stored as enum names).
   - `AuthService` loads them into the session at login and clears them with the
@@ -695,6 +709,24 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
   user's rank only for a caller with `userRankEdit`. Creating a user takes the
   rank from the form, within the ceiling: there is deliberately no default rank
   (see `UserService.applyRankToUser`).
+- **Admin-path writes from a stolen session (accepted risk):** the admin path
+  asks for no current password and refuses only a change of the caller's own
+  password (`AppConstants.OWN_PASSWORD_MESSAGE`).
+  - A stolen session of a caller with `userEdit` can therefore set the password
+    of any user within its ceiling, which admits the caller's own rank (giving
+    that rank needs `userRankEdit`, or `userAdd` for a new user), and sign in as
+    that user: an account that outlives the stolen session. If that account's
+    rank holds `userEdit` and every permission of the original's rank, as the
+    caller's own rank does, it can reset the original account's password,
+    which ends that account's sessions.
+  - The same session can rename its own account, ban or deactivate it with
+    `adminView`, and demote it with `userRankEdit`; beyond those permissions,
+    only the last-administrator check limits that. A rename keeps the owner
+    out of new sign-ins until an administrator renames the account back, since
+    Settings offers no rename.
+  - Reopen it (step-up re-authentication for admin-path credential writes) if
+    the app is deployed on the internet with several administrators, or a
+    session theft is reported.
 - **Usernames** match `AppConstants.USERNAME_PATTERN`, an ASCII allowlist
   (letters, digits, `.`, `_`, `-`), because Unicode files blank characters as
   letters and has lookalike letters. `UserDto` checks it, and
@@ -762,6 +794,18 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
   anything, as `UserService.saveUpdatedUser`/`deleteUser` and
   `UserRankService.holdsLastAdministrators` do, and refuse with
   `AppConstants.LAST_ADMINISTRATOR_MESSAGE`.
+- **Wait on the administrator lock (accepted risk):** `lockAdministrators()`
+  takes `pg_advisory_xact_lock`, which waits with no limit, and the datasource
+  sets no `lock_timeout` or `statement_timeout`. The admin views run the
+  writes that take it (listed above) on the UI thread, each waiting call
+  holding a pooled connection, so while the holder is stuck each of those
+  writes queues and freezes its admin's page. The holder's own work is short
+  (lookups, counts, at most one password hash); it stays stuck only while one
+  of its statements waits on a row lock taken outside the app, such as an
+  operator's open `psql` transaction. Reopen it (`SET LOCAL lock_timeout` in
+  `lockAdministrators()`, or `pg_try_advisory_xact_lock` with a short retry,
+  and a "try again" message) if a freeze of the admin pages is reported, or the
+  datasource gets a lock or statement timeout for another reason.
 
 ## Code Quality Gates
 
