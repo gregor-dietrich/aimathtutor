@@ -104,11 +104,15 @@ jobs:
 
   security:
     runs-on: ubuntu-latest
-    # Accepted risk: make audit downloads the whole NVD database each time it runs, in minutes when
-    # the NVD API is fast. On slow days in October 2026 successful runs of this job took up to 5.7
-    # hours, which only a limit near GitHub's six-hour default would cover. A slowdown like that
-    # ends this job at the limit, and build, which needs it, does not run. Reopen it (keep the NVD
-    # data between runs, #399) if one recurs.
+    # Accepted risk: a run that finds no saved NVD data for its dependency-check version downloads
+    # the whole NVD database, in minutes when the NVD API is fast; on slow days in October 2026 such
+    # runs took up to 5.7 hours, which only a limit near GitHub's six-hour default would cover. The
+    # steps around make audit save that data, so this happens only on the first run after a version
+    # change (on its pull request and again on main) or after GitHub evicted the data (seven days
+    # unused, or the repository's cache limit); any other run fetches only the NVD changes since
+    # the data was saved. A slowdown in such a run ends this job at the limit, saving nothing, and
+    # build, which needs it, does not run. Reopen it (refresh the NVD data in a scheduled job with a
+    # limit of its own) if one does.
     timeout-minutes: 60
     permissions:
       contents: read
@@ -154,15 +158,42 @@ jobs:
         run: make install
       - name: Perform CodeQL Analysis
         uses: github/codeql-action/analyze@9b3254085494b55a0f7c4c2b3d2d52cc712ce370 # v4.39.1
+      # dependency-check keeps its NVD data under the local repository, which the Maven cache saves
+      # only on a miss. This entry of its own, one per day and plugin version (a new version can
+      # change the database's schema directory), lets the audit fetch only the NVD changes since
+      # the newest one. Only a successful audit saves, so no database cut off mid-update is kept.
+      - name: Read the NVD data cache key
+        if: env.HAS_NVD_KEY == 'true'
+        id: nvd
+        run: |
+          v=$(sed -nE 's:.*<dependency-check-plugin.version>([^<]+)</dependency-check-plugin.version>.*:\1:p' .devkit/java/parent/pom.xml)
+          [ -n "$v" ] || { echo "::error::no dependency-check-plugin.version in devkit's parent"; exit 1; }
+          prefix="$RUNNER_OS-nvd-$v-"
+          { echo "prefix=$prefix"; echo "key=$prefix$(date -u +%F)"; } >> "$GITHUB_OUTPUT"
+      - name: Restore the NVD data
+        if: env.HAS_NVD_KEY == 'true'
+        id: nvd-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository/org/owasp/dependency-check-data
+          key: ${{ steps.nvd.outputs.key }}
+          restore-keys: ${{ steps.nvd.outputs.prefix }}
       # Accepted risk: Dependabot's pull requests get only Dependabot's secrets, which hold no NVD
       # key, so their runs skip this step and the job passes on CodeQL alone; the push to main after
       # the merge runs the audit. Reopen it (add the key to Dependabot's secrets) if such a push's
       # audit fails on a dependency a Dependabot pull request brought in.
       - name: Run OWASP Dependency-Check
         if: env.HAS_NVD_KEY == 'true'
+        id: audit
         run: make audit
         env:
           NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+      - name: Save the NVD data
+        if: steps.audit.outcome == 'success' && steps.nvd-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository/org/owasp/dependency-check-data
+          key: ${{ steps.nvd.outputs.key }}
       - name: Upload Dependency-Check results
         if: ${{ !cancelled() && env.HAS_NVD_KEY == 'true' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
