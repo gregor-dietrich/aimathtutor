@@ -396,8 +396,8 @@ public class AnalyticsService {
      *             if the caller may not view the administration
      */
     @Transactional
-    public List<StudentProgressSummaryDto> getUsersProgressSummaryByUsernameSearch(
-            @Nullable final SessionCredentials credentials, final String searchTerm) {
+    public List<StudentProgressSummaryDto>
+            getUsersProgressSummaryBySearch(@Nullable final SessionCredentials credentials, final String searchTerm) {
         this.permissionService.requireAdminView(credentials);
         LOG.tracef("Getting progress summaries for user search with query length: %s",
                 searchTerm == null ? 0 : searchTerm.length());

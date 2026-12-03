@@ -58,8 +58,7 @@ class AnalyticsServiceAdminReadsTest {
                 read("searchSessions", s -> s.searchSessions(CREDENTIALS, "x")),
                 read("getUsersProgressSummaryByDateRange",
                         s -> s.getUsersProgressSummaryByDateRange(CREDENTIALS, start, end)),
-                read("getUsersProgressSummaryByUsernameSearch",
-                        s -> s.getUsersProgressSummaryByUsernameSearch(CREDENTIALS, "x")),
+                read("getUsersProgressSummaryBySearch", s -> s.getUsersProgressSummaryBySearch(CREDENTIALS, "x")),
                 read("getRecentSessions", s -> s.getRecentSessions(CREDENTIALS, 5)),
                 read("getTopStudentsByCompletion", s -> s.getTopStudentsByCompletion(CREDENTIALS, 5)));
     }
@@ -89,7 +88,7 @@ class AnalyticsServiceAdminReadsTest {
     @DisplayName("A blank progress search requires the administration view once, though it lists every user")
     @TestTransaction
     void shouldRequireAdminViewOnceForBlankProgressSearch() {
-        this.analyticsService.getUsersProgressSummaryByUsernameSearch(CREDENTIALS, "");
+        this.analyticsService.getUsersProgressSummaryBySearch(CREDENTIALS, "");
 
         verify(this.permissionService).requireAdminView(CREDENTIALS);
     }

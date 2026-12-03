@@ -146,7 +146,7 @@ public class AdminUsersView extends AbstractAdminView {
             if (e.getValue() == null || e.getValue().isBlank()) {
                 this.loadUsersAsync();
             }
-        }, e -> this.searchUsers(), "Search by username or email...", "Search Users");
+        }, e -> this.searchUsers(), "Search by username or full email...", "Search Users");
 
         this.searchButton = searchLayout.getButton();
         this.searchField = searchLayout.getTextfield();
