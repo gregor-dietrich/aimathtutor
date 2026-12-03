@@ -9,9 +9,6 @@ import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import jakarta.validation.ValidationException;
 
-import org.owasp.html.HtmlPolicyBuilder;
-import org.owasp.html.PolicyFactory;
-
 import de.vptr.aimathtutor.dto.LessonViewDto;
 import de.vptr.aimathtutor.entity.LessonEntity;
 import de.vptr.aimathtutor.exception.PermissionDeniedException;
@@ -24,8 +21,6 @@ import de.vptr.aimathtutor.service.security.PermissionService;
  */
 @ApplicationScoped
 public class LessonService {
-
-    private static final PolicyFactory STRICT_HTML_POLICY = new HtmlPolicyBuilder().toFactory();
 
     @Inject
     LessonRepository lessonRepository;
@@ -79,7 +74,8 @@ public class LessonService {
             throw new ValidationException("Name is required for creating a lesson");
         }
 
-        lesson.name = STRICT_HTML_POLICY.sanitize(lesson.name);
+        // The name is stored as typed, as plain text: it is searched and is rendered as a Vaadin text node
+        // (escaped at output). HTML-encoding it here would corrupt both the search and the displayed value.
 
         // A given parent carries only its public ID: replace it with the stored lesson
         if (lesson.parent != null) {
@@ -117,7 +113,9 @@ public class LessonService {
         }
 
         // Complete replacement (PUT semantics) - update name and parent
-        existingLesson.name = STRICT_HTML_POLICY.sanitize(lesson.name);
+        // The name is stored as typed, as plain text: it is searched and is rendered as a Vaadin text node
+        // (escaped at output). HTML-encoding it here would corrupt both the search and the displayed value.
+        existingLesson.name = lesson.name;
 
         // A null parent makes it a root lesson; a given one carries only its public ID
         existingLesson.parent = lesson.parent == null ? null : this.requireValidParent(

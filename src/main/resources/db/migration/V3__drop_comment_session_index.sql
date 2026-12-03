@@ -2,7 +2,8 @@
 -- only adds a write to every comment insert. The session_id column itself stays. V3 also
 -- makes the comments trigger stamp last_edit only when the text changes (second section), and
 -- moves each reply stored below another reply up to the top-level comment of its thread (last
--- section), since threads are one level deep and deeper replies were never shown.
+-- section but one), since threads are one level deep and deeper replies were never shown. The
+-- last section decodes the HTML encoding in stored lesson names.
 --
 -- IF EXISTS: indexes on adopted databases may have been managed by hand (see V2), so it
 -- may already be gone.
@@ -40,3 +41,39 @@ FROM chain
 WHERE c.id = chain.id
   AND c.parent_comment_id IS NOT NULL
   AND c.parent_comment_id <> chain.root_id;
+
+-- Lesson names: decode the HTML encoding the lesson service stored them in.
+-- 4.0.x, and 5.0.0 before this change, passed lesson names through the HTML sanitizer, which
+-- encoded & < > " ' + = @ and the backtick, every supplementary and many BMP code points as
+-- &#x...; entities, and a { at the end or before another { as {<!-- -->; it is no longer applied.
+-- The decode is one pass, so a name typed as "&lt;" (stored &amp;lt;) comes back as "&lt;".
+-- It must never be run twice by hand: a second pass would decode that "&lt;" again.
+-- What the sanitizer removed (tags, controls, CR) cannot be restored. Rows without an entity are
+-- not touched, so their last_edit stays.
+UPDATE lessons l
+SET name = d.decoded
+FROM (
+    SELECT s.id,
+           string_agg(CASE
+                          WHEN t.m[1] IS NOT NULL THEN chr(('x' || lpad(t.m[1], 8, '0'))::bit(32)::int)
+                          WHEN t.m[2] = '&amp;' THEN '&'
+                          WHEN t.m[2] = '&lt;' THEN '<'
+                          WHEN t.m[2] = '&gt;' THEN '>'
+                          WHEN t.m[2] = '&#34;' THEN '"'
+                          WHEN t.m[2] = '&#39;' THEN ''''
+                          WHEN t.m[2] = '&#43;' THEN '+'
+                          WHEN t.m[2] = '&#61;' THEN '='
+                          WHEN t.m[2] = '&#64;' THEN '@'
+                          WHEN t.m[2] = '&#96;' THEN '`'
+                          WHEN t.m[2] = '{<!-- -->' THEN '{'
+                          ELSE t.m[3]
+                      END, '' ORDER BY t.ord) AS decoded
+    FROM lessons s
+    CROSS JOIN LATERAL regexp_matches(s.name,
+        '&#x([0-9a-f]{1,6});|(&amp;|&lt;|&gt;|&#34;|&#39;|&#43;|&#61;|&#64;|&#96;|\{<!-- -->)|([^&{]+|[&{])',
+        'g') WITH ORDINALITY AS t(m, ord)
+    WHERE s.name LIKE '%&%' OR s.name LIKE '%{<!-- -->%'
+    GROUP BY s.id
+) d
+WHERE l.id = d.id
+  AND l.name <> d.decoded;

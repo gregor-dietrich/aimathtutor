@@ -245,6 +245,49 @@ class LessonServiceTest {
         assertEquals("Updated Lesson Name", persisted.name, "Updated name should be persisted in the database");
     }
 
+    private static String specialName() {
+        return "A & B + c = d < e \"q\" " + Character.toString(0x1F600) + Character.toString(0x2260) + " "
+                + UUID.randomUUID().toString().substring(0, 8);
+    }
+
+    @Test
+    @DisplayName("createLesson stores and returns the name as typed")
+    @TestTransaction
+    void testCreateLesson_nameStoredAsTyped() {
+        final var lesson = new LessonEntity();
+        lesson.name = specialName();
+
+        final LessonViewDto created = this.lessonService.createLesson(lesson);
+        assertEquals(lesson.name, created.name);
+
+        this.em.flush();
+        this.em.clear();
+        final LessonEntity persisted =
+                this.em.createQuery("SELECT l FROM LessonEntity l WHERE l.publicId = :p", LessonEntity.class)
+                        .setParameter("p", created.publicId).getSingleResult();
+        assertEquals(lesson.name, persisted.name);
+    }
+
+    @Test
+    @DisplayName("updateLesson stores and returns the name as typed")
+    @TestTransaction
+    void testUpdateLesson_nameStoredAsTyped() {
+        final LessonViewDto created = this.lessonService.createLesson(this.buildLesson("typed_src"));
+
+        final LessonEntity update = new LessonEntity();
+        update.publicId = created.publicId;
+        update.name = specialName();
+        final LessonViewDto updated = this.lessonService.updateLesson(update);
+        assertEquals(update.name, updated.name);
+
+        this.em.flush();
+        this.em.clear();
+        final LessonEntity persisted =
+                this.em.createQuery("SELECT l FROM LessonEntity l WHERE l.publicId = :p", LessonEntity.class)
+                        .setParameter("p", created.publicId).getSingleResult();
+        assertEquals(update.name, persisted.name);
+    }
+
     @SuppressWarnings("NullAway")
     @Test
     @DisplayName("searchLessons with blank query returns all lessons")
