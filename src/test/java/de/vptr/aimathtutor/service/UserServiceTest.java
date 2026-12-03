@@ -444,10 +444,10 @@ class UserServiceTest {
     }
 
     @Test
-    @DisplayName("searchUsers with username prefix returns matching users")
+    @DisplayName("searchUsers finds a user by part of the username")
     @TestTransaction
     void testSearchUsers_byUsername() {
-        final var results = this.userService.searchUsers(this.adminCredentials(), "admin");
+        final var results = this.userService.searchUsers(this.adminCredentials(), "dmi");
         assertNotNull(results);
         assertFalse(results.isEmpty());
         assertTrue(results.stream().anyMatch(u -> "admin".equals(u.username)));

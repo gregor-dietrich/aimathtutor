@@ -384,6 +384,24 @@ class AnalyticsServiceTest {
     @SuppressWarnings("NullAway")
     @Test
     @TestTransaction
+    @DisplayName("searchSessions finds a session by part of its student's username or of its exercise's title")
+    void testSearchSessions_substring() {
+        when(this.authService.requireCurrentUser()).thenReturn(this.userRepository.findByUsername("teacher"));
+        final var part = UUID.randomUUID().toString();
+        final var dto = new ExerciseDto("Before " + part + " after", "content " + UUID.randomUUID(), null, true, false);
+        final String sessionId = this.createSessionFor(this.studentId(), this.exerciseService.createExercise(dto).id);
+
+        // Neither term occurs in the other field, so each finds the session through its own
+        for (final var term : List.of("tudent1", part)) {
+            final var found =
+                    this.analyticsService.searchSessions(CREDENTIALS, term).stream().map(s -> s.sessionId).toList();
+            assertTrue(found.contains(sessionId), term);
+        }
+    }
+
+    @SuppressWarnings("NullAway")
+    @Test
+    @TestTransaction
     @DisplayName("searchSessions finds an exercise title with a dotted capital I")
     void testSearchSessions_dottedCapitalI() {
         when(this.authService.requireCurrentUser()).thenReturn(this.userRepository.findByUsername("teacher"));
