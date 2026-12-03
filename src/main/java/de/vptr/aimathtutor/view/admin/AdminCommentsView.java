@@ -286,11 +286,15 @@ public class AdminCommentsView extends AbstractAdminView {
 
     private static Span createContentCell(final CommentViewDto comment) {
         final var content = comment.content != null ? comment.content : "";
-        final var truncated = content.length() > 50 ? content.substring(0, 50) + "..." : content;
-        final var span = new Span(truncated);
-        final var safeTitle = content.replaceAll("<[^>]*>", "").trim();
-        span.setTitle(safeTitle.length() > 200 ? safeTitle.substring(0, 200) + "..." : safeTitle);
+        final var span = new Span(shorten(content, 50));
+        span.setTitle(shorten(content.trim(), 200));
         return span;
+    }
+
+    /** Cuts a text to at most the given number of code points, marking a cut with "...", never inside a character. */
+    private static String shorten(final String text, final int maxCodePoints) {
+        return text.codePointCount(0, text.length()) > maxCodePoints
+                ? text.substring(0, text.offsetByCodePoints(0, maxCodePoints)) + "..." : text;
     }
 
     private static Span createStatusCell(final CommentViewDto comment) {

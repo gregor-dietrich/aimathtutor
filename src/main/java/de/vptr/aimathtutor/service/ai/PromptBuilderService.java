@@ -139,8 +139,9 @@ public class PromptBuilderService {
             return null;
         }
         String sanitized = input;
-        if (sanitized.length() > MAX_PROMPT_INPUT_LENGTH) {
-            sanitized = sanitized.substring(0, MAX_PROMPT_INPUT_LENGTH) + "...[truncated]";
+        if (sanitized.codePointCount(0, sanitized.length()) > MAX_PROMPT_INPUT_LENGTH) {
+            sanitized =
+                    sanitized.substring(0, sanitized.offsetByCodePoints(0, MAX_PROMPT_INPUT_LENGTH)) + "...[truncated]";
         }
         // Escape XML-like closing tags to prevent injection
         sanitized = sanitized.replace("</", "<\\/");
