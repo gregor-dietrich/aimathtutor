@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
+import java.util.List;
+
 import jakarta.inject.Inject;
 
 import org.junit.jupiter.api.DisplayName;
@@ -327,6 +329,18 @@ class JsonRepairServiceTest {
         assertEquals(AiFeedbackDto.FeedbackType.CORRECTIVE, feedback.type);
         assertEquals("The AI provider returned an invalid response. Please try again.", feedback.message);
         assertEquals(0.5, feedback.confidence);
+    }
+
+    @Test
+    @DisplayName("parseFeedbackFromJson should give a field the reply sets to null its default, as if it were omitted")
+    void parseFeedbackFromJsonShouldReplaceNullFieldsWithDefaults() {
+        final var feedback = this.jsonRepairService.parseFeedbackFromJson("{\"type\": null, \"message\": null,"
+                + " \"hints\": null, \"suggested_next_steps\": null, \"confidence\": 0.4}");
+        assertEquals(AiFeedbackDto.FeedbackType.NEUTRAL, feedback.type);
+        assertEquals("", feedback.message);
+        assertEquals(List.of(), feedback.hints);
+        assertEquals(List.of(), feedback.suggestedNextSteps);
+        assertEquals(0.4, feedback.confidence);
     }
 
     @Test
