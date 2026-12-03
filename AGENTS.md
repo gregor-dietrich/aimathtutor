@@ -336,6 +336,14 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
   start at most 10 provider calls a minute. Reopen it if a call can hold a
   database connection across the provider wait, or if memory or outbound
   connections run out under load.
+- **Rows of refused AI calls (accepted risk):** a math action that the per-user
+  AI rate limit refuses is still saved as an AI interaction, its "too many
+  requests" hint as one row, and a refused exercise question as two, the
+  question and the answer (`AiInteractionLogger`). No limit counts refused
+  calls, so only how fast a signed-in user's browser sends math actions or
+  questions bounds those rows. Reopen it (stop saving refused calls, or count
+  them) if the growth of `ai_interactions` or crowded session details are
+  reported.
 - **Unbounded reply reads (accepted risk):** a discussion page returns each
   thread's newest three replies, but its window query ranks every visible reply
   of the page's threads, and "Show earlier replies" (`listReplies`) returns and

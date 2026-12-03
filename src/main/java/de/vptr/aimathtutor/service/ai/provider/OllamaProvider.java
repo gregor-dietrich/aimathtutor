@@ -28,7 +28,7 @@ public class OllamaProvider extends AbstractProvider {
 
     @Override
     public AiFeedbackDto analyzeMathAction(final GraspableEventDto event, final ConversationContextDto context) {
-        LOG.info("Analyzing math action with Ollama");
+        LOG.debug("Analyzing math action with Ollama");
         final var prompt = this.promptBuilderService.buildMathTutoringPrompt(event, context);
         final var response = this.ollamaService.generateContent(prompt);
         return this.jsonRepairService.parseFeedbackFromJson(response);

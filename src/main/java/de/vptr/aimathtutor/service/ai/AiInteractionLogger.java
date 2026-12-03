@@ -110,7 +110,7 @@ public class AiInteractionLogger {
     void logQuestionInteraction(final String sessionId, final Long userId, final Long exerciseId,
             final String studentQuestion, final String aiAnswer) {
         try {
-            LOG.infof(
+            LOG.debugf(
                     "Logging question interaction: sessionId=%s, userId=%s, exerciseId=%s, "
                             + "questionLen=%s, answerLen=%s",
                     LogUtil.safe(sessionId), LogUtil.safe(userId), LogUtil.safe(exerciseId), lengthOf(studentQuestion),
@@ -136,8 +136,8 @@ public class AiInteractionLogger {
             studentQuestionRecord.exercise = exercise;
 
             this.aiInteractionRepository.persist(studentQuestionRecord);
-            LOG.infof("Successfully logged student question: id=%s, msgLen=%s", studentQuestionRecord.id,
-                    lengthOf(studentQuestionRecord.studentMessage));
+            LOG.debugf("Successfully logged student question: msgLen=%s, id=%s",
+                    lengthOf(studentQuestionRecord.studentMessage), studentQuestionRecord.id);
 
             // 2. Log the AI answer as a separate record
             final var aiAnswerRecord = new AiInteractionEntity();
@@ -151,8 +151,8 @@ public class AiInteractionLogger {
             aiAnswerRecord.exercise = exercise;
 
             this.aiInteractionRepository.persist(aiAnswerRecord);
-            LOG.infof("Successfully logged AI answer: id=%s, msgLen=%s", aiAnswerRecord.id,
-                    lengthOf(aiAnswerRecord.feedbackMessage));
+            LOG.debugf("Successfully logged AI answer: msgLen=%s, id=%s", lengthOf(aiAnswerRecord.feedbackMessage),
+                    aiAnswerRecord.id);
         } catch (final RuntimeException e) {
             LOG.error("Failed to log question interaction", e);
             // Don't fail the request if logging fails

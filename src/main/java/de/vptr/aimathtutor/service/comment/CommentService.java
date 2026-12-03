@@ -204,7 +204,7 @@ public class CommentService {
     public CommentViewDto createComment(final @Valid CommentDto dto) {
         final UserEntity author = this.authService.requireCurrentUser();
         final Long authorId = Objects.requireNonNull(author.id);
-        LOG.infof("Creating comment for exercisePublicId=%s, authorId=%s", LogUtil.safe(dto.exercisePublicId),
+        LOG.debugf("Creating comment for exercisePublicId=%s, authorId=%s", LogUtil.safe(dto.exercisePublicId),
                 authorId);
 
         this.permissionService.requireCommentAdd();
@@ -241,7 +241,7 @@ public class CommentService {
         // 6. Fire CDI event for real-time updates
         this.fireCommentCreated(comment, exercise, author);
 
-        LOG.infof("Comment created successfully: commentId=%s, exercisePublicId=%s, authorId=%s",
+        LOG.debugf("Comment created successfully: commentId=%s, exercisePublicId=%s, authorId=%s",
                 LogUtil.safe(comment.id), LogUtil.safe(exercisePublicId), LogUtil.safe(authorId));
         return new CommentViewDto(comment);
     }
@@ -268,17 +268,17 @@ public class CommentService {
     private ExerciseEntity requireCommentableExercise(final String exercisePublicId, final Long authorId) {
         final ExerciseEntity exercise = this.exerciseRepository.findByPublicId(exercisePublicId).orElse(null);
         if (exercise == null) {
-            LOG.warnf("Comment creation failed: exercise not found for exercisePublicId=%s, authorId=%s",
+            LOG.debugf("Comment creation failed: exercise not found for exercisePublicId=%s, authorId=%s",
                     LogUtil.safe(exercisePublicId), LogUtil.safe(authorId));
             throw new ValidationException("Exercise not found");
         }
         if (!exercise.published) {
-            LOG.warnf("Comment creation failed: exercise not published for exercisePublicId=%s, authorId=%s",
+            LOG.debugf("Comment creation failed: exercise not published for exercisePublicId=%s, authorId=%s",
                     LogUtil.safe(exercisePublicId), LogUtil.safe(authorId));
             throw new ValidationException("Cannot comment on unpublished exercise");
         }
         if (!exercise.commentable) {
-            LOG.warnf("Comment creation failed: comments not allowed for exercisePublicId=%s, authorId=%s",
+            LOG.debugf("Comment creation failed: comments not allowed for exercisePublicId=%s, authorId=%s",
                     LogUtil.safe(exercisePublicId), LogUtil.safe(authorId));
             throw new ValidationException("Comments not allowed on this exercise");
         }

@@ -29,7 +29,7 @@ public class OpenAiProvider extends AbstractProvider {
 
     @Override
     public AiFeedbackDto analyzeMathAction(final GraspableEventDto event, final ConversationContextDto context) {
-        LOG.info("Analyzing math action with OpenAI");
+        LOG.debug("Analyzing math action with OpenAI");
 
         final var prompt = this.promptBuilderService.buildMathTutoringPrompt(event, context);
         final var response = this.openAiService.generateJsonContent(prompt);
