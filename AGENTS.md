@@ -681,8 +681,16 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
   (letters, digits, `.`, `_`, `-`), because Unicode files blank characters as
   letters and has lookalike letters. `UserDto` checks it, and
   `UserInputRules.normalizeUsername` checks it again for every write.
-- **Free-text names** (group and lesson names, exercise titles) are stored as
-  typed, as plain text that every view escapes on output, and are refused when
+- **User text is stored as typed and escaped where it is shown.** Lesson names,
+  exercise content and comments pass through no HTML sanitizer: one that
+  encodes on input makes every view, since each escapes, show `+` as `&#43;`.
+  Views show user text as a Vaadin text node, a component's text, value or
+  title, or through `ChartUtil.escapeXml` where they build markup
+  (`RecentActivityFeed`). Never put user text into `innerHTML`, an `Html`
+  component, a renderer template or a script string unescaped: a comment holding
+  `<script>` would then run in its reader's browser. A field that is to show
+  formatting gets an allow-list sanitizer where it is rendered, not on input.
+- **Free-text names** (group and lesson names, exercise titles) are refused when
   they display as blank: `VisibleTextUtil.displaysAsBlank` (`util/`) counts a
   text as blank unless it holds a letter, number, punctuation mark or symbol
   other than the four Hangul fillers, U+2800 and U+1D159. The services check the

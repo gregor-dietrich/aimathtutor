@@ -187,24 +187,51 @@ class CommentServiceTest {
         });
     }
 
+    /** Text with characters the HTML sanitizer used to encode or drop, which is stored as typed. */
+    private static String typedContent() {
+        return "a & b + c = d <b>x</b> " + Character.toString(0x1F600) + " x" + Character.toString(0x2260) + "y";
+    }
+
     @SuppressWarnings("NullAway")
     @Test
-    @DisplayName("Should sanitize HTML tags from comment content")
+    @DisplayName("Should store comment content as typed on create, trimmed")
     @TestTransaction
-    void shouldSanitizeHtmlInComment() {
+    void shouldStoreContentAsTypedOnCreate() {
         final ExerciseViewDto exercise = this.createCommentableExercise();
 
         final var dto = new CommentDto();
-        dto.content = "<script>alert(1)</script>safe text";
+        dto.content = "  " + typedContent() + "  ";
         dto.exercisePublicId = exercise.publicId;
 
         final CommentViewDto created = this.as(this.userRepository.findByUsername("student1")).createComment(dto);
 
-        assertNotNull(created);
-        assertNotNull(created.content);
-        assertFalse(created.content.contains("<script>"), "Sanitizer should strip <script>, got: " + created.content);
-        assertTrue(created.content.contains("safe text"));
+        assertEquals(typedContent(), created.content);
+        assertEquals(typedContent(), this.commentRepository.findByPublicId(created.publicId).orElseThrow().content);
         verify(this.permissionService).requireCommentAdd();
+    }
+
+    @SuppressWarnings("NullAway")
+    private CommentDto commentDto(final String content) {
+        final var dto = new CommentDto();
+        dto.content = content;
+        dto.exercisePublicId = this.createCommentableExercise().publicId;
+        return dto;
+    }
+
+    @SuppressWarnings("NullAway")
+    @Test
+    @DisplayName("Should store comment content as typed on edit")
+    @TestTransaction
+    void shouldStoreContentAsTypedOnEdit() {
+        final var student = this.userRepository.findByUsername("student1");
+        final CommentViewDto created = this.as(student).createComment(this.commentDto("before"));
+
+        final var editDto = new CommentDto();
+        editDto.content = typedContent();
+        final CommentViewDto edited = this.as(student).editComment(created.publicId, editDto);
+
+        assertEquals(typedContent(), edited.content);
+        assertEquals(typedContent(), this.commentRepository.findByPublicId(created.publicId).orElseThrow().content);
     }
 
     @SuppressWarnings("NullAway")

@@ -31,7 +31,7 @@ import io.quarkus.test.InjectMock;
 import io.quarkus.test.TestTransaction;
 import io.quarkus.test.junit.QuarkusTest;
 
-/** Content sanitising, required-field messages and PUT field semantics of {@link ExerciseService}. */
+/** Content stored as typed, required-field messages and PUT field semantics of {@link ExerciseService}. */
 @QuarkusTest
 class ExerciseServiceContentTest {
 
@@ -60,7 +60,10 @@ class ExerciseServiceContentTest {
         return new ExerciseDto("Exercise " + suffix, "Content for " + suffix, null, published, false);
     }
 
-    private static final String SCRIPT_CONTENT = "<script>alert(1)</script>text";
+    /** Text with characters the HTML sanitizer used to encode or drop, which is stored as typed. */
+    private static String typedContent() {
+        return "a & b + c = d <b>x</b> " + Character.toString(0x1F600) + " x" + Character.toString(0x2260) + "y";
+    }
 
     /** An exercise carrying every flag and Graspable field, to see that an update replaces them. */
     private ExerciseViewDto createFullExercise() {
@@ -75,31 +78,31 @@ class ExerciseServiceContentTest {
     }
 
     @SuppressWarnings("NullAway")
-    private void assertScriptRemoved(final ExerciseViewDto written) {
-        assertEquals("text", written.content);
-        assertEquals("text", this.exerciseService.findByPublicId(written.publicId).orElseThrow().content);
+    private void assertTypedContent(final ExerciseViewDto written) {
+        assertEquals(typedContent(), written.content);
+        assertEquals(typedContent(), this.exerciseService.findByPublicId(written.publicId).orElseThrow().content);
     }
 
     @Test
-    @DisplayName("createExercise strips script elements from the content")
+    @DisplayName("createExercise stores the content as typed")
     @TestTransaction
-    void createExercise_sanitisesContent() {
+    void createExercise_storesContentAsTyped() {
         final ExerciseDto dto = this.buildDto(true);
-        dto.content = SCRIPT_CONTENT;
+        dto.content = typedContent();
 
-        this.assertScriptRemoved(this.exerciseService.createExercise(dto));
+        this.assertTypedContent(this.exerciseService.createExercise(dto));
     }
 
     @SuppressWarnings("NullAway")
     @Test
-    @DisplayName("updateExercise strips script elements from the content")
+    @DisplayName("updateExercise stores the content as typed")
     @TestTransaction
-    void updateExercise_sanitisesContent() {
+    void updateExercise_storesContentAsTyped() {
         final ExerciseViewDto created = this.exerciseService.createExercise(this.buildDto(true));
         final ExerciseDto update = this.buildDto(true);
-        update.content = SCRIPT_CONTENT;
+        update.content = typedContent();
 
-        this.assertScriptRemoved(this.exerciseService.updateExercise(created.publicId, update));
+        this.assertTypedContent(this.exerciseService.updateExercise(created.publicId, update));
     }
 
     @SuppressWarnings("NullAway")

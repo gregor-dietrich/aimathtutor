@@ -16,9 +16,6 @@ import jakarta.transaction.Transactional;
 import jakarta.validation.Valid;
 import jakarta.validation.ValidationException;
 
-import org.owasp.html.HtmlPolicyBuilder;
-import org.owasp.html.PolicyFactory;
-
 import de.vptr.aimathtutor.dto.ExerciseDto;
 import de.vptr.aimathtutor.dto.ExerciseViewDto;
 import de.vptr.aimathtutor.dto.SessionCredentials;
@@ -39,8 +36,6 @@ import de.vptr.aimathtutor.util.VisibleTextUtil;
  */
 @ApplicationScoped
 public class ExerciseService {
-
-    private static final PolicyFactory STRICT_HTML_POLICY = new HtmlPolicyBuilder().toFactory();
 
     @Inject
     ExerciseCompletionService exerciseCompletionService;
@@ -344,7 +339,9 @@ public class ExerciseService {
      */
     private static void replaceFields(final ExerciseEntity exercise, final ExerciseDto exerciseDto) {
         exercise.title = exerciseDto.title;
-        exercise.content = STRICT_HTML_POLICY.sanitize(exerciseDto.content);
+        // The content is stored as typed, as plain text: it is searched and is rendered as a Vaadin text node
+        // (escaped at output). HTML-encoding it here would corrupt both the search and the displayed value.
+        exercise.content = exerciseDto.content;
         exercise.published = exerciseDto.published != null ? exerciseDto.published : false;
         exercise.commentable = exerciseDto.commentable != null ? exerciseDto.commentable : false;
 
