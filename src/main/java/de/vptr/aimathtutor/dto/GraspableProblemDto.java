@@ -12,17 +12,15 @@ public class GraspableProblemDto {
      * Enum for different math problem categories.
      */
     public enum ProblemCategory {
-        LINEAR_EQUATIONS("Linear Equations", "algebra"), QUADRATIC_EQUATIONS("Quadratic Equations", "algebra"),
-        POLYNOMIAL_SIMPLIFICATION("Polynomial Simplification", "algebra"), FACTORING("Factoring", "algebra"),
-        FRACTIONS("Fraction Operations", "arithmetic"), EXPONENTS("Exponent Rules", "algebra"),
-        SYSTEMS_OF_EQUATIONS("Systems of Equations", "algebra"), INEQUALITIES("Inequalities", "algebra");
+        LINEAR_EQUATIONS("Linear Equations"), QUADRATIC_EQUATIONS("Quadratic Equations"),
+        POLYNOMIAL_SIMPLIFICATION("Polynomial Simplification"), FACTORING("Factoring"),
+        FRACTIONS("Fraction Operations"), EXPONENTS("Exponent Rules"), SYSTEMS_OF_EQUATIONS("Systems of Equations"),
+        INEQUALITIES("Inequalities");
 
         private final String displayName;
-        private final String topic;
 
-        ProblemCategory(final String displayName, final String topic) {
+        ProblemCategory(final String displayName) {
             this.displayName = displayName;
-            this.topic = topic;
         }
 
         /**
@@ -32,15 +30,6 @@ public class GraspableProblemDto {
          */
         public String getDisplayName() {
             return this.displayName;
-        }
-
-        /**
-         * Get the short topic identifier associated with this category.
-         *
-         * @return topic id
-         */
-        public String getTopic() {
-            return this.topic;
         }
 
         /**

@@ -354,10 +354,10 @@ public class MathWorkspaceView extends HorizontalLayout implements BeforeEnterOb
         }
 
         final var userIdStr = String.valueOf(userId);
-        AiChatUtil.askQuestion(this, question,
+        AiChatUtil.askQuestion(this, question, this.pendingAsyncFutures,
                 () -> this.aiTutorService.answerQuestionAsync(question, this.currentExpression, this.initialExpression,
                         this.targetExpression, this.sessionId, this.conversationContext, userIdStr),
-                this.pendingAsyncFutures, Objects.requireNonNull(this.chatPanel), this.conversationContext, LOG);
+                Objects.requireNonNull(this.chatPanel), this.conversationContext, LOG);
     }
 
     /**

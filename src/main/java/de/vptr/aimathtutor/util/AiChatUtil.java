@@ -102,10 +102,10 @@ public final class AiChatUtil {
      *            the view the question came from, which supplies the UI
      * @param question
      *            the question text
-     * @param answer
-     *            starts the AI answer; called only when the view has a UI
      * @param pendingFutures
      *            keeps the answer future; its {@code cancelAll()} cancels it
+     * @param answer
+     *            starts the AI answer; called only when the view has a UI
      * @param chatPanel
      *            the chat panel
      * @param conversationContext
@@ -113,9 +113,9 @@ public final class AiChatUtil {
      * @param log
      *            the logger
      */
-    public static void askQuestion(final Component view, final String question,
-            final Supplier<CompletableFuture<ChatMessageDto>> answer, final PendingFutures pendingFutures,
-            final AiChatPanel chatPanel, final ConversationContextDto conversationContext, final Logger log) {
+    public static void askQuestion(final Component view, final String question, final PendingFutures pendingFutures,
+            final Supplier<CompletableFuture<ChatMessageDto>> answer, final AiChatPanel chatPanel,
+            final ConversationContextDto conversationContext, final Logger log) {
         final var userMessage = ChatMessageDto.userQuestion(question);
         conversationContext.addQuestion(userMessage);
         chatPanel.addMessage(userMessage);

@@ -231,8 +231,8 @@ public class AnalyticsService {
     }
 
     /**
-     * Builds a summary from a user's session totals. One problem = one session/exercise attempt, so the problem counts
-     * equal the session counts. The success rate is the share of actions that were correct (problem-solving accuracy),
+     * Builds a summary from a user's session totals. One problem = one session/exercise attempt, so the problem count
+     * equals the session count. The success rate is the share of actions that were correct (problem-solving accuracy),
      * not the completion rate.
      */
     private static StudentProgressSummaryDto buildProgressSummary(final UserEntity user, final int totalSessions,

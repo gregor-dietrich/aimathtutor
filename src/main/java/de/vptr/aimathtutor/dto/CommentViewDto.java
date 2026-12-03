@@ -29,7 +29,7 @@ public class CommentViewDto {
     @Nullable
     public Integer flagsCount;
 
-    // Internal numeric IDs for UI component use
+    // Internal numeric ID for UI component use
     @Nullable
     public Long authorId;
 
@@ -58,9 +58,9 @@ public class CommentViewDto {
     }
 
     /**
-     * Converts this view DTO to a comment operation DTO.
+     * Converts this view DTO to a comment operation DTO for an edit or a delete.
      *
-     * @return a {@link CommentDto} with the same data
+     * @return a {@link CommentDto} with this comment's public ID and content
      */
     public CommentDto toCommentDto() {
         final CommentDto dto = new CommentDto();

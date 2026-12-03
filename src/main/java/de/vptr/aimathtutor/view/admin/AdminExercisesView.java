@@ -416,11 +416,7 @@ public class AdminExercisesView extends AbstractAdminView {
     }
 
     private static void applyLesson(final ExerciseDto exercise, @Nullable final LessonViewDto value) {
-        if (value != null) {
-            exercise.lessonPublicId = value.getPublicId();
-        } else {
-            exercise.lessonPublicId = null;
-        }
+        exercise.lessonPublicId = value != null ? value.getPublicId() : null;
     }
 
     private static TextArea createGraspableTextArea(final String label, final String placeholder, final String height,

@@ -296,12 +296,14 @@ however.
   thread when the future is already complete, so it touches the UI only inside
   `ui.access()` and never writes to the database: a service that records a
   call's result does so in its own task, as `AiTutorService` logs the AI
-  interactions. A view cancels each such future in `onDetach`. It hands an AI
-  answer or feedback future, with its `PendingFutures` (`util/`), to
-  `AiChatUtil.handleAsyncAnswer` or `handleAsyncFeedback`, which keep it there
-  and build its chain; `cancelAll()` then cancels it. Where the view starts its
-  chat afresh, it calls `cancelAll()` and clears its conversation context too:
-  a result already handed to `ui.access()` then shows nothing
+  interactions. A view cancels each such future in `onDetach`. It hands a
+  question, with its `PendingFutures` (`util/`), to `AiChatUtil.askQuestion`,
+  which starts the AI call only once the view has a UI and passes the answer
+  future to `handleAsyncAnswer`, and a feedback future to `handleAsyncFeedback`;
+  these keep the future there and build its chain, and `cancelAll()` then
+  cancels it. Where the view starts its chat afresh, it calls `cancelAll()` and
+  clears its conversation context too: a result already handed to `ui.access()`
+  then shows nothing
   (`PendingFutures.stillCurrent()`). Never inject
   `ManagedExecutor` (enforced by Checkstyle `IllegalImport`): its default
   propagation shares the starting request's context with a task that can
@@ -544,8 +546,8 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
     Only how many sign-ins the server runs at once bounds them. Each costs a
     password check of CPU (see "Total sign-in load" below) and, uncounted,
     samples any timing difference between a known and an unknown username: the
-    lookup of an existing row (the rank join, two counts and the email
-    decryption) and a stored hash the app did not write. New hashes use
+    lookup of an existing row (the rank join and the email decryption) and a
+    stored hash the app did not write. New hashes use
     `BcryptUtil`'s default cost, which equals the dummy's (10), so only SQL can
     store one of another cost, or an empty or malformed one, which skips
     bcrypt. Reopen it (reserve a place in each bucket

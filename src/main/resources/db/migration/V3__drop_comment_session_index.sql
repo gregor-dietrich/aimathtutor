@@ -3,7 +3,7 @@
 -- makes the comments trigger stamp last_edit only when the text changes (second section),
 -- moves each reply stored below another reply up to the top-level comment of its thread (third
 -- section), since threads are one level deep and deeper replies were never shown, and removes
--- the suggestedNextSteps key from the seeded math-tutoring prompt (last section).
+-- the request for suggested next steps from the seeded math-tutoring prompt (last section).
 --
 -- IF EXISTS: indexes on adopted databases may have been managed by hand (see V2), so it
 -- may already be gone.
@@ -42,10 +42,11 @@ WHERE c.id = chain.id
   AND c.parent_comment_id IS NOT NULL
   AND c.parent_comment_id <> chain.root_id;
 
--- No DTO maps the suggestedNextSteps key any more, so the default math-tutoring prompt no longer
--- asks for it. Only the unedited seed (V1's text, identical to 4.0.x's) matches; a prompt an
--- operator edited keeps its text. Once rewritten the row no longer matches, so running this
--- again changes nothing. The ai_config_set_last_edit trigger stamps last_edit.
+-- Nothing reads suggested next steps, so the default math-tutoring prompt no longer asks for
+-- them: the suggestedNextSteps key and its guideline line go. Only the unedited seed (V1's text,
+-- identical to every 4.0.x release's) matches; a prompt an operator edited keeps its text. Once
+-- rewritten the row no longer matches, so running this again changes nothing. The
+-- ai_config_set_last_edit trigger stamps last_edit.
 UPDATE ai_config
 SET config_value = 'Provide feedback in the following JSON format:
 {

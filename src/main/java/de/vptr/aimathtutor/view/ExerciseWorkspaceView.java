@@ -578,12 +578,12 @@ public class ExerciseWorkspaceView extends HorizontalLayout implements BeforeEnt
             return;
         }
 
-        AiChatUtil.askQuestion(this, question,
+        AiChatUtil.askQuestion(this, question, this.pendingAsyncFutures,
                 () -> this.aiTutorService.answerQuestionAndLogAsync(question, this.currentExpression,
                         this.exercise.graspableInitialExpression, this.exercise.graspableTargetExpression,
                         Objects.requireNonNull(this.currentSessionId), this.conversationContext, userId,
                         Objects.requireNonNull(this.exerciseId)),
-                this.pendingAsyncFutures, Objects.requireNonNull(this.chatPanel), this.conversationContext, LOG);
+                Objects.requireNonNull(this.chatPanel), this.conversationContext, LOG);
     }
 
     /**

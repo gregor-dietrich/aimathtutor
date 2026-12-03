@@ -18,7 +18,6 @@ import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import jakarta.validation.constraints.NotBlank;
 
-import org.hibernate.annotations.Formula;
 import org.hibernate.annotations.Generated;
 import org.hibernate.generator.EventType;
 
@@ -94,14 +93,6 @@ public class ExerciseEntity extends BaseEntity {
     @JsonIgnore
     @Nullable
     public List<CommentEntity> comments;
-
-    /**
-     * Read-only count of comments on this exercise, computed by SQL on every fetch. Avoids loading the entire comments
-     * collection when DTOs need only the size.
-     */
-    @Formula("(SELECT COUNT(*) FROM comments c WHERE c.exercise_id = id)")
-    @Nullable
-    public Long commentsCount;
 
     // Graspable Math Configuration
     @Column(name = "graspable_enabled")

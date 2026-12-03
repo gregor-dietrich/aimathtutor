@@ -9,8 +9,7 @@ import jakarta.annotation.Nullable;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 
 /**
- * Represents AI-generated feedback for a student's math action. Contains hints, encouragement, corrections, and next
- * steps.
+ * Represents AI-generated feedback for a student's math action. Contains hints, encouragement and corrections.
  */
 @SuppressFBWarnings(value = "PA_PUBLIC_PRIMITIVE_ATTRIBUTE",
         justification = "Public fields used for Jackson JSON mapping and Panache-style DTOs")
