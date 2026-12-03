@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
@@ -19,9 +20,11 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import jakarta.inject.Inject;
 import jakarta.persistence.PersistenceException;
+import jakarta.transaction.Status;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -41,12 +44,13 @@ import de.vptr.aimathtutor.util.AppConstants;
 import de.vptr.aimathtutor.util.ClientIpUtil;
 import de.vptr.aimathtutor.util.TestLogCapture;
 import de.vptr.aimathtutor.util.UlidUtil;
+import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.TestTransaction;
 import io.quarkus.test.junit.QuarkusMock;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.mockito.InjectSpy;
 
-/** Tests of the sign-in paths that refuse or fail, and of the auth cache window. */
+/** Tests of the sign-in paths that refuse or fail, of the auth cache window, and of where the password check runs. */
 @QuarkusTest
 class AuthServiceFailurePathsTest {
 
@@ -71,19 +75,17 @@ class AuthServiceFailurePathsTest {
     }
 
     /** Persists an active user with a unique username and the {@link #PASSWORD}. */
-    @SuppressWarnings("NullAway")
     private UserEntity persistUser() {
         final var user = new UserEntity();
         user.username = "failpath_" + UUID.randomUUID();
         user.password = this.passwordHashingService.hashPassword(PASSWORD);
-        user.rank = this.userRepository.findByUsername("student1").rank;
+        user.rank = Objects.requireNonNull(this.userRepository.findByUsername("student1")).rank;
         user.publicId = UlidUtil.generate();
         user.activated = true;
         this.userRepository.persist(user);
         return user;
     }
 
-    @SuppressWarnings("NullAway")
     @ParameterizedTest
     @EnumSource(Ineligible.class)
     @DisplayName("an unknown, banned or not activated user gets a dummy hash check and a recorded failure")
@@ -93,9 +95,10 @@ class AuthServiceFailurePathsTest {
         final var storedHash = user.password;
         user.banned = kind == Ineligible.BANNED;
         user.activated = kind != Ineligible.NOT_ACTIVATED;
-        final var username = kind == Ineligible.UNKNOWN ? "unknown_" + UUID.randomUUID() : user.username;
+        final var username =
+                kind == Ineligible.UNKNOWN ? "unknown_" + UUID.randomUUID() : Objects.requireNonNull(user.username);
         final var client = AuthServiceLoginThrottleTest.randomDocumentationIpv6();
-        final var clientKey = ClientIpUtil.loginClientKey(client);
+        final var clientKey = Objects.requireNonNull(ClientIpUtil.loginClientKey(client));
 
         final var result = AuthServiceLoginThrottleTest.authenticateFrom(this.authService, mock(VaadinSession.class),
                 username, PASSWORD, client);
@@ -240,6 +243,40 @@ class AuthServiceFailurePathsTest {
     }
 
     @Test
+    @DisplayName("no transaction is active during the password check, the real one or the dummy one")
+    void noTransactionIsActiveDuringThePasswordCheck() {
+        final var user = QuarkusTransaction.requiringNew().call(this::persistUser);
+        final var username = Objects.requireNonNull(user.username);
+        final var publicId = Objects.requireNonNull(user.publicId);
+        try {
+            final var statusDuringCheck = new CopyOnWriteArrayList<Integer>();
+            doAnswer(invocation -> {
+                statusDuringCheck.add(QuarkusTransaction.getStatus());
+                return invocation.callRealMethod();
+            }).when(this.passwordHashingService).verifyPassword(anyString(), anyString());
+
+            final var rightPassword =
+                    AuthServiceLoginThrottleTest.authenticateFrom(this.authService, mock(VaadinSession.class), username,
+                            PASSWORD, AuthServiceLoginThrottleTest.randomDocumentationIpv6());
+            final var wrongPassword =
+                    AuthServiceLoginThrottleTest.authenticateFrom(this.authService, mock(VaadinSession.class), username,
+                            "wrong-" + PASSWORD, AuthServiceLoginThrottleTest.randomDocumentationIpv6());
+            final var unknownUser = AuthServiceLoginThrottleTest.authenticateFrom(this.authService,
+                    mock(VaadinSession.class), "unknown_" + UUID.randomUUID(), PASSWORD,
+                    AuthServiceLoginThrottleTest.randomDocumentationIpv6());
+
+            assertTrue(rightPassword.isSuccess());
+            assertEquals("Invalid username or password", wrongPassword.getMessage());
+            assertEquals("Invalid username or password", unknownUser.getMessage());
+            final var noTransaction = Status.STATUS_NO_TRANSACTION;
+            assertEquals(List.of(noTransaction, noTransaction, noTransaction), statusDuringCheck,
+                    "the real, the wrong and the dummy check each run outside a transaction");
+        } finally {
+            QuarkusTransaction.requiringNew().run(() -> this.userRepository.deleteByPublicId(publicId));
+        }
+    }
+
+    @Test
     @DisplayName("a database error during the user lookup answers that the service is unavailable")
     void persistenceExceptionOnLookupReportsUnavailable() {
         final var repository = mock(UserRepository.class);
@@ -252,7 +289,23 @@ class AuthServiceFailurePathsTest {
         assertEquals(UNAVAILABLE, result.getMessage());
     }
 
-    @SuppressWarnings("NullAway")
+    @Test
+    @DisplayName("a lookup whose transaction cannot commit answers unavailable, with no password check")
+    void transactionFailureOnLookupReportsUnavailable() {
+        final var repository = mock(UserRepository.class);
+        when(repository.findByUsername(anyString())).thenAnswer(invocation -> {
+            QuarkusTransaction.setRollbackOnly();
+            return null;
+        });
+        QuarkusMock.installMockForType(repository, UserRepository.class);
+
+        final var result = this.authService.authenticate("tx_fails_" + UUID.randomUUID(), PASSWORD);
+
+        assertEquals(AuthResultDto.Status.BACKEND_UNAVAILABLE, result.getStatus());
+        assertEquals(UNAVAILABLE, result.getMessage());
+        verify(this.passwordHashingService, never()).verifyPassword(anyString(), anyString());
+    }
+
     @Test
     @DisplayName("a failure while completing the login answers that the service is unavailable and signs nobody in")
     @TestTransaction
@@ -269,7 +322,7 @@ class AuthServiceFailurePathsTest {
             mockedService.when(() -> VaadinService.reinitializeSession(any()))
                     .thenThrow(new IllegalStateException("session store is down"));
 
-            final var result = this.authService.authenticate(user.username, PASSWORD);
+            final var result = this.authService.authenticate(Objects.requireNonNull(user.username), PASSWORD);
 
             assertEquals(AuthResultDto.Status.BACKEND_UNAVAILABLE, result.getStatus());
             assertEquals(UNAVAILABLE, result.getMessage());
@@ -278,7 +331,6 @@ class AuthServiceFailurePathsTest {
         verify(session, never()).setAttribute(eq(AppConstants.SESSION_KEY_USER_PUBLIC_ID), any());
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @DisplayName("isAuthenticated checks the database again once the last check is older than the cache window")
     @TestTransaction

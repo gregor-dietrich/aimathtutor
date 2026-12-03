@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.notNull;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
@@ -74,7 +75,7 @@ class AuthServiceSessionTest {
 
     @SuppressWarnings("NullAway")
     @Test
-    @DisplayName("login stores the public ID and credential stamp, not the username")
+    @DisplayName("login stores the public ID and credential stamp, not the username, and no DB check time")
     @TestTransaction
     void authenticateStoresPublicIdAndStamp() {
         try (MockedStatic<VaadinRequest> mockedRequest = mockStatic(VaadinRequest.class);
@@ -89,6 +90,9 @@ class AuthServiceSessionTest {
             verify(mockSess).setAttribute(USER_PUBLIC_ID_KEY, teacher.publicId);
             verify(mockSess).setAttribute(CREDENTIAL_STAMP_KEY, AuthService.credentialStamp(teacher.password));
             verify(mockSess, never()).setAttribute(eq("authenticated.username"), any());
+            // The lookup ran before the password check, so sign-in records no DB check time
+            verify(mockSess).setAttribute(LAST_DB_CHECK_KEY, null);
+            verify(mockSess, never()).setAttribute(eq(LAST_DB_CHECK_KEY), notNull());
         }
     }
 
