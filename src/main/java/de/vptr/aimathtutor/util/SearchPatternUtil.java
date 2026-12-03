@@ -13,16 +13,16 @@ package de.vptr.aimathtutor.util;
  * <p>
  * Queries must also compare {@code LOWER(column) LIKE LOWER(:param)}, and callers must not lower-case the term in Java:
  * Java and PostgreSQL lower-case some letters differently (a dotted capital I becomes "i" plus a combining dot in Java,
- * a plain "i" in PostgreSQL). The exception is usernames, which are stored in Java's lower case, so they are also
- * compared with the Java-lowercased pattern ({@code UserRepository.search},
- * {@code StudentSessionRepository.searchByUserOrExerciseTerm}).
+ * a plain "i" in PostgreSQL). The exception is usernames: accounts stored by 4.0.3 to 4.x hold Java's lower case of the
+ * typed name, so usernames are also compared with the pattern of the Java-lowercased term
+ * ({@code UserRepository.search}, {@code StudentSessionRepository.searchByUserOrExerciseTerm}).
  * </p>
  *
  * <p>
  * Accepted trade: PostgreSQL lower-cases letter by letter, so a word-final capital sigma becomes a medial sigma, not
- * the final one Java writes. An all-capitals query ending in a capital sigma therefore does not find lower-case text
- * ending in a final sigma (it finds text written in capitals). Usernames are not affected, because of their second
- * comparison.
+ * the final one Java writes. A query with a capital sigma at the end of a word therefore does not find that word
+ * written in lower case with a final sigma (it finds it written in capitals). Usernames are not affected, because of
+ * their second comparison.
  * </p>
  */
 public final class SearchPatternUtil {

@@ -106,7 +106,7 @@ class StudentSessionRepositoryTest {
 
         createAndPersistSession(user, exercise);
 
-        final var results = this.studentSessionRepository.searchByUserOrExerciseTerm("%student1%");
+        final var results = this.studentSessionRepository.searchByUserOrExerciseTerm("student1");
         assertFalse(results.isEmpty());
         assertTrue(results.stream().anyMatch(s -> s.user != null && "student1".equals(s.user.username)));
     }
