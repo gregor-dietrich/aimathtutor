@@ -8,7 +8,7 @@ import de.vptr.aimathtutor.dto.Permission;
 import de.vptr.aimathtutor.dto.UserRankDto;
 
 /**
- * Factory for creating test rank DTOs by permission, for tests that cover every permission.
+ * Factory for test rank DTOs.
  */
 public final class TestUserRankFactory {
 

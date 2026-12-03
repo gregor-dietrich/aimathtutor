@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.util.UUID;
 import java.util.stream.Stream;
 
 import jakarta.inject.Inject;
@@ -62,14 +61,9 @@ class ExerciseServiceContentTest {
         Mockito.when(this.authService.requireCurrentUser()).thenReturn(this.userRepository.findByUsername("teacher"));
     }
 
-    private ExerciseDto buildDto(final boolean published) {
-        final var suffix = UUID.randomUUID().toString().substring(0, 8);
-        return TestExerciseFactory.exerciseDto("Exercise " + suffix, "Content for " + suffix, null, published, false);
-    }
-
     /** An exercise carrying every flag and Graspable field, to see that an update replaces them. */
     private ExerciseViewDto createFullExercise() {
-        final ExerciseDto dto = this.buildDto(true);
+        final ExerciseDto dto = TestExerciseFactory.exerciseDto(true);
         dto.commentable = Boolean.TRUE;
         dto.graspableEnabled = Boolean.TRUE;
         dto.graspableInitialExpression = "x + 1 = 6";
@@ -92,7 +86,7 @@ class ExerciseServiceContentTest {
     @DisplayName("createExercise stores the content as typed")
     @TestTransaction
     void createExercise_storesContentAsTyped() {
-        final ExerciseDto dto = this.buildDto(true);
+        final ExerciseDto dto = TestExerciseFactory.exerciseDto(true);
         dto.content = TestTexts.typedContent();
 
         this.assertTypedContent(this.exerciseService.createExercise(dto));
@@ -103,8 +97,8 @@ class ExerciseServiceContentTest {
     @DisplayName("updateExercise stores the content as typed")
     @TestTransaction
     void updateExercise_storesContentAsTyped() {
-        final ExerciseViewDto created = this.exerciseService.createExercise(this.buildDto(true));
-        final ExerciseDto update = this.buildDto(true);
+        final ExerciseViewDto created = this.exerciseService.createExercise(TestExerciseFactory.exerciseDto(true));
+        final ExerciseDto update = TestExerciseFactory.exerciseDto(true);
         update.content = TestTexts.typedContent();
 
         this.assertTypedContent(this.exerciseService.updateExercise(created.publicId, update));
@@ -124,8 +118,8 @@ class ExerciseServiceContentTest {
     @DisplayName("create and update name the missing field when the title or content is blank")
     @TestTransaction
     void requiredFieldMessages(final String operation, final String title, final String content, final String message) {
-        final ExerciseViewDto existing = this.exerciseService.createExercise(this.buildDto(false));
-        final ExerciseDto dto = TestExerciseFactory.exerciseDto(title, content, null, null, null);
+        final ExerciseViewDto existing = this.exerciseService.createExercise(TestExerciseFactory.exerciseDto(false));
+        final ExerciseDto dto = TestExerciseFactory.exerciseDto(title, content, null, null);
 
         final var thrown = assertThrows(ValidationException.class, () -> {
             switch (operation) {
@@ -149,10 +143,9 @@ class ExerciseServiceContentTest {
     @DisplayName("create and update refuse a title or content that displays as blank")
     @TestTransaction
     void titleOrContent_displayingAsBlank_refused(final String field, final String blank) {
-        final ExerciseViewDto existing = this.exerciseService.createExercise(this.buildDto(false));
-        final ExerciseDto dto =
-                "Title".equals(field) ? TestExerciseFactory.exerciseDto(blank, "Content", null, null, null)
-                        : TestExerciseFactory.exerciseDto("Title", blank, null, null, null);
+        final ExerciseViewDto existing = this.exerciseService.createExercise(TestExerciseFactory.exerciseDto(false));
+        final ExerciseDto dto = "Title".equals(field) ? TestExerciseFactory.exerciseDto(blank, "Content", null, null)
+                : TestExerciseFactory.exerciseDto("Title", blank, null, null);
 
         final var onCreate = assertThrows(ValidationException.class, () -> this.exerciseService.createExercise(dto));
         final var onUpdate = assertThrows(ValidationException.class,
@@ -172,9 +165,9 @@ class ExerciseServiceContentTest {
     @DisplayName("create and update refuse a title, content or Graspable Math text holding a NUL character")
     @TestTransaction
     void nulCharacter_refused(final String operation, final String field) {
-        final ExerciseViewDto existing = this.exerciseService.createExercise(this.buildDto(false));
+        final ExerciseViewDto existing = this.exerciseService.createExercise(TestExerciseFactory.exerciseDto(false));
         final String nul = "a" + Character.toString(0) + "b";
-        final ExerciseDto dto = TestExerciseFactory.exerciseDto("Title", "Content", null, null, null);
+        final ExerciseDto dto = TestExerciseFactory.exerciseDto("Title", "Content", null, null);
         switch (field) {
             case "title" -> dto.title = nul;
             case "content" -> dto.content = nul;
@@ -200,7 +193,7 @@ class ExerciseServiceContentTest {
     @DisplayName("updateExercise refuses an unknown publicId with 'Exercise not found'")
     @TestTransaction
     void updateExercise_notFound_refused() {
-        final ExerciseDto update = this.buildDto(true);
+        final ExerciseDto update = TestExerciseFactory.exerciseDto(true);
 
         final var thrown = assertThrows(ValidationException.class,
                 () -> this.exerciseService.updateExercise("00000000000000000000nonexistent", update));
@@ -218,7 +211,7 @@ class ExerciseServiceContentTest {
         assertTrue(created.commentable);
         assertTrue(created.graspableEnabled);
 
-        final ExerciseDto update = TestExerciseFactory.exerciseDto("Replaced", "Replaced content", null, null, null);
+        final ExerciseDto update = TestExerciseFactory.exerciseDto("Replaced", "Replaced content", null, null);
         final ExerciseViewDto updated = this.exerciseService.updateExercise(created.publicId, update);
 
         assertFalse(updated.published);

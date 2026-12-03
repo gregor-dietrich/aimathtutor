@@ -69,7 +69,6 @@ class PermissionTest {
         final var seen = EnumSet.noneOf(Permission.class);
         for (final var group : Permission.Group.values()) {
             for (final var permission : group.permissions()) {
-                assertEquals(group, permission.group());
                 assertTrue(seen.add(permission), permission.name());
             }
         }

@@ -9,7 +9,7 @@ import de.vptr.aimathtutor.dto.ExerciseViewDto;
 import de.vptr.aimathtutor.service.ExerciseService;
 
 /**
- * Factory for creating test exercises through {@link ExerciseService}.
+ * Factory for test exercises and exercise DTOs.
  */
 public final class TestExerciseFactory {
 
@@ -25,20 +25,28 @@ public final class TestExerciseFactory {
      * @return the created exercise view DTO
      */
     public static ExerciseViewDto createExercise(final ExerciseService exerciseService) {
-        final var suffix = UUID.randomUUID().toString().substring(0, 8);
-        final var dto = exerciseDto("ex_" + suffix, "content " + suffix, null, true, false);
-        return exerciseService.createExercise(dto);
+        return exerciseService.createExercise(exerciseDto(true));
     }
 
     /**
-     * Builds an exercise DTO from the fields a create or update sets.
+     * Builds an exercise DTO with a fresh title and content that is not commentable; every other field is null.
+     *
+     * @param published
+     *            whether it is published
+     * @return the exercise DTO
+     */
+    public static ExerciseDto exerciseDto(final boolean published) {
+        final var suffix = UUID.randomUUID().toString().substring(0, 8);
+        return exerciseDto("Exercise " + suffix, "Content for " + suffix, published, false);
+    }
+
+    /**
+     * Builds an exercise DTO with the given title, content and flags; every other field is null.
      *
      * @param title
      *            the title
      * @param content
      *            the content
-     * @param lessonPublicId
-     *            the lesson's public ID, or null
      * @param published
      *            whether it is published, or null
      * @param commentable
@@ -46,12 +54,10 @@ public final class TestExerciseFactory {
      * @return the exercise DTO
      */
     public static ExerciseDto exerciseDto(@Nullable final String title, @Nullable final String content,
-            @Nullable final String lessonPublicId, @Nullable final Boolean published,
-            @Nullable final Boolean commentable) {
+            @Nullable final Boolean published, @Nullable final Boolean commentable) {
         final var dto = new ExerciseDto();
         dto.title = title;
         dto.content = content;
-        dto.lessonPublicId = lessonPublicId;
         dto.published = published;
         dto.commentable = commentable;
         return dto;

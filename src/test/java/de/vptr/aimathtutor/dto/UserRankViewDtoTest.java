@@ -87,7 +87,7 @@ class UserRankViewDtoTest {
         view.set(permission, true);
 
         for (final var group : Permission.Group.values()) {
-            assertEquals(group == permission.group(), view.hasAny(group), group.name());
+            assertEquals(group.permissions().contains(permission), view.hasAny(group), group.name());
         }
     }
 }
