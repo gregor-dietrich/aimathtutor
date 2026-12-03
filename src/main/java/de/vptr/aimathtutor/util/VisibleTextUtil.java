@@ -5,7 +5,8 @@ import java.util.regex.Pattern;
 import jakarta.annotation.Nullable;
 
 /**
- * Decides whether a free-text name (group name, lesson name, exercise title) displays as blank.
+ * Decides whether a free-text name displays as blank. The group, lesson and exercise services check the names and
+ * titles they store with it, and the admin dialogs, the rank dialog included, check their name fields.
  *
  * <p>
  * A text displays as blank when it is {@code null}, or holds no code point whose general category is a letter, number,
@@ -18,8 +19,8 @@ import jakarta.annotation.Nullable;
  *
  * <p>
  * The text is deliberately not normalised: NFKC would rewrite maths notation (a superscript two to a plain 2, the
- * double-struck R to an ordinary R). A format character or mark counts as blank only when nothing visible is beside it,
- * because ZWJ and ZWNJ belong in emoji sequences and in Persian and Indic text.
+ * double-struck R to an ordinary R). A text with a visible character anywhere is not blank, whatever format characters
+ * or marks it also holds, because ZWJ and ZWNJ belong in emoji sequences and in Persian and Indic text.
  * </p>
  */
 public final class VisibleTextUtil {

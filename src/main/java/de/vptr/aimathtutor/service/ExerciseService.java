@@ -339,8 +339,7 @@ public class ExerciseService {
      */
     private static void replaceFields(final ExerciseEntity exercise, final ExerciseDto exerciseDto) {
         exercise.title = exerciseDto.title;
-        // The content is stored as typed, as plain text: it is searched and is rendered as a Vaadin text node
-        // (escaped at output). HTML-encoding it here would corrupt both the search and the displayed value.
+        // Stored without HTML encoding: every view escapes it where it shows it
         exercise.content = exerciseDto.content;
         exercise.published = exerciseDto.published != null ? exerciseDto.published : false;
         exercise.commentable = exerciseDto.commentable != null ? exerciseDto.commentable : false;

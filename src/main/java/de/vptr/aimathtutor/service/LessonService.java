@@ -61,8 +61,8 @@ public class LessonService {
      *            the lesson entity with creation details; its parent, if any, is identified by its public ID
      * @return the created {@link LessonViewDto}
      * @throws ValidationException
-     *             if name is missing or empty, a parent is given without a public ID or with one no lesson has, or the
-     *             session has ended
+     *             if name is missing or displays as blank, a parent is given without a public ID or with one no lesson
+     *             has, or the session has ended
      * @throws PermissionDeniedException
      *             if the caller may not add lessons
      */
@@ -74,9 +74,6 @@ public class LessonService {
         if (VisibleTextUtil.displaysAsBlank(lesson.name)) {
             throw new ValidationException("Name is required for creating a lesson");
         }
-
-        // The name is stored as typed, as plain text: it is searched and is rendered as a Vaadin text node
-        // (escaped at output). HTML-encoding it here would corrupt both the search and the displayed value.
 
         // A given parent carries only its public ID: replace it with the stored lesson
         if (lesson.parent != null) {
@@ -97,8 +94,9 @@ public class LessonService {
      *            identified by its public ID
      * @return the updated {@link LessonViewDto}
      * @throws ValidationException
-     *             if name is missing or empty, the lesson is not found, a parent is given without a public ID, with one
-     *             no lesson has, or that is the lesson itself or one of its descendants, or the session has ended
+     *             if name is missing or displays as blank, the lesson is not found, a parent is given without a public
+     *             ID, with one no lesson has, or that is the lesson itself or one of its descendants, or the session
+     *             has ended
      * @throws PermissionDeniedException
      *             if the caller may not edit lessons
      */
@@ -113,9 +111,7 @@ public class LessonService {
             throw new ValidationException("Name is required for updating a lesson");
         }
 
-        // Complete replacement (PUT semantics) - update name and parent
-        // The name is stored as typed, as plain text: it is searched and is rendered as a Vaadin text node
-        // (escaped at output). HTML-encoding it here would corrupt both the search and the displayed value.
+        // Complete replacement (PUT semantics) - update name and parent; the name is stored without HTML encoding
         existingLesson.name = lesson.name;
 
         // A null parent makes it a root lesson; a given one carries only its public ID
