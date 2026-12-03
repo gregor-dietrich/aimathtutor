@@ -16,9 +16,10 @@ services:
       # once users have email addresses, the app does not start without it.
       app.security.encryption-key-file: /etc/aimathtutor/keys/encryption.key
     ports:
-      # IPv4 only: this network has no IPv6, so Docker would hand every IPv6
-      # client to the app from one address, and all of them would share one
-      # sign-in lockout. docs/QUICKSTART.md says how to serve IPv6 clients.
+      # IPv4 only: this network has no IPv6, so through a mapping without a
+      # host address Docker would hand every IPv6 client to the app from one
+      # address, and all of them would share one sign-in lockout. Keep a host
+      # address here; docs/QUICKSTART.md says how to serve IPv6 clients.
       - "0.0.0.0:80:9001/tcp"
     volumes:
       - aimathtutor_logs:/deployments/logs

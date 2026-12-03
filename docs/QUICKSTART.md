@@ -98,8 +98,11 @@ docker run -d --name aimathtutor \
   gregordietrich/aimathtutor:latest
 ```
 
-`0.0.0.0:` publishes the port on IPv4 only, for the reason the note under
-[Start the compose stack](#3-start-the-compose-stack) gives.
+`0.0.0.0:` publishes the port on IPv4 only, for the reason the reverse-proxy note
+under [Start the compose stack](#3-start-the-compose-stack) gives. Behind a
+reverse proxy on the same host, publish `-p 127.0.0.1:8080:9001` instead and set
+`app.security.trusted-proxy-ips` to the gateway of Docker's default `bridge`
+network (`docker network inspect bridge`), as that note describes for Compose.
 
 > **_NOTE:_** The `aimathtutor_keys` volume stores the AES-256 master key used
 > to encrypt PII (email) at rest. Back this volume up — losing it makes
@@ -170,30 +173,34 @@ docker compose up -d
 ```
 
 To upgrade later, download the Compose file again (step 2), then run
-`docker compose pull` and `docker compose up -d --remove-orphans`.
+`docker compose pull` and `docker compose up -d --remove-orphans`. The download
+replaces any change you made to the file, such as the app's port mapping for a
+reverse proxy (below) or a service you added, which `--remove-orphans` would
+then stop: make the change again before running `up`.
 
-> **_NOTE:_** The stack serves plain HTTP on port 80, over IPv4 only: its
-> network has no IPv6, and there Docker hands every IPv6 connection to a port
-> published on all addresses to the application from the network's gateway, so
-> all IPv6 clients would share one sign-in lockout. Keep the `0.0.0.0:` in the
-> app's port mapping, and serve IPv6 clients through a reverse proxy on the
-> host. Beyond a trusted local network, put a TLS-terminating reverse proxy in
-> front of it and make the application reachable only through the proxy, or
-> clients can bypass TLS and send passwords over plain HTTP. For a proxy on the
-> same host, change the app's port mapping to `"127.0.0.1:8080:9001/tcp"` and
-> point the proxy at `http://127.0.0.1:8080`; for a proxy container, attach it
-> to this stack's network and remove the app's `ports` mapping. A proxy
-> container that publishes its own ports on a network without IPv6 sees every
-> IPv6 client as that network's gateway and forwards that address: publish its
-> ports on IPv4 only too (`0.0.0.0:`), or run it on the host's network as a
-> same-host proxy. Then set `app.security.trusted-proxy-ips` in `.env` to the
-> address the application sees the proxy connect from, so that the client
-> addresses it forwards are used: for a same-host proxy that is the stack
-> network's gateway (`docker network inspect`), not `127.0.0.1`. List the
-> gateway only together with the `127.0.0.1` mapping: with the port published on
-> the host's IPv6 addresses too (a mapping with neither `0.0.0.0:` nor
-> `127.0.0.1:`), every IPv6 client connecting directly also arrives from the
-> gateway, and a listed address can name any client in `X-Forwarded-For`.
+> **_NOTE:_** The stack serves plain HTTP on port 80, over IPv4 only. Its
+> network has no IPv6, so through a port mapping without a host address Docker
+> would hand every IPv6 client to the application from the network's gateway,
+> and all of them would share one sign-in lockout. While the app has a port
+> mapping, keep a host address (`0.0.0.0:` or `127.0.0.1:`) in it.
+>
+> Beyond a trusted local network, put a TLS-terminating reverse proxy in front
+> of the application and make the application reachable only through the proxy,
+> or clients can bypass TLS and send passwords over plain HTTP; a reverse proxy
+> on the host also serves IPv6 clients. For a proxy on the same host, change the
+> app's port mapping to `"127.0.0.1:8080:9001/tcp"` and point the proxy at
+> `http://127.0.0.1:8080`; for a proxy container, attach it to this stack's
+> network and remove the app's `ports` mapping. The same holds for a proxy
+> container's own published ports: give them `0.0.0.0:` too, or run the proxy
+> on the host's network as a same-host proxy. Then set
+> `app.security.trusted-proxy-ips` in `.env` to the address the application sees
+> the proxy connect from, so that the client addresses it forwards are used: for
+> a same-host proxy that is the stack network's gateway (`docker network
+> inspect`), not `127.0.0.1`. List the gateway only while `127.0.0.1:8080` is the
+> app's only port mapping: processes on the host arrive from the gateway through
+> it, as from any proxy on the host, and through any other mapping so do
+> containers elsewhere on the host and, without a host address, every IPv6
+> client. A listed address can name any client in `X-Forwarded-For`.
 >
 > The proxy should send `X-Forwarded-Proto` so that the session cookie is marked
 > `Secure`. Nginx Proxy Manager and Traefik do; nginx needs
