@@ -62,7 +62,12 @@ class RateLimitServiceTest {
 
         /** Makes ten allowed calls, the user's whole allowance. */
         void fill() {
-            for (int i = 0; i < 10; i++) {
+            this.consume(10);
+        }
+
+        /** Makes {@code calls} calls, each of which must be allowed. */
+        void consume(final int calls) {
+            for (int i = 0; i < calls; i++) {
                 assertTrue(this.service.tryConsume(USER));
             }
         }
@@ -165,6 +170,21 @@ class RateLimitServiceTest {
             run.fill();
             run.advance(30);
             run.service.cleanupStaleEntries();
+            run.call();
+            assertEquals(List.of("WARN"), run.steps);
+        }
+    }
+
+    @Test
+    @DisplayName("Should keep a user with calls inside the window and calls outside it when cleaning up")
+    void shouldKeepUserWithOnlySomeCallsOutsideWindowOnCleanup() {
+        try (var run = new Run()) {
+            run.consume(5);
+            run.advance(30);
+            run.consume(5);
+            run.advance(31);
+            run.service.cleanupStaleEntries();
+            run.consume(5);
             run.call();
             assertEquals(List.of("WARN"), run.steps);
         }

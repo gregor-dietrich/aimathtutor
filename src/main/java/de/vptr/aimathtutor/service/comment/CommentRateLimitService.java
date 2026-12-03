@@ -25,8 +25,9 @@ public class CommentRateLimitService {
 
     /**
      * Checks rate limiting for a user. Enforces a 5-second window between comments and a daily limit of 200 comments.
-     * The author's comment writes are serialised until commit, so the counts include every earlier post of the author
-     * and exactly one post brings the author to the daily limit.
+     * The author's posts are serialized until commit, so the counts include every earlier post of the author and
+     * exactly one post brings the author to the daily limit. Call it in the transaction that saves the comment: the
+     * lock is held until that transaction ends.
      *
      * @param userId
      *            the user ID

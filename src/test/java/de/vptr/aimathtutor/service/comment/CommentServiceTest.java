@@ -7,7 +7,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -108,13 +107,13 @@ class CommentServiceTest {
     private AuthService authService;
 
     @BeforeEach
-    void setUpRateLimit() {
-        doReturn(this.userRepository.findByUsername("teacher")).when(this.authService).requireCurrentUser();
+    void signInTeacher() {
+        when(this.authService.requireCurrentUser()).thenReturn(this.userRepository.findByUsername("teacher"));
     }
 
     /** Makes {@code actor} the signed-in user and returns the service under test. */
     private CommentService as(final UserEntity actor) {
-        doReturn(actor).when(this.authService).requireCurrentUser();
+        when(this.authService.requireCurrentUser()).thenReturn(actor);
         return this.commentService;
     }
 

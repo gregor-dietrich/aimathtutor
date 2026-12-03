@@ -64,7 +64,7 @@ public class RateLimitService {
         });
     }
 
-    /** Number of users with a tracked entry; exists for tests, like {@link #cleanupStaleEntries()}. */
+    /** Number of users with a tracked entry; package-private for tests, as {@link #cleanupStaleEntries()} is. */
     int trackedUsers() {
         return this.userStates.size();
     }

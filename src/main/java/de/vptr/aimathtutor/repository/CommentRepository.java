@@ -294,8 +294,8 @@ public class CommentRepository extends AbstractRepository {
     }
 
     /**
-     * Takes the transaction-scoped PostgreSQL advisory lock that serializes one author's comment writes; it is held
-     * until the transaction ends. Its two-key form has a key space separate from the one-key lock
+     * Takes the transaction-scoped PostgreSQL advisory lock that serializes one author's new comments; it is held until
+     * the transaction ends. Its two-key form has a key space separate from the one-key lock
      * {@code UserRepository.lockAdministrators()} takes, and two authors whose IDs share a hash only wait for each
      * other. Callers take it before counting the author's comments, so that under READ COMMITTED the counts include the
      * previous holder's committed comment.
