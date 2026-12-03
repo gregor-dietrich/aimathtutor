@@ -62,8 +62,8 @@ public class LessonService {
      *            the lesson entity with creation details; its parent, if any, is identified by its public ID
      * @return the created {@link LessonViewDto}
      * @throws ValidationException
-     *             if name is missing or displays as blank, a parent is given without a public ID or with one no lesson
-     *             has, or the session has ended
+     *             if name is missing, displays as blank or holds U+0000, a parent is given without a public ID or with
+     *             one no lesson has, or the session has ended
      * @throws PermissionDeniedException
      *             if the caller may not add lessons
      */
@@ -96,9 +96,9 @@ public class LessonService {
      *            identified by its public ID
      * @return the updated {@link LessonViewDto}
      * @throws ValidationException
-     *             if name is missing or displays as blank, the lesson is not found, a parent is given without a public
-     *             ID, with one no lesson has, or that is the lesson itself or one of its descendants, or the session
-     *             has ended
+     *             if name is missing, displays as blank or holds U+0000, the lesson is not found, a parent is given
+     *             without a public ID, with one no lesson has, or that is the lesson itself or one of its descendants,
+     *             or the session has ended
      * @throws PermissionDeniedException
      *             if the caller may not edit lessons
      */

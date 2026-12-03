@@ -2,7 +2,7 @@ package de.vptr.aimathtutor.util;
 
 import java.util.stream.Stream;
 
-/** Texts the tests share, built at run time because Error Prone and Checkstyle refuse them spelled out in source. */
+/** Texts the tests share. */
 public final class TestTexts {
 
     private TestTexts() {

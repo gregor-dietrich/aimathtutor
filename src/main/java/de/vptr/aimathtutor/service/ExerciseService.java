@@ -170,7 +170,8 @@ public class ExerciseService {
      *            the exercise data transfer object with creation details
      * @return the created {@link ExerciseViewDto}
      * @throws ValidationException
-     *             if required fields are missing or references are invalid, or the session has ended
+     *             if required fields are missing, the title or content holds U+0000, references are invalid, or the
+     *             session has ended
      * @throws PermissionDeniedException
      *             if the caller may not add exercises
      */
@@ -212,8 +213,8 @@ public class ExerciseService {
      *            the new exercise data
      * @return the updated {@link ExerciseViewDto}
      * @throws ValidationException
-     *             if the exercise is not found, required fields are missing or references are invalid, or the session
-     *             has ended
+     *             if the exercise is not found, required fields are missing, the title or content holds U+0000,
+     *             references are invalid, or the session has ended
      * @throws PermissionDeniedException
      *             if the caller may not edit exercises
      */

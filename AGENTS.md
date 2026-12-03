@@ -692,16 +692,18 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
   rendered, from Vaadin's `Markdown` component (which sanitizes what it renders)
   or an allow-list sanitizer, never from a sanitizer on input. Checkstyle
   refuses `Html` and `LitRenderer` imports (`IllegalImport.RawHtml`) and the
-  `"innerHTML"` literal (`RegexpSinglelineJava.InnerHtml`) outside the two
-  dashboard components that set it from `ChartUtil`-escaped markup.
+  words `innerHTML`, `outerHTML` and `insertAdjacentHTML` outside comments
+  (`RegexpSinglelineJava.InnerHtml`).
 - **Free-text names** (group and lesson names, exercise titles) are refused when
   they display as blank: `VisibleTextUtil.displaysAsBlank` (`util/`) counts a
   text as blank unless it holds a letter, number, punctuation mark or symbol
   other than the four Hangul fillers, U+2800 and U+1D159. The services check the
   value they store, and the admin dialogs check the field with the same method;
   the rank dialog shares that field, while `UserRankService` keeps its own rule.
-  A text with a visible character anywhere is kept whole, invisible characters
+  A text with a visible character anywhere is not blank, invisible characters
   included, since ZWJ and ZWNJ belong in emoji and in Persian and Indic text.
+  These names, exercise content and comments are refused when they hold U+0000
+  (`StoredTextUtil.requireNoNul`), which PostgreSQL text cannot store.
   Names are not normalised: NFKC would rewrite maths notation (`x²` to `x2`).
 - **User and rank writes are version-checked.** `UserService` and
   `UserRankService` refuse a DTO whose non-null `version` differs from the

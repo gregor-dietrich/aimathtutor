@@ -357,7 +357,7 @@ public class CommentService {
 
     /**
      * Trims comment content and refuses it when it holds a NUL character or is empty after trimming. Otherwise the
-     * content is stored as typed, without HTML encoding: every view escapes it where it shows it.
+     * content is stored without HTML encoding: every view escapes it where it shows it.
      *
      * @param content
      *            raw comment content

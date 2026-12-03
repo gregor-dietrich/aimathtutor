@@ -57,10 +57,10 @@
         </module>
         <module name="RegexpSinglelineJava">
             <property name="id" value="RegexpSinglelineJava.InnerHtml" />
-            <property name="format" value="&quot;innerHTML&quot;" />
+            <property name="format" value="\b(innerHTML|outerHTML|insertAdjacentHTML)\b" />
             <property name="ignoreComments" value="true" />
             <property name="message"
-                value="Setting innerHTML bypasses escaping — only markup escaped with ChartUtil may use it (AGENTS.md, &quot;User text is stored without HTML encoding&quot;)." />
+                value="Writing HTML through innerHTML, outerHTML or insertAdjacentHTML bypasses escaping — only markup escaped with ChartUtil may use it (AGENTS.md, &quot;User text is stored without HTML encoding&quot;)." />
         </module>
         <!--
             JOIN FETCH on a @OneToMany / @ManyToMany collection cannot coexist with

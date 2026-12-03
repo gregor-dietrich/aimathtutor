@@ -291,7 +291,9 @@ public class AdminCommentsView extends AbstractAdminView {
         return span;
     }
 
-    /** Cuts a text to at most the given number of code points, marking a cut with "...", never inside a character. */
+    /**
+     * Cuts a text to at most the given number of code points, marking a cut with "...", never inside a surrogate pair.
+     */
     private static String shorten(final String text, final int maxCodePoints) {
         return text.codePointCount(0, text.length()) > maxCodePoints
                 ? text.substring(0, text.offsetByCodePoints(0, maxCodePoints)) + "..." : text;

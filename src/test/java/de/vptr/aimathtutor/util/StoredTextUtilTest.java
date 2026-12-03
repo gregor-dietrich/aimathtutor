@@ -13,7 +13,6 @@ class StoredTextUtilTest {
 
     private static final String NUL = Character.toString(0);
 
-    @SuppressWarnings("NullAway")
     @Test
     @DisplayName("requireNoNul passes null, an empty text and a text without U+0000")
     void requireNoNul_passes() {
