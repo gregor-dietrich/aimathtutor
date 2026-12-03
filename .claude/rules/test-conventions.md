@@ -44,12 +44,23 @@ classes add a `@DisplayName` sentence.
 
 ## Isolation
 
-- A test that writes to the database rolls back with `@TestTransaction`. One
-  that must observe state after its write rolls back can run the write in
+- A test that writes to the database rolls back with `@TestTransaction`,
+  unless it needs the commit itself (next bullet). One that must observe state
+  after its write rolls back can run the write in
   `QuarkusTransaction.requiringNew()`, mark it `setRollbackOnly()`, and assert
   that the `QuarkusTransactionException` reporting the rollback has a
   `jakarta.transaction.RollbackException` as its cause: a failed assertion
   inside the transaction is reported as that exception's cause instead.
+- A test that needs the commit itself runs with no test transaction: inside
+  one, or inside a rollback-only one, the service would join it, and nothing it
+  does would commit. That covers a service called as a view calls it, so that
+  its own transaction commits or fails as in production; work that runs only
+  after a commit, such as an eviction; and writes that race in separate
+  transactions. Such a test cleans up afterwards, in a `finally` or an
+  `@AfterEach`: it deletes the rows it created, which carry unique identifiers
+  (next bullet), and restores any existing row it changed.
+  `AiConfigResetTest`, which can only write fixed keys, snapshots them and
+  restores the snapshot.
 - Where state outlives the test, use unique identifiers (`UUID.randomUUID()`,
   or ULIDs via `UlidUtil`), never fixed strings: in-memory state of
   `@ApplicationScoped` services (as in `RateLimitServiceTest`), and data a test

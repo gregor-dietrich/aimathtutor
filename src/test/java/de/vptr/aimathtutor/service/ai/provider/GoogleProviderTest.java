@@ -7,6 +7,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
+import java.util.ArrayList;
+
 import jakarta.inject.Inject;
 
 import org.junit.jupiter.api.DisplayName;
@@ -18,6 +20,7 @@ import de.vptr.aimathtutor.dto.GraspableEventDto;
 import de.vptr.aimathtutor.service.ai.GoogleService;
 import de.vptr.aimathtutor.service.ai.JsonRepairService;
 import de.vptr.aimathtutor.service.ai.PromptBuilderService;
+import de.vptr.aimathtutor.util.TestLogCapture;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.junit.QuarkusTest;
 
@@ -62,7 +65,11 @@ class GoogleProviderTest {
         when(this.googleService.generateContent("prompt")).thenReturn("{\"type\":\"POSITIVE\"}");
         when(this.jsonRepairService.parseFeedbackFromJson(any())).thenReturn(expected);
 
-        final var result = this.googleAiProvider.analyzeMathAction(event, context);
+        final var results = new ArrayList<AiFeedbackDto>();
+        final var lines = TestLogCapture.infoOrAbove(GoogleProvider.class,
+                () -> results.add(this.googleAiProvider.analyzeMathAction(event, context)));
+        assertTrue(lines.isEmpty(), () -> "Unexpected log lines: " + lines);
+        final var result = results.getFirst();
 
         assertNotNull(result);
         assertEquals("Good job!", result.message);

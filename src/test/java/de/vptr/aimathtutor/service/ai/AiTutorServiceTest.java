@@ -7,8 +7,10 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
 import java.util.Locale;
 
+import jakarta.annotation.Nullable;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 
@@ -21,6 +23,7 @@ import de.vptr.aimathtutor.dto.ConversationContextDto;
 import de.vptr.aimathtutor.dto.ExerciseDto.DifficultyLevel;
 import de.vptr.aimathtutor.dto.GraspableEventDto;
 import de.vptr.aimathtutor.dto.GraspableProblemDto;
+import de.vptr.aimathtutor.util.TestLogCapture;
 import io.quarkus.test.junit.QuarkusTest;
 
 @QuarkusTest
@@ -28,6 +31,16 @@ class AiTutorServiceTest {
 
     @Inject
     private AiTutorService aiTutorService;
+
+    /** Analyses the event and asserts the call logged nothing at INFO or above. */
+    @Nullable
+    private AiFeedbackDto analyzeLoggingNoInfo(final GraspableEventDto event) {
+        final var feedback = new ArrayList<AiFeedbackDto>();
+        final var lines = TestLogCapture.infoOrAbove(AiTutorService.class, () -> feedback
+                .add(this.aiTutorService.analyzeMathAction(event, new ConversationContextDto(), "test-user")));
+        assertTrue(lines.isEmpty(), () -> "Unexpected log lines: " + lines);
+        return feedback.getFirst();
+    }
 
     @Test
     @DisplayName("Should analyze simplify action with correct result")
@@ -42,8 +55,7 @@ class AiTutorServiceTest {
         event.sessionId = "session-123";
 
         // When
-        final AiFeedbackDto feedback =
-                this.aiTutorService.analyzeMathAction(event, new ConversationContextDto(), "test-user");
+        final AiFeedbackDto feedback = this.analyzeLoggingNoInfo(event);
 
         // Then
         assertNotNull(feedback);
@@ -169,8 +181,7 @@ class AiTutorServiceTest {
         event.sessionId = "session-404";
 
         // When
-        final AiFeedbackDto feedback =
-                this.aiTutorService.analyzeMathAction(event, new ConversationContextDto(), "test-user");
+        final AiFeedbackDto feedback = this.analyzeLoggingNoInfo(event);
 
         // Then - now expects null for insignificant actions
         assertNull(feedback);

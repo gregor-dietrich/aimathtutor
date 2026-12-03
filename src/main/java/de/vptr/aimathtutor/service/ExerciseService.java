@@ -170,8 +170,8 @@ public class ExerciseService {
      *            the exercise data transfer object with creation details
      * @return the created {@link ExerciseViewDto}
      * @throws ValidationException
-     *             if required fields are missing, the title or content holds U+0000, references are invalid, or the
-     *             session has ended
+     *             if required fields are missing, the title, content or a Graspable Math text holds U+0000, references
+     *             are invalid, or the session has ended
      * @throws PermissionDeniedException
      *             if the caller may not add exercises
      */
@@ -179,7 +179,7 @@ public class ExerciseService {
     public ExerciseViewDto createExercise(final @Valid ExerciseDto exerciseDto) {
         this.permissionService.requireExerciseAdd();
 
-        requireTitleAndContent(exerciseDto, "Title is required for creating an exercise",
+        requireStorableTexts(exerciseDto, "Title is required for creating an exercise",
                 "Content is required for creating an exercise");
 
         requireGraspableTarget(exerciseDto);
@@ -213,8 +213,8 @@ public class ExerciseService {
      *            the new exercise data
      * @return the updated {@link ExerciseViewDto}
      * @throws ValidationException
-     *             if the exercise is not found, required fields are missing, the title or content holds U+0000,
-     *             references are invalid, or the session has ended
+     *             if the exercise is not found, required fields are missing, the title, content or a Graspable Math
+     *             text holds U+0000, references are invalid, or the session has ended
      * @throws PermissionDeniedException
      *             if the caller may not edit exercises
      */
@@ -223,7 +223,7 @@ public class ExerciseService {
         this.permissionService.requireExerciseEdit();
 
         // Validate required fields for PUT
-        requireTitleAndContent(exerciseDto, "Title is required for updating an exercise",
+        requireStorableTexts(exerciseDto, "Title is required for updating an exercise",
                 "Content is required for updating an exercise");
 
         final ExerciseEntity existingExercise = this.requireExerciseFound(publicId);
@@ -317,16 +317,20 @@ public class ExerciseService {
         }
     }
 
-    private static void requireTitleAndContent(final ExerciseDto exerciseDto, final String titleMessage,
+    /** Refuses a title or content that displays as blank, and any of the five stored texts that hold U+0000. */
+    private static void requireStorableTexts(final ExerciseDto exerciseDto, final String titleMessage,
             final String contentMessage) {
         if (VisibleTextUtil.displaysAsBlank(exerciseDto.title)) {
             throw new ValidationException(titleMessage);
         }
-        if (exerciseDto.content == null || exerciseDto.content.isBlank()) {
+        if (VisibleTextUtil.displaysAsBlank(exerciseDto.content)) {
             throw new ValidationException(contentMessage);
         }
         StoredTextUtil.requireNoNul(exerciseDto.title);
         StoredTextUtil.requireNoNul(exerciseDto.content);
+        StoredTextUtil.requireNoNul(exerciseDto.graspableInitialExpression);
+        StoredTextUtil.requireNoNul(exerciseDto.graspableTargetExpression);
+        StoredTextUtil.requireNoNul(exerciseDto.graspableHints);
     }
 
     /** If Graspable Math is enabled, a target expression is required. */

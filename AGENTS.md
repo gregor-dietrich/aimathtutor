@@ -348,6 +348,20 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
   start at most 10 provider calls a minute. Reopen it if a call can hold a
   database connection across the provider wait, or if memory or outbound
   connections run out under load.
+- **Rows of AI calls no limit counts (accepted risk):** a math action that gets
+  feedback is saved as one AI interaction and an exercise question as two, the
+  question and the answer (`AiInteractionLogger`), also where no limit counts
+  the call: the per-user AI rate limit refused it (its "too many requests"
+  hint is saved), the mock provider answered it (the seeded default, which the
+  limit skips), it is completion feedback (given before the limit), or the
+  tutor is disabled (a question gets the offline answer). Only how fast a
+  signed-in user's browser sends math actions or questions bounds those rows.
+  They are kept so that a session's details show every action the student
+  took, refused ones included. How large each row may be, and the
+  session-details page reading all of a session's rows at once, are not
+  accepted here (#421). Reopen it (count every saved call against a limit, or
+  stop saving those no limit counts) if the growth of `ai_interactions` or
+  crowded session details are reported.
 - **Unbounded reply reads (accepted risk):** a discussion page returns each
   thread's newest three replies, but its window query ranks every visible reply
   of the page's threads, and "Show earlier replies" (`listReplies`) returns and
@@ -548,9 +562,11 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
     or wrong. A refusal is a `THROTTLED` result, which the sign-in page shows as
     a notification.
   - `AuthService` refuses a username longer than the `users.username` column
-    (255 characters) as invalid credentials, before the throttle: no account
-    has one, and the size cap counts keys, not bytes, so the throttle never
-    keeps one.
+    (255 characters), or one holding U+0000 after the trim that removes it at
+    either end, as invalid credentials, before the throttle: no account has
+    one. The size cap counts keys, not bytes, so the throttle never keeps a
+    long one, and U+0000 never reaches the user lookup, where PostgreSQL would
+    fail the query.
   - **Password checks of overlapping sign-ins (accepted risk):** the check
     before the user lookup only reads the buckets, so every sign-in that starts
     while they are unlocked gets the lookup and a password check; one committed
@@ -723,17 +739,34 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
   refuses `Html` and `LitRenderer` imports (`IllegalImport.RawHtml`) and the
   words `innerHTML`, `outerHTML` and `insertAdjacentHTML` outside comments
   (`RegexpSinglelineJava.InnerHtml`).
-- **Free-text names** (group and lesson names, exercise titles) are refused when
-  they display as blank: `VisibleTextUtil.displaysAsBlank` (`util/`) counts a
-  text as blank unless it holds a letter, number, punctuation mark or symbol
-  other than the four Hangul fillers, U+2800 and U+1D159. The services check the
-  value they store, and the admin dialogs check the field with the same method;
-  the rank dialog shares that field, while `UserRankService` keeps its own rule.
-  A text with a visible character anywhere is not blank, invisible characters
-  included, since ZWJ and ZWNJ belong in emoji and in Persian and Indic text.
-  These names, exercise content and comments are refused when they hold U+0000
-  (`StoredTextUtil.requireNoNul`), which PostgreSQL text cannot store.
-  Names are not normalised: NFKC would rewrite maths notation (`x²` to `x2`).
+- **Text that displays as blank is refused:** free-text names (group and
+  lesson names, exercise titles), exercise content and comments.
+  `VisibleTextUtil.displaysAsBlank` (`util/`) counts a text as blank unless it
+  holds a letter, number, punctuation mark or symbol other than the four Hangul
+  fillers, U+2800 and U+1D159. The services check the value they store (a
+  comment after trimming), and the admin dialogs check their name, title and
+  exercise-content fields with the same method; the rank dialog shares the
+  name field, while `UserRankService` keeps its own rule. A text with a visible
+  character anywhere is not blank, invisible characters included, since ZWJ
+  and ZWNJ belong in emoji and in Persian and Indic text. Names are not
+  normalised: NFKC would rewrite maths notation (`x²` to `x2`). Lesson and
+  group names longer than their 255-character column are refused in the
+  service (`StoredTextUtil.requireStorableName`, counting code points as the
+  column does), not by an entity `@Size`: Bean Validation checks an update at
+  the commit's flush, where the refusal reaches the caller wrapped as a failed
+  commit. Nor does the dialog's name field set a maximum length: Vaadin counts
+  it in UTF-16 units, so it would refuse a 255-character name holding an emoji.
+- **No write stores U+0000**, which PostgreSQL text cannot hold. Free-text
+  names, exercise content and its Graspable Math fields, comments, moderation
+  reasons, avatar emojis, AI configuration values and a math action's final
+  expression are refused when they hold it (`StoredTextUtil.requireNoNul`).
+  The AI interaction log, which has no user to show a refusal to, stores its
+  texts without it (`StoredTextUtil.withoutNul`); it also cuts an event type to
+  its 50-character column and stores a blank one as `UNKNOWN`. A new user-text
+  column gets one or the other. Admin `LIKE` search terms drop it before the
+  query (`SearchPatternUtil.escapeLike`); a search by email address sends only
+  its blind index. Sign-in refuses a username holding it (see the login
+  throttle).
 - **User and rank writes are version-checked.** `UserService` and
   `UserRankService` refuse a DTO whose non-null `version` differs from the
   stored one (`BaseEntity.requireVersion`, `AppConstants.STALE_EDIT_MESSAGE`),

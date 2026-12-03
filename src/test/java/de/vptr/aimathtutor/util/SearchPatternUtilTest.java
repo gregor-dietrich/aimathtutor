@@ -32,4 +32,12 @@ class SearchPatternUtilTest {
         assertEquals("%50!%off%", SearchPatternUtil.containsPattern("50%off"));
         assertEquals("%a!_b%", SearchPatternUtil.containsPattern("a_b"));
     }
+
+    @Test
+    @DisplayName("escapeLike and containsPattern drop U+0000, which PostgreSQL text cannot hold")
+    void nulIsDropped() {
+        assertEquals("ab", SearchPatternUtil.escapeLike("a\0b"));
+        assertEquals("", SearchPatternUtil.escapeLike("\0"));
+        assertEquals("%a!%b%", SearchPatternUtil.containsPattern("a\0%\0b"));
+    }
 }

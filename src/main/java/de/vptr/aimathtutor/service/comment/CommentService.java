@@ -42,6 +42,7 @@ import de.vptr.aimathtutor.util.AppConstants;
 import de.vptr.aimathtutor.util.LogUtil;
 import de.vptr.aimathtutor.util.SearchPatternUtil;
 import de.vptr.aimathtutor.util.StoredTextUtil;
+import de.vptr.aimathtutor.util.VisibleTextUtil;
 
 /**
  * Service for managing comments: creation, editing, deletion, listing and moderation. Delegates specialized concerns to
@@ -204,7 +205,7 @@ public class CommentService {
     public CommentViewDto createComment(final @Valid CommentDto dto) {
         final UserEntity author = this.authService.requireCurrentUser();
         final Long authorId = Objects.requireNonNull(author.id);
-        LOG.infof("Creating comment for exercisePublicId=%s, authorId=%s", LogUtil.safe(dto.exercisePublicId),
+        LOG.debugf("Creating comment for exercisePublicId=%s, authorId=%s", LogUtil.safe(dto.exercisePublicId),
                 authorId);
 
         this.permissionService.requireCommentAdd();
@@ -241,7 +242,7 @@ public class CommentService {
         // 6. Fire CDI event for real-time updates
         this.fireCommentCreated(comment, exercise, author);
 
-        LOG.infof("Comment created successfully: commentId=%s, exercisePublicId=%s, authorId=%s",
+        LOG.debugf("Comment created successfully: commentId=%s, exercisePublicId=%s, authorId=%s",
                 LogUtil.safe(comment.id), LogUtil.safe(exercisePublicId), LogUtil.safe(authorId));
         return new CommentViewDto(comment);
     }
@@ -249,7 +250,7 @@ public class CommentService {
     private static String requireContent(final CommentDto dto, final Long authorId) {
         final String content = dto.content;
         if (content == null || content.isBlank()) {
-            LOG.warnf("Comment creation failed: empty content for exercisePublicId=%s, authorId=%s",
+            LOG.debugf("Comment creation failed: empty content for exercisePublicId=%s, authorId=%s",
                     LogUtil.safe(dto.exercisePublicId), LogUtil.safe(authorId));
             throw new ValidationException("Content is required");
         }
@@ -268,17 +269,17 @@ public class CommentService {
     private ExerciseEntity requireCommentableExercise(final String exercisePublicId, final Long authorId) {
         final ExerciseEntity exercise = this.exerciseRepository.findByPublicId(exercisePublicId).orElse(null);
         if (exercise == null) {
-            LOG.warnf("Comment creation failed: exercise not found for exercisePublicId=%s, authorId=%s",
+            LOG.debugf("Comment creation failed: exercise not found for exercisePublicId=%s, authorId=%s",
                     LogUtil.safe(exercisePublicId), LogUtil.safe(authorId));
             throw new ValidationException("Exercise not found");
         }
         if (!exercise.published) {
-            LOG.warnf("Comment creation failed: exercise not published for exercisePublicId=%s, authorId=%s",
+            LOG.debugf("Comment creation failed: exercise not published for exercisePublicId=%s, authorId=%s",
                     LogUtil.safe(exercisePublicId), LogUtil.safe(authorId));
             throw new ValidationException("Cannot comment on unpublished exercise");
         }
         if (!exercise.commentable) {
-            LOG.warnf("Comment creation failed: comments not allowed for exercisePublicId=%s, authorId=%s",
+            LOG.debugf("Comment creation failed: comments not allowed for exercisePublicId=%s, authorId=%s",
                     LogUtil.safe(exercisePublicId), LogUtil.safe(authorId));
             throw new ValidationException("Comments not allowed on this exercise");
         }
@@ -356,8 +357,9 @@ public class CommentService {
     }
 
     /**
-     * Trims comment content and refuses it when it holds a NUL character or is empty after trimming. Otherwise the
-     * content is stored without HTML encoding: every view escapes it where it shows it.
+     * Trims comment content and refuses it when it holds a NUL character or displays as blank (empty after trimming, or
+     * only invisible characters). Otherwise the content is stored without HTML encoding: every view escapes it where it
+     * shows it.
      *
      * @param content
      *            raw comment content
@@ -366,7 +368,7 @@ public class CommentService {
     private static String trimmedContent(final String content) {
         StoredTextUtil.requireNoNul(content);
         final String trimmed = content.trim();
-        if (trimmed.isEmpty()) {
+        if (VisibleTextUtil.displaysAsBlank(trimmed)) {
             throw new ValidationException("Comment content cannot be blank");
         }
         return trimmed;
@@ -419,7 +421,7 @@ public class CommentService {
     public CommentViewDto editComment(final String commentPublicId, final @Valid CommentDto dto) {
         final UserEntity editor = this.authService.requireCurrentUser();
         final Long editorId = editor.id;
-        LOG.infof("Attempting to edit comment: commentPublicId=%s, editorId=%s", LogUtil.safe(commentPublicId),
+        LOG.debugf("Attempting to edit comment: commentPublicId=%s, editorId=%s", LogUtil.safe(commentPublicId),
                 editorId);
 
         final CommentEntity comment = this.requireExistingComment(commentPublicId, "Edit", editorId);
@@ -427,7 +429,7 @@ public class CommentService {
         this.commentPermissionService.requireMayEdit(comment, editor);
         final boolean isAuthor = this.commentPermissionService.isAuthor(comment, editor);
         // Update content
-        if (dto.content != null && !dto.content.isBlank()) {
+        if (dto.content != null) {
             comment.content = trimmedContent(dto.content);
             this.commentRepository.persist(comment);
             LOG.infof("Comment edited successfully: commentPublicId=%s, editorId=%s, isAuthor=%s",

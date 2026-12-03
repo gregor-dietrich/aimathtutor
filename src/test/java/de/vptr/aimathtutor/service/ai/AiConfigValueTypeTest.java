@@ -13,6 +13,7 @@ import jakarta.validation.ValidationException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -24,6 +25,7 @@ import de.vptr.aimathtutor.dto.SessionCredentials;
 import de.vptr.aimathtutor.entity.AiConfigEntity;
 import de.vptr.aimathtutor.repository.AiConfigRepository;
 import de.vptr.aimathtutor.repository.UserRepository;
+import de.vptr.aimathtutor.util.AppConstants;
 import de.vptr.aimathtutor.util.TestSessionCredentials;
 import io.quarkus.test.TestTransaction;
 import io.quarkus.test.junit.QuarkusTest;
@@ -88,5 +90,18 @@ class AiConfigValueTypeTest {
         final var ex = assertThrows(ValidationException.class, () -> this.aiConfigService
                 .updateMultipleConfigs(List.of(new AiConfigUpdateDto(KEY, value)), this.credentials));
         assertEquals(expectedMessage, ex.getMessage());
+    }
+
+    @Test
+    @DisplayName("a saved value holding U+0000 is refused with the NUL message and nothing is stored")
+    @TestTransaction
+    void testNulCharacterRefused() {
+        this.persistTypedConfig(ConfigType.STRING);
+
+        final var ex = assertThrows(ValidationException.class, () -> this.aiConfigService.updateMultipleConfigs(
+                List.of(new AiConfigUpdateDto(KEY, "a" + Character.toString(0) + "b")), this.credentials));
+
+        assertEquals(AppConstants.NUL_CHARACTER_MESSAGE, ex.getMessage());
+        assertEquals("1", this.aiConfigRepository.findByConfigKey(KEY).orElseThrow().configValue);
     }
 }

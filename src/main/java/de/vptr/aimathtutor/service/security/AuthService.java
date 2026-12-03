@@ -280,10 +280,11 @@ public class AuthService {
         }
 
         final String usernameKey = username.toLowerCase(Locale.ROOT).trim();
-        // No account has a longer username, so a longer one is refused before the throttle, whose keys would keep
-        // every character of it
-        if (usernameKey.length() > USERNAME_COLUMN_LENGTH) {
-            LOG.trace("Username is longer than any stored one");
+        // No account has a longer username or one holding U+0000 (PostgreSQL text cannot store it), so either is
+        // refused before the throttle, whose keys would keep every character of it, and before a lookup that would
+        // fail as a database error
+        if (noAccountCanHave(usernameKey)) {
+            LOG.trace("Username is longer than any stored one or holds U+0000");
             return AuthResultDto.invalidCredentials();
         }
 
@@ -314,6 +315,11 @@ public class AuthService {
         Objects.requireNonNull(user);
 
         return this.signIn(user, password, usernameKey, usernameIpKey, clientKey);
+    }
+
+    /** Whether no account can have this username key: it is longer than the column or holds U+0000. */
+    private static boolean noAccountCanHave(final String usernameKey) {
+        return usernameKey.length() > USERNAME_COLUMN_LENGTH || usernameKey.chars().anyMatch(c -> c == 0);
     }
 
     /**

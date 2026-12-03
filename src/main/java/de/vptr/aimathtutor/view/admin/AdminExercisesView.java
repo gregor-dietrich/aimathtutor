@@ -313,7 +313,7 @@ public class AdminExercisesView extends AbstractAdminView {
                 .withValidator(value -> !VisibleTextUtil.displaysAsBlank(value), "Title is required")
                 .bind(exercise1 -> exercise1.title, (exercise1, value) -> exercise1.title = value);
         this.binder.forField(contentField)
-                .withValidator(value -> value != null && !value.isBlank(), "Content is required")
+                .withValidator(value -> !VisibleTextUtil.displaysAsBlank(value), "Content is required")
                 .bind(exercise1 -> exercise1.content, (exercise1, value) -> exercise1.content = value);
         this.binder.bind(publishedField, exercise1 -> exercise1.published,
                 (exercise1, value) -> exercise1.published = value);

@@ -37,14 +37,15 @@ public final class SearchPatternUtil {
     /**
      * Escapes the {@code LIKE} metacharacters ({@code !}, {@code %}, {@code _}) in the given term so they are treated
      * literally. The escape character itself is escaped first to avoid double-escaping the escapes added for {@code %}
-     * and {@code _}.
+     * and {@code _}. U+0000 is removed first: PostgreSQL text cannot hold it, so a bound pattern with one fails as a
+     * database error, and no stored text has one to find (a term {@code a U+0000 b} searches for {@code ab}).
      *
      * @param term
      *            the raw search term
-     * @return the term with {@code LIKE} metacharacters escaped
+     * @return the term without U+0000 and with {@code LIKE} metacharacters escaped
      */
     public static String escapeLike(final String term) {
-        return term.replace("!", "!!").replace("%", "!%").replace("_", "!_");
+        return term.replace("\0", "").replace("!", "!!").replace("%", "!%").replace("_", "!_");
     }
 
     /**

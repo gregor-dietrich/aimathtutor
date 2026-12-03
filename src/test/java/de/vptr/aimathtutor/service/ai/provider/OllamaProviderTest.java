@@ -7,6 +7,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.util.ArrayList;
+
 import jakarta.inject.Inject;
 
 import org.junit.jupiter.api.DisplayName;
@@ -18,6 +20,7 @@ import de.vptr.aimathtutor.dto.GraspableEventDto;
 import de.vptr.aimathtutor.service.ai.JsonRepairService;
 import de.vptr.aimathtutor.service.ai.OllamaService;
 import de.vptr.aimathtutor.service.ai.PromptBuilderService;
+import de.vptr.aimathtutor.util.TestLogCapture;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.junit.QuarkusTest;
 
@@ -64,7 +67,11 @@ class OllamaProviderTest {
         when(this.ollamaService.generateContent("prompt")).thenReturn("{\"type\":\"HINT\"}");
         when(this.jsonRepairService.parseFeedbackFromJson("{\"type\":\"HINT\"}")).thenReturn(expected);
 
-        final var result = this.ollamaAiProvider.analyzeMathAction(event, context);
+        final var results = new ArrayList<AiFeedbackDto>();
+        final var lines = TestLogCapture.infoOrAbove(OllamaProvider.class,
+                () -> results.add(this.ollamaAiProvider.analyzeMathAction(event, context)));
+        assertTrue(lines.isEmpty(), () -> "Unexpected log lines: " + lines);
+        final var result = results.getFirst();
 
         assertNotNull(result);
         assertEquals("Factor out the common term.", result.message);
