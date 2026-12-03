@@ -30,6 +30,7 @@ import de.vptr.aimathtutor.repository.UserRepository;
 import de.vptr.aimathtutor.service.UserRankService;
 import de.vptr.aimathtutor.service.UserService;
 import de.vptr.aimathtutor.util.AppConstants;
+import de.vptr.aimathtutor.util.TestUserRankFactory;
 import io.quarkus.test.TestTransaction;
 import io.quarkus.test.junit.QuarkusTest;
 
@@ -65,7 +66,7 @@ class SessionEndedWriteTest {
     }
 
     private static UserRankDto validRankDto() {
-        return new UserRankDto("Rank" + UUID.randomUUID().toString().substring(0, 8));
+        return TestUserRankFactory.named("Rank" + UUID.randomUUID().toString().substring(0, 8));
     }
 
     static Stream<Arguments> writes() {

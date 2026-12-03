@@ -31,7 +31,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import de.vptr.aimathtutor.dto.Permission;
 import de.vptr.aimathtutor.dto.UserDto;
-import de.vptr.aimathtutor.dto.UserRankDto;
 import de.vptr.aimathtutor.dto.UserViewDto;
 import de.vptr.aimathtutor.repository.UserRankRepository;
 import de.vptr.aimathtutor.repository.UserRepository;
@@ -123,7 +122,7 @@ class LastAdministratorConcurrencyTest {
                 assertRefused("User not found", () -> this.userService.updateUser(UNKNOWN_PUBLIC_ID, update));
             case "deleteUser" -> assertFalse(this.userService.deleteUser(UNKNOWN_PUBLIC_ID));
             default -> assertRefused("User rank not found",
-                    () -> this.userRankService.updateRank(UNKNOWN_PUBLIC_ID, new UserRankDto("unknown")));
+                    () -> this.userRankService.updateRank(UNKNOWN_PUBLIC_ID, TestUserRankFactory.named("unknown")));
         }
         order.verify(this.userRepository).lockAdministrators();
         switch (method) {

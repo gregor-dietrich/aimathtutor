@@ -87,13 +87,6 @@ public class GoogleResponseDto {
     }
 
     /**
-     * Check if the response is empty or missing candidates
-     */
-    public boolean isEmptyResponse() {
-        return this.candidates == null || this.candidates.isEmpty();
-    }
-
-    /**
      * Check if the response was truncated due to the token limit (Google reports {@code "MAX_TOKENS"} as the finish
      * reason).
      */

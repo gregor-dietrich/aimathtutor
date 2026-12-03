@@ -39,6 +39,7 @@ import de.vptr.aimathtutor.repository.UserRepository;
 import de.vptr.aimathtutor.service.security.AuthService;
 import de.vptr.aimathtutor.service.security.PermissionService;
 import de.vptr.aimathtutor.util.AppConstants;
+import de.vptr.aimathtutor.util.TestExerciseFactory;
 import de.vptr.aimathtutor.util.UlidUtil;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.TestTransaction;
@@ -87,7 +88,7 @@ class ExerciseServiceTest {
 
     private ExerciseDto buildDto(final boolean published) {
         final var suffix = UUID.randomUUID().toString().substring(0, 8);
-        return new ExerciseDto("Exercise " + suffix, "Content for " + suffix, null, published, false);
+        return TestExerciseFactory.exerciseDto("Exercise " + suffix, "Content for " + suffix, null, published, false);
     }
 
     @Test
@@ -148,7 +149,7 @@ class ExerciseServiceTest {
     void shouldRefuseCreatingExerciseWhenSessionEnded() {
         Mockito.when(this.authService.requireCurrentUser())
                 .thenThrow(new ValidationException(AppConstants.SESSION_ENDED_MESSAGE));
-        final ExerciseDto exerciseDto = new ExerciseDto("Title", "Content", null, true, true);
+        final ExerciseDto exerciseDto = TestExerciseFactory.exerciseDto("Title", "Content", null, true, true);
 
         final var ex = assertThrows(ValidationException.class, () -> this.exerciseService.createExercise(exerciseDto));
         assertEquals(AppConstants.SESSION_ENDED_MESSAGE, ex.getMessage());

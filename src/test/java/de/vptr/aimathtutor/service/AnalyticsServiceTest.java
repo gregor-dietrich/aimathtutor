@@ -20,7 +20,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import de.vptr.aimathtutor.dto.AiInteractionViewDto;
-import de.vptr.aimathtutor.dto.ExerciseDto;
 import de.vptr.aimathtutor.dto.ExerciseViewDto;
 import de.vptr.aimathtutor.dto.SessionCredentials;
 import de.vptr.aimathtutor.dto.StudentProgressSummaryDto;
@@ -35,6 +34,7 @@ import de.vptr.aimathtutor.repository.StudentSessionRepository;
 import de.vptr.aimathtutor.repository.UserRepository;
 import de.vptr.aimathtutor.service.security.AuthService;
 import de.vptr.aimathtutor.service.security.PermissionService;
+import de.vptr.aimathtutor.util.TestExerciseFactory;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.TestTransaction;
 import io.quarkus.test.junit.QuarkusTest;
@@ -86,7 +86,8 @@ class AnalyticsServiceTest {
     private Long createExercise() {
         when(this.authService.requireCurrentUser()).thenReturn(this.userRepository.findByUsername("teacher"));
         final var suffix = UUID.randomUUID().toString().substring(0, 8);
-        final var dto = new ExerciseDto("analytics_ex_" + suffix, "content " + suffix, null, true, false);
+        final var dto =
+                TestExerciseFactory.exerciseDto("analytics_ex_" + suffix, "content " + suffix, null, true, false);
         final ExerciseViewDto created = this.exerciseService.createExercise(dto);
         return created.id;
     }
@@ -384,7 +385,8 @@ class AnalyticsServiceTest {
     void testSearchSessions_substring() {
         when(this.authService.requireCurrentUser()).thenReturn(this.userRepository.findByUsername("teacher"));
         final var part = UUID.randomUUID().toString();
-        final var dto = new ExerciseDto("Before " + part + " after", "content " + UUID.randomUUID(), null, true, false);
+        final var dto = TestExerciseFactory.exerciseDto("Before " + part + " after", "content " + UUID.randomUUID(),
+                null, true, false);
         final String sessionId = this.createSessionFor(this.studentId(), this.exerciseService.createExercise(dto).id);
 
         // Neither term occurs in the other field, so each finds the session through its own
@@ -401,7 +403,7 @@ class AnalyticsServiceTest {
     @DisplayName("searchSessions finds an exercise title with a dotted capital I")
     void testSearchSessions_dottedCapitalI() {
         when(this.authService.requireCurrentUser()).thenReturn(this.userRepository.findByUsername("teacher"));
-        final var dto = new ExerciseDto("İstanbul", "content " + UUID.randomUUID(), null, true, false);
+        final var dto = TestExerciseFactory.exerciseDto("İstanbul", "content " + UUID.randomUUID(), null, true, false);
         final Long exerciseId = this.exerciseService.createExercise(dto).id;
         final String sessionId = this.createSessionFor(this.studentId(), exerciseId);
 

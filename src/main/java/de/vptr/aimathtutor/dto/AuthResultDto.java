@@ -70,13 +70,4 @@ public final class AuthResultDto {
     public String getMessage() {
         return this.message;
     }
-
-    /**
-     * Convenience boolean indicating whether authentication succeeded.
-     *
-     * @return true if status == SUCCESS
-     */
-    public boolean isSuccess() {
-        return this.status == Status.SUCCESS;
-    }
 }

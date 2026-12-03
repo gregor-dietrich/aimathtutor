@@ -16,9 +16,6 @@ public class UserGroupViewDto {
     @Nullable
     public Long userCount;
 
-    public UserGroupViewDto() {
-    }
-
     /**
      * Constructs a UserGroupViewDto from a UserGroupEntity.
      */

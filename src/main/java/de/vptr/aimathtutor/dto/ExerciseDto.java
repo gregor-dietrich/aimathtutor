@@ -75,34 +75,4 @@ public class ExerciseDto {
     @Size(max = AppConstants.EXERCISE_HINTS_MAX_LENGTH, message = "Hints must not exceed {max} characters")
     @Nullable
     public String graspableHints;
-
-    /**
-     * Creates an empty DTO.
-     */
-    public ExerciseDto() {
-    }
-
-    /**
-     * Constructs an ExerciseDto with the given exercise details.
-     *
-     * @param title
-     *            the exercise title
-     * @param content
-     *            the exercise content
-     * @param lessonPublicId
-     *            the parent lesson's public ID
-     * @param published
-     *            whether the exercise is published
-     * @param commentable
-     *            whether comments are enabled
-     */
-    public ExerciseDto(@Nullable final String title, @Nullable final String content,
-            @Nullable final String lessonPublicId, @Nullable final Boolean published,
-            @Nullable final Boolean commentable) {
-        this.title = title;
-        this.content = content;
-        this.lessonPublicId = lessonPublicId;
-        this.published = published;
-        this.commentable = commentable;
-    }
 }

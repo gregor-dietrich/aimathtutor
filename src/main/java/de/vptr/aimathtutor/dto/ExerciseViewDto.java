@@ -52,9 +52,6 @@ public class ExerciseViewDto {
     @Nullable
     public String graspableHints;
 
-    public ExerciseViewDto() {
-    }
-
     /**
      * Constructs an ExerciseViewDto from an ExerciseEntity.
      */
@@ -79,14 +76,6 @@ public class ExerciseViewDto {
             this.graspableDifficulty = entity.graspableDifficulty;
             this.graspableHints = entity.graspableHints;
         }
-    }
-
-    /**
-     * Getter for publicId
-     */
-    @Nullable
-    public String getPublicId() {
-        return this.publicId;
     }
 
     /**

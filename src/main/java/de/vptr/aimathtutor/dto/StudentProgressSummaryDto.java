@@ -27,9 +27,6 @@ public class StudentProgressSummaryDto {
     @Nullable
     public LocalDateTime lastActivity;
 
-    public StudentProgressSummaryDto() {
-    }
-
     /**
      * Constructs a StudentProgressSummaryDto with the specified parameters.
      */

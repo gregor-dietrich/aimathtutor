@@ -23,10 +23,23 @@ public final class TestUserRankFactory {
      * @return the rank DTO
      */
     public static UserRankDto rankWithout(@Nullable final Permission missing) {
-        final var dto = new UserRankDto("Rank_" + UUID.randomUUID().toString().substring(0, 8));
+        final var dto = named("Rank_" + UUID.randomUUID().toString().substring(0, 8));
         for (final var permission : Permission.values()) {
             dto.set(permission, permission != missing);
         }
+        return dto;
+    }
+
+    /**
+     * Builds a rank DTO with the given name and no permission set.
+     *
+     * @param name
+     *            the rank name
+     * @return the rank DTO
+     */
+    public static UserRankDto named(final String name) {
+        final var dto = new UserRankDto();
+        dto.name = name;
         return dto;
     }
 }

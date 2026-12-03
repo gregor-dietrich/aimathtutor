@@ -34,9 +34,6 @@ public class GoogleRequestDto {
         @Nullable
         public String role; // "user" or "model"
 
-        public Content() {
-        }
-
         public Content(final String text) {
             this.parts = List.of(new Part(text));
             this.role = "user";
@@ -49,9 +46,6 @@ public class GoogleRequestDto {
     public static class Part {
         @Nullable
         public String text;
-
-        public Part() {
-        }
 
         public Part(final String text) {
             this.text = text;
@@ -68,9 +62,6 @@ public class GoogleRequestDto {
         @JsonProperty("maxOutputTokens")
         public Integer maxOutputTokens;
 
-        public GenerationConfig() {
-        }
-
         public GenerationConfig(final Double temperature, final Integer maxOutputTokens) {
             this.temperature = temperature;
             this.maxOutputTokens = maxOutputTokens;
@@ -85,9 +76,6 @@ public class GoogleRequestDto {
         public String category;
         @Nullable
         public String threshold;
-
-        public SafetySetting() {
-        }
 
         public SafetySetting(final String category, final String threshold) {
             this.category = category;

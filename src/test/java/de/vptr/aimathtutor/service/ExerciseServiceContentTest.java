@@ -29,6 +29,7 @@ import de.vptr.aimathtutor.repository.UserRepository;
 import de.vptr.aimathtutor.service.security.AuthService;
 import de.vptr.aimathtutor.service.security.PermissionService;
 import de.vptr.aimathtutor.util.AppConstants;
+import de.vptr.aimathtutor.util.TestExerciseFactory;
 import de.vptr.aimathtutor.util.TestTexts;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.TestTransaction;
@@ -63,7 +64,7 @@ class ExerciseServiceContentTest {
 
     private ExerciseDto buildDto(final boolean published) {
         final var suffix = UUID.randomUUID().toString().substring(0, 8);
-        return new ExerciseDto("Exercise " + suffix, "Content for " + suffix, null, published, false);
+        return TestExerciseFactory.exerciseDto("Exercise " + suffix, "Content for " + suffix, null, published, false);
     }
 
     /** An exercise carrying every flag and Graspable field, to see that an update replaces them. */
@@ -124,7 +125,7 @@ class ExerciseServiceContentTest {
     @TestTransaction
     void requiredFieldMessages(final String operation, final String title, final String content, final String message) {
         final ExerciseViewDto existing = this.exerciseService.createExercise(this.buildDto(false));
-        final ExerciseDto dto = new ExerciseDto(title, content, null, null, null);
+        final ExerciseDto dto = TestExerciseFactory.exerciseDto(title, content, null, null, null);
 
         final var thrown = assertThrows(ValidationException.class, () -> {
             switch (operation) {
@@ -149,8 +150,9 @@ class ExerciseServiceContentTest {
     @TestTransaction
     void titleOrContent_displayingAsBlank_refused(final String field, final String blank) {
         final ExerciseViewDto existing = this.exerciseService.createExercise(this.buildDto(false));
-        final ExerciseDto dto = "Title".equals(field) ? new ExerciseDto(blank, "Content", null, null, null)
-                : new ExerciseDto("Title", blank, null, null, null);
+        final ExerciseDto dto =
+                "Title".equals(field) ? TestExerciseFactory.exerciseDto(blank, "Content", null, null, null)
+                        : TestExerciseFactory.exerciseDto("Title", blank, null, null, null);
 
         final var onCreate = assertThrows(ValidationException.class, () -> this.exerciseService.createExercise(dto));
         final var onUpdate = assertThrows(ValidationException.class,
@@ -172,7 +174,7 @@ class ExerciseServiceContentTest {
     void nulCharacter_refused(final String operation, final String field) {
         final ExerciseViewDto existing = this.exerciseService.createExercise(this.buildDto(false));
         final String nul = "a" + Character.toString(0) + "b";
-        final ExerciseDto dto = new ExerciseDto("Title", "Content", null, null, null);
+        final ExerciseDto dto = TestExerciseFactory.exerciseDto("Title", "Content", null, null, null);
         switch (field) {
             case "title" -> dto.title = nul;
             case "content" -> dto.content = nul;
@@ -216,7 +218,7 @@ class ExerciseServiceContentTest {
         assertTrue(created.commentable);
         assertTrue(created.graspableEnabled);
 
-        final ExerciseDto update = new ExerciseDto("Replaced", "Replaced content", null, null, null);
+        final ExerciseDto update = TestExerciseFactory.exerciseDto("Replaced", "Replaced content", null, null, null);
         final ExerciseViewDto updated = this.exerciseService.updateExercise(created.publicId, update);
 
         assertFalse(updated.published);

@@ -33,6 +33,7 @@ import com.vaadin.flow.server.VaadinRequest;
 import com.vaadin.flow.server.VaadinSession;
 
 import de.vptr.aimathtutor.dto.Appearance;
+import de.vptr.aimathtutor.dto.AuthResultDto;
 import de.vptr.aimathtutor.entity.UserEntity;
 import de.vptr.aimathtutor.event.UserAccountChangedEvent;
 import de.vptr.aimathtutor.repository.UserRepository;
@@ -84,7 +85,7 @@ class AuthServiceSessionTest {
             final VaadinSession mockSess = mock(VaadinSession.class);
             mockedSession.when(VaadinSession::getCurrent).thenReturn(mockSess);
 
-            assertTrue(this.authService.authenticate("teacher", "teacher").isSuccess());
+            assertEquals(AuthResultDto.Status.SUCCESS, this.authService.authenticate("teacher", "teacher").getStatus());
 
             final var teacher = this.userRepository.findByUsername("teacher");
             verify(mockSess).setAttribute(USER_PUBLIC_ID_KEY, teacher.publicId);
@@ -289,9 +290,9 @@ class AuthServiceSessionTest {
             mockedSession.when(VaadinSession::getCurrent).thenReturn(mockSess);
             assertNull(this.authService.currentSessionCredentials(), "not signed in yet");
 
-            assertTrue(this.authService.authenticate("teacher", "teacher").isSuccess());
+            assertEquals(AuthResultDto.Status.SUCCESS, this.authService.authenticate("teacher", "teacher").getStatus());
             final var first = this.authService.currentSessionCredentials();
-            assertTrue(this.authService.authenticate("teacher", "teacher").isSuccess());
+            assertEquals(AuthResultDto.Status.SUCCESS, this.authService.authenticate("teacher", "teacher").getStatus());
             final var second = this.authService.currentSessionCredentials();
 
             final var teacher = this.userRepository.findByUsername("teacher");

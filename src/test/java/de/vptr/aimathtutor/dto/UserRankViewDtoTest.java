@@ -70,20 +70,20 @@ class UserRankViewDtoTest {
     @EnumSource(Permission.class)
     @DisplayName("grantsBeyond is true exactly when a granted permission is missing from the ceiling")
     void grantsBeyondTheCeiling(final Permission permission) {
-        final var view = new UserRankViewDto();
+        final var view = new UserRankViewDto(new UserRankEntity());
         view.set(permission, true);
 
         assertTrue(view.grantsBeyond(EnumSet.noneOf(Permission.class)));
         assertTrue(view.grantsBeyond(EnumSet.complementOf(EnumSet.of(permission))));
         assertFalse(view.grantsBeyond(EnumSet.of(permission)));
-        assertFalse(new UserRankViewDto().grantsBeyond(EnumSet.noneOf(Permission.class)));
+        assertFalse(new UserRankViewDto(new UserRankEntity()).grantsBeyond(EnumSet.noneOf(Permission.class)));
     }
 
     @ParameterizedTest(name = "{0}")
     @EnumSource(Permission.class)
     @DisplayName("hasAny is true for the group of a granted permission only")
     void hasAnyFollowsTheGroup(final Permission permission) {
-        final var view = new UserRankViewDto();
+        final var view = new UserRankViewDto(new UserRankEntity());
         view.set(permission, true);
 
         for (final var group : Permission.Group.values()) {

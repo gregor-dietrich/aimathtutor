@@ -31,23 +31,6 @@ public class GraspableEventDto {
     @Nullable
     public Boolean isComplete; // Whether this action resulted in problem completion
 
-    public GraspableEventDto() {
-    }
-
-    /**
-     * Constructs a GraspableEventDto with the specified parameters.
-     */
-    public GraspableEventDto(final String eventType, final String expressionBefore, final String expressionAfter,
-            final Long studentId, final Long exerciseId, final String sessionId) {
-        this();
-        this.eventType = eventType;
-        this.expressionBefore = expressionBefore;
-        this.expressionAfter = expressionAfter;
-        this.studentId = studentId;
-        this.exerciseId = exerciseId;
-        this.sessionId = sessionId;
-    }
-
     @Override
     public String toString() {
         return "GraspableEventDto{" + "eventType='" + this.eventType + '\'' + ", expressionBefore='"

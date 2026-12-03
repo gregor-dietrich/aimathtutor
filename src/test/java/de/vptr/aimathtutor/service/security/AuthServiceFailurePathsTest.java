@@ -1,7 +1,6 @@
 package de.vptr.aimathtutor.service.security;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -120,8 +119,9 @@ class AuthServiceFailurePathsTest {
         final var username = "locked_" + UUID.randomUUID();
         doReturn(600L).when(this.loginAttemptService).recordFailedAccountAttempt(username);
 
-        final var warnings = TestLogCapture.warnings(LoginThrottle.class,
-                () -> assertFalse(this.authService.authenticate(username, PASSWORD).isSuccess()));
+        final var warnings =
+                TestLogCapture.warnings(LoginThrottle.class, () -> assertNotEquals(AuthResultDto.Status.SUCCESS,
+                        this.authService.authenticate(username, PASSWORD).getStatus()));
 
         assertEquals(List.of("Sign-ins to one account are locked for 600s after repeated failures"), warnings);
     }
@@ -281,7 +281,7 @@ class AuthServiceFailurePathsTest {
                     mock(VaadinSession.class), "unknown_" + UUID.randomUUID(), PASSWORD,
                     AuthServiceLoginThrottleTest.randomDocumentationIpv6());
 
-            assertTrue(rightPassword.isSuccess());
+            assertEquals(AuthResultDto.Status.SUCCESS, rightPassword.getStatus());
             assertEquals("Invalid username or password", wrongPassword.getMessage());
             assertEquals("Invalid username or password", unknownUser.getMessage());
             final var noTransaction = Status.STATUS_NO_TRANSACTION;

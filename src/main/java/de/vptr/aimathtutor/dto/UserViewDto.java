@@ -31,9 +31,6 @@ public class UserViewDto {
     @Nullable
     public LocalDateTime created;
 
-    public UserViewDto() {
-    }
-
     /**
      * Constructs a UserViewDto from a UserEntity.
      */
