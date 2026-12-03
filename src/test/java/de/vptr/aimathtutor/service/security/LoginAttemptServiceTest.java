@@ -552,7 +552,7 @@ class LoginAttemptServiceTest {
     }
 
     @Test
-    @DisplayName("Concurrent password-change attempts never exceed the cap")
+    @DisplayName("Concurrent password-change attempts never exceed the cap, and exactly one uses the last guess")
     void passwordChangeAttemptsAreAtomic() throws Exception {
         final var token = UUID.randomUUID().toString();
         final var threads = 32;

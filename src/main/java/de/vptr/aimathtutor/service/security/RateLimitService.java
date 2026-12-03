@@ -64,6 +64,11 @@ public class RateLimitService {
         });
     }
 
+    /** Number of users with a tracked entry; exists for tests, like {@link #cleanupStaleEntries()}. */
+    int trackedUsers() {
+        return this.userStates.size();
+    }
+
     /**
      * Shuts down the cleanup executor when the service is destroyed.
      */
@@ -83,17 +88,18 @@ public class RateLimitService {
      * @param userId
      *            the user identifier
      * @return true if the call was allowed and recorded, false if rate-limited
+     * @throws IllegalArgumentException
+     *             if the user ID is null or blank
      */
     public boolean tryConsume(final String userId) {
         if (userId == null || userId.isBlank()) {
-            LOG.warn("Refused an AI tutor call without a user ID");
-            return false;
+            throw new IllegalArgumentException("User ID is required");
         }
 
         final Instant now = this.clock.instant();
         final Instant windowStart = now.minusSeconds(WINDOW_SECONDS);
 
-        final Outcome[] outcome = { Outcome.ALLOWED };
+        final Outcome[] outcome = { Outcome.REFUSED_AGAIN };
 
         this.userStates.compute(userId, (ignored, state) -> {
             final List<Instant> recent = (state == null ? List.<Instant>of() : state.calls()).stream()
@@ -101,6 +107,7 @@ public class RateLimitService {
             final Instant lastRefusal = state == null ? null : state.lastRefusal();
 
             if (recent.size() < AI_CALLS_PER_MINUTE) {
+                outcome[0] = Outcome.ALLOWED;
                 return new UserState(Stream.concat(recent.stream(), Stream.of(now)).toList(), lastRefusal);
             }
             outcome[0] = lastRefusal == null || lastRefusal.isBefore(windowStart) ? Outcome.REFUSED_FIRST
