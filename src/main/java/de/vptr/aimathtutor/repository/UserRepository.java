@@ -2,6 +2,7 @@ package de.vptr.aimathtutor.repository;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
@@ -256,7 +257,8 @@ public class UserRepository extends AbstractRepository {
     /**
      * Searches for users matching the given search term. Takes the RAW user-entered term: terms containing {@code @}
      * are treated as an exact email lookup via the blind index (which requires the unmodified plaintext email), all
-     * other terms become a case-insensitive "contains" match on the username with LIKE metacharacters escaped.
+     * other terms become a case-insensitive "contains" match on the username with LIKE metacharacters escaped, both as
+     * PostgreSQL and as Java lower-case it.
      *
      * @param searchTerm
      *            the raw search term; if null or blank, returns all users
@@ -273,6 +275,11 @@ public class UserRepository extends AbstractRepository {
         final var pattern = SearchPatternUtil.containsPattern(trimmed);
         final var q = this.em.createNamedQuery("User.searchByTerm", UserEntity.class);
         q.setParameter("s", pattern);
+        // Usernames are stored in Java's lower case (UserInputRules.normalizeUsername), which differs from
+        // PostgreSQL's for some letters, so they also match the Java-lowercased pattern. Lowercasing the escaped
+        // pattern equals escaping the lowercased term: '!', '%' and '_' have no case mapping and no letter
+        // lowercases to them.
+        q.setParameter("j", pattern.toLowerCase(Locale.ROOT));
         return q.getResultList();
     }
 

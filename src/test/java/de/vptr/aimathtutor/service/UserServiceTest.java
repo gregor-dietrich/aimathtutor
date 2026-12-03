@@ -454,20 +454,28 @@ class UserServiceTest {
     }
 
     @Test
-    @DisplayName("searchUsers finds a legacy username with a dotted capital I")
+    @DisplayName("searchUsers finds a dotted capital I username stored capitalised or lower-cased by Java")
     @TestTransaction
     void testSearchUsers_dottedCapitalI() {
-        // New usernames are ASCII only, so this account stands for one created before that rule
-        final var legacy = new UserEntity();
-        legacy.username = "İstanbul";
-        legacy.password = "pw";
-        legacy.email = "legacy_" + UUID.randomUUID() + "@example.com";
-        legacy.activated = true;
-        legacy.rank = this.userRankRepository.findByPublicId(STUDENT_RANK_PUBLIC_ID).orElseThrow();
-        this.userRepository.persist(legacy);
+        // The capital form is what a pre-4.0.3 account or SQL left behind; the other is what 4.0.3 to 4.x stored
+        // (Java's lower case). The search finds the first through PostgreSQL's LOWER(term), the second through
+        // the Java-lowercased pattern.
+        final var rank = this.userRankRepository.findByPublicId(STUDENT_RANK_PUBLIC_ID).orElseThrow();
+        final var capital = "İstanbul";
+        final var javaLowered = capital.toLowerCase(Locale.ROOT);
+        for (final var username : List.of(capital, javaLowered)) {
+            final var user = new UserEntity();
+            user.username = username;
+            user.password = "pw";
+            user.email = "legacy_" + UUID.randomUUID() + "@example.com";
+            user.activated = true;
+            user.rank = rank;
+            this.userRepository.persist(user);
+        }
 
-        final var results = this.userService.searchUsers(this.adminCredentials(), "İstanbul");
-        assertTrue(results.stream().anyMatch(u -> "İstanbul".equals(u.username)));
+        final var results = this.userService.searchUsers(this.adminCredentials(), capital);
+        assertTrue(results.stream().anyMatch(u -> capital.equals(u.username)), "capital form");
+        assertTrue(results.stream().anyMatch(u -> javaLowered.equals(u.username)), "Java lower-cased form");
     }
 
     @Test

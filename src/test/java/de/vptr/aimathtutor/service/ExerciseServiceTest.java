@@ -291,16 +291,22 @@ class ExerciseServiceTest {
         assertTrue(results.stream().anyMatch(e -> uniqueTitle.equals(e.title)));
     }
 
+    @SuppressWarnings("NullAway")
     @Test
-    @DisplayName("searchExercises finds a title with a dotted capital I")
+    @DisplayName("searchExercises finds a title or content with a dotted capital I")
     @TestTransaction
     void testSearchExercises_dottedCapitalI() {
-        final ExerciseDto dto = this.buildDto(true);
-        dto.title = "İstanbul";
-        this.exerciseService.createExercise(dto);
+        final ExerciseDto byTitle = this.buildDto(true);
+        byTitle.title = "İstanbul";
+        this.exerciseService.createExercise(byTitle);
+        final ExerciseDto byContent = this.buildDto(true);
+        byContent.content = "Visit İstanbul " + UUID.randomUUID();
+        final var contentTitle = byContent.title;
+        this.exerciseService.createExercise(byContent);
 
         final var results = this.exerciseService.searchExercises(CREDENTIALS, "İstanbul");
-        assertTrue(results.stream().anyMatch(e -> "İstanbul".equals(e.title)));
+        assertTrue(results.stream().anyMatch(e -> "İstanbul".equals(e.title)), "title clause");
+        assertTrue(results.stream().anyMatch(e -> contentTitle.equals(e.title)), "content clause");
     }
 
     @Test

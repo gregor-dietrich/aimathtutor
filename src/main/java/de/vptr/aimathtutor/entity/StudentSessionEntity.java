@@ -54,6 +54,7 @@ import org.hibernate.generator.EventType;
         @NamedQuery(name = "StudentSession.searchByUserOrExerciseWithRelations",
                 query = "SELECT s FROM StudentSessionEntity s " + "LEFT JOIN FETCH s.user LEFT JOIN FETCH s.exercise "
                         + "WHERE lower(s.user.username) like lower(:p) escape '!' "
+                        + "or lower(s.user.username) like :j escape '!' "
                         + "or lower(s.exercise.title) like lower(:p) escape '!' "
                         + "ORDER BY s.startTime DESC, s.publicId DESC"),
         @NamedQuery(name = "StudentSession.countActiveStudents",

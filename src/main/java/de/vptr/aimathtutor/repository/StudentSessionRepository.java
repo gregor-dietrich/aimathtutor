@@ -2,6 +2,7 @@ package de.vptr.aimathtutor.repository;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Locale;
 
 import jakarta.annotation.Nullable;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -192,10 +193,10 @@ public class StudentSessionRepository extends AbstractRepository {
     }
 
     /**
-     * Search sessions by a term matching user or exercise fields with relations eagerly loaded.
+     * Search sessions whose student's username or exercise title matches a pattern, with relations eagerly loaded.
      *
      * @param pattern
-     *            search pattern (e.g. "%term%"), compared case-insensitively
+     *            escaped {@code LIKE} pattern (e.g. "%term%"), compared case-insensitively
      * @return matching sessions or empty list if pattern is null/empty
      */
     public List<StudentSessionEntity> searchByUserOrExerciseTerm(final String pattern) {
@@ -205,6 +206,8 @@ public class StudentSessionRepository extends AbstractRepository {
         final var q = this.em.createNamedQuery("StudentSession.searchByUserOrExerciseWithRelations",
                 StudentSessionEntity.class);
         q.setParameter("p", pattern);
+        // Usernames are stored in Java's lower case, see UserRepository.search
+        q.setParameter("j", pattern.toLowerCase(Locale.ROOT));
         return q.getResultList();
     }
 
