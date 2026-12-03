@@ -681,6 +681,15 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
   (letters, digits, `.`, `_`, `-`), because Unicode files blank characters as
   letters and has lookalike letters. `UserDto` checks it, and
   `UserInputRules.normalizeUsername` checks it again for every write.
+- **Free-text names** (group and lesson names, exercise titles) are stored as
+  typed, as plain text that every view escapes on output, and are refused when
+  they display as blank: `VisibleTextUtil.displaysAsBlank` (`util/`) counts a
+  text as blank unless it holds a letter, number, punctuation mark or symbol
+  other than the four Hangul fillers, U+2800 and U+1D159. The services check the
+  value they store, and the admin dialogs check the field with the same method.
+  Invisible characters beside a visible one are kept: NFKC would rewrite maths
+  notation (`x²` to `x2`), and ZWJ and ZWNJ belong in emoji and in Persian and
+  Indic text. Rank names are checked by `UserRankService`'s own rule.
 - **User and rank writes are version-checked.** `UserService` and
   `UserRankService` refuse a DTO whose non-null `version` differs from the
   stored one (`BaseEntity.requireVersion`, `AppConstants.STALE_EDIT_MESSAGE`),
