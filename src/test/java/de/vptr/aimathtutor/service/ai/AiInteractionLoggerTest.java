@@ -217,6 +217,9 @@ class AiInteractionLoggerTest {
         assertEquals("UNKNOWN", this.storedEventType("\0"));
         assertEquals("UNKNOWN", this.storedEventType("   "));
         assertEquals("UNKNOWN", this.storedEventType(" ".repeat(50) + "simplify"));
+        // @NotBlank tests String.isBlank(), which also counts Unicode spaces such as EM SPACE
+        assertEquals("UNKNOWN", this.storedEventType(Character.toString(0x2003)));
+        assertEquals("UNKNOWN", this.storedEventType(Character.toString(0x2003).repeat(50) + "simplify"));
         assertEquals(first50, this.storedEventType(first50 + "b".repeat(10)));
     }
 

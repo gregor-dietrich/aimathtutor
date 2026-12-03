@@ -99,8 +99,8 @@ public class AiInteractionLogger {
 
     /**
      * The event type as the {@code event_type} column stores it: without U+0000, cut to the column's length in code
-     * points (never inside a surrogate pair), and {@code UNKNOWN} when null or blank after that (the entity's
-     * {@code @NotBlank}).
+     * points (never inside a surrogate pair), and {@code UNKNOWN} when null or blank after that: the entity's
+     * {@code @NotBlank}, which Hibernate Validator tests with {@link String#isBlank()}.
      */
     private static String storedEventType(@Nullable final String eventType) {
         final var clean = StoredTextUtil.withoutNul(eventType);
@@ -109,7 +109,7 @@ public class AiInteractionLogger {
         }
         final var cut = clean.codePointCount(0, clean.length()) > AppConstants.AI_EVENT_TYPE_MAX_LENGTH
                 ? clean.substring(0, clean.offsetByCodePoints(0, AppConstants.AI_EVENT_TYPE_MAX_LENGTH)) : clean;
-        return cut.trim().isEmpty() ? "UNKNOWN" : cut;
+        return cut.isBlank() ? "UNKNOWN" : cut;
     }
 
     /**
