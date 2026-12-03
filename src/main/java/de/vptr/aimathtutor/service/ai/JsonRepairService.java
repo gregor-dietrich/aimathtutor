@@ -1,8 +1,6 @@
 package de.vptr.aimathtutor.service.ai;
 
 import java.io.IOException;
-import java.time.LocalDateTime;
-import java.time.ZoneId;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
@@ -55,9 +53,6 @@ public class JsonRepairService {
             final var feedback = this.objectMapper.readValue(json, AiFeedbackDto.class);
             feedback.clampConfidence();
             feedback.replaceNulls();
-
-            // Set timestamp
-            feedback.timestamp = LocalDateTime.now(ZoneId.systemDefault());
 
             LOG.debug("Successfully parsed AI provider response as JSON");
             return feedback;

@@ -21,7 +21,6 @@ import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 
 import org.hibernate.annotations.DynamicUpdate;
-import org.hibernate.annotations.Formula;
 import org.hibernate.annotations.Generated;
 import org.hibernate.annotations.OptimisticLock;
 import org.hibernate.generator.EventType;
@@ -142,22 +141,6 @@ public class UserEntity extends BaseEntity {
     @JsonIgnore
     @Nullable
     public List<UserGroupMetaEntity> userGroupMetas;
-
-    /**
-     * Read-only count of exercises authored by this user, computed by SQL on every fetch. Avoids loading the entire
-     * exercises collection when DTOs need only the size.
-     */
-    @Formula("(SELECT COUNT(*) FROM exercises e WHERE e.user_id = id)")
-    @Nullable
-    public Long exercisesCount;
-
-    /**
-     * Read-only count of comments authored by this user, computed by SQL on every fetch. Avoids loading the entire
-     * comments collection when DTOs need only the size.
-     */
-    @Formula("(SELECT COUNT(*) FROM comments c WHERE c.user_id = id)")
-    @Nullable
-    public Long commentsCount;
 
     /**
      * Whether this account may act: activated and not banned. The one definition the session checks, the privilege

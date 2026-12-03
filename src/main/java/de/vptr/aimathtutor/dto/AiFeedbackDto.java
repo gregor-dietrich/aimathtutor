@@ -1,20 +1,15 @@
 package de.vptr.aimathtutor.dto;
 
-import java.time.LocalDateTime;
-import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
 import jakarta.annotation.Nullable;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
-
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 
 /**
- * Represents AI-generated feedback for a student's math action. Contains hints, encouragement, corrections, and next
- * steps.
+ * Represents AI-generated feedback for a student's math action. Contains hints, encouragement and corrections.
  */
 @SuppressFBWarnings(value = "PA_PUBLIC_PRIMITIVE_ATTRIBUTE",
         justification = "Public fields used for Jackson JSON mapping and Panache-style DTOs")
@@ -38,29 +33,17 @@ public class AiFeedbackDto {
 
     public List<String> hints; // Additional hints if student is stuck
 
-    @JsonProperty("suggested_next_steps")
-    public List<String> suggestedNextSteps; // What the student should try next
-
     @Nullable
     public Double confidence; // AI confidence score (0.0 to 1.0)
-
-    public LocalDateTime timestamp;
-
-    @JsonProperty("session_id")
-    @Nullable
-    public String sessionId;
 
     /**
      * Constructs an AiFeedbackDto with default values.
      */
     public AiFeedbackDto() {
-        this.timestamp = LocalDateTime.now(ZoneId.systemDefault());
         this.hints = new ArrayList<>();
-        this.suggestedNextSteps = new ArrayList<>();
         this.confidence = 0.5;
         this.type = FeedbackType.NEUTRAL;
         this.message = "";
-        this.sessionId = "";
     }
 
     /**
@@ -157,17 +140,16 @@ public class AiFeedbackDto {
         this.type = Objects.requireNonNullElse(this.type, defaults.type);
         this.message = Objects.requireNonNullElse(this.message, defaults.message);
         this.hints = Objects.requireNonNullElse(this.hints, defaults.hints);
-        this.suggestedNextSteps = Objects.requireNonNullElse(this.suggestedNextSteps, defaults.suggestedNextSteps);
     }
 
     /**
      * Returns a string representation of the AiFeedbackDto.
      *
-     * @return a string containing the feedback type, message, confidence, timestamp, and session ID
+     * @return a string containing the feedback type, message, and confidence
      */
     @Override
     public String toString() {
         return "AIFeedbackDto{" + "type=" + this.type + ", message='" + this.message + '\'' + ", confidence="
-                + this.confidence + ", timestamp=" + this.timestamp + ", sessionId='" + this.sessionId + '\'' + '}';
+                + this.confidence + '}';
     }
 }

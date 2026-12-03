@@ -230,7 +230,6 @@ public final class AppConstants {
                   "type": "POSITIVE" or "CORRECTIVE" or "HINT" or "SUGGESTION",
                   "message": "Your brief, encouraging feedback (ONE sentence only)",
                   "hints": [],
-                  "suggestedNextSteps": [],
                   "confidence": 0.0 to 1.0
                 }
 
@@ -241,7 +240,6 @@ public final class AppConstants {
                 - If incorrect, point out the error gently
                 - Only provide hints array if student made a mistake (max 1-2 hints)
                 - Do NOT provide hints for correct actions
-                - Leave suggestedNextSteps empty unless specifically needed
                 - Be specific about what they did, not generic
                 - In the "message" field, write mathematical expressions in LaTeX: wrap inline \
                 math in single $...$ and display math in $$...$$""";

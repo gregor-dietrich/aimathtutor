@@ -26,7 +26,7 @@ public class CommentRepository extends AbstractRepository {
     private static final int COMMENT_LOCK_KEY = 0x434D_4E54;
 
     /**
-     * Fetch comments with related user, exercise and parentComment eagerly, using pagination.
+     * Fetch comments with related user and exercise eagerly, using pagination.
      *
      * @param page
      *            the page number (0-indexed)

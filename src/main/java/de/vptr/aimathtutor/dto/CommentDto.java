@@ -64,25 +64,9 @@ public class CommentDto {
     @Nullable
     public String exercisePublicId;
 
-    // Internal numeric ID for UI component use
-    @Nullable
-    public Long exerciseId;
-
     // NEW: For threading support
     @Nullable
     public String parentCommentPublicId;
-
-    // Internal numeric ID for UI component use
-    @Nullable
-    public Long parentCommentId;
-
-    // NEW: For lesson comments (future extension)
-    @Nullable
-    public String lessonPublicId;
-
-    // Internal numeric ID for UI component use
-    @Nullable
-    public Long lessonId;
 
     // NEW: For tracking which session the comment was made during
     @Nullable

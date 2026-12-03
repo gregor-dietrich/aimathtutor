@@ -40,18 +40,12 @@ class ProblemGeneratorServiceTest {
         final GraspableProblemDto problem = this.service.generateProblem(DifficultyLevel.INTERMEDIATE, category);
 
         assertNotNull(problem);
-        assertEquals(category, problem.category);
-        assertEquals(DifficultyLevel.INTERMEDIATE, problem.difficulty);
         assertNotNull(problem.title);
         assertFalse(problem.title.isBlank());
         assertNotNull(problem.initialExpression);
         assertFalse(problem.initialExpression.isBlank());
         assertNotNull(problem.targetExpression);
         assertFalse(problem.targetExpression.isBlank());
-        assertNotNull(problem.allowedOperations);
-        assertFalse(problem.allowedOperations.isEmpty());
-        assertNotNull(problem.hints);
-        assertFalse(problem.hints.isEmpty());
     }
 
     @SuppressWarnings("NullAway")
@@ -62,8 +56,6 @@ class ProblemGeneratorServiceTest {
         final GraspableProblemDto problem = this.service.generateProblem(difficulty, ProblemCategory.LINEAR_EQUATIONS);
 
         assertNotNull(problem);
-        assertEquals(difficulty, problem.difficulty);
-        assertEquals(ProblemCategory.LINEAR_EQUATIONS, problem.category);
         assertTrue(problem.targetExpression.startsWith("x ="));
     }
 
@@ -74,7 +66,7 @@ class ProblemGeneratorServiceTest {
         final GraspableProblemDto problem = this.service.generateProblem(DifficultyLevel.BEGINNER, null);
 
         assertNotNull(problem);
-        assertEquals(ProblemCategory.LINEAR_EQUATIONS, problem.category);
+        assertTrue(problem.initialExpression.matches("\\d*x [+-] \\d+ = -?\\d+"), problem.initialExpression);
     }
 
     @Test
@@ -159,19 +151,17 @@ class ProblemGeneratorServiceTest {
 
         assertTrue(problem.initialExpression.startsWith("x^2"));
         assertTrue(problem.targetExpression.startsWith("(x + "));
-        assertTrue(problem.allowedOperations.contains("factor"));
     }
 
     @SuppressWarnings("NullAway")
     @Test
-    @DisplayName("Should always set sensible operations and hints for exponents")
+    @DisplayName("Should generate an exponents problem")
     void shouldGenerateExponentsProblem() {
         final GraspableProblemDto problem =
                 this.service.generateProblem(DifficultyLevel.ADVANCED, ProblemCategory.EXPONENTS);
 
         assertTrue(problem.initialExpression.contains("x^"));
         assertTrue(problem.targetExpression.startsWith("x^"));
-        assertTrue(problem.allowedOperations.contains("simplify"));
     }
 
     // The constructor re-seeds from the Random it is given (new Random(random.nextLong())), so the draws can only

@@ -83,7 +83,6 @@ class MockProviderTest {
         final AiFeedbackDto feedback = this.provider.analyzeMathAction(event, null);
         assertNotNull(feedback);
         assertEquals(FeedbackType.POSITIVE, feedback.type);
-        assertFalse(feedback.suggestedNextSteps.isEmpty(), "Expand should suggest a next step");
     }
 
     @SuppressWarnings("NullAway")
@@ -114,7 +113,6 @@ class MockProviderTest {
         final AiFeedbackDto feedback = this.provider.analyzeMathAction(event, null);
         assertNotNull(feedback);
         assertEquals(FeedbackType.HINT, feedback.type);
-        assertFalse(feedback.suggestedNextSteps.isEmpty());
     }
 
     @SuppressWarnings("NullAway")
@@ -183,16 +181,6 @@ class MockProviderTest {
         final AiFeedbackDto feedback = this.provider.analyzeMathAction(event, null);
         assertNotNull(feedback);
         assertEquals(0.85, feedback.confidence);
-    }
-
-    @SuppressWarnings("NullAway")
-    @Test
-    @DisplayName("analyzeMathAction sets sessionId from event")
-    void testAnalyzeMathAction_sessionId() {
-        final var event = new GraspableEventDto("factor", "x^2", "(x)(x)", 1L, 1L, "my-session-42");
-        final AiFeedbackDto feedback = this.provider.analyzeMathAction(event, null);
-        assertNotNull(feedback);
-        assertEquals("my-session-42", feedback.sessionId);
     }
 
     @SuppressWarnings("NullAway")

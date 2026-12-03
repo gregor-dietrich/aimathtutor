@@ -247,10 +247,10 @@ class AnalyticsServiceDashboardTest {
         final var user = this.newUser();
         final var ex = this.newExercise(user);
         final var base = LocalDateTime.of(2030, 1, 1, 8, 0);
-        // 50 completed sessions: 2 actions (1 correct) and 1 hint each, each ended an hour after its start
+        // 50 completed sessions: 2 actions (1 correct) and 2 hints each, each ended an hour after its start
         for (int i = 0; i < 50; i++) {
             final var start = base.plusDays(i);
-            this.newSession(user, ex, start, start.plusHours(1), true, 2, 1, 1);
+            this.newSession(user, ex, start, start.plusHours(1), true, 2, 1, 2);
         }
         // Incomplete, no end time, started later than every end time: lastActivity falls back to its start time
         final var lastStart = base.plusDays(60);
@@ -260,13 +260,11 @@ class AnalyticsServiceDashboardTest {
         final var top = this.analyticsService.getTopStudentsByCompletion(CREDENTIALS, 3);
 
         final var summary = top.get(0);
-        assertEquals(user.publicId, summary.userPublicId);
         assertEquals(user.username, summary.username);
         assertEquals(51, summary.totalSessions.intValue());
         assertEquals(50, summary.completedSessions.intValue());
         assertEquals(51, summary.totalProblems.intValue());
-        assertEquals(50, summary.completedProblems.intValue());
-        assertEquals(50, summary.hintsUsed.intValue());
+        assertEquals(100, summary.hintsUsed.intValue());
         assertEquals(103.0 / 51, summary.averageActionsPerProblem, 1e-9);
         assertEquals(52.0 / 103, summary.successRate, 1e-9);
         assertEquals(lastStart, summary.lastActivity);

@@ -11,8 +11,6 @@ import jakarta.annotation.Nullable;
 public class StudentProgressSummaryDto {
 
     @Nullable
-    public String userPublicId;
-    @Nullable
     public String username;
     @Nullable
     public Integer totalSessions;
@@ -20,8 +18,6 @@ public class StudentProgressSummaryDto {
     public Integer completedSessions;
     @Nullable
     public Integer totalProblems;
-    @Nullable
-    public Integer completedProblems;
     @Nullable
     public Integer hintsUsed;
     @Nullable
@@ -37,17 +33,14 @@ public class StudentProgressSummaryDto {
     /**
      * Constructs a StudentProgressSummaryDto with the specified parameters.
      */
-    public StudentProgressSummaryDto(@Nullable final String userPublicId, @Nullable final String username,
-            @Nullable final Integer totalSessions, @Nullable final Integer completedSessions,
-            @Nullable final Integer totalProblems, @Nullable final Integer completedProblems,
+    public StudentProgressSummaryDto(@Nullable final String username, @Nullable final Integer totalSessions,
+            @Nullable final Integer completedSessions, @Nullable final Integer totalProblems,
             @Nullable final Integer hintsUsed, @Nullable final Double averageActionsPerProblem,
             @Nullable final Double successRate, @Nullable final LocalDateTime lastActivity) {
-        this.userPublicId = userPublicId;
         this.username = username;
         this.totalSessions = totalSessions;
         this.completedSessions = completedSessions;
         this.totalProblems = totalProblems;
-        this.completedProblems = completedProblems;
         this.hintsUsed = hintsUsed;
         this.averageActionsPerProblem = averageActionsPerProblem;
         this.successRate = successRate;

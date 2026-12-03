@@ -31,12 +31,6 @@ public class OllamaRequestDto {
         @Nullable
         @JsonProperty("num_predict")
         public Integer numPredict; // max tokens
-        @Nullable
-        @JsonProperty("top_p")
-        public Double topP;
-        @Nullable
-        @JsonProperty("top_k")
-        public Integer topK;
 
         public Options() {
         }

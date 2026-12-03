@@ -189,7 +189,7 @@ public class CommentService {
     /**
      * Create a new comment with rate limiting and validation, authored by the signed-in user. Requires the
      * {@code commentAdd} permission. Threads are one level deep: a reply to a reply is stored under the top-level
-     * comment of its thread, so the returned {@code parentPublicId} is that comment's.
+     * comment of its thread.
      *
      * @throws ValidationException
      *             if the session has ended, the input is invalid, the exercise is missing, unpublished or closed to

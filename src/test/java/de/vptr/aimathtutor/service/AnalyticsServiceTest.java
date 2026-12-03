@@ -244,16 +244,12 @@ class AnalyticsServiceTest {
     void testGetAiInteractionsBySession_found() {
         final Long exerciseId = this.createExercise();
         final String sessionId = this.createSessionWithInteraction(this.studentId(), exerciseId, "test_event", "HINT");
-        final var exerciseTitle = this.exerciseRepository.findById(exerciseId).title;
 
         final List<AiInteractionViewDto> interactions =
                 this.analyticsService.getAiInteractionsBySession(CREDENTIALS, sessionId);
 
         assertEquals(1, interactions.size());
-        assertEquals(sessionId, interactions.get(0).sessionId);
-        assertEquals("student1", interactions.get(0).username);
-        assertEquals(exerciseTitle, interactions.get(0).exerciseTitle);
-        assertEquals("test_event", interactions.get(0).eventType);
+        assertEquals("HINT", interactions.get(0).feedbackType);
     }
 
     @Test

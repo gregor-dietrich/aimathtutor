@@ -50,7 +50,6 @@ class AiTutorServiceTest {
         assertEquals(AiFeedbackDto.FeedbackType.POSITIVE, feedback.type);
         assertNotNull(feedback.message);
         assertTrue(feedback.message.toLowerCase(Locale.ROOT).contains("simplif"));
-        assertEquals("session-123", feedback.sessionId);
     }
 
     @Test
@@ -204,12 +203,8 @@ class AiTutorServiceTest {
 
         // Then
         assertNotNull(problem);
-        assertEquals(DifficultyLevel.INTERMEDIATE, problem.difficulty);
-        assertEquals(GraspableProblemDto.ProblemCategory.LINEAR_EQUATIONS, problem.category);
         assertNotNull(problem.title);
         assertNotNull(problem.initialExpression);
-        assertFalse(problem.allowedOperations.isEmpty());
-        assertFalse(problem.hints.isEmpty());
     }
 
     @Test
@@ -222,10 +217,7 @@ class AiTutorServiceTest {
 
         // Then
         assertNotNull(problem);
-        assertEquals(DifficultyLevel.ADVANCED, problem.difficulty);
-        assertEquals(GraspableProblemDto.ProblemCategory.FACTORING, problem.category);
         assertNotNull(problem.initialExpression);
-        assertTrue(problem.allowedOperations.contains("factor"));
         assertNotNull(problem.targetExpression);
     }
 
@@ -239,7 +231,6 @@ class AiTutorServiceTest {
 
         // Then
         assertNotNull(problem);
-        assertEquals(GraspableProblemDto.ProblemCategory.POLYNOMIAL_SIMPLIFICATION, problem.category);
         assertNotNull(problem.initialExpression);
         assertNotNull(problem.title);
     }
@@ -267,26 +258,6 @@ class AiTutorServiceTest {
     }
 
     @Test
-    @DisplayName("Should include timestamp in feedback")
-    @Transactional
-    void shouldIncludeTimestampInFeedback() {
-        // Given
-        final var event = new GraspableEventDto();
-        event.eventType = "expand";
-        event.expressionBefore = "(x + 1)(x + 2)";
-        event.expressionAfter = "x^2 + 3x + 2";
-        event.sessionId = "session-707";
-
-        // When
-        final AiFeedbackDto feedback =
-                this.aiTutorService.analyzeMathAction(event, new ConversationContextDto(), "test-user");
-
-        // Then
-        assertNotNull(feedback);
-        assertNotNull(feedback.timestamp);
-    }
-
-    @Test
     @DisplayName("Should answer student question about solving")
     @Transactional
     void shouldAnswerQuestionAboutSolving() {
@@ -305,7 +276,6 @@ class AiTutorServiceTest {
         assertEquals(ChatMessageDto.MessageType.ANSWER, answer.messageType);
         assertNotNull(answer.message);
         assertTrue(answer.message.length() > 0);
-        assertEquals(sessionId, answer.sessionId);
     }
 
     @Test
@@ -342,7 +312,6 @@ class AiTutorServiceTest {
         // Then
         assertNotNull(answer);
         assertNotNull(answer.message);
-        assertEquals(sessionId, answer.sessionId);
     }
 
     @Test

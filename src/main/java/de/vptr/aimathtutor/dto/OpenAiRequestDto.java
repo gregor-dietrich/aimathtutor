@@ -29,18 +29,6 @@ public class OpenAiRequestDto {
     public Integer maxTokens;
 
     @Nullable
-    @JsonProperty("top_p")
-    public Double topP;
-
-    @Nullable
-    @JsonProperty("frequency_penalty")
-    public Double frequencyPenalty;
-
-    @Nullable
-    @JsonProperty("presence_penalty")
-    public Double presencePenalty;
-
-    @Nullable
     @JsonProperty("response_format")
     public ResponseFormat responseFormat;
 

@@ -231,8 +231,8 @@ public class AnalyticsService {
     }
 
     /**
-     * Builds a summary from a user's session totals. One problem = one session/exercise attempt, so the problem counts
-     * equal the session counts. The success rate is the share of actions that were correct (problem-solving accuracy),
+     * Builds a summary from a user's session totals. One problem = one session/exercise attempt, so the problem count
+     * equals the session count. The success rate is the share of actions that were correct (problem-solving accuracy),
      * not the completion rate.
      */
     private static StudentProgressSummaryDto buildProgressSummary(final UserEntity user, final int totalSessions,
@@ -240,8 +240,8 @@ public class AnalyticsService {
             @Nullable final LocalDateTime lastActivity) {
         final double averageActionsPerProblem = totalSessions > 0 ? (double) totalActions / totalSessions : 0.0;
         final double successRate = totalActions > 0 ? (double) totalCorrectActions / totalActions : 0.0;
-        return new StudentProgressSummaryDto(user.publicId, user.username, totalSessions, completedSessions,
-                totalSessions, completedSessions, hintsUsed, averageActionsPerProblem, successRate, lastActivity);
+        return new StudentProgressSummaryDto(user.username, totalSessions, completedSessions, totalSessions, hintsUsed,
+                averageActionsPerProblem, successRate, lastActivity);
     }
 
     /**

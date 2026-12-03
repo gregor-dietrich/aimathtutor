@@ -5,11 +5,13 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 import jakarta.annotation.Nullable;
 
 import org.jboss.logging.Logger;
 
+import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.UI;
 
 import de.vptr.aimathtutor.component.layout.AiChatPanel;
@@ -89,6 +91,42 @@ public final class AiChatUtil {
         chatPanel.addMessage(ChatMessageDto.aiAnswer(cause instanceof NonRetryableProviderException
                 ? "Sorry, the AI tutor is not available right now. Please let your teacher know."
                 : "Sorry, I encountered an error. Please try again."));
+    }
+
+    /**
+     * Records a student's question in the conversation, shows it in the chat with the typing indicator, and, once the
+     * view has a UI, starts the AI answer and shows it as {@link #handleAsyncAnswer} does. With no UI the indicator is
+     * hidden again and the answer is never started.
+     *
+     * @param view
+     *            the view the question came from, which supplies the UI
+     * @param question
+     *            the question text
+     * @param pendingFutures
+     *            keeps the answer future; its {@code cancelAll()} cancels it
+     * @param answer
+     *            starts the AI answer; called only when the view has a UI
+     * @param chatPanel
+     *            the chat panel
+     * @param conversationContext
+     *            the conversation context
+     * @param log
+     *            the logger
+     */
+    public static void askQuestion(final Component view, final String question, final PendingFutures pendingFutures,
+            final Supplier<CompletableFuture<ChatMessageDto>> answer, final AiChatPanel chatPanel,
+            final ConversationContextDto conversationContext, final Logger log) {
+        final var userMessage = ChatMessageDto.userQuestion(question);
+        conversationContext.addQuestion(userMessage);
+        chatPanel.addMessage(userMessage);
+        chatPanel.showTypingIndicator();
+
+        final var ui = view.getUI().orElse(null);
+        if (ui == null) {
+            chatPanel.hideTypingIndicator();
+            return;
+        }
+        final var _ = handleAsyncAnswer(ui, pendingFutures, answer.get(), chatPanel, conversationContext, log);
     }
 
     /**

@@ -1,7 +1,5 @@
 package de.vptr.aimathtutor.dto;
 
-import java.time.LocalDateTime;
-
 import jakarta.annotation.Nullable;
 
 /**
@@ -36,16 +34,6 @@ public class ChatMessageDto {
 
     @Nullable
     public String message;
-
-    @Nullable
-    public String sessionId;
-
-    @Nullable
-    public LocalDateTime timestamp;
-
-    // Optional: Reference to the action that triggered this message (for feedback)
-    @Nullable
-    public String relatedAction;
 
     public ChatMessageDto() {
     }
@@ -117,6 +105,6 @@ public class ChatMessageDto {
     @Override
     public String toString() {
         return "ChatMessageDto{" + "sender=" + this.sender + ", messageType=" + this.messageType + ", message='"
-                + this.message + '\'' + ", timestamp=" + this.timestamp + ", sessionId='" + this.sessionId + '\'' + '}';
+                + this.message + '\'' + '}';
     }
 }

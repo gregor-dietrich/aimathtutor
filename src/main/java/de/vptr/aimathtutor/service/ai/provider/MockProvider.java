@@ -67,7 +67,6 @@ public class MockProvider implements ProviderInterface {
             return null;
         }
 
-        feedback.sessionId = event.sessionId;
         feedback.confidence = 0.85; // Mock confidence
 
         return feedback;
@@ -78,11 +77,7 @@ public class MockProvider implements ProviderInterface {
     private static AiFeedbackDto genericFeedback(final String type, final GraspableEventDto event) {
         return switch (type) {
             case "simplify" -> simplifyFeedback(event);
-            case "expand" -> {
-                final var feedback = AiFeedbackDto.positive("Good expansion!");
-                feedback.suggestedNextSteps.add("Now try to simplify the result");
-                yield feedback;
-            }
+            case "expand" -> AiFeedbackDto.positive("Good expansion!");
             case "factor" -> AiFeedbackDto.positive("Nice factoring!");
             case "combine" -> AiFeedbackDto.suggestion("Combining like terms - make sure they match!");
             default -> graspableFeedback(type, event);
@@ -107,17 +102,10 @@ public class MockProvider implements ProviderInterface {
     @Nullable
     private static AiFeedbackDto graspableFeedback(final String type, final GraspableEventDto event) {
         return switch (type) {
-            case "addsubinvertaction" -> {
-                final var feedback =
-                        AiFeedbackDto.hint("Good! You added/subtracted to both sides to maintain balance.");
-                feedback.suggestedNextSteps.add("Continue simplifying to isolate the variable");
-                yield feedback;
-            }
-            case "muldivinvertaction" -> {
-                final var feedback = AiFeedbackDto.hint("Nice! You multiplied/divided both sides to maintain balance.");
-                feedback.suggestedNextSteps.add("Simplify the result");
-                yield feedback;
-            }
+            case "addsubinvertaction" ->
+                AiFeedbackDto.hint("Good! You added/subtracted to both sides to maintain balance.");
+            case "muldivinvertaction" ->
+                AiFeedbackDto.hint("Nice! You multiplied/divided both sides to maintain balance.");
             case "fractioncanceltermsaction" -> AiFeedbackDto.positive("Great job simplifying the fraction!");
             case "move" -> moveFeedback(event);
             // Don't give feedback for unknown or minor actions

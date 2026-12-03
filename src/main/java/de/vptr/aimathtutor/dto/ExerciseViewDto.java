@@ -20,8 +20,6 @@ public class ExerciseViewDto {
     @Nullable
     public String content;
     @Nullable
-    public String userPublicId;
-    @Nullable
     public String username;
     @Nullable
     public String lessonPublicId;
@@ -35,8 +33,6 @@ public class ExerciseViewDto {
     public LocalDateTime created;
     @Nullable
     public LocalDateTime lastEdit;
-    @Nullable
-    public Long commentsCount;
 
     // Completion tracking for current user
     @Nullable
@@ -68,7 +64,6 @@ public class ExerciseViewDto {
             this.publicId = entity.publicId;
             this.title = entity.title;
             this.content = entity.content;
-            this.userPublicId = entity.user != null ? entity.user.publicId : null;
             this.username = entity.user != null ? entity.user.username : null;
             this.lessonPublicId = entity.lesson != null ? entity.lesson.publicId : null;
             this.lessonName = entity.lesson != null ? entity.lesson.name : null;
@@ -76,7 +71,6 @@ public class ExerciseViewDto {
             this.commentable = entity.commentable;
             this.created = entity.created;
             this.lastEdit = entity.lastEdit;
-            this.commentsCount = entity.commentsCount != null ? entity.commentsCount : 0L;
 
             // Graspable Math fields
             this.graspableEnabled = entity.graspableEnabled;
@@ -106,8 +100,6 @@ public class ExerciseViewDto {
         dto.lessonPublicId = this.lessonPublicId;
         dto.published = this.published;
         dto.commentable = this.commentable;
-        dto.created = this.created;
-        dto.lastEdit = this.lastEdit;
 
         // Graspable Math fields
         dto.graspableEnabled = this.graspableEnabled;

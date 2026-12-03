@@ -583,7 +583,6 @@ class CommentServiceTest {
             return;
         }
         final var created = this.as(student).createComment(dto);
-        assertEquals(root.publicId, created.parentPublicId);
         assertEquals(root.id, this.commentRepository.findByPublicId(created.publicId).orElseThrow().parentComment.id);
     }
 
@@ -634,7 +633,6 @@ class CommentServiceTest {
         assertEquals("first", threads.get(1).comment().content);
         assertEquals(List.of("first older", "first newer"),
                 threads.get(1).replies().stream().map(r -> r.content).toList());
-        assertEquals(first.publicId, threads.get(1).replies().get(0).parentPublicId);
         final var head = threads.get(2).comment();
         assertEquals(deleted.publicId, head.publicId);
         assertEquals(CommentStatus.DELETED, head.status);
@@ -870,7 +868,7 @@ class CommentServiceTest {
         final var results = this.commentService.findByUserId(CREDENTIALS, student.id);
         assertNotNull(results);
         assertFalse(results.isEmpty());
-        assertTrue(results.stream().allMatch(c -> student.publicId.equals(c.authorPublicId)),
+        assertTrue(results.stream().allMatch(c -> student.username.equals(c.username)),
                 "All comments should belong to student1");
     }
 
