@@ -779,7 +779,8 @@ Not threshold changes: bumping the devkit pin (`[devkit]` `version`/`commit`
 with the parent `<version>`) and changing `[frontend.min-pins]`, each as its
 issue directs (e.g. #165, #207). Appending in `pom.xml` a spelling of a license
 the parent already allows is not one either; admitting a new license needs the
-maintainer's approval.
+maintainer's approval. Removing an exclusion or suppression, or narrowing one,
+is not one either.
 
 ## Database
 
