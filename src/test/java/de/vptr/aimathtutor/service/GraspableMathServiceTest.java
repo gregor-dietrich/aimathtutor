@@ -143,7 +143,8 @@ class GraspableMathServiceTest {
         final var event = new GraspableEventDto();
         event.sessionId = "not-a-session";
         assertTrue(TestLogCapture
-                .warnings(GraspableMathService.class, () -> this.graspableMathService.processEvent(event)).isEmpty());
+                .infoOrAbove(GraspableMathService.class, () -> this.graspableMathService.processEvent(event))
+                .isEmpty());
         this.graspableMathService.recordHintUsed("not-a-session");
         this.graspableMathService.markSessionComplete("not-a-session");
         assertNull(this.studentSessionRepository.findBySessionId("not-a-session"));

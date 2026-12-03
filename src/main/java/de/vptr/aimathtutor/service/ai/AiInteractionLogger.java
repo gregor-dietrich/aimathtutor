@@ -98,16 +98,18 @@ public class AiInteractionLogger {
     }
 
     /**
-     * The event type as the {@code event_type} column stores it: without U+0000, {@code UNKNOWN} when null or blank
-     * (the entity's {@code @NotBlank}), and cut to the column's length in code points, never inside a surrogate pair.
+     * The event type as the {@code event_type} column stores it: without U+0000, cut to the column's length in code
+     * points (never inside a surrogate pair), and {@code UNKNOWN} when null or blank after that (the entity's
+     * {@code @NotBlank}).
      */
     private static String storedEventType(@Nullable final String eventType) {
         final var clean = StoredTextUtil.withoutNul(eventType);
-        if (clean == null || clean.trim().isEmpty()) {
+        if (clean == null) {
             return "UNKNOWN";
         }
-        return clean.codePointCount(0, clean.length()) > AppConstants.AI_EVENT_TYPE_MAX_LENGTH
+        final var cut = clean.codePointCount(0, clean.length()) > AppConstants.AI_EVENT_TYPE_MAX_LENGTH
                 ? clean.substring(0, clean.offsetByCodePoints(0, AppConstants.AI_EVENT_TYPE_MAX_LENGTH)) : clean;
+        return cut.trim().isEmpty() ? "UNKNOWN" : cut;
     }
 
     /**

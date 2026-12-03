@@ -101,6 +101,7 @@ class CommentFlaggingServiceTest {
                 () -> this.flaggingService.flagComment(publicId, flagger, "spam"));
         // The outcome line "Comment flagged" stays at INFO; the line on entry is DEBUG
         assertEquals(1, firstFlagLines.size(), () -> "Unexpected log lines: " + firstFlagLines);
+        assertTrue(firstFlagLines.getFirst().startsWith("Comment flagged:"), firstFlagLines::toString);
 
         final var lines =
                 TestLogCapture.infoOrAbove(CommentFlaggingService.class,

@@ -183,10 +183,10 @@ class ExerciseServiceContentTest {
         }
 
         final var thrown = assertThrows(ValidationException.class, () -> {
-            if ("create".equals(operation)) {
-                this.exerciseService.createExercise(dto);
-            } else {
-                this.exerciseService.updateExercise(existing.publicId, dto);
+            switch (operation) {
+                case "create" -> this.exerciseService.createExercise(dto);
+                case "update" -> this.exerciseService.updateExercise(existing.publicId, dto);
+                default -> throw new IllegalArgumentException(operation);
             }
         });
 

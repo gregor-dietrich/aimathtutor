@@ -550,10 +550,11 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
     or wrong. A refusal is a `THROTTLED` result, which the sign-in page shows as
     a notification.
   - `AuthService` refuses a username longer than the `users.username` column
-    (255 characters), or one holding U+0000, as invalid credentials, before
-    the throttle: no account has one. The size cap counts keys, not bytes, so
-    the throttle never keeps a long one, and U+0000 never reaches the user
-    lookup, where PostgreSQL would fail the query.
+    (255 characters), or one holding U+0000 after the trim that removes it at
+    either end, as invalid credentials, before the throttle: no account has
+    one. The size cap counts keys, not bytes, so the throttle never keeps a
+    long one, and U+0000 never reaches the user lookup, where PostgreSQL would
+    fail the query.
   - **Password checks of overlapping sign-ins (accepted risk):** the check
     before the user lookup only reads the buckets, so every sign-in that starts
     while they are unlocked gets the lookup and a password check; one committed
@@ -723,10 +724,9 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
   and ZWNJ belong in emoji and in Persian and Indic text. Names are not
   normalised: NFKC would rewrite maths notation (`x²` to `x2`). Lesson and
   group names longer than their 255-character column are refused in the
-  service
-  (`StoredTextUtil.requireStorableName`, counting code points as the column
-  does), not by an entity `@Size`: Bean Validation checks an update at the
-  commit's flush, where the refusal reaches the caller wrapped as a failed
+  service (`StoredTextUtil.requireStorableName`, counting code points as the
+  column does), not by an entity `@Size`: Bean Validation checks an update at
+  the commit's flush, where the refusal reaches the caller wrapped as a failed
   commit.
 - **No write stores U+0000**, which PostgreSQL text cannot hold. Free-text
   names, exercise content and its Graspable Math fields, comments, moderation
@@ -735,8 +735,10 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
   The AI interaction log, which has no user to show a refusal to, stores its
   texts without it (`StoredTextUtil.withoutNul`); it also cuts an event type to
   its 50-character column and stores a blank one as `UNKNOWN`. A new user-text
-  column gets one or the other. Admin search terms drop it before the query
-  (`SearchPatternUtil.escapeLike`), and sign-in refuses a username holding it.
+  column gets one or the other. Admin `LIKE` search terms drop it before the
+  query (`SearchPatternUtil.escapeLike`); a search by email address sends only
+  its blind index. Sign-in refuses a username holding it (see the login
+  throttle).
 - **User and rank writes are version-checked.** `UserService` and
   `UserRankService` refuse a DTO whose non-null `version` differs from the
   stored one (`BaseEntity.requireVersion`, `AppConstants.STALE_EDIT_MESSAGE`),

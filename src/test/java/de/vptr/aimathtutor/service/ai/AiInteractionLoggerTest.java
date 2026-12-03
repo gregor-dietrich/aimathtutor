@@ -216,6 +216,7 @@ class AiInteractionLoggerTest {
 
         assertEquals("UNKNOWN", this.storedEventType("\0"));
         assertEquals("UNKNOWN", this.storedEventType("   "));
+        assertEquals("UNKNOWN", this.storedEventType(" ".repeat(50) + "simplify"));
         assertEquals(first50, this.storedEventType(first50 + "b".repeat(10)));
     }
 
@@ -240,7 +241,7 @@ class AiInteractionLoggerTest {
                         .logQuestionInteraction("log-session-" + UUID.randomUUID(), userId, exerciseId, "Q?", "A."))
                 .isEmpty());
         assertTrue(TestLogCapture
-                .warnings(AiInteractionLogger.class, () -> this.aiInteractionLogger
+                .infoOrAbove(AiInteractionLogger.class, () -> this.aiInteractionLogger
                         .logQuestionInteraction("log-session-" + UUID.randomUUID(), userId, 999_999L, "Q?", "A."))
                 .isEmpty());
     }

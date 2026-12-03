@@ -209,7 +209,7 @@ class AuthServiceFailurePathsTest {
     }
 
     @Test
-    @DisplayName("a username holding U+0000 is refused as invalid credentials before the throttle, without a log line")
+    @DisplayName("a username holding U+0000 is refused as invalid credentials before the throttle, logging below INFO")
     void usernameWithNulRefusedBeforeTheThrottle() {
         this.assertRefusedBeforeTheThrottle("a\0b");
     }
