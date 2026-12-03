@@ -4,8 +4,6 @@ import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
-
 /**
  * Holds the conversation context for AI requests. Includes recent actions, user questions, and AI messages.
  */
@@ -15,13 +13,10 @@ public class ConversationContextDto {
 
     // Private final + unmodifiable getters — intentional encapsulation.
     // Do NOT revert to public fields.
-    @JsonProperty("recent_actions")
     private final List<GraspableEventDto> recentActions = new CopyOnWriteArrayList<>();
 
-    @JsonProperty("recent_questions")
     private final List<ChatMessageDto> recentQuestions = new CopyOnWriteArrayList<>();
 
-    @JsonProperty("recent_ai_messages")
     private final List<ChatMessageDto> recentAiMessages = new CopyOnWriteArrayList<>();
 
     public ConversationContextDto() {

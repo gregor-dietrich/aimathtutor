@@ -4,7 +4,7 @@
 
   Structure:
 
-    1. SHARED BASELINE  - framework idioms (Panache, Jackson) that hold in every
+    1. SHARED BASELINE  - framework idioms (Panache) that hold in every
                           module. Not tied to any one class.
     2. VAADIN UI        - idioms that only hold where Vaadin Flow is on the classpath.
                           The generic Vaadin patterns (serialization, overridable calls
@@ -24,6 +24,12 @@
   components still suppress NP_NULL_ON_SOME_PATH at the site with
   @SuppressFBWarnings, each saying the field is built before it is read; prefer the
   local over adding another.
+
+  Not seen, an accepted limit: SpotBugs did not report a written but unread public
+  field annotated jakarta.annotation.Nullable, which it reports without the
+  annotation (URF_UNREAD_PUBLIC_OR_PROTECTED_FIELD). Most DTO reference fields here
+  carry that annotation for NullAway, so check by hand that a field you add is read.
+  Measure it again after a SpotBugs upgrade or a change of nullness annotation.
 -->
 <FindBugsFilter xmlns="http://findbugs.sourceforge.net/filter/3.0.0">
 
@@ -41,42 +47,6 @@
     <Field name="publicId" />
   </Match>
 
-  <!--
-    URF_UNREAD_PUBLIC_OR_PROTECTED_FIELD / UUF_UNUSED_PUBLIC_OR_PROTECTED_FIELD:
-    DTO fields are used for JSON serialization/deserialization and API transfer.
-    SpotBugs cannot trace usage across serialization boundaries.
-  -->
-  <Match>
-    <Bug pattern="URF_UNREAD_PUBLIC_OR_PROTECTED_FIELD" />
-    <Class name="~de\.vptr\.aimathtutor\.dto\..*" />
-  </Match>
-  <Match>
-    <Bug pattern="UUF_UNUSED_PUBLIC_OR_PROTECTED_FIELD" />
-    <Class name="~de\.vptr\.aimathtutor\.dto\..*" />
-  </Match>
-
-  <!--
-    UWF_FIELD_NOT_INITIALIZED_IN_CONSTRUCTOR / UWF_UNWRITTEN_PUBLIC_OR_PROTECTED_FIELD:
-    DTO fields are populated by Jackson deserialization, not by constructors.
-  -->
-  <Match>
-    <Bug pattern="UWF_FIELD_NOT_INITIALIZED_IN_CONSTRUCTOR" />
-    <Class name="~de\.vptr\.aimathtutor\.dto\..*" />
-  </Match>
-  <Match>
-    <Bug pattern="UWF_UNWRITTEN_PUBLIC_OR_PROTECTED_FIELD" />
-    <Class name="~de\.vptr\.aimathtutor\.dto\..*" />
-  </Match>
-
-  <!--
-    DM_EXIT:
-    PasswordUtil is a CLI utility (make password) where System.exit is appropriate.
-  -->
-  <Match>
-    <Bug pattern="DM_EXIT" />
-    <Class name="de.vptr.aimathtutor.util.PasswordUtil" />
-  </Match>
-
   <!-- ============================== 2. VAADIN UI =============================== -->
 
   <!--
@@ -91,6 +61,20 @@
   </Match>
 
   <!-- ========================= 3. PROJECT-SPECIFIC ========================== -->
+
+  <!--
+    DM_EXIT:
+    PasswordUtil is a CLI utility (make password) where System.exit is appropriate.
+    Scoped to the two methods that end the process with an exit status.
+  -->
+  <Match>
+    <Bug pattern="DM_EXIT" />
+    <Class name="de.vptr.aimathtutor.util.PasswordUtil" />
+    <Or>
+      <Method name="main" />
+      <Method name="handleGenerate" />
+    </Or>
+  </Match>
 
   <!--
     EI_EXPOSE_REP:

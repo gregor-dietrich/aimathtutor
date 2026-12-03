@@ -4,8 +4,6 @@ import java.time.LocalDateTime;
 
 import jakarta.annotation.Nullable;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
-
 /**
  * Represents a message in the chat interface between student and AI tutor. Can be either a user question or an AI
  * response.
@@ -33,14 +31,12 @@ public class ChatMessageDto {
     @Nullable
     public Sender sender;
 
-    @JsonProperty("message_type")
     @Nullable
     public MessageType messageType;
 
     @Nullable
     public String message;
 
-    @JsonProperty("session_id")
     @Nullable
     public String sessionId;
 
@@ -48,7 +44,6 @@ public class ChatMessageDto {
     public LocalDateTime timestamp;
 
     // Optional: Reference to the action that triggered this message (for feedback)
-    @JsonProperty("related_action")
     @Nullable
     public String relatedAction;
 

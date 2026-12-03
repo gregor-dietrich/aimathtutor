@@ -36,16 +36,10 @@ public class AiFeedbackDto {
 
     public String message; // Main feedback message
 
-    @JsonProperty("detailed_explanation")
-    public String detailedExplanation; // Optional detailed explanation
-
     public List<String> hints; // Additional hints if student is stuck
 
     @JsonProperty("suggested_next_steps")
     public List<String> suggestedNextSteps; // What the student should try next
-
-    @JsonProperty("related_concepts")
-    public List<String> relatedConcepts; // Math concepts related to this feedback
 
     @Nullable
     public Double confidence; // AI confidence score (0.0 to 1.0)
@@ -63,11 +57,9 @@ public class AiFeedbackDto {
         this.timestamp = LocalDateTime.now(ZoneId.systemDefault());
         this.hints = new ArrayList<>();
         this.suggestedNextSteps = new ArrayList<>();
-        this.relatedConcepts = new ArrayList<>();
         this.confidence = 0.5;
         this.type = FeedbackType.NEUTRAL;
         this.message = "";
-        this.detailedExplanation = "";
         this.sessionId = "";
     }
 
