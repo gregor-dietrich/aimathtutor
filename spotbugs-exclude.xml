@@ -25,11 +25,11 @@
   @SuppressFBWarnings, each saying the field is built before it is read; prefer the
   local over adding another.
 
-  Not seen, an accepted limit: SpotBugs reports no unread field annotated
-  jakarta.annotation.Nullable; the same field without the annotation is reported as
-  URF_UNREAD_PUBLIC_OR_PROTECTED_FIELD. The NullAway convention makes most entity
-  and DTO reference fields @Nullable, so the unread-field patterns pass over them:
-  check by hand that a field you add is read.
+  Not seen, an accepted limit: SpotBugs did not report a written but unread public
+  field annotated jakarta.annotation.Nullable, which it reports without the
+  annotation (URF_UNREAD_PUBLIC_OR_PROTECTED_FIELD). Most DTO reference fields here
+  carry that annotation for NullAway, so check by hand that a field you add is read.
+  Measure it again after a SpotBugs upgrade or a change of nullness annotation.
 -->
 <FindBugsFilter xmlns="http://findbugs.sourceforge.net/filter/3.0.0">
 
