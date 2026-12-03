@@ -9,6 +9,21 @@ package de.vptr.aimathtutor.util;
  * escaping is applied (Hibernate does not enable a {@code LIKE} escape character by default). {@code !} is used instead
  * of the backslash to avoid escape-character ambiguity in JPQL/SQL string literals.
  * </p>
+ *
+ * <p>
+ * Queries must also compare {@code LOWER(column) LIKE LOWER(:param)}, and callers must not lower-case the term in Java:
+ * Java and PostgreSQL lower-case some letters differently (a dotted capital I becomes "i" plus a combining dot in Java,
+ * a plain "i" in PostgreSQL). The exception is usernames: accounts stored by 4.0.3 to 4.x hold Java's lower case of the
+ * typed name, so usernames are also compared with the pattern of the Java-lowercased term
+ * ({@code UserRepository.search}, {@code StudentSessionRepository.searchByUserOrExerciseTerm}).
+ * </p>
+ *
+ * <p>
+ * Accepted trade: PostgreSQL lower-cases letter by letter, so a word-final capital sigma becomes a medial sigma, not
+ * the final one Java writes. A query with a capital sigma at the end of a word therefore does not find that word
+ * written in lower case with a final sigma (it finds it written in capitals). Usernames are not affected, because of
+ * their second comparison.
+ * </p>
  */
 public final class SearchPatternUtil {
 
@@ -37,7 +52,7 @@ public final class SearchPatternUtil {
      * {@code %} wildcards are intentionally left unescaped.
      *
      * @param term
-     *            the raw search term (already trimmed/lower-cased by the caller as needed)
+     *            the raw search term, trimmed by the caller but not lower-cased
      * @return a {@code LIKE} pattern matching rows that contain the literal term
      */
     public static String containsPattern(final String term) {

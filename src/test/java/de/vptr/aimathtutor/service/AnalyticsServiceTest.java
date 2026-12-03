@@ -9,7 +9,9 @@ import static org.mockito.Mockito.when;
 
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 import jakarta.inject.Inject;
@@ -26,6 +28,7 @@ import de.vptr.aimathtutor.dto.StudentSessionViewDto;
 import de.vptr.aimathtutor.entity.AiInteractionEntity;
 import de.vptr.aimathtutor.entity.ExerciseEntity;
 import de.vptr.aimathtutor.entity.StudentSessionEntity;
+import de.vptr.aimathtutor.entity.UserEntity;
 import de.vptr.aimathtutor.repository.AiInteractionRepository;
 import de.vptr.aimathtutor.repository.ExerciseRepository;
 import de.vptr.aimathtutor.repository.StudentSessionRepository;
@@ -376,6 +379,46 @@ class AnalyticsServiceTest {
         assertFalse(results.isEmpty(), "Search by username should find student1 sessions");
         assertTrue(results.stream().allMatch(s -> "student1".equals(s.username)),
                 "Results should only contain sessions for student1");
+    }
+
+    @SuppressWarnings("NullAway")
+    @Test
+    @TestTransaction
+    @DisplayName("searchSessions finds an exercise title with a dotted capital I")
+    void testSearchSessions_dottedCapitalI() {
+        when(this.authService.requireCurrentUser()).thenReturn(this.userRepository.findByUsername("teacher"));
+        final var dto = new ExerciseDto("İstanbul", "content " + UUID.randomUUID(), null, true, false);
+        final Long exerciseId = this.exerciseService.createExercise(dto).id;
+        final String sessionId = this.createSessionFor(this.studentId(), exerciseId);
+
+        final List<StudentSessionViewDto> results = this.analyticsService.searchSessions(CREDENTIALS, "İstanbul");
+        assertTrue(results.stream().anyMatch(s -> sessionId.equals(s.sessionId)));
+    }
+
+    @SuppressWarnings("NullAway")
+    @Test
+    @TestTransaction
+    @DisplayName("searchSessions finds a username with a dotted capital I, capitalised or lower-cased by Java")
+    void testSearchSessions_dottedCapitalIinUsername() {
+        // Capital: a pre-4.0.3 account or SQL; lower-cased: what 4.0.3 to 4.x stored. Each is found by its own
+        // username branch, and the exercise titles hold no such letter, so only the username can match.
+        final var rank = this.userRepository.findByUsername("student1").rank;
+        final var capital = "İstanbul";
+        final var sessionIds = new ArrayList<String>();
+        for (final var username : List.of(capital, capital.toLowerCase(Locale.ROOT))) {
+            final var user = new UserEntity();
+            user.username = username;
+            user.password = "pw";
+            user.email = "dotted_" + UUID.randomUUID() + "@example.com";
+            user.activated = true;
+            user.rank = rank;
+            this.userRepository.persist(user);
+            sessionIds.add(this.createSessionFor(user.id, this.createExercise()));
+        }
+
+        final var found =
+                this.analyticsService.searchSessions(CREDENTIALS, capital).stream().map(s -> s.sessionId).toList();
+        assertTrue(found.containsAll(sessionIds), "both usernames' sessions");
     }
 
     @SuppressWarnings("NullAway")

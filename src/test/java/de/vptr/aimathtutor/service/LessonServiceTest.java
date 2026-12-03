@@ -273,6 +273,19 @@ class LessonServiceTest {
         assertTrue(results.stream().anyMatch(l -> uniqueName.equals(l.name)));
     }
 
+    @SuppressWarnings("NullAway")
+    @Test
+    @DisplayName("searchLessons finds a name with a dotted capital I")
+    @TestTransaction
+    void testSearchLessons_dottedCapitalI() {
+        final LessonEntity lesson = this.buildLesson("İstanbul");
+        final String name = lesson.name;
+        this.lessonService.createLesson(lesson);
+
+        final var results = this.lessonService.searchLessons("İstanbul");
+        assertTrue(results.stream().anyMatch(l -> name.equals(l.name)));
+    }
+
     @Test
     @DisplayName("searchLessons with non-matching term returns empty list")
     @TestTransaction

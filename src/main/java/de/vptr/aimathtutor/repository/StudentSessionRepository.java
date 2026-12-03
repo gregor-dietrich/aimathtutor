@@ -2,12 +2,14 @@ package de.vptr.aimathtutor.repository;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Locale;
 
 import jakarta.annotation.Nullable;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
 
 import de.vptr.aimathtutor.entity.StudentSessionEntity;
+import de.vptr.aimathtutor.util.SearchPatternUtil;
 
 /**
  * Repository for StudentSessionEntity access. Provides common queries used by the admin and analytics services.
@@ -192,19 +194,22 @@ public class StudentSessionRepository extends AbstractRepository {
     }
 
     /**
-     * Search sessions by a lower-cased term matching user or exercise fields with relations eagerly loaded.
+     * Search sessions whose student's username or exercise title contains a term, case-insensitively, with relations
+     * eagerly loaded.
      *
-     * @param lowerPattern
-     *            lower-cased search pattern (e.g. "%term%")
-     * @return matching sessions or empty list if pattern is null/empty
+     * @param term
+     *            the trimmed search term, matched literally (its {@code LIKE} metacharacters are escaped)
+     * @return matching sessions or empty list if term is null/blank
      */
-    public List<StudentSessionEntity> searchByUserOrExerciseTerm(final String lowerPattern) {
-        if (lowerPattern == null || lowerPattern.isEmpty()) {
+    public List<StudentSessionEntity> searchByUserOrExerciseTerm(@Nullable final String term) {
+        if (term == null || term.isBlank()) {
             return List.of();
         }
         final var q = this.em.createNamedQuery("StudentSession.searchByUserOrExerciseWithRelations",
                 StudentSessionEntity.class);
-        q.setParameter("p", lowerPattern);
+        q.setParameter("p", SearchPatternUtil.containsPattern(term));
+        // Usernames are also matched in Java's lower case, as UserRepository.search explains
+        q.setParameter("j", SearchPatternUtil.containsPattern(term.toLowerCase(Locale.ROOT)));
         return q.getResultList();
     }
 

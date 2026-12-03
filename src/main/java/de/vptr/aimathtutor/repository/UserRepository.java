@@ -257,7 +257,8 @@ public class UserRepository extends AbstractRepository {
     /**
      * Searches for users matching the given search term. Takes the RAW user-entered term: terms containing {@code @}
      * are treated as an exact email lookup via the blind index (which requires the unmodified plaintext email), all
-     * other terms become a case-insensitive "contains" match on the username with LIKE metacharacters escaped.
+     * other terms become a case-insensitive "contains" match on the username with LIKE metacharacters escaped, lowered
+     * both by PostgreSQL and by Java.
      *
      * @param searchTerm
      *            the raw search term; if null or blank, returns all users
@@ -271,9 +272,11 @@ public class UserRepository extends AbstractRepository {
         if (trimmed.contains("@")) {
             return this.findByEmailOptional(trimmed).map(List::of).orElse(List.of());
         }
-        final var pattern = SearchPatternUtil.containsPattern(trimmed.toLowerCase(Locale.ROOT));
         final var q = this.em.createNamedQuery("User.searchByTerm", UserEntity.class);
-        q.setParameter("s", pattern);
+        q.setParameter("s", SearchPatternUtil.containsPattern(trimmed));
+        // Accounts stored by 4.0.3 to 4.x hold Java's lower case of the typed name (UserInputRules.normalizeUsername),
+        // which differs from PostgreSQL's for some non-ASCII letters; new usernames are ASCII
+        q.setParameter("j", SearchPatternUtil.containsPattern(trimmed.toLowerCase(Locale.ROOT)));
         return q.getResultList();
     }
 

@@ -823,6 +823,20 @@ class CommentServiceTest {
 
     @SuppressWarnings("NullAway")
     @Test
+    @DisplayName("searchComments finds content with a dotted capital I")
+    @TestTransaction
+    void testSearchComments_dottedCapitalI() {
+        final var dto = new CommentDto();
+        dto.content = "İstanbul";
+        dto.exercisePublicId = this.createCommentableExercise().publicId;
+        this.as(this.userRepository.findByUsername("student1")).createComment(dto);
+
+        final var results = this.commentService.searchComments(CREDENTIALS, "İstanbul");
+        assertTrue(results.stream().anyMatch(c -> "İstanbul".equals(c.content)));
+    }
+
+    @SuppressWarnings("NullAway")
+    @Test
     @DisplayName("findFlaggedComments with minFlags=0 returns non-null list")
     @TestTransaction
     void testFindFlaggedComments_zeroMin() {

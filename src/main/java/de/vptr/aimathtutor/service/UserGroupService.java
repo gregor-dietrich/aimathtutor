@@ -1,7 +1,6 @@
 package de.vptr.aimathtutor.service;
 
 import java.util.List;
-import java.util.Locale;
 import java.util.Objects;
 
 import jakarta.annotation.Nullable;
@@ -287,7 +286,7 @@ public class UserGroupService {
         if (query == null || query.isBlank()) {
             return this.findAllGroups();
         }
-        final var searchTerm = SearchPatternUtil.containsPattern(query.trim().toLowerCase(Locale.ROOT));
+        final var searchTerm = SearchPatternUtil.containsPattern(query.trim());
         return this.userGroupRepository.search(searchTerm).stream().map(UserGroupViewDto::new).toList();
     }
 }

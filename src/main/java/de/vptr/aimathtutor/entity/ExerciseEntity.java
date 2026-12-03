@@ -46,8 +46,8 @@ import de.vptr.aimathtutor.dto.ExerciseDto.DifficultyLevel;
                         + "LEFT JOIN FETCH e.lesson WHERE e.user.id = :u ORDER BY e.created DESC"),
         @NamedQuery(name = "Exercise.searchByTerm",
                 query = "FROM ExerciseEntity e LEFT JOIN FETCH e.user LEFT JOIN FETCH e.lesson "
-                        + "WHERE LOWER(e.title) LIKE :s ESCAPE '!' OR LOWER(e.content) LIKE :s ESCAPE '!' "
-                        + "ORDER BY e.created DESC"),
+                        + "WHERE LOWER(e.title) LIKE LOWER(:s) ESCAPE '!' "
+                        + "OR LOWER(e.content) LIKE LOWER(:s) ESCAPE '!' ORDER BY e.created DESC"),
         @NamedQuery(name = "Exercise.findByDateRange",
                 query = "FROM ExerciseEntity e LEFT JOIN FETCH e.user "
                         + "LEFT JOIN FETCH e.lesson WHERE e.created BETWEEN :s AND :e ORDER BY e.created DESC"),
