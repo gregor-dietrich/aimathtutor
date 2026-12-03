@@ -690,7 +690,10 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
   script string unescaped: a comment holding `<script>` would then run in its
   reader's browser. A field that is to show formatting gets it where it is
   rendered, from Vaadin's `Markdown` component (which sanitizes what it renders)
-  or an allow-list sanitizer, never from a sanitizer on input.
+  or an allow-list sanitizer, never from a sanitizer on input. Checkstyle
+  refuses `Html` and `LitRenderer` imports (`IllegalImport.RawHtml`) and the
+  `"innerHTML"` literal (`RegexpSinglelineJava.InnerHtml`) outside the two
+  dashboard components that set it from `ChartUtil`-escaped markup.
 - **Free-text names** (group and lesson names, exercise titles) are refused when
   they display as blank: `VisibleTextUtil.displaysAsBlank` (`util/`) counts a
   text as blank unless it holds a letter, number, punctuation mark or symbol

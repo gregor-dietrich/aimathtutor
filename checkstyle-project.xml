@@ -44,6 +44,24 @@
             <message key="import.illegal"
                 value="Importing a jakarta.ws.rs exception is not allowed — refuse with a plain ValidationException (a missing permission: PermissionDeniedException), or throw IllegalArgumentException or IllegalStateException for a check only a defect can fail." />
         </module>
+        <!-- User text is stored without HTML encoding and escaped where it is shown, so it must not
+             reach raw HTML; see AGENTS.md "User text is stored without HTML encoding". Vaadin's
+             Markdown component sanitizes what it renders and stays allowed. -->
+        <module name="IllegalImport">
+            <property name="id" value="IllegalImport.RawHtml" />
+            <property name="illegalPkgs" value="" />
+            <property name="illegalClasses"
+                value="com.vaadin.flow.component.Html, com.vaadin.flow.data.renderer.LitRenderer" />
+            <message key="import.illegal"
+                value="Importing Html or LitRenderer is not allowed — user text must not reach raw HTML. Use a text node, the value or title of a component, or the sanitizing Vaadin Markdown (AGENTS.md, &quot;User text is stored without HTML encoding&quot;)." />
+        </module>
+        <module name="RegexpSinglelineJava">
+            <property name="id" value="RegexpSinglelineJava.InnerHtml" />
+            <property name="format" value="&quot;innerHTML&quot;" />
+            <property name="ignoreComments" value="true" />
+            <property name="message"
+                value="Setting innerHTML bypasses escaping — only markup escaped with ChartUtil may use it (AGENTS.md, &quot;User text is stored without HTML encoding&quot;)." />
+        </module>
         <!--
             JOIN FETCH on a @OneToMany / @ManyToMany collection cannot coexist with
             setMaxResults: Hibernate emits HHH000104 and paginates in memory, undoing the

@@ -7,6 +7,12 @@
     <suppress id="RegexpSinglelineJava.ConsoleOutput" files="[/\\]util[/\\]PasswordUtil\.java$" />
     <!-- TestLogCapture captures log records through java.util.logging's LogManager -->
     <suppress id="IllegalImport.LogManager" files="[/\\]src[/\\]test[/\\].*[/\\]TestLogCapture\.java$" />
+    <!-- These two set innerHTML from markup escaped with ChartUtil.escapeXml -->
+    <suppress id="RegexpSinglelineJava.InnerHtml"
+        files="[/\\]src[/\\]main[/\\].*[/\\]component[/\\]dashboard[/\\](ChartCard|RecentActivityFeed)\.java$" />
+    <!-- This test reads the innerHTML property RecentActivityFeed sets, to pin its escaping -->
+    <suppress id="RegexpSinglelineJava.InnerHtml"
+        files="[/\\]src[/\\]test[/\\].*[/\\]RecentActivityFeedTest\.java$" />
     <!-- EXISTING DEBT, not an exemption on the merits: 18 class- and method-level
          @SuppressWarnings("NullAway") remain across 16 Vaadin view/component classes.
          The way to close the hole is to annotate the lazily-built UI fields
