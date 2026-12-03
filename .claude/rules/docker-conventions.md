@@ -122,5 +122,20 @@ paths:
   `docs/QUICKSTART.md`. Root Compose builds from the checkout; production
   Compose runs the published image. Keep PostgreSQL tag/digest parity with
   Dev Services as checked by `PostgresImagePinTest`.
+- **The production app port is published on IPv4 only**
+  (`"0.0.0.0:80:9001/tcp"` in `deploy/compose.yml`, `-p 0.0.0.0:80:9001` in
+  the Quickstart's `docker run`). Their networks have no IPv6, and there
+  Docker's userland proxy hands every IPv6 connection to a port published on
+  all addresses to the container from the network's gateway (measured on
+  Engine 29.10, #268): all IPv6 clients would share one sign-in client bucket,
+  and a gateway listed in `app.security.trusted-proxy-ips` for a same-host
+  proxy would let them name any client in `X-Forwarded-For`. IPv6 on the
+  Compose network was rejected: `up` fails before Engine 27 or where ip6tables
+  does not work, a glibc proxy container on that network connects from an
+  address Docker allocates, so its listed IPv4 address stops matching, and
+  that a remote IPv6 client keeps its own address there was not measured.
+  IPv6 clients go through a reverse proxy on the host. Reopen it (IPv6 on the
+  network) if direct IPv6 access is asked for and a remote IPv6 client is
+  shown to reach the app with its own address.
 - **The encryption key** stays on the `aimathtutor_keys` volume at the
   `app.security.encryption-key-file` path; see `AGENTS.md`, "Docker".
