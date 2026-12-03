@@ -1,6 +1,6 @@
 package de.vptr.aimathtutor.component.dashboard;
 
-import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.LocalDateTime;
@@ -16,27 +16,36 @@ import com.vaadin.flow.dom.Element;
 
 import de.vptr.aimathtutor.dto.StudentSessionViewDto;
 
-@DisplayName("RecentActivityFeed - the innerHTML line: escaping and time")
+@DisplayName("RecentActivityFeed - the activity line: user text as text, and time")
 class RecentActivityFeedTest {
 
     private static final String HOSTILE = "<img src=x onerror=alert(1)>\"&";
-    private static final String SINK = "innerHTML";
     // Differs from the shipped app.date.format and from the bean default, so a hard-coded pattern fails
     private static final String DATE_PATTERN = "yyyy/MM/dd";
 
+    /** The element and every element below it; text nodes have neither children nor properties. */
     private static Stream<Element> descendants(final Element root) {
-        return Stream.concat(Stream.of(root), root.getChildren().flatMap(RecentActivityFeedTest::descendants));
+        return Stream.concat(Stream.of(root),
+                root.getChildren().filter(e -> !e.isTextNode()).flatMap(RecentActivityFeedTest::descendants));
     }
 
-    private static String sinkValue(final StudentSessionViewDto session) {
-        return sinkValue(session, DATE_PATTERN);
+    private static Element line(final StudentSessionViewDto session) {
+        return line(session, DATE_PATTERN);
     }
 
-    private static String sinkValue(final StudentSessionViewDto session, final String datePattern) {
+    /** The activity line: a strong element with the username, then one text node with the rest. */
+    private static Element line(final StudentSessionViewDto session, final String datePattern) {
         final var feed = new RecentActivityFeed(List.of(session), datePattern);
-        final var sink = descendants(feed.getElement()).filter(e -> e.hasProperty(SINK)).findFirst();
-        assertTrue(sink.isPresent(), "no element carries the innerHTML property");
-        return sink.get().getProperty(SINK);
+        final var line = descendants(feed.getElement()).filter(
+                e -> e.getChildCount() > 0 && !e.getChild(0).isTextNode() && "strong".equals(e.getChild(0).getTag()))
+                .findFirst();
+        assertTrue(line.isPresent(), "no element starts with a strong element");
+        assertEquals(2, line.get().getChildCount());
+        assertTrue(line.get().getChild(1).isTextNode());
+        assertTrue(
+                descendants(feed.getElement()).noneMatch(e -> e.getPropertyNames().anyMatch(p -> p.endsWith("HTML"))),
+                "an element sets markup through a property");
+        return line.get();
     }
 
     private static StudentSessionViewDto session(final String username, final String title) {
@@ -47,21 +56,20 @@ class RecentActivityFeedTest {
     }
 
     @Test
-    @DisplayName("Hostile username and exercise title are escaped")
-    void testConstructor_escapesUserText() {
-        final var html = sinkValue(session(HOSTILE, HOSTILE));
-        assertFalse(html.contains("<img"));
-        assertFalse(html.contains("\""));
-        assertTrue(html.contains("&lt;img"));
+    @DisplayName("Hostile username and exercise title are shown as text")
+    void testConstructor_showsUserTextAsText() {
+        final var line = line(session(HOSTILE, HOSTILE));
+        assertEquals(HOSTILE, line.getChild(0).getText());
+        assertTrue(line.getChild(1).getText().startsWith(" — " + HOSTILE + " — "));
     }
 
     @Test
     @DisplayName("Null username and exercise title render as Unknown")
     @SuppressWarnings("NullAway")
     void testConstructor_nullTextIsUnknown() {
-        final var html = sinkValue(session(null, null));
-        assertTrue(html.contains("<strong>Unknown</strong>"));
-        assertTrue(html.contains(" — Unknown — "));
+        final var line = line(session(null, null));
+        assertEquals("Unknown", line.getChild(0).getText());
+        assertTrue(line.getChild(1).getText().startsWith(" — Unknown — "));
     }
 
     @Test
@@ -69,17 +77,16 @@ class RecentActivityFeedTest {
     void testConstructor_oldSessionShowsDate() {
         final var dto = session("alice", "Fractions");
         dto.endTime = LocalDateTime.now(ZoneId.systemDefault()).minusDays(40);
-        final var html = sinkValue(dto);
-        assertTrue(html.endsWith(" — " + dto.endTime.format(DateTimeFormatter.ofPattern(DATE_PATTERN))));
+        final var text = line(dto).getChild(1).getText();
+        assertTrue(text.endsWith(" — " + dto.endTime.format(DateTimeFormatter.ofPattern(DATE_PATTERN))));
     }
 
     @Test
-    @DisplayName("Markup in the date pattern is escaped")
-    void testConstructor_escapesDate() {
+    @DisplayName("Markup in the date pattern is shown as text")
+    void testConstructor_showsDateAsText() {
         final var dto = session("alice", "Fractions");
         dto.endTime = LocalDateTime.now(ZoneId.systemDefault()).minusDays(40);
-        final var html = sinkValue(dto, "'<img src=x onerror=alert(1)>'yyyy");
-        assertFalse(html.contains("<img"));
-        assertTrue(html.contains("&lt;img"));
+        final var text = line(dto, "'<img src=x onerror=alert(1)>'yyyy").getChild(1).getText();
+        assertTrue(text.endsWith(" — <img src=x onerror=alert(1)>" + dto.endTime.getYear()));
     }
 }

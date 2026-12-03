@@ -6,6 +6,8 @@ import jakarta.annotation.Nullable;
 
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
+import com.vaadin.flow.dom.Element;
+import com.vaadin.flow.dom.ElementFactory;
 
 import de.vptr.aimathtutor.dto.StudentSessionViewDto;
 import de.vptr.aimathtutor.util.AppStyles;
@@ -48,11 +50,12 @@ public class RecentActivityFeed extends VerticalLayout {
             item.addClassName(AppStyles.LIST_CARD_ROW);
 
             final var line = new Span();
-            final var userName = ChartUtil.escapeXml(session.username != null ? session.username : "Unknown");
-            final var exTitle = ChartUtil.escapeXml(session.exerciseTitle != null ? session.exerciseTitle : "Unknown");
-            final var time = ChartUtil.escapeXml(RelativeTimeUtil
-                    .format(session.endTime != null ? session.endTime : session.startTime, datePattern));
-            line.getElement().setProperty("innerHTML", "<strong>" + userName + "</strong> — " + exTitle + " — " + time);
+            final var userName = session.username != null ? session.username : "Unknown";
+            final var exTitle = session.exerciseTitle != null ? session.exerciseTitle : "Unknown";
+            final var time =
+                    RelativeTimeUtil.format(session.endTime != null ? session.endTime : session.startTime, datePattern);
+            line.getElement().appendChild(ElementFactory.createStrong(userName),
+                    Element.createText(" — " + exTitle + " — " + time));
             line.getStyle().set("font-size", "13px").set("color", "var(--vaadin-text-color)");
 
             item.add(line);
