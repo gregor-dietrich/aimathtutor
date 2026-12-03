@@ -122,5 +122,46 @@ paths:
   `docs/QUICKSTART.md`. Root Compose builds from the checkout; production
   Compose runs the published image. Keep PostgreSQL tag/digest parity with
   Dev Services as checked by `PostgresImagePinTest`.
+- **The production app port is published on IPv4 only**
+  (`"0.0.0.0:80:9001/tcp"` in `deploy/compose.yml`, `-p 0.0.0.0:80:9001` in
+  the Quickstart's `docker run`; the development root `docker-compose.yml`
+  keeps `"80:9001"`). Their networks have no IPv6 by default, and through a
+  mapping without a host address Docker's userland proxy hands IPv6
+  connections to the container from the network's gateway (measured on Engine
+  29.10 for connections from the host over `::1` and link-local, #268 and its
+  PR; remote clients take the same proxy, documented): all IPv6 clients would
+  share one sign-in client bucket, and a gateway listed in
+  `app.security.trusted-proxy-ips` for a same-host proxy would let them name
+  any client in `X-Forwarded-For`. An explicit `0.0.0.0:` also overrides a
+  host's default address for published ports, such as loopback (measured for a
+  network's `host_binding_ipv4`); the Quickstart and the 5.0.0 Upgrade Notes
+  say what to do there. IPv6 on the Compose network was rejected: without a
+  fixed IPv6 subnet or an IPv6 default address pool `up` fails before Engine
+  27, and it fails wherever ip6tables does not work (documented); a glibc
+  client container on that network (measured with `python:3.14-slim`, not a
+  proxy) connects to the app over IPv6, so a glibc-based proxy container listed
+  by its IPv4 address would stop matching;
+  that a remote IPv6 client keeps its own address there was not measured; and
+  it would not cover `docker run`. IPv6 clients go through a reverse proxy on
+  the host. Reopen it (IPv6 on the network) if direct IPv6 access is asked for
+  and a remote IPv6 client is shown to reach the app with its own address.
+  - **Hosts that publish on loopback by default (accepted risk):** a host
+    whose Docker publishes ports on `127.0.0.1` by default, and that upgrades
+    without the Upgrade Notes' check, serves plain HTTP on every IPv4 address,
+    past its reverse proxy. The app cannot see how its port was published, and
+    no mapping is known that publishes on IPv4 only while keeping the host's
+    default address. Reopen it (for example, take the host address from
+    `.env`) if such an exposure is reported.
+  - **A recreated proxy container (accepted risk):** a proxy container listed
+    in `app.security.trusted-proxy-ips` by the address Docker gave it can get
+    another one when it is recreated. The new address is not listed, so its
+    clients share one sign-in client bucket and `ForwarderWarnings` logs the
+    proxy at sign-in; only a container that later gets the old address could
+    name clients in `X-Forwarded-For`, and no other service of the stack sends
+    HTTP to the app. Pinning the address (`ipv4_address`) would need a fixed
+    subnet in the shipped file, since Docker picks the network's subnet when
+    it creates the network. Reopen it if the stack gains a service that sends
+    HTTP to the app, or a recreated proxy's old address is reported still
+    trusted.
 - **The encryption key** stays on the `aimathtutor_keys` volume at the
   `app.security.encryption-key-file` path; see `AGENTS.md`, "Docker".
