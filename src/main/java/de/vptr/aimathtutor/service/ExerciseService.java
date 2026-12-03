@@ -179,7 +179,7 @@ public class ExerciseService {
     public ExerciseViewDto createExercise(final @Valid ExerciseDto exerciseDto) {
         this.permissionService.requireExerciseAdd();
 
-        requireTitleAndContent(exerciseDto, "Title is required for creating an exercise",
+        requireStorableTexts(exerciseDto, "Title is required for creating an exercise",
                 "Content is required for creating an exercise");
 
         requireGraspableTarget(exerciseDto);
@@ -223,7 +223,7 @@ public class ExerciseService {
         this.permissionService.requireExerciseEdit();
 
         // Validate required fields for PUT
-        requireTitleAndContent(exerciseDto, "Title is required for updating an exercise",
+        requireStorableTexts(exerciseDto, "Title is required for updating an exercise",
                 "Content is required for updating an exercise");
 
         final ExerciseEntity existingExercise = this.requireExerciseFound(publicId);
@@ -317,7 +317,8 @@ public class ExerciseService {
         }
     }
 
-    private static void requireTitleAndContent(final ExerciseDto exerciseDto, final String titleMessage,
+    /** Refuses a title or content that displays as blank, and any of the five stored texts that hold U+0000. */
+    private static void requireStorableTexts(final ExerciseDto exerciseDto, final String titleMessage,
             final String contentMessage) {
         if (VisibleTextUtil.displaysAsBlank(exerciseDto.title)) {
             throw new ValidationException(titleMessage);

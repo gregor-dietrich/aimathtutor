@@ -20,6 +20,7 @@ import de.vptr.aimathtutor.entity.UserEntity;
 import de.vptr.aimathtutor.repository.AiInteractionRepository;
 import de.vptr.aimathtutor.repository.ExerciseRepository;
 import de.vptr.aimathtutor.repository.UserRepository;
+import de.vptr.aimathtutor.util.AppConstants;
 import de.vptr.aimathtutor.util.LogUtil;
 import de.vptr.aimathtutor.util.StoredTextUtil;
 
@@ -66,10 +67,10 @@ public class AiInteractionLogger {
             }
 
             // PostgreSQL text cannot hold U+0000, and there is no user to show a refusal to
-            final var eventType = StoredTextUtil.withoutNul(event.eventType);
+            final var eventType = storedEventType(event.eventType);
             final var expressionBefore = StoredTextUtil.withoutNul(event.expressionBefore);
             final var expressionAfter = StoredTextUtil.withoutNul(event.expressionAfter);
-            interaction.eventType = eventType != null ? eventType : "UNKNOWN";
+            interaction.eventType = eventType;
             interaction.expressionBefore = expressionBefore;
             interaction.expressionAfter = expressionAfter;
             interaction.feedbackType = feedback.type != null ? feedback.type.toString() : "UNKNOWN";
@@ -94,6 +95,19 @@ public class AiInteractionLogger {
             LOG.error("Failed to log AI interaction", e);
             // Don't fail the request if logging fails
         }
+    }
+
+    /**
+     * The event type as the {@code event_type} column stores it: without U+0000, {@code UNKNOWN} when null or blank
+     * (the entity's {@code @NotBlank}), and cut to the column's length in code points, never inside a surrogate pair.
+     */
+    private static String storedEventType(@Nullable final String eventType) {
+        final var clean = StoredTextUtil.withoutNul(eventType);
+        if (clean == null || clean.trim().isEmpty()) {
+            return "UNKNOWN";
+        }
+        return clean.codePointCount(0, clean.length()) > AppConstants.AI_EVENT_TYPE_MAX_LENGTH
+                ? clean.substring(0, clean.offsetByCodePoints(0, AppConstants.AI_EVENT_TYPE_MAX_LENGTH)) : clean;
     }
 
     /**
@@ -202,7 +216,7 @@ public class AiInteractionLogger {
         }
         final var exercise = this.exerciseRepository.findById(exerciseId);
         if (exercise == null) {
-            LOG.warnf("Exercise not found for logging question interaction: exerciseId=%s", LogUtil.safe(exerciseId));
+            LOG.debugf("Exercise not found for logging question interaction: exerciseId=%s", LogUtil.safe(exerciseId));
         }
         return exercise;
     }

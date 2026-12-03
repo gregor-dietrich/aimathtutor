@@ -16,7 +16,6 @@ import de.vptr.aimathtutor.repository.LessonRepository;
 import de.vptr.aimathtutor.service.security.PermissionService;
 import de.vptr.aimathtutor.util.AppConstants;
 import de.vptr.aimathtutor.util.StoredTextUtil;
-import de.vptr.aimathtutor.util.VisibleTextUtil;
 
 /**
  * Service for managing hierarchical lesson structures. Provides CRUD operations and parent-child relationship
@@ -63,8 +62,9 @@ public class LessonService {
      *            the lesson entity with creation details; its parent, if any, is identified by its public ID
      * @return the created {@link LessonViewDto}
      * @throws ValidationException
-     *             if name is missing, displays as blank, holds U+0000 or is longer than 255 characters, a parent is
-     *             given without a public ID or with one no lesson has, or the session has ended
+     *             if name is missing, displays as blank, holds U+0000 or is longer than
+     *             {@value AppConstants#LESSON_NAME_MAX_LENGTH} characters, a parent is given without a public ID or
+     *             with one no lesson has, or the session has ended
      * @throws PermissionDeniedException
      *             if the caller may not add lessons
      */
@@ -73,11 +73,8 @@ public class LessonService {
         this.permissionService.requireLessonAdd();
 
         // Validate name is provided for creation
-        if (VisibleTextUtil.displaysAsBlank(lesson.name)) {
-            throw new ValidationException("Name is required for creating a lesson");
-        }
-        StoredTextUtil.requireNoNul(lesson.name);
-        StoredTextUtil.requireNameLength(lesson.name, AppConstants.LESSON_NAME_MAX_LENGTH);
+        StoredTextUtil.requireStorableName(lesson.name, "Name is required for creating a lesson",
+                AppConstants.LESSON_NAME_MAX_LENGTH);
 
         // A given parent carries only its public ID: replace it with the stored lesson
         if (lesson.parent != null) {
@@ -98,9 +95,10 @@ public class LessonService {
      *            identified by its public ID
      * @return the updated {@link LessonViewDto}
      * @throws ValidationException
-     *             if name is missing, displays as blank, holds U+0000 or is longer than 255 characters, the lesson is
-     *             not found, a parent is given without a public ID, with one no lesson has, or that is the lesson
-     *             itself or one of its descendants, or the session has ended
+     *             if name is missing, displays as blank, holds U+0000 or is longer than
+     *             {@value AppConstants#LESSON_NAME_MAX_LENGTH} characters, the lesson is not found, a parent is given
+     *             without a public ID, with one no lesson has, or that is the lesson itself or one of its descendants,
+     *             or the session has ended
      * @throws PermissionDeniedException
      *             if the caller may not edit lessons
      */
@@ -111,11 +109,8 @@ public class LessonService {
         final var existingLesson = this.requireLessonFound(lesson.publicId);
 
         // Validate name is provided for complete replacement (PUT)
-        if (VisibleTextUtil.displaysAsBlank(lesson.name)) {
-            throw new ValidationException("Name is required for updating a lesson");
-        }
-        StoredTextUtil.requireNoNul(lesson.name);
-        StoredTextUtil.requireNameLength(lesson.name, AppConstants.LESSON_NAME_MAX_LENGTH);
+        StoredTextUtil.requireStorableName(lesson.name, "Name is required for updating a lesson",
+                AppConstants.LESSON_NAME_MAX_LENGTH);
 
         // Complete replacement (PUT semantics) - update name and parent; the name is stored without HTML encoding
         existingLesson.name = lesson.name;

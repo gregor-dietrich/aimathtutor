@@ -24,6 +24,7 @@ import de.vptr.aimathtutor.service.security.AuthService;
 import de.vptr.aimathtutor.service.security.PermissionService;
 import de.vptr.aimathtutor.util.AppConstants;
 import de.vptr.aimathtutor.util.TestExerciseFactory;
+import de.vptr.aimathtutor.util.TestLogCapture;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.TestTransaction;
 import io.quarkus.test.junit.QuarkusTest;
@@ -139,7 +140,8 @@ class GraspableMathServiceTest {
     void shouldIgnoreWritesOnUnknownSession() {
         final var event = new GraspableEventDto();
         event.sessionId = "not-a-session";
-        this.graspableMathService.processEvent(event);
+        assertTrue(TestLogCapture
+                .warnings(GraspableMathService.class, () -> this.graspableMathService.processEvent(event)).isEmpty());
         this.graspableMathService.recordHintUsed("not-a-session");
         this.graspableMathService.markSessionComplete("not-a-session");
         assertNull(this.studentSessionRepository.findBySessionId("not-a-session"));
@@ -172,6 +174,26 @@ class GraspableMathServiceTest {
         assertEquals(1, session.actionsCount);
         assertEquals(1, session.correctActions);
         assertEquals("5x", session.finalExpression);
+    }
+
+    @SuppressWarnings("NullAway")
+    @Test
+    @DisplayName("Should refuse a final expression holding U+0000 and keep the stored one")
+    @TestTransaction
+    void shouldRefuseNulInExpressionAfter() {
+        final String sessionId = this.graspableMathService.createSession(this.createExercise());
+        final var event = new GraspableEventDto();
+        event.sessionId = sessionId;
+        event.eventType = "simplify";
+        event.expressionAfter = "a\0b";
+
+        assertEquals(AppConstants.NUL_CHARACTER_MESSAGE,
+                assertThrows(ValidationException.class, () -> this.graspableMathService.processEvent(event))
+                        .getMessage());
+
+        final var session = this.studentSessionRepository.findBySessionId(sessionId);
+        assertEquals(0, session.actionsCount);
+        assertNull(session.finalExpression);
     }
 
     @Test

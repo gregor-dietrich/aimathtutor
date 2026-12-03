@@ -370,6 +370,19 @@ class LessonServiceTest {
 
     @SuppressWarnings("NullAway")
     @Test
+    @DisplayName("searchLessons drops U+0000 from the term and finds the lesson")
+    @TestTransaction
+    void testSearchLessons_nulInTerm() {
+        final LessonEntity lesson = this.buildLesson("UniqueSearchable");
+        final String name = lesson.name;
+        this.lessonService.createLesson(lesson);
+
+        final var results = this.lessonService.searchLessons(name.substring(0, 6) + "\0" + name.substring(6));
+        assertTrue(results.stream().anyMatch(l -> name.equals(l.name)));
+    }
+
+    @SuppressWarnings("NullAway")
+    @Test
     @DisplayName("searchLessons finds a name with a dotted capital I")
     @TestTransaction
     void testSearchLessons_dottedCapitalI() {
@@ -540,7 +553,6 @@ class LessonServiceTest {
      * Runs the calls the way a view does, with no test transaction, so the service's own transaction commits or fails
      * as in production. The lessons it commits are deleted afterwards.
      */
-    @SuppressWarnings("NullAway")
     @Test
     @DisplayName("createLesson and updateLesson refuse a name over the column length and store nothing")
     void testLessonName_tooLong_refusedAndNothingStored() {

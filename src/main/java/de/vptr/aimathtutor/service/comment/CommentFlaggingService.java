@@ -50,7 +50,7 @@ public class CommentFlaggingService {
     @Transactional
     void flagComment(final String commentPublicId, final UserEntity flagger, final String reason) {
         final Long flaggerId = flagger.id;
-        LOG.infof("Flagging comment: commentPublicId=%s, flaggerId=%s, reasonProvided=%s",
+        LOG.debugf("Flagging comment: commentPublicId=%s, flaggerId=%s, reasonProvided=%s",
                 LogUtil.safe(commentPublicId), flaggerId, reason != null && !reason.isBlank());
 
         final CommentEntity comment = this.commentRepository.findByPublicId(commentPublicId).orElse(null);

@@ -24,6 +24,7 @@ import de.vptr.aimathtutor.repository.StudentSessionRepository;
 import de.vptr.aimathtutor.service.security.AuthService;
 import de.vptr.aimathtutor.util.AppConstants;
 import de.vptr.aimathtutor.util.LogUtil;
+import de.vptr.aimathtutor.util.StoredTextUtil;
 
 /**
  * Service for managing Graspable Math workspace sessions and events. Handles session creation, event processing, and
@@ -87,15 +88,17 @@ public class GraspableMathService {
      * @param event
      *            The event to process
      * @throws ValidationException
-     *             if the user's session has ended or the session belongs to another user
+     *             if the user's session has ended, the session belongs to another user or the final expression holds
+     *             U+0000
      */
     @Transactional
     public void processEvent(final GraspableEventDto event) {
+        StoredTextUtil.requireNoNul(event.expressionAfter);
         LOG.debugf("Processing Graspable Math event: %s", LogUtil.safe(event));
 
         final var session = this.findOwnSession(event.sessionId);
         if (session == null) {
-            LOG.warnf("Session not found: %s", LogUtil.safe(event.sessionId));
+            LOG.debugf("Session not found: %s", LogUtil.safe(event.sessionId));
             return;
         }
 

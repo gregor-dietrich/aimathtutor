@@ -5,8 +5,7 @@ import java.util.regex.Pattern;
 import jakarta.annotation.Nullable;
 
 /**
- * Decides whether a free-text name displays as blank. The group, lesson and exercise services check the names and
- * titles they store with it, and the admin dialogs, the rank dialog included, check their name fields.
+ * Decides whether a text displays as blank.
  *
  * <p>
  * A text displays as blank when it is {@code null}, or holds no code point whose general category is a letter, number,

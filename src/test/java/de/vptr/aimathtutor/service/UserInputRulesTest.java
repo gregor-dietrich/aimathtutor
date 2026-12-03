@@ -58,7 +58,11 @@ class UserInputRulesTest {
     @CsvSource({ "USER", "TUTOR" })
     void requireAvatarEmojis_refusesNul(final String which) {
         final String nul = "a" + Character.toString(0);
-        final boolean user = "USER".equals(which);
+        final boolean user = switch (which) {
+            case "USER" -> true;
+            case "TUTOR" -> false;
+            default -> throw new IllegalArgumentException(which);
+        };
 
         final var thrown = assertThrows(ValidationException.class,
                 () -> UserInputRules.requireAvatarEmojis(user ? nul : OK, user ? OK : nul));

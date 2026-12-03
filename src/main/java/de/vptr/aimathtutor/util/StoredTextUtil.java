@@ -4,8 +4,8 @@ import jakarta.annotation.Nullable;
 import jakarta.validation.ValidationException;
 
 /**
- * Checks of user text before it is stored. PostgreSQL text cannot hold U+0000, so refusing it here turns it into a
- * refusal with a message instead of an unexpected database failure.
+ * Checks and cleans user text before it is stored. PostgreSQL text cannot hold U+0000, so refusing it here turns it
+ * into a refusal with a message instead of an unexpected database failure.
  */
 public final class StoredTextUtil {
 
@@ -28,17 +28,41 @@ public final class StoredTextUtil {
     }
 
     /**
+     * Refuses a name that cannot be stored: one that displays as blank, holds U+0000 or is longer than its column, in
+     * that order.
+     *
+     * @param name
+     *            the name to check, may be {@code null}, which displays as blank
+     * @param blankMessage
+     *            the refusal's message for a name that displays as blank
+     * @param maxLength
+     *            the column's length in characters (code points)
+     * @throws ValidationException
+     *             with {@code blankMessage} if the name displays as blank, otherwise as {@link #requireNoNul(String)}
+     *             and {@link #requireNameLength(String, int)} do
+     */
+    public static void requireStorableName(@Nullable final String name, final String blankMessage,
+            final int maxLength) {
+        if (VisibleTextUtil.displaysAsBlank(name)) {
+            throw new ValidationException(blankMessage);
+        }
+        requireNoNul(name);
+        requireNameLength(name, maxLength);
+    }
+
+    /**
      * Refuses a name longer than its column.
      *
      * @param name
      *            the name to check, may be {@code null}, which passes
      * @param maxLength
-     *            the column's length
+     *            the column's length in characters (code points)
      * @throws ValidationException
-     *             if the name has more than {@code maxLength} characters
+     *             if the name has more than {@code maxLength} characters (code points, as PostgreSQL counts a
+     *             {@code VARCHAR})
      */
     public static void requireNameLength(@Nullable final String name, final int maxLength) {
-        if (name != null && name.length() > maxLength) {
+        if (name != null && name.codePointCount(0, name.length()) > maxLength) {
             throw new ValidationException("Name must be at most " + maxLength + " characters");
         }
     }

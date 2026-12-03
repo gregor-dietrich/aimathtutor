@@ -16,6 +16,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -204,10 +205,25 @@ class AuthServiceFailurePathsTest {
     @Test
     @DisplayName("a username longer than its column is refused before the throttle, which keeps nothing of it")
     void overLongUsernameRefusedBeforeTheThrottle() {
-        final var result = AuthServiceLoginThrottleTest.authenticateFrom(this.authService, mock(VaadinSession.class),
-                "u".repeat(256), PASSWORD, AuthServiceLoginThrottleTest.randomDocumentationIpv6());
+        this.assertRefusedBeforeTheThrottle("u".repeat(256));
+    }
 
-        assertEquals("Invalid username or password", result.getMessage());
+    @Test
+    @DisplayName("a username holding U+0000 is refused as invalid credentials before the throttle, without a log line")
+    void usernameWithNulRefusedBeforeTheThrottle() {
+        this.assertRefusedBeforeTheThrottle("a\0b");
+    }
+
+    private void assertRefusedBeforeTheThrottle(final String username) {
+        final var results = new ArrayList<AuthResultDto>();
+        final var lines =
+                TestLogCapture.infoOrAbove(AuthService.class,
+                        () -> results.add(AuthServiceLoginThrottleTest.authenticateFrom(this.authService,
+                                mock(VaadinSession.class), username, PASSWORD,
+                                AuthServiceLoginThrottleTest.randomDocumentationIpv6())));
+
+        assertEquals("Invalid username or password", results.getFirst().getMessage());
+        assertTrue(lines.isEmpty(), () -> "Unexpected log lines: " + lines);
         verify(this.passwordHashingService, never()).verifyPassword(anyString(), anyString());
         verify(this.loginAttemptService, never()).isAccountLockedOut(anyString());
         verify(this.loginAttemptService, never()).makeRoom(anyString(), anyString(), any());

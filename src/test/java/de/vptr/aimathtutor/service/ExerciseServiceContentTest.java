@@ -127,10 +127,10 @@ class ExerciseServiceContentTest {
         final ExerciseDto dto = new ExerciseDto(title, content, null, null, null);
 
         final var thrown = assertThrows(ValidationException.class, () -> {
-            if ("create".equals(operation)) {
-                this.exerciseService.createExercise(dto);
-            } else {
-                this.exerciseService.updateExercise(existing.publicId, dto);
+            switch (operation) {
+                case "create" -> this.exerciseService.createExercise(dto);
+                case "update" -> this.exerciseService.updateExercise(existing.publicId, dto);
+                default -> throw new IllegalArgumentException(operation);
             }
         });
 
@@ -178,7 +178,8 @@ class ExerciseServiceContentTest {
             case "content" -> dto.content = nul;
             case "initial" -> dto.graspableInitialExpression = nul;
             case "target" -> dto.graspableTargetExpression = nul;
-            default -> dto.graspableHints = nul;
+            case "hints" -> dto.graspableHints = nul;
+            default -> throw new IllegalArgumentException(field);
         }
 
         final var thrown = assertThrows(ValidationException.class, () -> {

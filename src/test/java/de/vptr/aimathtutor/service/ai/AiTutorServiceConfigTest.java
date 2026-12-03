@@ -17,6 +17,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
@@ -52,6 +53,7 @@ import de.vptr.aimathtutor.service.ai.provider.GoogleProvider;
 import de.vptr.aimathtutor.service.ai.provider.OllamaProvider;
 import de.vptr.aimathtutor.service.ai.provider.OpenAiProvider;
 import de.vptr.aimathtutor.service.security.RateLimitService;
+import de.vptr.aimathtutor.util.TestLogCapture;
 import io.quarkus.arc.Arc;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.InjectMock;
@@ -150,7 +152,11 @@ class AiTutorServiceConfigTest {
     void analyzeMathAction_returnsRateLimitHintWhenExceeded() {
         configureProvider("google", false);
         final var event = this.buildSignificantEvent();
-        final var result = this.aiTutorService.analyzeMathAction(event, new ConversationContextDto(), "u1");
+        final var results = new ArrayList<AiFeedbackDto>();
+        final var lines = TestLogCapture.infoOrAbove(AiTutorService.class,
+                () -> results.add(this.aiTutorService.analyzeMathAction(event, new ConversationContextDto(), "u1")));
+        assertTrue(lines.isEmpty(), () -> "Unexpected log lines: " + lines);
+        final var result = results.getFirst();
         verify(this.rateLimitService).tryConsume("u1");
         verifyNoInteractions(this.googleAiProvider);
         assertNotNull(result);

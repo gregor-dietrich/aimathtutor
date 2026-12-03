@@ -27,6 +27,7 @@ import de.vptr.aimathtutor.service.ExerciseService;
 import de.vptr.aimathtutor.service.security.AuthService;
 import de.vptr.aimathtutor.service.security.PermissionService;
 import de.vptr.aimathtutor.util.TestExerciseFactory;
+import de.vptr.aimathtutor.util.TestLogCapture;
 import de.vptr.aimathtutor.util.VirtualThreads;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.InjectMock;
@@ -207,6 +208,44 @@ class AiInteractionLoggerTest {
     }
 
     @Test
+    @DisplayName("logInteraction stores a blank event type as UNKNOWN and cuts a long one at 50 code points")
+    @TestTransaction
+    void testLogInteraction_storedEventType() {
+        final var emoji = new String(Character.toChars(0x1F600));
+        final var first50 = "a".repeat(49) + emoji;
+
+        assertEquals("UNKNOWN", this.storedEventType("\0"));
+        assertEquals("UNKNOWN", this.storedEventType("   "));
+        assertEquals(first50, this.storedEventType(first50 + "b".repeat(10)));
+    }
+
+    private String storedEventType(final String eventType) {
+        final var event = new GraspableEventDto();
+        event.sessionId = "type-session-" + UUID.randomUUID();
+        event.eventType = eventType;
+        this.aiInteractionLogger.logInteraction(event, AiFeedbackDto.positive("Correct!"));
+        final var records = this.aiInteractionRepository.findBySessionId(event.sessionId);
+        assertEquals(1, records.size(), "the row exists");
+        return Objects.requireNonNull(records.getFirst().eventType);
+    }
+
+    @SuppressWarnings("NullAway")
+    @Test
+    @DisplayName("logQuestionInteraction logs nothing above DEBUG for an existing exercise and an unknown one")
+    @TestTransaction
+    void testLogQuestionInteraction_logsNothingAboveDebug() {
+        final Long exerciseId = this.createExerciseId();
+        assertTrue(TestLogCapture
+                .infoOrAbove(AiInteractionLogger.class, () -> this.aiInteractionLogger
+                        .logQuestionInteraction("log-session-" + UUID.randomUUID(), null, exerciseId, "Q?", "A."))
+                .isEmpty());
+        assertTrue(TestLogCapture
+                .warnings(AiInteractionLogger.class, () -> this.aiInteractionLogger
+                        .logQuestionInteraction("log-session-" + UUID.randomUUID(), null, 999_999L, "Q?", "A."))
+                .isEmpty());
+    }
+
+    @Test
     @DisplayName("logQuestionInteraction persists two records when user and exercise are not found")
     @TestTransaction
     void testLogQuestionInteraction_persistsTwoRecordsWhenUserAndExerciseNotFound() {
@@ -297,7 +336,6 @@ class AiInteractionLoggerTest {
         assertEquals(List.of(userId, userId, userId), users, "three rows, each linked to the user");
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @DisplayName("logInteraction stores its text without U+0000, so the insert succeeds")
     @TestTransaction

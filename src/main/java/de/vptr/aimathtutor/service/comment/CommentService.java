@@ -250,7 +250,7 @@ public class CommentService {
     private static String requireContent(final CommentDto dto, final Long authorId) {
         final String content = dto.content;
         if (content == null || content.isBlank()) {
-            LOG.warnf("Comment creation failed: empty content for exercisePublicId=%s, authorId=%s",
+            LOG.debugf("Comment creation failed: empty content for exercisePublicId=%s, authorId=%s",
                     LogUtil.safe(dto.exercisePublicId), LogUtil.safe(authorId));
             throw new ValidationException("Content is required");
         }
@@ -429,7 +429,7 @@ public class CommentService {
         this.commentPermissionService.requireMayEdit(comment, editor);
         final boolean isAuthor = this.commentPermissionService.isAuthor(comment, editor);
         // Update content
-        if (dto.content != null && !dto.content.isBlank()) {
+        if (dto.content != null) {
             comment.content = trimmedContent(dto.content);
             this.commentRepository.persist(comment);
             LOG.infof("Comment edited successfully: commentPublicId=%s, editorId=%s, isAuthor=%s",

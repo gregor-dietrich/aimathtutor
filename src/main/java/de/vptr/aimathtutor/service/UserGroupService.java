@@ -28,7 +28,6 @@ import de.vptr.aimathtutor.service.security.PermissionService;
 import de.vptr.aimathtutor.util.AppConstants;
 import de.vptr.aimathtutor.util.SearchPatternUtil;
 import de.vptr.aimathtutor.util.StoredTextUtil;
-import de.vptr.aimathtutor.util.VisibleTextUtil;
 
 /**
  * Service for managing user groups and group membership. Provides group CRUD operations and user membership management
@@ -125,8 +124,8 @@ public class UserGroupService {
      *            the group data transfer object with name
      * @return the created {@link UserGroupViewDto}
      * @throws ValidationException
-     *             if name is missing, displays as blank, holds U+0000 or is longer than 255 characters, or the session
-     *             has ended
+     *             if name is missing, displays as blank, holds U+0000 or is longer than
+     *             {@value AppConstants#USER_GROUP_NAME_MAX_LENGTH} characters, or the session has ended
      * @throws PermissionDeniedException
      *             if the caller may not add groups
      */
@@ -134,11 +133,7 @@ public class UserGroupService {
     public UserGroupViewDto createGroup(final @Valid UserGroupDto groupDto) {
         this.permissionService.requireUserGroupAdd();
 
-        if (VisibleTextUtil.displaysAsBlank(groupDto.name)) {
-            throw new ValidationException("Name is required");
-        }
-        StoredTextUtil.requireNoNul(groupDto.name);
-        StoredTextUtil.requireNameLength(groupDto.name, AppConstants.USER_GROUP_NAME_MAX_LENGTH);
+        StoredTextUtil.requireStorableName(groupDto.name, "Name is required", AppConstants.USER_GROUP_NAME_MAX_LENGTH);
 
         final UserGroupEntity group = new UserGroupEntity();
         // Stored without HTML encoding: every view escapes it where it shows it
@@ -157,8 +152,8 @@ public class UserGroupService {
      *            the new group data with name
      * @return the updated {@link UserGroupViewDto}
      * @throws ValidationException
-     *             if the group is not found, name is missing, displays as blank, holds U+0000 or is longer than 255
-     *             characters, or the session has ended
+     *             if the group is not found, name is missing, displays as blank, holds U+0000 or is longer than
+     *             {@value AppConstants#USER_GROUP_NAME_MAX_LENGTH} characters, or the session has ended
      * @throws PermissionDeniedException
      *             if the caller may not edit groups
      */
@@ -166,11 +161,7 @@ public class UserGroupService {
     public UserGroupViewDto updateGroup(final String publicId, final @Valid UserGroupDto groupDto) {
         this.permissionService.requireUserGroupEdit();
 
-        if (VisibleTextUtil.displaysAsBlank(groupDto.name)) {
-            throw new ValidationException("Name is required");
-        }
-        StoredTextUtil.requireNoNul(groupDto.name);
-        StoredTextUtil.requireNameLength(groupDto.name, AppConstants.USER_GROUP_NAME_MAX_LENGTH);
+        StoredTextUtil.requireStorableName(groupDto.name, "Name is required", AppConstants.USER_GROUP_NAME_MAX_LENGTH);
 
         final UserGroupEntity existingGroup = this.userGroupRepository.findByPublicId(publicId).orElse(null);
         if (existingGroup == null) {
