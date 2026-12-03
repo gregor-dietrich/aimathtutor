@@ -111,7 +111,7 @@ class CommentRateLimitServiceTest {
         final var warnings = TestLogCapture.warnings(CommentRateLimitService.class,
                 () -> assertTrue(this.rateLimitService.checkRateLimit(user.id)));
 
-        // The warning belongs after the persist, in CommentService
+        // The warning belongs after the commit, in CommentService
         assertEquals(0, warnings.size());
     }
 

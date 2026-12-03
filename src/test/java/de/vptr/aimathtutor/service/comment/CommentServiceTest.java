@@ -25,6 +25,7 @@ import java.util.function.ToLongFunction;
 
 import jakarta.annotation.Nullable;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Event;
 import jakarta.enterprise.event.Observes;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
@@ -51,6 +52,7 @@ import de.vptr.aimathtutor.entity.CommentEntity;
 import de.vptr.aimathtutor.entity.ExerciseEntity;
 import de.vptr.aimathtutor.entity.UserEntity;
 import de.vptr.aimathtutor.event.CommentCreatedEvent;
+import de.vptr.aimathtutor.event.DailyCommentLimitReachedEvent;
 import de.vptr.aimathtutor.exception.PermissionDeniedException;
 import de.vptr.aimathtutor.repository.CommentFlagRepository;
 import de.vptr.aimathtutor.repository.CommentRepository;
@@ -61,6 +63,7 @@ import de.vptr.aimathtutor.service.security.PermissionService;
 import de.vptr.aimathtutor.util.AppConstants;
 import de.vptr.aimathtutor.util.TestLogCapture;
 import de.vptr.aimathtutor.util.UlidUtil;
+import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.TestTransaction;
 import io.quarkus.test.junit.QuarkusTest;
@@ -95,7 +98,10 @@ class CommentServiceTest {
     private CommentFlagRepository commentFlagRepository;
 
     @Inject
-    private CommentCreatedEventRecorder eventRecorder;
+    private EventRecorder eventRecorder;
+
+    @Inject
+    private Event<DailyCommentLimitReachedEvent> dailyLimitEvents;
 
     @InjectMock
     private PermissionService permissionService;
@@ -1139,29 +1145,31 @@ class CommentServiceTest {
 
     @SuppressWarnings("NullAway")
     @Test
-    @DisplayName("createComment logs one warning naming the author when it brings the author to the daily limit")
+    @DisplayName("createComment fires one daily-limit event naming the author when it brings the author to the daily"
+            + " limit, and logs no warning before the commit")
     @TestTransaction
-    void testCreateComment_logsWarningAtDailyLimit() {
+    void testCreateComment_firesDailyLimitEvent() {
         final var exercise = this.createCommentableExercise();
         final var student = this.userRepository.findByUsername("student1");
         when(this.commentRateLimitService.checkRateLimit(anyLong())).thenReturn(true);
         final var dto = new CommentDto();
         dto.content = "the last allowed comment";
         dto.exercisePublicId = exercise.publicId;
+        this.eventRecorder.limitEvents().clear();
 
-        final var warnings = TestLogCapture.warnings(CommentService.class, () -> this.as(student).createComment(dto))
-                .stream().filter(CommentServiceTest::isDailyLimitWarning).toList();
+        final var warnings = TestLogCapture.warnings(CommentService.class, () -> this.as(student).createComment(dto));
 
-        assertEquals(1, warnings.size());
-        assertTrue(warnings.get(0).contains("userId=" + student.id));
+        assertEquals(List.of(new DailyCommentLimitReachedEvent(student.id)), this.eventRecorder.limitEvents());
+        assertTrue(warnings.stream().noneMatch(CommentServiceTest::isDailyLimitWarning),
+                "logged only after the commit");
     }
 
     @SuppressWarnings("NullAway")
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = { "unknown exercise", "unknown parent" })
-    @DisplayName("createComment logs no daily-limit warning for a post refused after the rate-limit check")
+    @DisplayName("createComment fires no daily-limit event for a post refused after the rate-limit check")
     @TestTransaction
-    void testCreateComment_noLimitWarningWhenRefused(final String refusal) {
+    void testCreateComment_noLimitEventWhenRefused(final String refusal) {
         final var student = this.userRepository.findByUsername("student1");
         when(this.commentRateLimitService.checkRateLimit(anyLong())).thenReturn(true);
         final var dto = new CommentDto();
@@ -1169,26 +1177,61 @@ class CommentServiceTest {
         final var unknownParent = "unknown parent".equals(refusal);
         dto.exercisePublicId = unknownParent ? this.createCommentableExercise().publicId : UlidUtil.generate();
         dto.parentCommentPublicId = unknownParent ? UlidUtil.generate() : null;
+        this.eventRecorder.limitEvents().clear();
 
-        final var warnings = TestLogCapture.warnings(CommentService.class,
-                () -> assertThrows(ValidationException.class, () -> this.as(student).createComment(dto)));
+        assertThrows(ValidationException.class, () -> this.as(student).createComment(dto));
 
         verify(this.commentRateLimitService).checkRateLimit(student.id);
-        assertTrue(warnings.stream().noneMatch(CommentServiceTest::isDailyLimitWarning));
+        assertTrue(this.eventRecorder.limitEvents().isEmpty());
     }
 
     @SuppressWarnings("NullAway")
     @Test
-    @DisplayName("createComment logs no daily-limit warning below the limit")
+    @DisplayName("createComment fires no daily-limit event below the limit")
     @TestTransaction
-    void testCreateComment_noLimitWarningBelowLimit() {
+    void testCreateComment_noLimitEventBelowLimit() {
         final var exercise = this.createCommentableExercise();
         final var student = this.userRepository.findByUsername("student1");
         final var dto = new CommentDto();
         dto.content = "an ordinary comment";
         dto.exercisePublicId = exercise.publicId;
+        this.eventRecorder.limitEvents().clear();
 
-        final var warnings = TestLogCapture.warnings(CommentService.class, () -> this.as(student).createComment(dto));
+        this.as(student).createComment(dto);
+
+        assertTrue(this.eventRecorder.limitEvents().isEmpty());
+    }
+
+    @Test
+    @DisplayName("the daily-limit warning is logged once, naming the author, after the transaction commits")
+    void testDailyLimitWarningAfterCommit() {
+        final var event = new DailyCommentLimitReachedEvent(42L);
+
+        final var warnings =
+                TestLogCapture
+                        .warnings(CommentService.class,
+                                () -> QuarkusTransaction
+                                        .requiringNew().run(
+                                                () -> assertTrue(
+                                                        TestLogCapture
+                                                                .warnings(CommentService.class,
+                                                                        () -> this.dailyLimitEvents.fire(event))
+                                                                .isEmpty(),
+                                                        "not logged while the transaction is open")))
+                        .stream().filter(CommentServiceTest::isDailyLimitWarning).toList();
+
+        assertEquals(1, warnings.size());
+        assertTrue(warnings.get(0).contains("userId=42"));
+    }
+
+    @Test
+    @DisplayName("the daily-limit warning is never logged for a transaction that rolls back")
+    void testDailyLimitWarningNotOnRollback() {
+        final var warnings = TestLogCapture.warnings(CommentService.class, () -> {
+            QuarkusTransaction.begin();
+            this.dailyLimitEvents.fire(new DailyCommentLimitReachedEvent(42L));
+            QuarkusTransaction.rollback();
+        });
 
         assertTrue(warnings.stream().noneMatch(CommentServiceTest::isDailyLimitWarning));
     }
@@ -1220,16 +1263,25 @@ class CommentServiceTest {
 
     /** Test-scope observer that records the events the service fires, in the firing thread and transaction. */
     @ApplicationScoped
-    static class CommentCreatedEventRecorder {
+    static class EventRecorder {
         private final List<CommentCreatedEvent> events = new CopyOnWriteArrayList<>();
+        private final List<DailyCommentLimitReachedEvent> limitEvents = new CopyOnWriteArrayList<>();
 
         // Methods, not field reads: the injected reference is a client proxy, whose own fields are empty
         List<CommentCreatedEvent> events() {
             return this.events;
         }
 
+        List<DailyCommentLimitReachedEvent> limitEvents() {
+            return this.limitEvents;
+        }
+
         void record(@Observes final CommentCreatedEvent event) {
             this.events.add(event);
+        }
+
+        void recordLimit(@Observes final DailyCommentLimitReachedEvent event) {
+            this.limitEvents.add(event);
         }
     }
 

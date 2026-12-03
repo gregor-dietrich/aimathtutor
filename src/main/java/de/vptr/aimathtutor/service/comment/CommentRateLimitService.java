@@ -32,7 +32,7 @@ public class CommentRateLimitService {
      * @param userId
      *            the user ID
      * @return {@code true} when the comment this check admits brings the user's count over the last day to the daily
-     *         limit, so the caller can log it once after saving the comment; {@code false} otherwise
+     *         limit, so the caller can log it once that comment has committed; {@code false} otherwise
      * @throws IllegalArgumentException
      *             if the user ID is null
      * @throws ValidationException

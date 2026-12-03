@@ -15,6 +15,8 @@ import java.util.stream.Collectors;
 import jakarta.annotation.Nullable;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Event;
+import jakarta.enterprise.event.Observes;
+import jakarta.enterprise.event.TransactionPhase;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import jakarta.validation.Valid;
@@ -33,6 +35,7 @@ import de.vptr.aimathtutor.entity.CommentEntity;
 import de.vptr.aimathtutor.entity.ExerciseEntity;
 import de.vptr.aimathtutor.entity.UserEntity;
 import de.vptr.aimathtutor.event.CommentCreatedEvent;
+import de.vptr.aimathtutor.event.DailyCommentLimitReachedEvent;
 import de.vptr.aimathtutor.exception.PermissionDeniedException;
 import de.vptr.aimathtutor.repository.CommentRepository;
 import de.vptr.aimathtutor.repository.ExerciseRepository;
@@ -57,6 +60,9 @@ public class CommentService {
 
     @Inject
     Event<CommentCreatedEvent> commentCreatedEvent;
+
+    @Inject
+    Event<DailyCommentLimitReachedEvent> dailyLimitReachedEvent;
 
     @Inject
     CommentRepository commentRepository;
@@ -235,8 +241,7 @@ public class CommentService {
         comment.flagsCount = 0;
         this.commentRepository.persist(comment);
         if (reachesDailyLimit) {
-            LOG.warnf("Daily comment limit reached: userId=%s; further comments are refused until older ones are"
-                    + " a day old", LogUtil.safe(authorId));
+            this.dailyLimitReachedEvent.fire(new DailyCommentLimitReachedEvent(authorId));
         }
 
         // 6. Fire CDI event for real-time updates
@@ -341,6 +346,19 @@ public class CommentService {
             LOG.warnf("Comment created but missing mandatory fields for event: id=%s, exerciseId=%s, userId=%s",
                     commentId, exerciseId, userId);
         }
+    }
+
+    /**
+     * Logs that an author reached the daily comment limit, once the comment that reached it has committed: a create
+     * that rolls back, refused after the rate check or failing at commit, logs nothing.
+     *
+     * @param event
+     *            the author who reached the limit
+     */
+    void onDailyLimitReached(
+            @Observes(during = TransactionPhase.AFTER_SUCCESS) final DailyCommentLimitReachedEvent event) {
+        LOG.warnf("Daily comment limit reached: userId=%s; further comments are refused until older ones are a day"
+                + " old", LogUtil.safe(event.userId()));
     }
 
     /**
