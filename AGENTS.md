@@ -344,11 +344,12 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
   limit skips), it is completion feedback (given before the limit), or the
   tutor is disabled (a question gets the offline answer). Only how fast a
   signed-in user's browser sends math actions or questions bounds those rows.
-  REASON-PENDING How large each row may be, and the session-details page
-  reading all of a session's rows at once, are not accepted here
-  (ISSUE-PENDING). Reopen it (count every saved call against a limit, or stop
-  saving those no limit counts) if the growth of `ai_interactions` or crowded
-  session details are reported.
+  They are kept so that a session's details show every action the student
+  took, refused ones included. How large each row may be, and the
+  session-details page reading all of a session's rows at once, are not
+  accepted here (#421). Reopen it (count every saved call against a limit, or
+  stop saving those no limit counts) if the growth of `ai_interactions` or
+  crowded session details are reported.
 - **Unbounded reply reads (accepted risk):** a discussion page returns each
   thread's newest three replies, but its window query ranks every visible reply
   of the page's threads, and "Show earlier replies" (`listReplies`) returns and
