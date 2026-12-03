@@ -45,6 +45,8 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.MockedStatic;
 
 import com.vaadin.flow.server.VaadinSession;
@@ -78,6 +80,9 @@ import io.quarkus.test.junit.mockito.InjectSpy;
 class UserRankServiceTest {
 
     private static final String NAME_TAKEN = "A rank with this name already exists";
+
+    private static final String NAME_CHARACTERS = "Name may contain only letters a-z, the accented letters of"
+            + " most European languages, digits, spaces and ASCII punctuation";
 
     private static final String ADMIN_RANK_PUBLIC_ID = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
 
@@ -227,6 +232,10 @@ class UserRankServiceTest {
         final List<UserRankViewDto> results = this.userRankService.searchRanks(CREDENTIALS, "admin");
 
         assertTrue(results.stream().anyMatch(r -> "TestAdminRank123".equals(r.name)));
+
+        // The query is normalized as names are: a full-width first letter still finds it
+        final var fullWidth = this.userRankService.searchRanks(CREDENTIALS, "\uFF34estAdminRank"); // U+FF34
+        assertTrue(fullWidth.stream().anyMatch(r -> "TestAdminRank123".equals(r.name)));
     }
 
     @SuppressWarnings("NullAway")
@@ -301,32 +310,14 @@ class UserRankServiceTest {
         assertEquals("User rank not found", ex.getMessage());
     }
 
-    @Test
-    @DisplayName("Create rank with null name throws validation exception")
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = "   ")
+    @DisplayName("Create rank with a null, empty or blank name throws validation exception")
     @Transactional
-    void testCreateRankWithNullName() {
+    void testCreateRankWithoutName(@Nullable final String name) {
         final UserRankDto rankDto = new UserRankDto();
-        rankDto.name = null;
-
-        assertThrows(ValidationException.class, () -> this.userRankService.createRank(rankDto));
-    }
-
-    @Test
-    @DisplayName("Create rank with empty name throws validation exception")
-    @Transactional
-    void testCreateRankWithEmptyName() {
-        final UserRankDto rankDto = new UserRankDto();
-        rankDto.name = "";
-
-        assertThrows(ValidationException.class, () -> this.userRankService.createRank(rankDto));
-    }
-
-    @Test
-    @DisplayName("Create rank with blank name throws validation exception")
-    @Transactional
-    void testCreateRankWithBlankName() {
-        final UserRankDto rankDto = new UserRankDto();
-        rankDto.name = "   ";
+        rankDto.name = name;
 
         assertThrows(ValidationException.class, () -> this.userRankService.createRank(rankDto));
     }
@@ -477,16 +468,98 @@ class UserRankServiceTest {
                 assertThrows(PersistenceException.class, () -> this.userRankService.deleteRank(rank.publicId)));
     }
 
+    /**
+     * Each row: label, the name of a rank created first (empty for none), the name to create, and the outcome:
+     * {@code TAKEN} (refused with the name-taken message), {@code LENGTH} (refused with the length message), a value
+     * starting {@code U+} (refused with the character message naming that code point), or anything else, the stored
+     * name. A {@code %s} stands for a suffix unique to the case.
+     */
     @SuppressWarnings("NullAway")
-    @Test
-    @DisplayName("createRank refuses a name another rank holds, written with extra spaces")
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', ignoreLeadingAndTrailingWhitespace = false,
+            value = { "non-ASCII spaces||Tea\u00A0\u2003cher %s\u00A0|Tea cher %s", // U+00A0 U+2003
+                    "ideographic and Ogham spaces||\u3000Rank\u1680%s|Rank %s", // U+3000 U+1680
+                    "extra ASCII spaces||Tea  cher %s |Tea cher %s", // ASCII only
+                    "decomposed letter||Schu\u0308ler %s|Sch\u00FCler %s", // U+0308 U+00FC
+                    "full-width letter||\uFF34utor %s|Tutor %s", // U+FF34
+                    "sharp s||Stra\u00DFe %s|Stra\u00DFe %s", // U+00DF
+                    "Polish letters||\u0141\u00F3d\u017A %s|\u0141\u00F3d\u017A %s", // U+0141 U+00F3 U+017A
+                    "Turkish dotted capital I||\u0130stanbul %s|\u0130stanbul %s", // U+0130
+                    "Latin-1 range edges||\u00C0\u00D6\u00D8 %s|\u00C0\u00D6\u00D8 %s", // U+00C0 U+00D6 U+00D8
+                    "upper range edges||\u00F6\u00F8\u017E %s|\u00F6\u00F8\u017E %s", // U+00F6 U+00F8 U+017E
+                    "long s||Ma\u017Fter %s|Master %s", // U+017F, which NFKC maps to s
+                    "extra spaces held|Dup Rank %s|  Dup   Rank %s |TAKEN", // ASCII only
+                    "trailing no-break space held|Twin %s|Twin %s\u00A0|TAKEN", // U+00A0
+                    "leading no-break space held|Twin %s|\u00A0Twin %s|TAKEN", // U+00A0
+                    "no-break space held|Twin %s|Twin\u00A0%s|TAKEN", // U+00A0
+                    "ideographic space held|Twin %s|Twin\u3000%s|TAKEN", // U+3000
+                    "Ogham space held|Twin %s|Twin\u1680%s|TAKEN", // U+1680, which NFKC keeps
+                    "full-width letter held|Twin %s|\uFF34win %s|TAKEN", // U+FF34
+                    "decomposed letter held|Sch\u00FCler %s|Schu\u0308ler %s|TAKEN", // U+00FC U+0308
+                    "leading control held|Twin %s|\u0007Twin %s|TAKEN", // U+0007, which trim removes
+                    "expansion past 100||\uFDFA\uFDFA\uFDFA\uFDFA\uFDFA\uFDFA%s|LENGTH", // U+FDFA: NFKC gives 18 chars
+                    "zero-width space||Rank \u200B%s|U+200B", // U+200B
+                    "byte order mark||Rank \uFEFF%s|U+FEFF", // U+FEFF
+                    "soft hyphen||Rank \u00AD%s|U+00AD", // U+00AD
+                    "Hangul filler||Rank \u3164%s|U+1160", // U+3164, which NFKC maps to U+1160
+                    "variation selector||Rank \uFE0F%s|U+FE0F", // U+FE0F
+                    "Braille blank||Rank \u2800%s|U+2800", // U+2800
+                    "grapheme joiner||Rank \u034F%s|U+034F", // U+034F
+                    "bell||Rank \u0007%s|U+0007", // U+0007
+                    "delete||Rank \u007F%s|U+007F", // U+007F
+                    "bidi override||\u202ERank %s|U+202E", // U+202E
+                    "accent without precomposed form||Rank x\u0301%s|U+0301", // U+0301
+                    "Cyrillic letter||T\u0435acher %s|U+0435", // U+0435
+                    "small capital||Tea\u1D04her %s|U+1D04", // U+1D04
+                    "IPA letter||Tea\u0261her %s|U+0261", // U+0261
+                    "click letter||Tea\u01C0her %s|U+01C0", // U+01C0
+                    "multiplication sign||Ta\u00D7i %s|U+00D7", // U+00D7
+                    "division sign||Rank \u00F7%s|U+00F7", // U+00F7
+                    "inverted question mark||Rank \u00BF%s|U+00BF", // U+00BF, just below the range
+                    "b with stroke||Rank \u0180%s|U+0180", // U+0180, just above the range
+                    "L with middle dot||Rank \u013F%s|U+00B7", // U+013F, which NFKC splits into L and U+00B7
+                    "comma-below s||Rank \u0219%s|U+0219", // U+0219
+                    "typographic apostrophe||Teacher\u2019s %s|U+2019", // U+2019
+                    "emoji sequence||\uD83D\uDC69\u200D\uD83C\uDFEB %s|U+1F469" // U+1F469 U+200D U+1F3EB
+            })
+    @DisplayName("createRank stores a name in canonical form and refuses a taken or invalid one")
     @TestTransaction
-    void testCreateRank_nameTaken() {
+    void testCreateRank_nameRules(final String label, @Nullable final String held, final String name,
+            final String outcome) {
         final String suffix = UUID.randomUUID().toString().substring(0, 8);
-        this.userRankService.createRank(new UserRankDto("Dup Rank " + suffix));
+        if (held != null) {
+            this.userRankService.createRank(new UserRankDto(held.formatted(suffix)));
+        }
+        final var dto = new UserRankDto(name.formatted(suffix));
+        final String refusal = "TAKEN".equals(outcome) ? NAME_TAKEN
+                : "LENGTH".equals(outcome) ? "Name must be between 1 and 100 characters"
+                : outcome.startsWith("U+") ? NAME_CHARACTERS + " (found " + outcome + ")" : null;
+
+        if (refusal == null) {
+            final var created = this.userRankService.createRank(dto);
+            assertEquals(outcome.formatted(suffix), created.name);
+            this.em.clear();
+            assertEquals(outcome.formatted(suffix),
+                    this.userRankRepository.findByPublicId(created.publicId).orElseThrow().name);
+        } else {
+            final var ex = assertThrows(ValidationException.class, () -> this.userRankService.createRank(dto));
+            assertEquals(refusal, ex.getMessage());
+            assertNull(ex.getCause());
+        }
+    }
+
+    @SuppressWarnings("NullAway")
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', ignoreLeadingAndTrailingWhitespace = false,
+            value = { "same name|''", "no-break space added|\u00A0" })
+    @DisplayName("updateRank refuses a rename to another rank's name, also with a non-breaking space added")
+    @TestTransaction
+    void testUpdateRank_nameTaken(final String label, final String difference) {
+        final UserRankViewDto a = this.createRank("TakenA_");
+        final UserRankViewDto b = this.createRank("TakenB_");
 
         final var ex = assertThrows(ValidationException.class,
-                () -> this.userRankService.createRank(new UserRankDto("  Dup   Rank " + suffix + " ")));
+                () -> this.userRankService.updateRank(b.publicId, new UserRankDto(a.name + difference)));
 
         assertEquals(NAME_TAKEN, ex.getMessage());
         assertNull(ex.getCause());
@@ -494,17 +567,26 @@ class UserRankServiceTest {
 
     @SuppressWarnings("NullAway")
     @Test
-    @DisplayName("updateRank refuses a rename to a name another rank holds")
+    @DisplayName("updateRank refuses a stored name the rule refuses, even for a permission-only edit")
     @TestTransaction
-    void testUpdateRank_nameTaken() {
-        final UserRankViewDto a = this.createRank("TakenA_");
-        final UserRankViewDto b = this.createRank("TakenB_");
+    void testUpdateRank_legacyNameBlocksSaveUntilRenamed() {
+        final String suffix = UUID.randomUUID().toString().substring(0, 8);
+        final UserRankViewDto created = this.userRankService.createRank(new UserRankDto("Legacy " + suffix));
+        this.userRankRepository.findByPublicId(created.publicId).orElseThrow().name = "Legacy\u200B " + suffix;
+        this.em.flush();
+        this.em.clear();
+        final UserRankDto dto =
+                new UserRankViewDto(this.userRankRepository.findByPublicId(created.publicId).orElseThrow())
+                        .toUserRankDto();
+        dto.set(Permission.COMMENT_ADD, !dto.has(Permission.COMMENT_ADD));
 
-        final var ex = assertThrows(ValidationException.class,
-                () -> this.userRankService.updateRank(b.publicId, new UserRankDto(a.name)));
+        final var ex =
+                assertThrows(ValidationException.class, () -> this.userRankService.updateRank(created.publicId, dto));
+        assertEquals(NAME_CHARACTERS + " (found U+200B)", ex.getMessage());
 
-        assertEquals(NAME_TAKEN, ex.getMessage());
-        assertNull(ex.getCause());
+        dto.name = "Legacy " + suffix;
+        final var updated = this.userRankService.updateRank(created.publicId, dto);
+        assertEquals("Legacy " + suffix, updated.name);
     }
 
     @SuppressWarnings("NullAway")

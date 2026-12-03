@@ -1,5 +1,6 @@
 package de.vptr.aimathtutor.service;
 
+import java.text.Normalizer;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -38,6 +39,9 @@ public class UserRankService {
 
     private static final String NAME_TAKEN_MESSAGE = "A rank with this name already exists";
 
+    private static final String NAME_CHARACTERS_MESSAGE = "Name may contain only letters a-z, the accented letters of"
+            + " most European languages, digits, spaces and ASCII punctuation";
+
     @Inject
     UserRankRepository userRankRepository;
 
@@ -50,8 +54,35 @@ public class UserRankService {
     @Inject
     AuthService authService;
 
-    /** Matches runs of whitespace, used to collapse rank names to canonical single-spaced plain text. */
-    private static final Pattern WHITESPACE_PATTERN = Pattern.compile("\\s+");
+    /**
+     * Matches runs of whitespace, used to collapse rank names to single spaces. It runs after NFKC, which already turns
+     * most spaces (U+00A0, U+3000) into U+0020. {@code UNICODE_CHARACTER_CLASS} covers the ones NFKC keeps (U+0085,
+     * U+1680, U+2028, U+2029).
+     */
+    private static final Pattern WHITESPACE_PATTERN = Pattern.compile("\\s+", Pattern.UNICODE_CHARACTER_CLASS);
+
+    /**
+     * Matches one character a rank name may not hold. The name is checked on its NFKC form, after the whitespace
+     * collapse and trim. Allowed are printable ASCII and the letters of Latin-1 Supplement and Latin Extended-A (U+00C0
+     * to U+017F without U+00D7 and U+00F7), which write most European languages. An allowlist, because Unicode files
+     * blank characters as letters (Hangul fillers) and invisible ones as marks or format characters, and other scripts
+     * have letters that look like Latin ones. Not the whole Latin script, because its phonetic letters and small
+     * capitals look like ASCII letters (U+1D04, a small capital C, next to "c"), so even "Teacher" would have a twin.
+     * This refuses Romanian comma-below letters (U+0219, U+021B), Vietnamese, letters with an accent that has no
+     * precomposed form, and typographic punctuation such as U+2019. The ranges apply to the normalized name, so a
+     * letter NFKC decomposes is judged by its parts: U+013F, U+0140 and U+0149 are refused for the U+00B7 or U+02BC
+     * they hold, and U+0132, U+0133 and U+017F are saved as ASCII.
+     *
+     * <p>
+     * Accepted risks: look-alikes within the allowed letters (U+00D0 against U+0110, dotless U+0131 against "i", U+0138
+     * against "k"), the same kind of gap as ASCII l, I and 1. A name stored before this rule keeps its characters until
+     * the rank is next saved. Until then, a new rank with the plain name passes the exact-match lookup and the two
+     * display the same, and a search that spans the old name's non-canonical part misses it, because the query is
+     * normalized. Reopen this one, with a data fix or a comparison against normalized stored names, if such a pair is
+     * reported.
+     */
+    private static final Pattern REFUSED_NAME_CHARACTER =
+            Pattern.compile("[^\\x20-\\x7E\\xC0-\\xD6\\xD8-\\xF6\\xF8-\\x{17F}]");
 
     /**
      * Retrieves the rank of the currently authenticated user.
@@ -105,7 +136,9 @@ public class UserRankService {
      * @param credentials
      *            the credentials of the calling session, captured on the UI thread
      * @param query
-     *            the search term to match against rank names; if null or blank, returns all ranks
+     *            the search term to match against rank names; if null or blank, returns all ranks. It is normalized as
+     *            rank names are, so it finds a name stored in canonical form however the query's spaces and letters are
+     *            encoded
      * @return a list of matching {@link UserRankViewDto} objects
      * @throws ValidationException
      *             if the session has ended
@@ -118,7 +151,8 @@ public class UserRankService {
         if (query == null || query.isBlank()) {
             return this.userRankRepository.findAll().stream().map(UserRankViewDto::new).toList();
         }
-        final var searchTerm = SearchPatternUtil.containsPattern(query.trim().toLowerCase(Locale.ROOT));
+        final var searchTerm =
+                SearchPatternUtil.containsPattern(this.normalizeRankName(query).toLowerCase(Locale.ROOT));
         final List<UserRankEntity> ranks = this.userRankRepository.search(searchTerm);
         return ranks.stream().map(UserRankViewDto::new).toList();
     }
@@ -131,8 +165,9 @@ public class UserRankService {
      *            the rank data including name and permissions
      * @return the newly created {@link UserRankViewDto}
      * @throws ValidationException
-     *             if the rank name is invalid or held by another rank, or the rank grants a permission the caller's
-     *             rank lacks, or the session has ended
+     *             if the rank name is invalid (blank, out of the length bounds after normalization, or holding a
+     *             character outside the rank-name allowlist) or is held by another rank, or the rank grants a
+     *             permission the caller's rank lacks, or the session has ended
      * @throws PermissionDeniedException
      *             if the caller may not add ranks
      */
@@ -168,9 +203,10 @@ public class UserRankService {
      *            the new rank data with updated permissions
      * @return the updated {@link UserRankViewDto}
      * @throws ValidationException
-     *             if the rank is not found, the new name is held by another rank, the rank, before or after the change,
-     *             grants a permission the caller's rank lacks, the change would leave no active Administrator, or the
-     *             DTO's version is stale, or the session has ended
+     *             if the rank is not found, the new name is invalid (blank, out of the length bounds after
+     *             normalization, or holding a character outside the rank-name allowlist) or is held by another rank,
+     *             the rank, before or after the change, grants a permission the caller's rank lacks, the change would
+     *             leave no active Administrator, or the DTO's version is stale, or the session has ended
      * @throws PermissionDeniedException
      *             if the caller may not edit ranks
      */
@@ -446,31 +482,34 @@ public class UserRankService {
     }
 
     /**
-     * Normalizes a rank name to canonical plain text: surrounding whitespace is trimmed and internal whitespace runs
-     * are collapsed to single spaces. A null input yields an empty string.
+     * Normalizes a rank name to canonical plain text: the name is put in NFKC form, runs of whitespace are collapsed to
+     * single spaces, and surrounding whitespace and control characters (everything up to U+0020, as
+     * {@code String.trim()} removes) are trimmed. A null input yields an empty string.
      *
      * @param name
      *            the raw rank name
-     * @return the normalized name, or an empty string if {@code name} is null or whitespace-only
+     * @return the normalized name, or an empty string if {@code name} is null or holds only such characters
      */
     private String normalizeRankName(@Nullable final String name) {
         if (name == null) {
             return "";
         }
-        return WHITESPACE_PATTERN.matcher(name).replaceAll(" ").trim();
+        return WHITESPACE_PATTERN.matcher(Normalizer.normalize(name, Normalizer.Form.NFKC)).replaceAll(" ").trim();
     }
 
     /**
-     * Normalizes a rank name with {@link #normalizeRankName(String)} and validates it: null/blank and out-of-bounds
-     * lengths are rejected. The length check enforces the same {@code @Size} bounds declared on
-     * {@link UserRankDto#name} against the normalized value, so persisted names always satisfy them even though
-     * normalization can shrink the input.
+     * Normalizes a rank name with {@link #normalizeRankName(String)} and validates it: null/blank, out-of-bounds
+     * lengths and characters {@link #REFUSED_NAME_CHARACTER} matches are rejected. The message names the first such
+     * character of the normalized name, which can differ from the one typed (U+3164 is reported as U+1160). The length
+     * check enforces the same {@code @Size} bounds declared on {@link UserRankDto#name} against the normalized value,
+     * so persisted names always satisfy them even though normalization can change the input's length.
      *
      * @param name
      *            the raw rank name from the DTO
      * @return the normalized, non-blank rank name
      * @throws ValidationException
-     *             if the name is null/blank after normalization, or outside the allowed length bounds
+     *             if the name is null/blank after normalization, outside the allowed length bounds, or holds a
+     *             character {@link #REFUSED_NAME_CHARACTER} matches
      */
     private String normalizeAndValidateRankName(@Nullable final String name) {
         final String normalized = this.normalizeRankName(name);
@@ -481,6 +520,11 @@ public class UserRankService {
                 || normalized.length() > AppConstants.USERRANK_NAME_MAX_LENGTH) {
             throw new ValidationException("Name must be between " + AppConstants.USERRANK_NAME_MIN_LENGTH + " and "
                     + AppConstants.USERRANK_NAME_MAX_LENGTH + " characters");
+        }
+        final var refused = REFUSED_NAME_CHARACTER.matcher(normalized);
+        if (refused.find()) {
+            throw new ValidationException(NAME_CHARACTERS_MESSAGE
+                    + String.format(Locale.ROOT, " (found U+%04X)", refused.group().codePointAt(0)));
         }
         return normalized;
     }
