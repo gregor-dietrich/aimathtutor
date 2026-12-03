@@ -1,7 +1,5 @@
 package de.vptr.aimathtutor.dto;
 
-import java.time.LocalDateTime;
-
 import jakarta.annotation.Nullable;
 
 /**
@@ -19,9 +17,6 @@ public class GraspableEventDto {
     public String expressionAfter; // The mathematical expression after the action
 
     @Nullable
-    public String actionDetails; // Additional context about the action (JSON string)
-
-    @Nullable
     public Long studentId;
 
     @Nullable
@@ -29,9 +24,6 @@ public class GraspableEventDto {
 
     @Nullable
     public String sessionId; // Unique identifier for this student session
-
-    @Nullable
-    public LocalDateTime timestamp;
 
     @Nullable
     public Boolean correct; // Whether the action was mathematically correct
@@ -61,6 +53,6 @@ public class GraspableEventDto {
         return "GraspableEventDto{" + "eventType='" + this.eventType + '\'' + ", expressionBefore='"
                 + this.expressionBefore + '\'' + ", expressionAfter='" + this.expressionAfter + '\'' + ", studentId="
                 + this.studentId + ", exerciseId=" + this.exerciseId + ", sessionId='" + this.sessionId + '\''
-                + ", timestamp=" + this.timestamp + ", correct=" + this.correct + '}';
+                + ", correct=" + this.correct + '}';
     }
 }

@@ -274,9 +274,7 @@ public class AiTutorService {
             answer = this.jsonRepairService.stripQuotationMarks(answer);
         }
 
-        final var message = ChatMessageDto.aiAnswer(answer);
-        message.sessionId = sessionId;
-        return message;
+        return ChatMessageDto.aiAnswer(answer);
     }
 
     @Nullable

@@ -231,7 +231,6 @@ window.graspableMathUtils = {
 
                         // Try to get more detailed action information
                         var actionType = "math_step"; // Changed default to be more specific
-                        var actionDetails = null;
                         var beforeEq = lastKnownEq;
 
                         // Try multiple ways to access row information
@@ -249,13 +248,6 @@ window.graspableMathUtils = {
                                 console.log("[GM] Action type:", lastRow.action.type);
 
                                 actionType = lastRow.action.name || lastRow.action.type || "math_step";
-
-                                // Try to get action details/description
-                                if (lastRow.action.description) {
-                                    actionDetails = lastRow.action.description;
-                                } else if (lastRow.action.label) {
-                                    actionDetails = lastRow.action.label;
-                                }
                             }
 
                             // Get the before equation from the previous row if available
@@ -274,7 +266,6 @@ window.graspableMathUtils = {
                             type: actionType,
                             before: beforeEq,
                             after: currentEq,
-                            details: actionDetails,
                         });
 
                         // Update last known equation

@@ -2,6 +2,7 @@ package de.vptr.aimathtutor.service.ai;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -20,7 +21,9 @@ import de.vptr.aimathtutor.dto.AiConfigUpdateDto;
 import de.vptr.aimathtutor.dto.SessionCredentials;
 import de.vptr.aimathtutor.entity.UserEntity;
 import de.vptr.aimathtutor.exception.PermissionDeniedException;
+import de.vptr.aimathtutor.repository.AiConfigRepository;
 import de.vptr.aimathtutor.repository.UserRepository;
+import de.vptr.aimathtutor.util.AppConstants;
 import de.vptr.aimathtutor.util.TestSessionCredentials;
 import io.quarkus.test.TestTransaction;
 import io.quarkus.test.junit.QuarkusTest;
@@ -33,6 +36,9 @@ class AiConfigServiceIntegrationTest {
 
     @Inject
     UserRepository userRepository;
+
+    @Inject
+    AiConfigRepository aiConfigRepository;
 
     private static final String ADMIN_USERNAME = "admin";
 
@@ -77,6 +83,16 @@ class AiConfigServiceIntegrationTest {
     void testGetConfigValueAsBooleanFromSeed() {
         final Boolean value = this.aiConfigService.getConfigValueAsBoolean("ai.tutor.enabled", false);
         assertTrue(value);
+    }
+
+    @Test
+    @DisplayName("Read seeded math tutoring postfix prompt, rewritten by V3 to the default")
+    @TestTransaction
+    void testSeededMathTutoringPostfixMatchesDefault() {
+        final var stored =
+                this.aiConfigRepository.findByConfigKey(AiConfigKeys.PROMPT_TUTORING_POSTFIX).orElseThrow().configValue;
+        assertEquals(AppConstants.PROMPT_MATH_TUTORING_POSTFIX, stored);
+        assertFalse(AppConstants.PROMPT_MATH_TUTORING_POSTFIX.contains("suggestedNextSteps"));
     }
 
     @Test

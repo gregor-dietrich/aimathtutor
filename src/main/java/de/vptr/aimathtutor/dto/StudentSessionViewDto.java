@@ -14,11 +14,7 @@ import de.vptr.aimathtutor.entity.StudentSessionEntity;
 public class StudentSessionViewDto {
 
     @Nullable
-    public String publicId;
-    @Nullable
     public String sessionId;
-    @Nullable
-    public String userPublicId;
     @Nullable
     public String username;
     @Nullable
@@ -54,7 +50,6 @@ public class StudentSessionViewDto {
      */
     public StudentSessionViewDto(final StudentSessionEntity entity) {
         if (entity != null) {
-            this.publicId = entity.publicId;
             this.sessionId = entity.sessionId;
             this.startTime = entity.startTime;
             this.endTime = entity.endTime;
@@ -66,7 +61,6 @@ public class StudentSessionViewDto {
 
             // Handle user information safely
             if (entity.user != null) {
-                this.userPublicId = entity.user.publicId;
                 this.username = entity.user.username;
             }
 

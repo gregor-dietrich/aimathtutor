@@ -67,12 +67,6 @@ public class GoogleRequestDto {
         @Nullable
         @JsonProperty("maxOutputTokens")
         public Integer maxOutputTokens;
-        @Nullable
-        @JsonProperty("topP")
-        public Double topP;
-        @Nullable
-        @JsonProperty("topK")
-        public Integer topK;
 
         public GenerationConfig() {
         }

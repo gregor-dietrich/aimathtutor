@@ -13,10 +13,6 @@ public class GoogleResponseDto {
     @Nullable
     public List<Candidate> candidates;
 
-    @JsonProperty("promptFeedback")
-    @Nullable
-    public PromptFeedback promptFeedback;
-
     /**
      * Represents a candidate in the Google response.
      */
@@ -26,11 +22,6 @@ public class GoogleResponseDto {
         @Nullable
         @JsonProperty("finishReason")
         public String finishReason;
-        @Nullable
-        public Integer index;
-        @Nullable
-        @JsonProperty("safetyRatings")
-        public List<SafetyRating> safetyRatings;
     }
 
     /**
@@ -39,8 +30,6 @@ public class GoogleResponseDto {
     public static class Content {
         @Nullable
         public List<Part> parts;
-        @Nullable
-        public String role;
     }
 
     /**
@@ -53,25 +42,6 @@ public class GoogleResponseDto {
         public String text;
         @Nullable
         public Boolean thought;
-    }
-
-    /**
-     * Represents a safety rating in the Google response.
-     */
-    public static class SafetyRating {
-        @Nullable
-        public String category;
-        @Nullable
-        public String probability;
-    }
-
-    /**
-     * Represents prompt feedback in the Google response.
-     */
-    public static class PromptFeedback {
-        @Nullable
-        @JsonProperty("safetyRatings")
-        public List<SafetyRating> safetyRatings;
     }
 
     /**

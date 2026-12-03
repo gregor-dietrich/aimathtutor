@@ -85,13 +85,6 @@ class ExerciseServiceTest {
         Mockito.when(this.authService.requireCurrentUser()).thenReturn(teacher);
     }
 
-    @SuppressWarnings("NullAway")
-    private String teacherPublicId() {
-        final var teacher = this.userRepository.findByUsername("teacher");
-        assertNotNull(teacher, "Seeded teacher user should exist");
-        return teacher.publicId;
-    }
-
     private ExerciseDto buildDto(final boolean published) {
         final var suffix = UUID.randomUUID().toString().substring(0, 8);
         return new ExerciseDto("Exercise " + suffix, "Content for " + suffix, null, published, false);
@@ -184,7 +177,7 @@ class ExerciseServiceTest {
         assertNotNull(created.publicId);
         assertEquals(dto.title, created.title);
         assertEquals(dto.content, created.content);
-        assertEquals(this.teacherPublicId(), created.userPublicId);
+        assertEquals("teacher", created.username);
         assertTrue(created.published);
     }
 

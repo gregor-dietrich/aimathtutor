@@ -1,7 +1,5 @@
 package de.vptr.aimathtutor.view;
 
-import java.time.LocalDateTime;
-import java.time.ZoneId;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -486,7 +484,6 @@ public class ExerciseWorkspaceView extends HorizontalLayout implements BeforeEnt
                 GraspableEventFactory.createMathActionEvent(eventType, expressionBefore, expressionAfter, userId);
         event.exerciseId = this.exerciseId;
         event.sessionId = this.currentSessionId;
-        event.timestamp = LocalDateTime.now(ZoneId.systemDefault());
         event.correct = true;
 
         // Add event to conversation context
@@ -568,7 +565,6 @@ public class ExerciseWorkspaceView extends HorizontalLayout implements BeforeEnt
             }
         }
         final var message = ChatMessageDto.aiFeedback(fullMessage.toString());
-        message.sessionId = this.currentSessionId;
         this.conversationContext.addAiMessage(message);
         this.chatPanel.addMessage(message);
     }
@@ -582,29 +578,12 @@ public class ExerciseWorkspaceView extends HorizontalLayout implements BeforeEnt
             return;
         }
 
-        // Create and add user message to context
-        final var userMessage = ChatMessageDto.userQuestion(question);
-        userMessage.sessionId = this.currentSessionId;
-        this.conversationContext.addQuestion(userMessage);
-
-        // Display user message
-        this.chatPanel.addMessage(userMessage);
-
-        // Show typing indicator while waiting for AI response
-        this.chatPanel.showTypingIndicator();
-
-        // Get AI answer asynchronously
-        final var ui = this.getUI().orElse(null);
-        if (ui == null) {
-            this.chatPanel.hideTypingIndicator();
-            return;
-        }
-        final var _ = AiChatUtil.handleAsyncAnswer(ui, this.pendingAsyncFutures,
-                this.aiTutorService.answerQuestionAndLogAsync(question, this.currentExpression,
+        AiChatUtil.askQuestion(this, question,
+                () -> this.aiTutorService.answerQuestionAndLogAsync(question, this.currentExpression,
                         this.exercise.graspableInitialExpression, this.exercise.graspableTargetExpression,
                         Objects.requireNonNull(this.currentSessionId), this.conversationContext, userId,
                         Objects.requireNonNull(this.exerciseId)),
-                this.chatPanel, this.conversationContext, LOG);
+                this.pendingAsyncFutures, Objects.requireNonNull(this.chatPanel), this.conversationContext, LOG);
     }
 
     /**

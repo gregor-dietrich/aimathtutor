@@ -418,15 +418,8 @@ public class AdminExercisesView extends AbstractAdminView {
     private static void applyLesson(final ExerciseDto exercise, @Nullable final LessonViewDto value) {
         if (value != null) {
             exercise.lessonPublicId = value.getPublicId();
-            // Also update the lesson object for consistency
-            if (exercise.lesson == null) {
-                exercise.lesson = new ExerciseDto.LessonField();
-            }
-            exercise.lesson.publicId = value.getPublicId();
-            exercise.lesson.name = value.getName();
         } else {
             exercise.lessonPublicId = null;
-            exercise.lesson = null;
         }
     }
 
@@ -465,11 +458,6 @@ public class AdminExercisesView extends AbstractAdminView {
             return;
         }
         ServiceRejectionUtil.runWrite(() -> {
-            // Clear timestamp fields to let the backend handle them
-            // This prevents issues with timestamp format mismatches
-            this.currentExercise.created = null;
-            this.currentExercise.lastEdit = null;
-
             if (this.currentExercise.publicId == null) {
                 this.exerciseService.createExercise(this.currentExercise);
                 NotificationUtil.showSuccess("Exercise created successfully");

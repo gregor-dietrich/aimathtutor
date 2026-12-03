@@ -16,11 +16,7 @@ public class CommentViewDto {
     @Nullable
     public String content;
     @Nullable
-    public String exercisePublicId;
-    @Nullable
     public String exerciseTitle;
-    @Nullable
-    public String userPublicId;
     @Nullable
     public String username;
     @Nullable
@@ -29,23 +25,11 @@ public class CommentViewDto {
     public LocalDateTime lastEdit;
 
     @Nullable
-    public String parentPublicId;
-    @Nullable
     public CommentStatus status;
     @Nullable
     public Integer flagsCount;
-    @Nullable
-    public String sessionId;
-    @Nullable
-    public String authorPublicId;
 
     // Internal numeric IDs for UI component use
-    @Nullable
-    public Long exerciseId;
-    @Nullable
-    public Long userId;
-    @Nullable
-    public Long parentId;
     @Nullable
     public Long authorId;
 
@@ -62,25 +46,14 @@ public class CommentViewDto {
         this.lastEdit = entity.lastEdit;
         this.status = entity.status != null ? entity.status : CommentStatus.VISIBLE;
         this.flagsCount = entity.flagsCount;
-        this.sessionId = entity.sessionId;
 
         if (entity.exercise != null) {
-            this.exercisePublicId = entity.exercise.publicId;
             this.exerciseTitle = entity.exercise.title;
-            this.exerciseId = entity.exercise.id;
         }
 
         if (entity.user != null) {
-            this.userPublicId = entity.user.publicId;
             this.username = entity.user.username;
-            this.authorPublicId = entity.user.publicId;
-            this.userId = entity.user.id;
             this.authorId = entity.user.id;
-        }
-
-        if (entity.parentComment != null) {
-            this.parentPublicId = entity.parentComment.publicId;
-            this.parentId = entity.parentComment.id;
         }
     }
 
@@ -93,11 +66,6 @@ public class CommentViewDto {
         final CommentDto dto = new CommentDto();
         dto.publicId = this.publicId;
         dto.content = this.content;
-        dto.exercisePublicId = this.exercisePublicId;
-        dto.exerciseId = this.exerciseId;
-        dto.parentCommentPublicId = this.parentPublicId;
-        dto.parentCommentId = this.parentId;
-        dto.sessionId = this.sessionId;
         return dto;
     }
 }

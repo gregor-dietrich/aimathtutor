@@ -306,7 +306,8 @@ class JsonRepairServiceTest {
     @DisplayName("parseFeedbackFromJson should parse a reply carrying fields the DTO does not map")
     void parseFeedbackFromJsonShouldIgnoreUnmappedFields() {
         final var feedback = this.jsonRepairService.parseFeedbackFromJson("{\"type\": \"HINT\", \"message\": \"Try"
-                + " factoring\", \"confidence\": 0.4, \"detailed_explanation\": \"x\", \"related_concepts\": [\"y\"]}");
+                + " factoring\", \"confidence\": 0.4, \"detailed_explanation\": \"x\", \"related_concepts\": [\"y\"],"
+                + " \"suggestedNextSteps\": [\"x\"], \"suggested_next_steps\": [\"y\"], \"session_id\": \"s\"}");
         assertEquals(AiFeedbackDto.FeedbackType.HINT, feedback.type);
         assertEquals("Try factoring", feedback.message);
         // The truncated-reply fallback would also recover type and message, but sets confidence 0.7.
@@ -345,12 +346,11 @@ class JsonRepairServiceTest {
     @Test
     @DisplayName("parseFeedbackFromJson should give a field the reply sets to null its default, as if it were omitted")
     void parseFeedbackFromJsonShouldReplaceNullFieldsWithDefaults() {
-        final var feedback = this.jsonRepairService.parseFeedbackFromJson("{\"type\": null, \"message\": null,"
-                + " \"hints\": null, \"suggested_next_steps\": null, \"confidence\": 0.4}");
+        final var feedback = this.jsonRepairService
+                .parseFeedbackFromJson("{\"type\": null, \"message\": null, \"hints\": null, \"confidence\": 0.4}");
         assertEquals(AiFeedbackDto.FeedbackType.NEUTRAL, feedback.type);
         assertEquals("", feedback.message);
         assertEquals(List.of(), feedback.hints);
-        assertEquals(List.of(), feedback.suggestedNextSteps);
         assertEquals(0.4, feedback.confidence);
     }
 

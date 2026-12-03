@@ -240,8 +240,8 @@ public class AnalyticsService {
             @Nullable final LocalDateTime lastActivity) {
         final double averageActionsPerProblem = totalSessions > 0 ? (double) totalActions / totalSessions : 0.0;
         final double successRate = totalActions > 0 ? (double) totalCorrectActions / totalActions : 0.0;
-        return new StudentProgressSummaryDto(user.publicId, user.username, totalSessions, completedSessions,
-                totalSessions, completedSessions, hintsUsed, averageActionsPerProblem, successRate, lastActivity);
+        return new StudentProgressSummaryDto(user.username, totalSessions, completedSessions, totalSessions, hintsUsed,
+                averageActionsPerProblem, successRate, lastActivity);
     }
 
     /**

@@ -30,14 +30,6 @@ public class UserViewDto {
     // activationKey is sensitive and not exposed in normal responses
     @Nullable
     public LocalDateTime created;
-    @Nullable
-    public Long exercisesCount;
-    @Nullable
-    public Long commentsCount;
-    @Nullable
-    public String userAvatarEmoji;
-    @Nullable
-    public String tutorAvatarEmoji;
 
     public UserViewDto() {
     }
@@ -58,10 +50,6 @@ public class UserViewDto {
             this.activated = entity.activated;
             // activationKey is not exposed for security
             this.created = entity.created;
-            this.exercisesCount = entity.exercisesCount != null ? entity.exercisesCount : 0L;
-            this.commentsCount = entity.commentsCount != null ? entity.commentsCount : 0L;
-            this.userAvatarEmoji = entity.userAvatarEmoji;
-            this.tutorAvatarEmoji = entity.tutorAvatarEmoji;
         }
     }
 

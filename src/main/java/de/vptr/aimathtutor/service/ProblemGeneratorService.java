@@ -1,7 +1,6 @@
 package de.vptr.aimathtutor.service;
 
 import java.math.BigInteger;
-import java.util.Arrays;
 import java.util.Objects;
 import java.util.Random;
 import java.util.concurrent.ThreadLocalRandom;
@@ -65,10 +64,8 @@ public class ProblemGeneratorService {
         LOG.debugf("Generating problem: difficulty=%s, category=%s", LogUtil.safe(difficulty), LogUtil.safe(category));
 
         final var problem = new GraspableProblemDto();
-        problem.difficulty = difficulty;
         final var effectiveCategory =
                 category != null ? category : GraspableProblemDto.ProblemCategory.LINEAR_EQUATIONS;
-        problem.category = effectiveCategory;
 
         // Generate random problems based on category
         // ThreadLocalRandom is used (not SecureRandom) because:
@@ -82,7 +79,7 @@ public class ProblemGeneratorService {
         return problem;
     }
 
-    /** Fills a problem's text, operations and hints, drawing its numbers from the given random source. */
+    /** Fills a problem's title and expressions, drawing its numbers from the given random source. */
     @FunctionalInterface
     private interface Generator {
         void fill(GraspableProblemDto problem, Random random, DifficultyLevel difficulty);
@@ -135,9 +132,6 @@ public class ProblemGeneratorService {
         final String coefStr = a == 1 ? "x" : a + "x";
         problem.initialExpression = String.format("%s %s %d = %d", coefStr, b >= 0 ? "+" : "-", Math.abs(b), c);
         problem.targetExpression = "x = " + x;
-        problem.allowedOperations.addAll(Arrays.asList("simplify", "move", "divide"));
-        problem.hints.add("First, isolate the term with x");
-        problem.hints.add("Remember to do the same operation on both sides");
     }
 
     private static void fillQuadraticEquations(final GraspableProblemDto problem, final Random random,
@@ -149,9 +143,6 @@ public class ProblemGeneratorService {
         problem.title = "Solve for x";
         problem.initialExpression = String.format("x^2 = %d", nSquared);
         problem.targetExpression = String.format("x = ±%d", sqrtVal);
-        problem.allowedOperations.addAll(Arrays.asList("sqrt", "simplify"));
-        problem.hints.add("Take the square root of both sides");
-        problem.hints.add("Remember there are two solutions: positive and negative");
     }
 
     private static void fillPolynomialSimplification(final GraspableProblemDto problem, final Random random,
@@ -163,9 +154,6 @@ public class ProblemGeneratorService {
         problem.title = "Simplify the expression";
         problem.initialExpression = String.format("%dx + %dx", coef1, coef2);
         problem.targetExpression = (coef1 + coef2) + "x";
-        problem.allowedOperations.addAll(Arrays.asList("simplify", "combine"));
-        problem.hints.add("Combine like terms");
-        problem.hints.add("Add the coefficients of x");
     }
 
     private static void fillFactoring(final GraspableProblemDto problem, final Random random,
@@ -179,8 +167,6 @@ public class ProblemGeneratorService {
         problem.title = "Factor the expression";
         problem.initialExpression = String.format("x^2 + %dx + %d", sum, product);
         problem.targetExpression = String.format("(x + %d)(x + %d)", p, q);
-        problem.allowedOperations.addAll(Arrays.asList("factor", "expand"));
-        problem.hints.add(String.format("Look for two numbers that multiply to %d and add to %d", product, sum));
     }
 
     private static void fillFractions(final GraspableProblemDto problem, final Random random,
@@ -194,9 +180,6 @@ public class ProblemGeneratorService {
         problem.title = "Add the fractions";
         problem.initialExpression = String.format("%d/%d + %d/%d", num1, den1, num2, den2);
         problem.targetExpression = "Simplified form";
-        problem.allowedOperations.addAll(Arrays.asList("simplify", "add"));
-        problem.hints.add("Find a common denominator");
-        problem.hints.add("Add the numerators");
     }
 
     private static void fillExponents(final GraspableProblemDto problem, final Random random,
@@ -208,9 +191,6 @@ public class ProblemGeneratorService {
         problem.title = "Simplify using exponent rules";
         problem.initialExpression = String.format("x^%d * x^%d", exp1, exp2);
         problem.targetExpression = String.format("x^%d", exp1 + exp2);
-        problem.allowedOperations.addAll(Arrays.asList("simplify", "multiply"));
-        problem.hints.add("When multiplying powers with the same base, add the exponents");
-        problem.hints.add(String.format("x^%d * x^%d = x^(%d+%d)", exp1, exp2, exp1, exp2));
     }
 
     private static void fillSystemsOfEquations(final GraspableProblemDto problem, final Random random,
@@ -223,9 +203,6 @@ public class ProblemGeneratorService {
         problem.title = "Solve the system of equations";
         problem.initialExpression = String.format("y = %d; %dx + y = %d", yVal, coefX, coefX * xVal + yVal);
         problem.targetExpression = String.format("x = %d; y = %d", xVal, yVal);
-        problem.allowedOperations.addAll(Arrays.asList("substitute", "solve", "simplify"));
-        problem.hints.add("Substitute the value of y from the first equation into the second");
-        problem.hints.add("Solve for x, then verify with y");
     }
 
     private static void fillInequalities(final GraspableProblemDto problem, final Random random,
@@ -250,8 +227,5 @@ public class ProblemGeneratorService {
             targetValue = reducedNum + "/" + reducedDen;
         }
         problem.targetExpression = "x < " + targetValue;
-        problem.allowedOperations.addAll(Arrays.asList("simplify", "move", "divide"));
-        problem.hints.add("Solve like an equation, but keep the inequality sign");
-        problem.hints.add("Remember: if dividing by a negative number, flip the inequality");
     }
 }

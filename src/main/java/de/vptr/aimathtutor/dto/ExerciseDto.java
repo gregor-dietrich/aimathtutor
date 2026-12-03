@@ -1,24 +1,14 @@
 package de.vptr.aimathtutor.dto;
 
-import java.time.LocalDateTime;
-
 import jakarta.annotation.Nullable;
 import jakarta.validation.constraints.Size;
 
-import org.jboss.logging.Logger;
-
 import de.vptr.aimathtutor.util.AppConstants;
-import de.vptr.aimathtutor.util.LogUtil;
-import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 
 /**
  * DTO for exercise data.
  */
-@SuppressFBWarnings(value = "PA_PUBLIC_PRIMITIVE_ATTRIBUTE",
-        justification = "DTO used for UI binding; public fields are intentional")
 public class ExerciseDto {
-
-    private static final Logger LOG = Logger.getLogger(ExerciseDto.class);
 
     /**
      * Enumeration of difficulty levels for exercises and math problems. The database stores the constant names; the
@@ -67,12 +57,6 @@ public class ExerciseDto {
     public Boolean commentable;
 
     @Nullable
-    public LocalDateTime created;
-
-    @Nullable
-    public LocalDateTime lastEdit;
-
-    @Nullable
     public Boolean graspableEnabled;
 
     @Size(max = AppConstants.EXERCISE_EXPRESSION_MAX_LENGTH,
@@ -91,9 +75,6 @@ public class ExerciseDto {
     @Size(max = AppConstants.EXERCISE_HINTS_MAX_LENGTH, message = "Hints must not exceed {max} characters")
     @Nullable
     public String graspableHints;
-
-    @Nullable
-    public LessonField lesson;
 
     /**
      * Creates an empty DTO.
@@ -123,58 +104,5 @@ public class ExerciseDto {
         this.lessonPublicId = lessonPublicId;
         this.published = published;
         this.commentable = commentable;
-    }
-
-    /**
-     * Nested field representing a lesson reference.
-     */
-    public static class LessonField {
-        @Nullable
-        public String publicId;
-        @Nullable
-        public String name;
-
-        /**
-         * Creates an empty lesson reference.
-         */
-        public LessonField() {
-        }
-
-        /**
-         * Constructs a LessonField with the given public ID.
-         *
-         * @param publicId
-         *            the lesson's public identifier
-         */
-        public LessonField(final String publicId) {
-            this.publicId = publicId;
-        }
-
-        public void setPublicId(final String publicId) {
-            this.publicId = publicId;
-        }
-
-        public void setName(final String name) {
-            this.name = name;
-        }
-    }
-
-    /**
-     * Synchronizes the nested lesson field with the flat lessonPublicId field. When both a nested object and its
-     * corresponding flat field are present and non-null, the nested object's publicId takes precedence and will
-     * overwrite the flat field. A warning is logged when the two values differ.
-     */
-    public void syncNestedFields() {
-        if (this.lesson != null && this.lesson.publicId != null) {
-            if (this.lessonPublicId != null && !this.lesson.publicId.equals(this.lessonPublicId)) {
-                LOG.warnf(
-                        "Conflict in syncNestedFields: lesson.publicId (%s) differs from lessonPublicId (%s). "
-                                + "Using nested value.",
-                        LogUtil.safe(this.lesson.publicId), LogUtil.safe(this.lessonPublicId));
-            }
-            this.lessonPublicId = this.lesson.publicId;
-        } else if (this.lessonPublicId != null && this.lesson == null) {
-            this.lesson = new LessonField(this.lessonPublicId);
-        }
     }
 }

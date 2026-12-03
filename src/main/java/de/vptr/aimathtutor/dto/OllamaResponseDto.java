@@ -10,26 +10,12 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 public class OllamaResponseDto {
 
     @Nullable
-    public String model;
-    @Nullable
-    @JsonProperty("created_at")
-    public String createdAt;
-    @Nullable
     public String response;
     @Nullable
     public Boolean done;
     @Nullable
     @JsonProperty("done_reason")
     public String doneReason;
-    @Nullable
-    @JsonProperty("total_duration")
-    public Long totalDuration;
-    @Nullable
-    @JsonProperty("load_duration")
-    public Long loadDuration;
-    @Nullable
-    @JsonProperty("prompt_eval_count")
-    public Integer promptEvalCount;
     @Nullable
     @JsonProperty("eval_count")
     public Integer evalCount;

@@ -1,12 +1,6 @@
 package de.vptr.aimathtutor.dto;
 
-import java.util.ArrayList;
-import java.util.List;
-
 import jakarta.annotation.Nullable;
-import jakarta.validation.constraints.NotNull;
-
-import de.vptr.aimathtutor.dto.ExerciseDto.DifficultyLevel;
 
 /**
  * Represents a Graspable Math problem definition. This DTO is used to initialize the Graspable Math canvas with a
@@ -62,32 +56,12 @@ public class GraspableProblemDto {
     public String title;
 
     @Nullable
-    public String description;
-
-    @Nullable
     public String initialExpression; // The starting mathematical expression
 
     @Nullable
     public String targetExpression; // The goal expression (if any)
 
-    public List<String> allowedOperations; // e.g., ["simplify", "expand", "factor"]
-
-    @SuppressWarnings("MultipleNullnessAnnotations")
-    @Nullable
-    @NotNull(message = "Difficulty is required")
-    public DifficultyLevel difficulty;
-
-    @Nullable
-    public ProblemCategory category; // The problem category/type
-
-    public List<String> hints; // Pre-defined hints for this problem
-
-    @Nullable
-    public String graspableConfig; // JSON configuration for Graspable Math widget
-
     public GraspableProblemDto() {
-        this.allowedOperations = new ArrayList<>();
-        this.hints = new ArrayList<>();
     }
 
     /**
@@ -102,12 +76,11 @@ public class GraspableProblemDto {
     /**
      * Returns a string representation of the GraspableProblemDto.
      *
-     * @return a string containing the title, expressions, and difficulty level
+     * @return a string containing the title and expressions
      */
     @Override
     public String toString() {
         return "GraspableProblemDto{" + "title='" + this.title + '\'' + ", initialExpression='" + this.initialExpression
-                + '\'' + ", targetExpression='" + this.targetExpression + '\'' + ", difficulty='" + this.difficulty
-                + '\'' + '}';
+                + '\'' + ", targetExpression='" + this.targetExpression + '\'' + '}';
     }
 }

@@ -340,7 +340,6 @@ public class MathWorkspaceView extends HorizontalLayout implements BeforeEnterOb
     /** Adds the feedback to the conversation and the chat. */
     private void showFeedback(final AiFeedbackDto feedback) {
         final var feedbackMessage = ChatMessageDto.aiFeedback(feedback.message);
-        feedbackMessage.sessionId = this.sessionId;
         this.conversationContext.addAiMessage(feedbackMessage);
         this.chatPanel.addMessage(feedbackMessage);
     }
@@ -354,28 +353,11 @@ public class MathWorkspaceView extends HorizontalLayout implements BeforeEnterOb
             return;
         }
 
-        // Create and add user message to context
-        final var userMessage = ChatMessageDto.userQuestion(question);
-        userMessage.sessionId = this.sessionId;
-        this.conversationContext.addQuestion(userMessage);
-
-        // Display user message
-        this.chatPanel.addMessage(userMessage);
-
-        // Show typing indicator while waiting for AI response
-        this.chatPanel.showTypingIndicator();
-
-        // Get AI answer asynchronously
-        final var ui = this.getUI().orElse(null);
-        if (ui == null) {
-            this.chatPanel.hideTypingIndicator();
-            return;
-        }
         final var userIdStr = String.valueOf(userId);
-        final var _ = AiChatUtil.handleAsyncAnswer(ui, this.pendingAsyncFutures,
-                this.aiTutorService.answerQuestionAsync(question, this.currentExpression, this.initialExpression,
+        AiChatUtil.askQuestion(this, question,
+                () -> this.aiTutorService.answerQuestionAsync(question, this.currentExpression, this.initialExpression,
                         this.targetExpression, this.sessionId, this.conversationContext, userIdStr),
-                this.chatPanel, this.conversationContext, LOG);
+                this.pendingAsyncFutures, Objects.requireNonNull(this.chatPanel), this.conversationContext, LOG);
     }
 
     /**
