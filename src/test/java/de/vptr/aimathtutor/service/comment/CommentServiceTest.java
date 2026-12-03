@@ -18,6 +18,7 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
@@ -1388,21 +1389,21 @@ class CommentServiceTest {
         return TestTexts.blankLookingCharacters();
     }
 
-    @SuppressWarnings("NullAway")
     @ParameterizedTest
     @MethodSource("blankContents")
     @DisplayName("Should refuse comment content that displays as blank, on create and on edit")
     @TestTransaction
     void shouldRefuseBlankLookingContent(final String blank) {
-        final var student = this.userRepository.findByUsername("student1");
+        final var student = Objects.requireNonNull(this.userRepository.findByUsername("student1"));
         final var dto = this.commentDto(blank);
-        final CommentViewDto created = this.as(student).createComment(this.commentDto("original content"));
+        final String createdId =
+                Objects.requireNonNull(this.as(student).createComment(this.commentDto("original content")).publicId);
         final var editDto = new CommentDto();
         editDto.content = blank;
 
         final var onCreate = assertThrows(ValidationException.class, () -> this.as(student).createComment(dto));
         final var onEdit =
-                assertThrows(ValidationException.class, () -> this.as(student).editComment(created.publicId, editDto));
+                assertThrows(ValidationException.class, () -> this.as(student).editComment(createdId, editDto));
 
         assertEquals(ValidationException.class, onCreate.getClass());
         assertEquals("Comment content cannot be blank", onCreate.getMessage());
@@ -1410,23 +1411,22 @@ class CommentServiceTest {
         assertEquals("Comment content cannot be blank", onEdit.getMessage());
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @DisplayName("Should refuse an edit of plain spaces or an ideographic space, keep the content, and log no warning"
             + " for a post of one")
     @TestTransaction
     void shouldRefuseBlankEditAndLogNoWarningForBlankPost() {
-        final var student = this.userRepository.findByUsername("student1");
-        final CommentViewDto created = this.as(student).createComment(this.commentDto("original content"));
+        final var student = Objects.requireNonNull(this.userRepository.findByUsername("student1"));
+        final String createdId =
+                Objects.requireNonNull(this.as(student).createComment(this.commentDto("original content")).publicId);
 
         for (final var blank : List.of("   ", Character.toString(0x3000))) {
             final var editDto = new CommentDto();
             editDto.content = blank;
-            final var onEdit = assertThrows(ValidationException.class,
-                    () -> this.as(student).editComment(created.publicId, editDto));
+            final var onEdit =
+                    assertThrows(ValidationException.class, () -> this.as(student).editComment(createdId, editDto));
             assertEquals("Comment content cannot be blank", onEdit.getMessage());
-            assertEquals("original content",
-                    this.commentRepository.findByPublicId(created.publicId).orElseThrow().content);
+            assertEquals("original content", this.commentRepository.findByPublicId(createdId).orElseThrow().content);
             assertEquals("Content is required",
                     this.refusedWithoutWarning(student, this.commentDto(blank)).getMessage());
         }

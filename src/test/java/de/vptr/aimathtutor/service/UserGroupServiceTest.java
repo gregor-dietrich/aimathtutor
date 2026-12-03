@@ -12,6 +12,7 @@ import static org.mockito.Mockito.verify;
 
 import java.sql.SQLException;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.Stream;
 
@@ -483,7 +484,6 @@ class UserGroupServiceTest {
      * Runs the calls the way a view does, with no test transaction, so the service's own transaction commits or fails
      * as in production. The groups it commits are deleted afterwards.
      */
-    @SuppressWarnings("NullAway")
     @Test
     @DisplayName("createGroup and updateGroup refuse a name over the column length and store nothing")
     void testGroupName_tooLong_refusedAndNothingStored() {
@@ -492,12 +492,13 @@ class UserGroupServiceTest {
         final String longest = unique + "y".repeat(AppConstants.USER_GROUP_NAME_MAX_LENGTH - unique.length());
         final String original = "orig_" + unique;
         try {
-            final UserGroupViewDto created = this.userGroupService.createGroup(this.dtoNamed(original));
+            final String createdId =
+                    Objects.requireNonNull(this.userGroupService.createGroup(this.dtoNamed(original)).publicId);
 
             final var onCreate = assertThrows(ValidationException.class,
                     () -> this.userGroupService.createGroup(this.dtoNamed(tooLong)));
             final var onUpdate = assertThrows(ValidationException.class,
-                    () -> this.userGroupService.updateGroup(created.publicId, this.dtoNamed(tooLong)));
+                    () -> this.userGroupService.updateGroup(createdId, this.dtoNamed(tooLong)));
 
             assertEquals("Name must be at most 255 characters", onUpdate.getMessage());
             assertEquals("Name must be at most 255 characters", onCreate.getMessage());

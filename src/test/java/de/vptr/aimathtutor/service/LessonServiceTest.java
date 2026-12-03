@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.Stream;
 
@@ -368,13 +369,12 @@ class LessonServiceTest {
         assertTrue(results.stream().anyMatch(l -> uniqueName.equals(l.name)));
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @DisplayName("searchLessons drops U+0000 from the term and finds the lesson")
     @TestTransaction
     void testSearchLessons_nulInTerm() {
         final LessonEntity lesson = this.buildLesson("UniqueSearchable");
-        final String name = lesson.name;
+        final String name = Objects.requireNonNull(lesson.name);
         this.lessonService.createLesson(lesson);
 
         final var results = this.lessonService.searchLessons(name.substring(0, 6) + "\0" + name.substring(6));

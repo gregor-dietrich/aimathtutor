@@ -229,19 +229,19 @@ class AiInteractionLoggerTest {
         return Objects.requireNonNull(records.getFirst().eventType);
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @DisplayName("logQuestionInteraction logs nothing above DEBUG for an existing exercise and an unknown one")
     @TestTransaction
     void testLogQuestionInteraction_logsNothingAboveDebug() {
+        final Long userId = this.teacherId();
         final Long exerciseId = this.createExerciseId();
         assertTrue(TestLogCapture
                 .infoOrAbove(AiInteractionLogger.class, () -> this.aiInteractionLogger
-                        .logQuestionInteraction("log-session-" + UUID.randomUUID(), null, exerciseId, "Q?", "A."))
+                        .logQuestionInteraction("log-session-" + UUID.randomUUID(), userId, exerciseId, "Q?", "A."))
                 .isEmpty());
         assertTrue(TestLogCapture
                 .warnings(AiInteractionLogger.class, () -> this.aiInteractionLogger
-                        .logQuestionInteraction("log-session-" + UUID.randomUUID(), null, 999_999L, "Q?", "A."))
+                        .logQuestionInteraction("log-session-" + UUID.randomUUID(), userId, 999_999L, "Q?", "A."))
                 .isEmpty());
     }
 
@@ -361,7 +361,6 @@ class AiInteractionLoggerTest {
         assertTrue(Objects.requireNonNull(stored.conversationContext).contains("\"exprBeforeLen\":4"));
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @DisplayName("logQuestionInteraction stores the question and the answer without U+0000, so the inserts succeed")
     @TestTransaction
@@ -369,8 +368,8 @@ class AiInteractionLoggerTest {
         final String nul = Character.toString(0);
         final String sessionId = "nul-q-session-" + UUID.randomUUID();
 
-        this.aiInteractionLogger.logQuestionInteraction(sessionId, null, null, "Wh" + nul + "y?",
-                "Be" + nul + "cause.");
+        this.aiInteractionLogger.logQuestionInteraction(sessionId, this.teacherId(), this.createExerciseId(),
+                "Wh" + nul + "y?", "Be" + nul + "cause.");
 
         final var records = this.aiInteractionRepository.findBySessionId(sessionId);
         assertEquals(2, records.size());

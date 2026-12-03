@@ -7,6 +7,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Objects;
+
 import jakarta.inject.Inject;
 import jakarta.validation.ValidationException;
 
@@ -176,7 +178,6 @@ class GraspableMathServiceTest {
         assertEquals("5x", session.finalExpression);
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @DisplayName("Should refuse a final expression holding U+0000 and keep the stored one")
     @TestTransaction
@@ -191,7 +192,7 @@ class GraspableMathServiceTest {
                 assertThrows(ValidationException.class, () -> this.graspableMathService.processEvent(event))
                         .getMessage());
 
-        final var session = this.studentSessionRepository.findBySessionId(sessionId);
+        final var session = Objects.requireNonNull(this.studentSessionRepository.findBySessionId(sessionId));
         assertEquals(0, session.actionsCount);
         assertNull(session.finalExpression);
     }

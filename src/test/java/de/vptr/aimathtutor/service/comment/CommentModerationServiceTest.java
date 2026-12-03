@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.Objects;
 
 import jakarta.inject.Inject;
 import jakarta.validation.ValidationException;
@@ -224,7 +225,6 @@ class CommentModerationServiceTest {
         return new ModerationFixture(moderator, comment);
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @DisplayName("Should refuse a reason holding a NUL character and leave the comment unchanged")
     @TestTransaction
@@ -232,9 +232,10 @@ class CommentModerationServiceTest {
         final var fixture = this.createModerationFixture();
         final CommentStatus before = fixture.comment().status;
         final String reason = "a" + Character.toString(0) + "b";
+        final String commentId = Objects.requireNonNull(fixture.comment().publicId);
 
-        final var thrown = assertThrows(ValidationException.class, () -> this.moderationService
-                .moderateComment(fixture.comment().publicId, "HIDE", fixture.moderator(), reason));
+        final var thrown = assertThrows(ValidationException.class,
+                () -> this.moderationService.moderateComment(commentId, "HIDE", fixture.moderator(), reason));
 
         assertEquals(ValidationException.class, thrown.getClass());
         assertEquals(AppConstants.NUL_CHARACTER_MESSAGE, thrown.getMessage());
