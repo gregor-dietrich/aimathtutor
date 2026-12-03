@@ -29,7 +29,8 @@ public final class TestExerciseFactory {
     }
 
     /**
-     * Builds an exercise DTO with a fresh title and content that is not commentable; every other field is null.
+     * Builds an exercise DTO with a fresh title and content, the given published flag and commentable false; every
+     * other field is null.
      *
      * @param published
      *            whether it is published
