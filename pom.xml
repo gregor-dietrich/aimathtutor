@@ -38,7 +38,6 @@
     <jvm.args>-Dio.netty.tryReflectionSetAccessible=true -Dio.netty.allocator.useCacheForAllThreads=false</jvm.args>
 
     <!-- Other Dependencies & Plugins -->
-    <html-sanitizer.version>20261031.1</html-sanitizer.version>
     <line-awesome.version>2.1.0</line-awesome.version>
     <ulid-creator.version>5.2.4</ulid-creator.version>
   </properties>
@@ -138,13 +137,6 @@
     <dependency>
       <groupId>com.github.spotbugs</groupId>
       <artifactId>spotbugs-annotations</artifactId>
-    </dependency>
-
-    <!-- OWASP Java HTML Sanitizer for safe stripping of HTML in user content -->
-    <dependency>
-      <groupId>com.googlecode.owasp-java-html-sanitizer</groupId>
-      <artifactId>owasp-java-html-sanitizer</artifactId>
-      <version>${html-sanitizer.version}</version>
     </dependency>
 
     <!-- ULID Creator for generating URL-safe unique identifiers -->
