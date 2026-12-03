@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.UUID;
+import java.util.stream.Stream;
 
 import jakarta.inject.Inject;
 import jakarta.validation.ValidationException;
@@ -16,6 +17,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mockito;
 
 import de.vptr.aimathtutor.dto.ExerciseDto;
@@ -24,6 +26,7 @@ import de.vptr.aimathtutor.dto.ExerciseViewDto;
 import de.vptr.aimathtutor.repository.UserRepository;
 import de.vptr.aimathtutor.service.security.AuthService;
 import de.vptr.aimathtutor.service.security.PermissionService;
+import de.vptr.aimathtutor.util.TestBlankNames;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.TestTransaction;
 import io.quarkus.test.junit.QuarkusTest;
@@ -125,6 +128,29 @@ class ExerciseServiceContentTest {
         });
 
         assertEquals(message, thrown.getMessage());
+    }
+
+    static Stream<String> blankNames() {
+        return TestBlankNames.issueCharacters();
+    }
+
+    @SuppressWarnings("NullAway")
+    @ParameterizedTest
+    @MethodSource("blankNames")
+    @DisplayName("create and update refuse a title that displays as blank")
+    @TestTransaction
+    void title_displayingAsBlank_refused(final String blank) {
+        final ExerciseViewDto existing = this.exerciseService.createExercise(this.buildDto(false));
+        final ExerciseDto dto = new ExerciseDto(blank, "Content", null, null, null);
+
+        final var onCreate = assertThrows(ValidationException.class, () -> this.exerciseService.createExercise(dto));
+        final var onUpdate = assertThrows(ValidationException.class,
+                () -> this.exerciseService.updateExercise(existing.publicId, dto));
+
+        assertEquals(ValidationException.class, onCreate.getClass());
+        assertEquals("Title is required for creating an exercise", onCreate.getMessage());
+        assertEquals(ValidationException.class, onUpdate.getClass());
+        assertEquals("Title is required for updating an exercise", onUpdate.getMessage());
     }
 
     @Test

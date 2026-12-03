@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.UUID;
+import java.util.stream.Stream;
 
 import jakarta.annotation.Nullable;
 import jakarta.inject.Inject;
@@ -19,6 +20,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mockito;
@@ -26,6 +28,7 @@ import org.mockito.Mockito;
 import de.vptr.aimathtutor.dto.LessonViewDto;
 import de.vptr.aimathtutor.entity.LessonEntity;
 import de.vptr.aimathtutor.service.security.PermissionService;
+import de.vptr.aimathtutor.util.TestBlankNames;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.TestTransaction;
 import io.quarkus.test.junit.QuarkusTest;
@@ -243,6 +246,31 @@ class LessonServiceTest {
                 this.em.createQuery("SELECT l FROM LessonEntity l WHERE l.publicId = :p", LessonEntity.class)
                         .setParameter("p", created.publicId).getSingleResult();
         assertEquals("Updated Lesson Name", persisted.name, "Updated name should be persisted in the database");
+    }
+
+    static Stream<String> blankNames() {
+        return TestBlankNames.issueCharacters();
+    }
+
+    @ParameterizedTest
+    @MethodSource("blankNames")
+    @DisplayName("createLesson and updateLesson refuse a name that displays as blank")
+    @TestTransaction
+    void testLessonName_displayingAsBlank_refused(final String blank) {
+        final LessonViewDto created = this.lessonService.createLesson(this.buildLesson("blank_src"));
+        final LessonEntity create = new LessonEntity();
+        create.name = blank;
+        final LessonEntity update = new LessonEntity();
+        update.publicId = created.publicId;
+        update.name = blank;
+
+        final var onCreate = assertThrows(ValidationException.class, () -> this.lessonService.createLesson(create));
+        final var onUpdate = assertThrows(ValidationException.class, () -> this.lessonService.updateLesson(update));
+
+        assertEquals(ValidationException.class, onCreate.getClass());
+        assertEquals("Name is required for creating a lesson", onCreate.getMessage());
+        assertEquals(ValidationException.class, onUpdate.getClass());
+        assertEquals("Name is required for updating a lesson", onUpdate.getMessage());
     }
 
     private static String specialName() {

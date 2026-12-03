@@ -14,6 +14,7 @@ import de.vptr.aimathtutor.entity.LessonEntity;
 import de.vptr.aimathtutor.exception.PermissionDeniedException;
 import de.vptr.aimathtutor.repository.LessonRepository;
 import de.vptr.aimathtutor.service.security.PermissionService;
+import de.vptr.aimathtutor.util.VisibleTextUtil;
 
 /**
  * Service for managing hierarchical lesson structures. Provides CRUD operations and parent-child relationship
@@ -70,7 +71,7 @@ public class LessonService {
         this.permissionService.requireLessonAdd();
 
         // Validate name is provided for creation
-        if (lesson.name == null || lesson.name.isBlank()) {
+        if (VisibleTextUtil.displaysAsBlank(lesson.name)) {
             throw new ValidationException("Name is required for creating a lesson");
         }
 
@@ -108,7 +109,7 @@ public class LessonService {
         final var existingLesson = this.requireLessonFound(lesson.publicId);
 
         // Validate name is provided for complete replacement (PUT)
-        if (lesson.name == null || lesson.name.isBlank()) {
+        if (VisibleTextUtil.displaysAsBlank(lesson.name)) {
             throw new ValidationException("Name is required for updating a lesson");
         }
 

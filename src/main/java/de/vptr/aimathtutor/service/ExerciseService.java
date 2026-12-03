@@ -30,6 +30,7 @@ import de.vptr.aimathtutor.repository.ExerciseRepository;
 import de.vptr.aimathtutor.repository.LessonRepository;
 import de.vptr.aimathtutor.service.security.AuthService;
 import de.vptr.aimathtutor.service.security.PermissionService;
+import de.vptr.aimathtutor.util.VisibleTextUtil;
 
 /**
  * Service for managing exercises and their Graspable Math integration. Provides CRUD operations, search, and filtering
@@ -321,7 +322,7 @@ public class ExerciseService {
 
     private static void requireTitleAndContent(final ExerciseDto exerciseDto, final String titleMessage,
             final String contentMessage) {
-        if (exerciseDto.title == null || exerciseDto.title.isBlank()) {
+        if (VisibleTextUtil.displaysAsBlank(exerciseDto.title)) {
             throw new ValidationException(titleMessage);
         }
         if (exerciseDto.content == null || exerciseDto.content.isBlank()) {
