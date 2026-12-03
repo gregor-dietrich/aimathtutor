@@ -223,4 +223,22 @@ class CommentModerationServiceTest {
         final var comment = TestCommentFactory.createComment(this.commentRepository, exercise, author);
         return new ModerationFixture(moderator, comment);
     }
+
+    @SuppressWarnings("NullAway")
+    @Test
+    @DisplayName("Should refuse a reason holding a NUL character and leave the comment unchanged")
+    @TestTransaction
+    void shouldRefuseNulReason() {
+        final var fixture = this.createModerationFixture();
+        final CommentStatus before = fixture.comment().status;
+        final String reason = "a" + Character.toString(0) + "b";
+
+        final var thrown = assertThrows(ValidationException.class, () -> this.moderationService
+                .moderateComment(fixture.comment().publicId, "HIDE", fixture.moderator(), reason));
+
+        assertEquals(ValidationException.class, thrown.getClass());
+        assertEquals(AppConstants.NUL_CHARACTER_MESSAGE, thrown.getMessage());
+        assertEquals(before, fixture.comment().status);
+        assertNull(fixture.comment().moderationReason);
+    }
 }

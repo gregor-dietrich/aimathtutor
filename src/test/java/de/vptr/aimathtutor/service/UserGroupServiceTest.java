@@ -11,10 +11,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.verify;
 
 import java.sql.SQLException;
+import java.util.List;
 import java.util.UUID;
 import java.util.stream.Stream;
 
 import jakarta.inject.Inject;
+import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceException;
 import jakarta.transaction.Transactional;
 import jakarta.validation.ValidationException;
@@ -41,6 +43,7 @@ import de.vptr.aimathtutor.repository.UserRepository;
 import de.vptr.aimathtutor.service.security.PermissionService;
 import de.vptr.aimathtutor.util.AppConstants;
 import de.vptr.aimathtutor.util.TestTexts;
+import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.TestTransaction;
 import io.quarkus.test.junit.QuarkusTest;
@@ -58,6 +61,9 @@ class UserGroupServiceTest {
 
     @Inject
     private UserGroupRepository userGroupRepository;
+
+    @Inject
+    private EntityManager em;
 
     @InjectSpy
     private UserGroupMetaRepository userGroupMetaRepository;
@@ -471,5 +477,51 @@ class UserGroupServiceTest {
                         new ConstraintViolationException("Foreign key failed",
                                 new SQLException("Foreign key failed", "23503"), ConstraintKind.FOREIGN_KEY,
                                 "user_groups_meta_user_id_fkey"))));
+    }
+
+    /**
+     * Runs the calls the way a view does, with no test transaction, so the service's own transaction commits or fails
+     * as in production. The groups it commits are deleted afterwards.
+     */
+    @SuppressWarnings("NullAway")
+    @Test
+    @DisplayName("createGroup and updateGroup refuse a name over the column length and store nothing")
+    void testGroupName_tooLong_refusedAndNothingStored() {
+        final String unique = UUID.randomUUID().toString();
+        final String tooLong = unique + "x".repeat(AppConstants.USER_GROUP_NAME_MAX_LENGTH + 1 - unique.length());
+        final String longest = unique + "y".repeat(AppConstants.USER_GROUP_NAME_MAX_LENGTH - unique.length());
+        final String original = "orig_" + unique;
+        try {
+            final UserGroupViewDto created = this.userGroupService.createGroup(this.dtoNamed(original));
+
+            final var onCreate = assertThrows(ValidationException.class,
+                    () -> this.userGroupService.createGroup(this.dtoNamed(tooLong)));
+            final var onUpdate = assertThrows(ValidationException.class,
+                    () -> this.userGroupService.updateGroup(created.publicId, this.dtoNamed(tooLong)));
+
+            assertEquals("Name must be at most 255 characters", onUpdate.getMessage());
+            assertEquals("Name must be at most 255 characters", onCreate.getMessage());
+            assertEquals(0, this.countGroupsNamed(tooLong));
+            assertEquals(1, this.countGroupsNamed(original));
+
+            final var accepted = this.userGroupService.createGroup(this.dtoNamed(longest));
+            assertEquals(longest, accepted.name);
+        } finally {
+            QuarkusTransaction.requiringNew()
+                    .run(() -> this.em.createQuery("DELETE FROM UserGroupEntity g WHERE g.name IN (:n)")
+                            .setParameter("n", List.of(original, longest)).executeUpdate());
+        }
+    }
+
+    private UserGroupDto dtoNamed(final String name) {
+        final var dto = new UserGroupDto();
+        dto.name = name;
+        return dto;
+    }
+
+    private long countGroupsNamed(final String name) {
+        return QuarkusTransaction.requiringNew()
+                .call(() -> this.em.createQuery("SELECT COUNT(g) FROM UserGroupEntity g WHERE g.name = :n", Long.class)
+                        .setParameter("n", name).getSingleResult());
     }
 }

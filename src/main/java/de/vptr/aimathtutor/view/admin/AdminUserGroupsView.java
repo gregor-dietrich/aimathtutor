@@ -39,6 +39,7 @@ import de.vptr.aimathtutor.dto.UserGroupViewDto;
 import de.vptr.aimathtutor.dto.UserViewDto;
 import de.vptr.aimathtutor.service.UserGroupService;
 import de.vptr.aimathtutor.service.UserService;
+import de.vptr.aimathtutor.util.AppConstants;
 import de.vptr.aimathtutor.util.AppStyles;
 import de.vptr.aimathtutor.util.AsyncDataLoader;
 import de.vptr.aimathtutor.util.NotificationUtil;
@@ -202,7 +203,8 @@ public class AdminUserGroupsView extends AbstractAdminView {
         final var form = new FormLayout();
         form.setResponsiveSteps(new FormLayout.ResponsiveStep("0", 1));
 
-        form.add(createNameField(this.binder, group1 -> group1.name, (group1, value) -> group1.name = value));
+        form.add(createNameField(this.binder, group1 -> group1.name, (group1, value) -> group1.name = value,
+                AppConstants.USER_GROUP_NAME_MAX_LENGTH));
 
         // Button layout
         final var buttonLayout = new HorizontalLayout();

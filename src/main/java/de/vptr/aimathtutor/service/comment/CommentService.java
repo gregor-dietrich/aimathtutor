@@ -42,6 +42,7 @@ import de.vptr.aimathtutor.util.AppConstants;
 import de.vptr.aimathtutor.util.LogUtil;
 import de.vptr.aimathtutor.util.SearchPatternUtil;
 import de.vptr.aimathtutor.util.StoredTextUtil;
+import de.vptr.aimathtutor.util.VisibleTextUtil;
 
 /**
  * Service for managing comments: creation, editing, deletion, listing and moderation. Delegates specialized concerns to
@@ -356,8 +357,9 @@ public class CommentService {
     }
 
     /**
-     * Trims comment content and refuses it when it holds a NUL character or is empty after trimming. Otherwise the
-     * content is stored without HTML encoding: every view escapes it where it shows it.
+     * Trims comment content and refuses it when it holds a NUL character or displays as blank (empty after trimming, or
+     * only invisible characters). Otherwise the content is stored without HTML encoding: every view escapes it where it
+     * shows it.
      *
      * @param content
      *            raw comment content
@@ -366,7 +368,7 @@ public class CommentService {
     private static String trimmedContent(final String content) {
         StoredTextUtil.requireNoNul(content);
         final String trimmed = content.trim();
-        if (trimmed.isEmpty()) {
+        if (VisibleTextUtil.displaysAsBlank(trimmed)) {
             throw new ValidationException("Comment content cannot be blank");
         }
         return trimmed;

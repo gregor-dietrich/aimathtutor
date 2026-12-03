@@ -22,6 +22,7 @@ import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 import java.util.function.ToLongFunction;
+import java.util.stream.Stream;
 
 import jakarta.annotation.Nullable;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -39,6 +40,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import de.vptr.aimathtutor.dto.CommentDto;
@@ -1372,4 +1374,29 @@ class CommentServiceTest {
         }
     }
 
+    static Stream<String> blankContents() {
+        return TestTexts.blankLookingCharacters();
+    }
+
+    @SuppressWarnings("NullAway")
+    @ParameterizedTest
+    @MethodSource("blankContents")
+    @DisplayName("Should refuse comment content that displays as blank, on create and on edit")
+    @TestTransaction
+    void shouldRefuseBlankLookingContent(final String blank) {
+        final var student = this.userRepository.findByUsername("student1");
+        final var dto = this.commentDto(blank);
+        final CommentViewDto created = this.as(student).createComment(this.commentDto("original content"));
+        final var editDto = new CommentDto();
+        editDto.content = blank;
+
+        final var onCreate = assertThrows(ValidationException.class, () -> this.as(student).createComment(dto));
+        final var onEdit =
+                assertThrows(ValidationException.class, () -> this.as(student).editComment(created.publicId, editDto));
+
+        assertEquals(ValidationException.class, onCreate.getClass());
+        assertEquals("Comment content cannot be blank", onCreate.getMessage());
+        assertEquals(ValidationException.class, onEdit.getClass());
+        assertEquals("Comment content cannot be blank", onEdit.getMessage());
+    }
 }

@@ -21,6 +21,7 @@ import de.vptr.aimathtutor.repository.AiInteractionRepository;
 import de.vptr.aimathtutor.repository.ExerciseRepository;
 import de.vptr.aimathtutor.repository.UserRepository;
 import de.vptr.aimathtutor.util.LogUtil;
+import de.vptr.aimathtutor.util.StoredTextUtil;
 
 /**
  * Service for logging AI tutor interactions to the database.
@@ -64,18 +65,22 @@ public class AiInteractionLogger {
                 interaction.exercise = this.exerciseRepository.findById(event.exerciseId);
             }
 
-            interaction.eventType = event.eventType != null ? event.eventType : "UNKNOWN";
-            interaction.expressionBefore = event.expressionBefore;
-            interaction.expressionAfter = event.expressionAfter;
+            // PostgreSQL text cannot hold U+0000, and there is no user to show a refusal to
+            final var eventType = StoredTextUtil.withoutNul(event.eventType);
+            final var expressionBefore = StoredTextUtil.withoutNul(event.expressionBefore);
+            final var expressionAfter = StoredTextUtil.withoutNul(event.expressionAfter);
+            interaction.eventType = eventType != null ? eventType : "UNKNOWN";
+            interaction.expressionBefore = expressionBefore;
+            interaction.expressionAfter = expressionAfter;
             interaction.feedbackType = feedback.type != null ? feedback.type.toString() : "UNKNOWN";
-            interaction.feedbackMessage = feedback.message;
+            interaction.feedbackMessage = StoredTextUtil.withoutNul(feedback.message);
             interaction.confidenceScore = feedback.confidence;
             interaction.actionCorrect = Boolean.TRUE.equals(event.correct);
             try {
                 final var contextMap = new HashMap<String, Object>();
-                contextMap.put("eventType", event.eventType);
-                contextMap.put("exprBeforeLen", lengthOf(event.expressionBefore));
-                contextMap.put("exprAfterLen", lengthOf(event.expressionAfter));
+                contextMap.put("eventType", eventType);
+                contextMap.put("exprBeforeLen", lengthOf(expressionBefore));
+                contextMap.put("exprAfterLen", lengthOf(expressionAfter));
                 contextMap.put("actionCorrect", event.correct);
                 interaction.conversationContext = this.objectMapper.writeValueAsString(contextMap);
             } catch (final IOException e) {
@@ -119,14 +124,16 @@ public class AiInteractionLogger {
             // Create TWO separate records: one for student question, one for AI answer
             // This ensures they appear as separate rows in the admin session details
 
-            final var contextJson = this.questionContextJson(studentQuestion, aiAnswer);
+            final var question = StoredTextUtil.withoutNul(studentQuestion);
+            final var answer = StoredTextUtil.withoutNul(aiAnswer);
+            final var contextJson = this.questionContextJson(question, answer);
 
             // 1. Log the student question
             final var studentQuestionRecord = new AiInteractionEntity();
             studentQuestionRecord.sessionId = sessionId;
             studentQuestionRecord.eventType = "QUESTION";
             studentQuestionRecord.feedbackType = "QUESTION";
-            studentQuestionRecord.studentMessage = studentQuestion;
+            studentQuestionRecord.studentMessage = question;
             studentQuestionRecord.conversationContext = contextJson;
 
             final var user = this.findQuestionUser(userId);
@@ -144,7 +151,7 @@ public class AiInteractionLogger {
             aiAnswerRecord.sessionId = sessionId;
             aiAnswerRecord.eventType = "QUESTION_ANSWER";
             aiAnswerRecord.feedbackType = "ANSWER";
-            aiAnswerRecord.feedbackMessage = aiAnswer;
+            aiAnswerRecord.feedbackMessage = answer;
             aiAnswerRecord.conversationContext = contextJson;
 
             aiAnswerRecord.user = user;

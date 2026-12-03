@@ -119,6 +119,9 @@ public final class AppConstants {
     /** Maximum lesson name length. */
     public static final int LESSON_NAME_MAX_LENGTH = 255;
 
+    /** Maximum user group name length. */
+    public static final int USER_GROUP_NAME_MAX_LENGTH = 255;
+
     // Loopback and unspecified host names and addresses: the AI URL settings check refuses the IPv4 and name forms;
     // the IPv4 and IPv6 loopback addresses are also the default trusted proxies
     public static final String BLOCKED_HOST_LOCALHOST = "localhost";

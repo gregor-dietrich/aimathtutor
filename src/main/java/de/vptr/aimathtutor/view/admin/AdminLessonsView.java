@@ -249,7 +249,8 @@ public class AdminLessonsView extends AbstractAdminView {
         form.setResponsiveSteps(new FormLayout.ResponsiveStep("0", 1));
 
         // Form fields
-        final var nameField = createNameField(this.binder, cat -> cat.name, (cat, value) -> cat.name = value);
+        final var nameField = createNameField(this.binder, cat -> cat.name, (cat, value) -> cat.name = value,
+                AppConstants.LESSON_NAME_MAX_LENGTH);
 
         final var parentField = new ComboBox<LessonDto>("Parent Lesson");
         parentField.setItemLabelGenerator(cat -> cat != null ? cat.name : "N/A");

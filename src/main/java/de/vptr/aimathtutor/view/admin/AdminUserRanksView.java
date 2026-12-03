@@ -228,7 +228,8 @@ public class AdminUserRanksView extends AbstractAdminView {
         final var form = new FormLayout();
         form.setResponsiveSteps(new FormLayout.ResponsiveStep("0", 1));
 
-        form.add(createNameField(this.binder, rank1 -> rank1.name, (rank1, value) -> rank1.name = value));
+        form.add(createNameField(this.binder, rank1 -> rank1.name, (rank1, value) -> rank1.name = value,
+                AppConstants.USERRANK_NAME_MAX_LENGTH));
 
         // One section per permission group; a permission the caller lacks can't be changed
         final var callerPermissions = this.callerPermissions();

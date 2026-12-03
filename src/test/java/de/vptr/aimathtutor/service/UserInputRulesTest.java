@@ -11,6 +11,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
+import de.vptr.aimathtutor.util.AppConstants;
+
 class UserInputRulesTest {
 
     private static final String OK = "😀";
@@ -49,5 +51,18 @@ class UserInputRulesTest {
             case "LONG" -> TOO_LONG;
             default -> token;
         };
+    }
+
+    @ParameterizedTest
+    @DisplayName("Avatar emojis holding U+0000 are refused, the user's and the tutor's")
+    @CsvSource({ "USER", "TUTOR" })
+    void requireAvatarEmojis_refusesNul(final String which) {
+        final String nul = "a" + Character.toString(0);
+        final boolean user = "USER".equals(which);
+
+        final var thrown = assertThrows(ValidationException.class,
+                () -> UserInputRules.requireAvatarEmojis(user ? nul : OK, user ? OK : nul));
+
+        assertEquals(AppConstants.NUL_CHARACTER_MESSAGE, thrown.getMessage());
     }
 }

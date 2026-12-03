@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
 import java.util.UUID;
 import java.util.stream.Stream;
 
@@ -30,6 +31,7 @@ import de.vptr.aimathtutor.entity.LessonEntity;
 import de.vptr.aimathtutor.service.security.PermissionService;
 import de.vptr.aimathtutor.util.AppConstants;
 import de.vptr.aimathtutor.util.TestTexts;
+import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.TestTransaction;
 import io.quarkus.test.junit.QuarkusTest;
@@ -532,5 +534,52 @@ class LessonServiceTest {
 
         assertEquals(parent.publicId, updated.parentPublicId);
         assertEquals("renamed under parent", updated.name);
+    }
+
+    /**
+     * Runs the calls the way a view does, with no test transaction, so the service's own transaction commits or fails
+     * as in production. The lessons it commits are deleted afterwards.
+     */
+    @SuppressWarnings("NullAway")
+    @Test
+    @DisplayName("createLesson and updateLesson refuse a name over the column length and store nothing")
+    void testLessonName_tooLong_refusedAndNothingStored() {
+        final String unique = UUID.randomUUID().toString();
+        final String tooLong = unique + "x".repeat(AppConstants.LESSON_NAME_MAX_LENGTH + 1 - unique.length());
+        final String longest = unique + "y".repeat(AppConstants.LESSON_NAME_MAX_LENGTH - unique.length());
+        final String original = "orig_" + unique;
+        try {
+            final LessonViewDto created = this.lessonService.createLesson(this.lessonNamed(original));
+            final LessonEntity update = this.lessonNamed(tooLong);
+            update.publicId = created.publicId;
+
+            final var onCreate = assertThrows(ValidationException.class,
+                    () -> this.lessonService.createLesson(this.lessonNamed(tooLong)));
+            final var onUpdate = assertThrows(ValidationException.class, () -> this.lessonService.updateLesson(update));
+
+            assertEquals("Name must be at most 255 characters", onUpdate.getMessage());
+            assertEquals("Name must be at most 255 characters", onCreate.getMessage());
+            assertEquals(0, this.countLessonsNamed(tooLong));
+            assertEquals(1, this.countLessonsNamed(original));
+
+            final var accepted = this.lessonService.createLesson(this.lessonNamed(longest));
+            assertEquals(longest, accepted.name);
+        } finally {
+            QuarkusTransaction.requiringNew()
+                    .run(() -> this.em.createQuery("DELETE FROM LessonEntity l WHERE l.name IN (:n)")
+                            .setParameter("n", List.of(original, longest)).executeUpdate());
+        }
+    }
+
+    private LessonEntity lessonNamed(final String name) {
+        final var lesson = new LessonEntity();
+        lesson.name = name;
+        return lesson;
+    }
+
+    private long countLessonsNamed(final String name) {
+        return QuarkusTransaction.requiringNew()
+                .call(() -> this.em.createQuery("SELECT COUNT(l) FROM LessonEntity l WHERE l.name = :n", Long.class)
+                        .setParameter("n", name).getSingleResult());
     }
 }

@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
@@ -294,5 +295,50 @@ class AiInteractionLoggerTest {
         final var users = QuarkusTransaction.requiringNew().call(() -> this.aiInteractionRepository
                 .findBySessionId(sessionId).stream().map(r -> r.user != null ? r.user.id : null).toList());
         assertEquals(List.of(userId, userId, userId), users, "three rows, each linked to the user");
+    }
+
+    @SuppressWarnings("NullAway")
+    @Test
+    @DisplayName("logInteraction stores its text without U+0000, so the insert succeeds")
+    @TestTransaction
+    void testLogInteraction_dropsNul() {
+        final String nul = Character.toString(0);
+        final var event = new GraspableEventDto();
+        event.sessionId = "nul-session-" + UUID.randomUUID();
+        event.eventType = "sim" + nul + "plify";
+        event.expressionBefore = "2x" + nul + "+2";
+        event.expressionAfter = "2(x" + nul + "+1)";
+        event.correct = true;
+        final var feedback = AiFeedbackDto.positive("Cor" + nul + "rect!");
+
+        this.aiInteractionLogger.logInteraction(event, feedback);
+
+        final var records = this.aiInteractionRepository.findBySessionId(event.sessionId);
+        assertEquals(1, records.size());
+        final var stored = records.get(0);
+        assertEquals("simplify", stored.eventType);
+        assertEquals("2x+2", stored.expressionBefore);
+        assertEquals("2(x+1)", stored.expressionAfter);
+        assertEquals("Correct!", stored.feedbackMessage);
+        assertTrue(Objects.requireNonNull(stored.conversationContext).contains("\"exprBeforeLen\":4"));
+    }
+
+    @SuppressWarnings("NullAway")
+    @Test
+    @DisplayName("logQuestionInteraction stores the question and the answer without U+0000, so the inserts succeed")
+    @TestTransaction
+    void testLogQuestionInteraction_dropsNul() {
+        final String nul = Character.toString(0);
+        final String sessionId = "nul-q-session-" + UUID.randomUUID();
+
+        this.aiInteractionLogger.logQuestionInteraction(sessionId, null, null, "Wh" + nul + "y?",
+                "Be" + nul + "cause.");
+
+        final var records = this.aiInteractionRepository.findBySessionId(sessionId);
+        assertEquals(2, records.size());
+        assertTrue(records.stream().anyMatch(r -> "Why?".equals(r.studentMessage)));
+        assertTrue(records.stream().anyMatch(r -> "Because.".equals(r.feedbackMessage)));
+        assertTrue(records.stream()
+                .allMatch(r -> Objects.requireNonNull(r.conversationContext).contains("\"questionLength\":4")));
     }
 }
