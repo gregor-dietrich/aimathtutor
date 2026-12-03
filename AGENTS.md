@@ -727,7 +727,8 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
   service (`StoredTextUtil.requireStorableName`, counting code points as the
   column does), not by an entity `@Size`: Bean Validation checks an update at
   the commit's flush, where the refusal reaches the caller wrapped as a failed
-  commit.
+  commit. Nor does the dialog's name field set a maximum length: Vaadin counts
+  it in UTF-16 units, so it would refuse a 255-character name holding an emoji.
 - **No write stores U+0000**, which PostgreSQL text cannot hold. Free-text
   names, exercise content and its Graspable Math fields, comments, moderation
   reasons, avatar emojis, AI configuration values and a math action's final

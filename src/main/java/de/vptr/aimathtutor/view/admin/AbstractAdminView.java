@@ -155,8 +155,7 @@ public abstract class AbstractAdminView extends VerticalLayout implements Before
     }
 
     /**
-     * Creates a required "Name" field bound to the given binder, refusing a name that displays as blank and taking at
-     * most {@code maxLength} characters.
+     * Creates a required "Name" field bound to the given binder, refusing a name that displays as blank.
      *
      * @param <T>
      *            the bound bean type
@@ -166,15 +165,12 @@ public abstract class AbstractAdminView extends VerticalLayout implements Before
      *            reads the name from the bean
      * @param setter
      *            writes the name to the bean
-     * @param maxLength
-     *            the longest name the service accepts
      * @return the bound name field
      */
     protected static <T> TextField createNameField(final Binder<T> binder, final ValueProvider<T, String> getter,
-            final Setter<T, String> setter, final int maxLength) {
+            final Setter<T, String> setter) {
         final var nameField = new TextField("Name");
         nameField.setRequired(true);
-        nameField.setMaxLength(maxLength);
         nameField.setInvalid(false); // Clear any previous validation state
         binder.forField(nameField).withValidator(value -> !VisibleTextUtil.displaysAsBlank(value), "Name is required")
                 .bind(getter, setter);
