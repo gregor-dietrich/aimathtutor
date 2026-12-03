@@ -26,6 +26,7 @@ import de.vptr.aimathtutor.repository.UserGroupRepository;
 import de.vptr.aimathtutor.repository.UserRepository;
 import de.vptr.aimathtutor.service.security.PermissionService;
 import de.vptr.aimathtutor.util.SearchPatternUtil;
+import de.vptr.aimathtutor.util.StoredTextUtil;
 import de.vptr.aimathtutor.util.VisibleTextUtil;
 
 /**
@@ -134,6 +135,7 @@ public class UserGroupService {
         if (VisibleTextUtil.displaysAsBlank(groupDto.name)) {
             throw new ValidationException("Name is required");
         }
+        StoredTextUtil.requireNoNul(groupDto.name);
 
         final UserGroupEntity group = new UserGroupEntity();
         // Store the name as canonical plain text: it is searched and is rendered as a Vaadin text node
@@ -164,6 +166,7 @@ public class UserGroupService {
         if (VisibleTextUtil.displaysAsBlank(groupDto.name)) {
             throw new ValidationException("Name is required");
         }
+        StoredTextUtil.requireNoNul(groupDto.name);
 
         final UserGroupEntity existingGroup = this.userGroupRepository.findByPublicId(publicId).orElse(null);
         if (existingGroup == null) {

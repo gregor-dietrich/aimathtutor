@@ -211,6 +211,39 @@ class CommentServiceTest {
     }
 
     @SuppressWarnings("NullAway")
+    @Test
+    @DisplayName("Should refuse comment content holding a NUL character on create")
+    @TestTransaction
+    void shouldRefuseNulCharacterOnCreate() {
+        final var dto = this.commentDto("a" + Character.toString(0) + "b");
+
+        final var thrown = assertThrows(ValidationException.class, () -> {
+            this.as(this.userRepository.findByUsername("student1")).createComment(dto);
+            this.entityManager.flush();
+        });
+
+        assertEquals(ValidationException.class, thrown.getClass());
+        assertEquals(AppConstants.NUL_CHARACTER_MESSAGE, thrown.getMessage());
+    }
+
+    @SuppressWarnings("NullAway")
+    @Test
+    @DisplayName("Should refuse edited comment content holding a NUL character")
+    @TestTransaction
+    void shouldRefuseNulCharacterOnEdit() {
+        final var student = this.userRepository.findByUsername("student1");
+        final CommentViewDto created = this.as(student).createComment(this.commentDto("original content"));
+        final var editDto = new CommentDto();
+        editDto.content = "a" + Character.toString(0) + "b";
+
+        final var thrown =
+                assertThrows(ValidationException.class, () -> this.as(student).editComment(created.publicId, editDto));
+
+        assertEquals(ValidationException.class, thrown.getClass());
+        assertEquals(AppConstants.NUL_CHARACTER_MESSAGE, thrown.getMessage());
+    }
+
+    @SuppressWarnings("NullAway")
     private CommentDto commentDto(final String content) {
         final var dto = new CommentDto();
         dto.content = content;

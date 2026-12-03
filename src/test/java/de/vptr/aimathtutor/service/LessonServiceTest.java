@@ -28,6 +28,7 @@ import org.mockito.Mockito;
 import de.vptr.aimathtutor.dto.LessonViewDto;
 import de.vptr.aimathtutor.entity.LessonEntity;
 import de.vptr.aimathtutor.service.security.PermissionService;
+import de.vptr.aimathtutor.util.AppConstants;
 import de.vptr.aimathtutor.util.TestBlankNames;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.TestTransaction;
@@ -271,6 +272,27 @@ class LessonServiceTest {
         assertEquals("Name is required for creating a lesson", onCreate.getMessage());
         assertEquals(ValidationException.class, onUpdate.getClass());
         assertEquals("Name is required for updating a lesson", onUpdate.getMessage());
+    }
+
+    @Test
+    @DisplayName("createLesson and updateLesson refuse a name holding a NUL character")
+    @TestTransaction
+    void testLessonName_nulCharacter_refused() {
+        final LessonViewDto created = this.lessonService.createLesson(this.buildLesson("nul_src"));
+        final String nul = "a" + Character.toString(0) + "b";
+        final LessonEntity create = new LessonEntity();
+        create.name = nul;
+        final LessonEntity update = new LessonEntity();
+        update.publicId = created.publicId;
+        update.name = nul;
+
+        final var onCreate = assertThrows(ValidationException.class, () -> this.lessonService.createLesson(create));
+        final var onUpdate = assertThrows(ValidationException.class, () -> this.lessonService.updateLesson(update));
+
+        assertEquals(ValidationException.class, onCreate.getClass());
+        assertEquals(AppConstants.NUL_CHARACTER_MESSAGE, onCreate.getMessage());
+        assertEquals(ValidationException.class, onUpdate.getClass());
+        assertEquals(AppConstants.NUL_CHARACTER_MESSAGE, onUpdate.getMessage());
     }
 
     private static String specialName() {

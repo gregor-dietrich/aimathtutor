@@ -14,6 +14,7 @@ import de.vptr.aimathtutor.entity.LessonEntity;
 import de.vptr.aimathtutor.exception.PermissionDeniedException;
 import de.vptr.aimathtutor.repository.LessonRepository;
 import de.vptr.aimathtutor.service.security.PermissionService;
+import de.vptr.aimathtutor.util.StoredTextUtil;
 import de.vptr.aimathtutor.util.VisibleTextUtil;
 
 /**
@@ -74,6 +75,7 @@ public class LessonService {
         if (VisibleTextUtil.displaysAsBlank(lesson.name)) {
             throw new ValidationException("Name is required for creating a lesson");
         }
+        StoredTextUtil.requireNoNul(lesson.name);
 
         // A given parent carries only its public ID: replace it with the stored lesson
         if (lesson.parent != null) {
@@ -110,6 +112,7 @@ public class LessonService {
         if (VisibleTextUtil.displaysAsBlank(lesson.name)) {
             throw new ValidationException("Name is required for updating a lesson");
         }
+        StoredTextUtil.requireNoNul(lesson.name);
 
         // Complete replacement (PUT semantics) - update name and parent; the name is stored without HTML encoding
         existingLesson.name = lesson.name;

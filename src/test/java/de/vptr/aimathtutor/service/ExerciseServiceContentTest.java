@@ -26,6 +26,7 @@ import de.vptr.aimathtutor.dto.ExerciseViewDto;
 import de.vptr.aimathtutor.repository.UserRepository;
 import de.vptr.aimathtutor.service.security.AuthService;
 import de.vptr.aimathtutor.service.security.PermissionService;
+import de.vptr.aimathtutor.util.AppConstants;
 import de.vptr.aimathtutor.util.TestBlankNames;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.TestTransaction;
@@ -154,6 +155,29 @@ class ExerciseServiceContentTest {
         assertEquals("Title is required for creating an exercise", onCreate.getMessage());
         assertEquals(ValidationException.class, onUpdate.getClass());
         assertEquals("Title is required for updating an exercise", onUpdate.getMessage());
+    }
+
+    @SuppressWarnings("NullAway")
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = { "create | title", "create | content", "update | title", "update | content" })
+    @DisplayName("create and update refuse a title or content holding a NUL character")
+    @TestTransaction
+    void nulCharacter_refused(final String operation, final String field) {
+        final ExerciseViewDto existing = this.exerciseService.createExercise(this.buildDto(false));
+        final String nul = "a" + Character.toString(0) + "b";
+        final ExerciseDto dto = "title".equals(field) ? new ExerciseDto(nul, "Content", null, null, null)
+                : new ExerciseDto("Title", nul, null, null, null);
+
+        final var thrown = assertThrows(ValidationException.class, () -> {
+            if ("create".equals(operation)) {
+                this.exerciseService.createExercise(dto);
+            } else {
+                this.exerciseService.updateExercise(existing.publicId, dto);
+            }
+        });
+
+        assertEquals(ValidationException.class, thrown.getClass());
+        assertEquals(AppConstants.NUL_CHARACTER_MESSAGE, thrown.getMessage());
     }
 
     @Test

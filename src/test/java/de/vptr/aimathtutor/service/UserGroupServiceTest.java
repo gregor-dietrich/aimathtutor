@@ -39,6 +39,7 @@ import de.vptr.aimathtutor.repository.UserGroupMetaRepository;
 import de.vptr.aimathtutor.repository.UserGroupRepository;
 import de.vptr.aimathtutor.repository.UserRepository;
 import de.vptr.aimathtutor.service.security.PermissionService;
+import de.vptr.aimathtutor.util.AppConstants;
 import de.vptr.aimathtutor.util.TestBlankNames;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.TestTransaction;
@@ -222,6 +223,25 @@ class UserGroupServiceTest {
         assertEquals("Name is required", onCreate.getMessage());
         assertEquals(ValidationException.class, onUpdate.getClass());
         assertEquals("Name is required", onUpdate.getMessage());
+    }
+
+    @SuppressWarnings("NullAway")
+    @Test
+    @DisplayName("createGroup and updateGroup refuse a name holding a NUL character")
+    @TestTransaction
+    void testGroupName_nulCharacter_refused() {
+        final UserGroupViewDto created = this.userGroupService.createGroup(this.buildDto());
+        final UserGroupDto dto = new UserGroupDto();
+        dto.name = "a" + Character.toString(0) + "b";
+
+        final var onCreate = assertThrows(ValidationException.class, () -> this.userGroupService.createGroup(dto));
+        final var onUpdate =
+                assertThrows(ValidationException.class, () -> this.userGroupService.updateGroup(created.publicId, dto));
+
+        assertEquals(ValidationException.class, onCreate.getClass());
+        assertEquals(AppConstants.NUL_CHARACTER_MESSAGE, onCreate.getMessage());
+        assertEquals(ValidationException.class, onUpdate.getClass());
+        assertEquals(AppConstants.NUL_CHARACTER_MESSAGE, onUpdate.getMessage());
     }
 
     @SuppressWarnings("NullAway")

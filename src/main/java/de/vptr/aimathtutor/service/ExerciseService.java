@@ -27,6 +27,7 @@ import de.vptr.aimathtutor.repository.ExerciseRepository;
 import de.vptr.aimathtutor.repository.LessonRepository;
 import de.vptr.aimathtutor.service.security.AuthService;
 import de.vptr.aimathtutor.service.security.PermissionService;
+import de.vptr.aimathtutor.util.StoredTextUtil;
 import de.vptr.aimathtutor.util.VisibleTextUtil;
 
 /**
@@ -323,6 +324,8 @@ public class ExerciseService {
         if (exerciseDto.content == null || exerciseDto.content.isBlank()) {
             throw new ValidationException(contentMessage);
         }
+        StoredTextUtil.requireNoNul(exerciseDto.title);
+        StoredTextUtil.requireNoNul(exerciseDto.content);
     }
 
     /** If Graspable Math is enabled, a target expression is required. */
