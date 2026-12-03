@@ -1412,8 +1412,8 @@ class CommentServiceTest {
     }
 
     @Test
-    @DisplayName("Should refuse an edit of plain spaces or an ideographic space, keep the content, and log no warning"
-            + " for a post of one")
+    @DisplayName("Should refuse an edit of plain spaces or an ideographic space, keep the content, log no line at INFO"
+            + " or above for the edit, and no warning for a post of one")
     @TestTransaction
     void shouldRefuseBlankEditAndLogNoWarningForBlankPost() {
         final var student = Objects.requireNonNull(this.userRepository.findByUsername("student1"));
@@ -1423,9 +1423,12 @@ class CommentServiceTest {
         for (final var blank : List.of("   ", Character.toString(0x3000))) {
             final var editDto = new CommentDto();
             editDto.content = blank;
-            final var onEdit =
-                    assertThrows(ValidationException.class, () -> this.as(student).editComment(createdId, editDto));
-            assertEquals("Comment content cannot be blank", onEdit.getMessage());
+            final var editLines = TestLogCapture.infoOrAbove(CommentService.class, () -> {
+                final var onEdit =
+                        assertThrows(ValidationException.class, () -> this.as(student).editComment(createdId, editDto));
+                assertEquals("Comment content cannot be blank", onEdit.getMessage());
+            });
+            assertTrue(editLines.isEmpty(), editLines::toString);
             assertEquals("original content", this.commentRepository.findByPublicId(createdId).orElseThrow().content);
             assertEquals("Content is required",
                     this.refusedWithoutWarning(student, this.commentDto(blank)).getMessage());

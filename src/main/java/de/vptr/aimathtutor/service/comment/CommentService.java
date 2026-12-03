@@ -421,7 +421,7 @@ public class CommentService {
     public CommentViewDto editComment(final String commentPublicId, final @Valid CommentDto dto) {
         final UserEntity editor = this.authService.requireCurrentUser();
         final Long editorId = editor.id;
-        LOG.infof("Attempting to edit comment: commentPublicId=%s, editorId=%s", LogUtil.safe(commentPublicId),
+        LOG.debugf("Attempting to edit comment: commentPublicId=%s, editorId=%s", LogUtil.safe(commentPublicId),
                 editorId);
 
         final CommentEntity comment = this.requireExistingComment(commentPublicId, "Edit", editorId);
