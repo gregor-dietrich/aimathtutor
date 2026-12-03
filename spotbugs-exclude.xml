@@ -65,10 +65,15 @@
   <!--
     DM_EXIT:
     PasswordUtil is a CLI utility (make password) where System.exit is appropriate.
+    Scoped to the two methods that end the process with an exit status.
   -->
   <Match>
     <Bug pattern="DM_EXIT" />
     <Class name="de.vptr.aimathtutor.util.PasswordUtil" />
+    <Or>
+      <Method name="main" />
+      <Method name="handleGenerate" />
+    </Or>
   </Match>
 
   <!--
