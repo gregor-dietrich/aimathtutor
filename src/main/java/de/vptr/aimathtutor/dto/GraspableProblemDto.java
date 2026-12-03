@@ -6,8 +6,6 @@ import java.util.List;
 import jakarta.annotation.Nullable;
 import jakarta.validation.constraints.NotNull;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
-
 import de.vptr.aimathtutor.dto.ExerciseDto.DifficultyLevel;
 
 /**
@@ -67,14 +65,11 @@ public class GraspableProblemDto {
     public String description;
 
     @Nullable
-    @JsonProperty("initial_expression")
     public String initialExpression; // The starting mathematical expression
 
     @Nullable
-    @JsonProperty("target_expression")
     public String targetExpression; // The goal expression (if any)
 
-    @JsonProperty("allowed_operations")
     public List<String> allowedOperations; // e.g., ["simplify", "expand", "factor"]
 
     @SuppressWarnings("MultipleNullnessAnnotations")
@@ -88,7 +83,6 @@ public class GraspableProblemDto {
     public List<String> hints; // Pre-defined hints for this problem
 
     @Nullable
-    @JsonProperty("graspable_config")
     public String graspableConfig; // JSON configuration for Graspable Math widget
 
     public GraspableProblemDto() {

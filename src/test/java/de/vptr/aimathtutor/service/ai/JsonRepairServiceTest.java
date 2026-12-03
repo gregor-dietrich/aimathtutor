@@ -301,6 +301,17 @@ class JsonRepairServiceTest {
     }
 
     @Test
+    @DisplayName("parseFeedbackFromJson should parse a reply carrying fields the DTO does not map")
+    void parseFeedbackFromJsonShouldIgnoreUnmappedFields() {
+        final var feedback = this.jsonRepairService.parseFeedbackFromJson("{\"type\": \"HINT\", \"message\": \"Try"
+                + " factoring\", \"confidence\": 0.4, \"detailed_explanation\": \"x\", \"related_concepts\": [\"y\"]}");
+        assertEquals(AiFeedbackDto.FeedbackType.HINT, feedback.type);
+        assertEquals("Try factoring", feedback.message);
+        // The truncated-reply fallback would also recover type and message, but sets confidence 0.7.
+        assertEquals(0.4, feedback.confidence);
+    }
+
+    @Test
     @DisplayName("parseFeedbackFromJson should fall back to the message of a body that stays invalid after repair")
     void parseFeedbackFromJsonShouldFallBackForTruncatedMessageBody() {
         final var feedback = this.jsonRepairService
