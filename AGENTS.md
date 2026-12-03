@@ -803,9 +803,12 @@ Not threshold changes: bumping the devkit pin (`[devkit]` `version`/`commit`
 with the parent `<version>`) and changing `[frontend.min-pins]`, each as its
 issue directs (e.g. #165, #207). Appending in `pom.xml` a spelling of a license
 the parent already allows is not one either; admitting a new license needs the
-maintainer's approval. Removing or narrowing an entry of a suppression or
-exclusion file, or a suppression in the code, is not one either, although it
-changes the exclusion count.
+maintainer's approval. A suppression or exclusion changes only with the
+maintainer's approval, in either direction. With that approval, two changes to
+the exclusion count are not threshold changes: removing or narrowing an entry
+(in a suppression or exclusion file, or a suppression in the code), and a
+suppression that ships with a new check and covers only the files that check
+legitimately exempts.
 
 ## Database
 
