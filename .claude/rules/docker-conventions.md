@@ -129,16 +129,18 @@ paths:
   mapping without a host address Docker's userland proxy hands IPv6
   connections to the container from the network's gateway (measured on Engine
   29.10 for connections from the host over `::1` and link-local, #268 and its
-  PR; documented for remote clients): all IPv6 clients would share one sign-in
-  client bucket, and a gateway listed in `app.security.trusted-proxy-ips` for a
-  same-host proxy would let them name any client in `X-Forwarded-For`. An
-  explicit `0.0.0.0:` also overrides a host's loopback default for published
-  ports (measured for a network's `host_binding_ipv4`); the 5.0.0 Upgrade Notes
+  PR; remote clients take the same proxy, documented): all IPv6 clients would
+  share one sign-in client bucket, and a gateway listed in
+  `app.security.trusted-proxy-ips` for a same-host proxy would let them name
+  any client in `X-Forwarded-For`. An explicit `0.0.0.0:` also overrides a
+  host's default address for published ports, such as loopback (measured for a
+  network's `host_binding_ipv4`); the Quickstart and the 5.0.0 Upgrade Notes
   say what to do there. IPv6 on the Compose network was rejected: without a
-  fixed IPv6 subnet `up` fails before Engine 27, and it fails wherever ip6tables
-  does not work (documented); a glibc client container on that network
-  (measured with `python:3.14-slim`, not a proxy) connects to the app over
-  IPv6, so a proxy container listed by its IPv4 address would stop matching;
+  fixed IPv6 subnet or an IPv6 default address pool `up` fails before Engine
+  27, and it fails wherever ip6tables does not work (documented); a glibc
+  client container on that network (measured with `python:3.14-slim`, not a
+  proxy) connects to the app over IPv6, so a glibc-based proxy container listed
+  by its IPv4 address would stop matching;
   that a remote IPv6 client keeps its own address there was not measured; and
   it would not cover `docker run`. IPv6 clients go through a reverse proxy on
   the host. Reopen it (IPv6 on the network) if direct IPv6 access is asked for

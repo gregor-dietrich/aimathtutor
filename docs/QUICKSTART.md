@@ -182,7 +182,9 @@ then stop: make the change again before running `up`.
 > network has no IPv6, so through a port mapping without a host address Docker
 > would hand every IPv6 client to the application from the network's gateway,
 > and all of them would share one sign-in lockout. While the app has a port
-> mapping, keep a host address (`0.0.0.0:` or `127.0.0.1:`) in it.
+> mapping, keep an IPv4 host address (`0.0.0.0:` or `127.0.0.1:`) in it. Where
+> Docker publishes ports on one address by default (such as `127.0.0.1`), use
+> that address instead of `0.0.0.0:`, which overrides the default.
 >
 > Beyond a trusted local network, put a TLS-terminating reverse proxy in front
 > of the application and make the application reachable only through the proxy,
@@ -190,17 +192,19 @@ then stop: make the change again before running `up`.
 > on the host also serves IPv6 clients. For a proxy on the same host, change the
 > app's port mapping to `"127.0.0.1:8080:9001/tcp"` and point the proxy at
 > `http://127.0.0.1:8080`; for a proxy container, attach it to this stack's
-> network and remove the app's `ports` mapping. The same holds for a proxy
-> container's own published ports: give them `0.0.0.0:` too, or run the proxy
-> on the host's network as a same-host proxy. Then set
+> network and remove the app's `ports` mapping. A proxy container that publishes
+> its own ports without a host address on a network without IPv6 forwards that
+> network's gateway for every IPv6 client: publish them with `0.0.0.0:` too, or
+> run the proxy on the host's network as a same-host proxy. Then set
 > `app.security.trusted-proxy-ips` in `.env` to the address the application sees
 > the proxy connect from, so that the client addresses it forwards are used: for
 > a same-host proxy that is the stack network's gateway (`docker network
-> inspect`), not `127.0.0.1`. List the gateway only while `127.0.0.1:8080` is the
-> app's only port mapping: processes on the host arrive from the gateway through
-> it, as from any proxy on the host, and through any other mapping so do
-> containers elsewhere on the host and, without a host address, every IPv6
-> client. A listed address can name any client in `X-Forwarded-For`.
+> inspect`), not `127.0.0.1`. List the gateway only while the app's only port
+> mapping is on `127.0.0.1` (such as `127.0.0.1:8080`): processes on the host
+> arrive from the gateway through it, as from any proxy on the host, and through
+> a mapping on any other address so do containers elsewhere on the host and,
+> without a host address, every IPv6 client. A listed address can name any
+> client in `X-Forwarded-For`.
 >
 > The proxy should send `X-Forwarded-Proto` so that the session cookie is marked
 > `Secure`. Nginx Proxy Manager and Traefik do; nginx needs
