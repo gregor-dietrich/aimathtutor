@@ -338,9 +338,9 @@ public final class ChartUtil {
     }
 
     private static String truncateLabel(final String label, final int maxLen) {
-        if (label == null || label.length() <= maxLen) {
+        if (label == null || label.codePointCount(0, label.length()) <= maxLen) {
             return label != null ? label : "";
         }
-        return label.substring(0, maxLen - 1) + "…";
+        return label.substring(0, label.offsetByCodePoints(0, maxLen - 1)) + "…";
     }
 }

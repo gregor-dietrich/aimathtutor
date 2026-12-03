@@ -7,6 +7,9 @@
     <suppress id="RegexpSinglelineJava.ConsoleOutput" files="[/\\]util[/\\]PasswordUtil\.java$" />
     <!-- TestLogCapture captures log records through java.util.logging's LogManager -->
     <suppress id="IllegalImport.LogManager" files="[/\\]src[/\\]test[/\\].*[/\\]TestLogCapture\.java$" />
+    <!-- ChartCard sets innerHTML to SVG built by ChartUtil, which escapes every text in it -->
+    <suppress id="RegexpSinglelineJava.InnerHtml"
+        files="[/\\]src[/\\]main[/\\].*[/\\]component[/\\]dashboard[/\\]ChartCard\.java$" />
     <!-- EXISTING DEBT, not an exemption on the merits: 18 class- and method-level
          @SuppressWarnings("NullAway") remain across 16 Vaadin view/component classes.
          The way to close the hole is to annotate the lazily-built UI fields

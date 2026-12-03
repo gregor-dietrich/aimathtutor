@@ -249,9 +249,7 @@ public class AdminLessonsView extends AbstractAdminView {
         form.setResponsiveSteps(new FormLayout.ResponsiveStep("0", 1));
 
         // Form fields
-        final var nameField = new TextField("Name");
-        nameField.setRequired(true);
-        nameField.setInvalid(false); // Clear any previous validation state
+        final var nameField = createNameField(this.binder, cat -> cat.name, (cat, value) -> cat.name = value);
 
         final var parentField = new ComboBox<LessonDto>("Parent Lesson");
         parentField.setItemLabelGenerator(cat -> cat != null ? cat.name : "N/A");
@@ -262,8 +260,6 @@ public class AdminLessonsView extends AbstractAdminView {
         parentField.setClearButtonVisible(true);
 
         // Bind fields
-        this.binder.forField(nameField).withValidator(name -> name != null && !name.isBlank(), "Name is required")
-                .bind(cat -> cat.name, (cat, value) -> cat.name = value);
         this.binder.forField(parentField).bind(this::parentOf, AdminLessonsView::applyParent);
 
         form.add(nameField, parentField);

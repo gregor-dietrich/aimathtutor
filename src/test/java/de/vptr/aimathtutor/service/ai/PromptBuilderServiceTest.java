@@ -57,6 +57,14 @@ class PromptBuilderServiceTest {
         assertEquals(expected, result);
     }
 
+    @Test
+    @DisplayName("sanitizePromptInput counts code points and never cuts a surrogate pair")
+    void sanitizePromptInput_overLimit_keepsSurrogatePair() {
+        final String emoji = Character.toString(0x1F600);
+        final String input = "a".repeat(1999) + emoji + "b";
+        assertEquals("a".repeat(1999) + emoji + "...[truncated]", this.promptBuilderService.sanitizePromptInput(input));
+    }
+
     @SuppressWarnings("NullAway")
     @Test
     @DisplayName("sanitizePromptInput escapes XML closing tags to prevent injection")

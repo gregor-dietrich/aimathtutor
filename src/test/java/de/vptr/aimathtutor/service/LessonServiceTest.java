@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.UUID;
+import java.util.stream.Stream;
 
 import jakarta.annotation.Nullable;
 import jakarta.inject.Inject;
@@ -19,6 +20,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mockito;
@@ -26,6 +28,8 @@ import org.mockito.Mockito;
 import de.vptr.aimathtutor.dto.LessonViewDto;
 import de.vptr.aimathtutor.entity.LessonEntity;
 import de.vptr.aimathtutor.service.security.PermissionService;
+import de.vptr.aimathtutor.util.AppConstants;
+import de.vptr.aimathtutor.util.TestTexts;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.TestTransaction;
 import io.quarkus.test.junit.QuarkusTest;
@@ -243,6 +247,95 @@ class LessonServiceTest {
                 this.em.createQuery("SELECT l FROM LessonEntity l WHERE l.publicId = :p", LessonEntity.class)
                         .setParameter("p", created.publicId).getSingleResult();
         assertEquals("Updated Lesson Name", persisted.name, "Updated name should be persisted in the database");
+    }
+
+    static Stream<String> blankNames() {
+        return TestTexts.blankLookingCharacters();
+    }
+
+    @ParameterizedTest
+    @MethodSource("blankNames")
+    @DisplayName("createLesson and updateLesson refuse a name that displays as blank")
+    @TestTransaction
+    void testLessonName_displayingAsBlank_refused(final String blank) {
+        final LessonViewDto created = this.lessonService.createLesson(this.buildLesson("blank_src"));
+        final LessonEntity create = new LessonEntity();
+        create.name = blank;
+        final LessonEntity update = new LessonEntity();
+        update.publicId = created.publicId;
+        update.name = blank;
+
+        final var onCreate = assertThrows(ValidationException.class, () -> this.lessonService.createLesson(create));
+        final var onUpdate = assertThrows(ValidationException.class, () -> this.lessonService.updateLesson(update));
+
+        assertEquals(ValidationException.class, onCreate.getClass());
+        assertEquals("Name is required for creating a lesson", onCreate.getMessage());
+        assertEquals(ValidationException.class, onUpdate.getClass());
+        assertEquals("Name is required for updating a lesson", onUpdate.getMessage());
+    }
+
+    @Test
+    @DisplayName("createLesson and updateLesson refuse a name holding a NUL character")
+    @TestTransaction
+    void testLessonName_nulCharacter_refused() {
+        final LessonViewDto created = this.lessonService.createLesson(this.buildLesson("nul_src"));
+        final String nul = "a" + Character.toString(0) + "b";
+        final LessonEntity create = new LessonEntity();
+        create.name = nul;
+        final LessonEntity update = new LessonEntity();
+        update.publicId = created.publicId;
+        update.name = nul;
+
+        final var onCreate = assertThrows(ValidationException.class, () -> this.lessonService.createLesson(create));
+        final var onUpdate = assertThrows(ValidationException.class, () -> this.lessonService.updateLesson(update));
+
+        assertEquals(ValidationException.class, onCreate.getClass());
+        assertEquals(AppConstants.NUL_CHARACTER_MESSAGE, onCreate.getMessage());
+        assertEquals(ValidationException.class, onUpdate.getClass());
+        assertEquals(AppConstants.NUL_CHARACTER_MESSAGE, onUpdate.getMessage());
+    }
+
+    private static String specialName() {
+        return "A & B + c = d < e \"q\" " + Character.toString(0x1F600) + Character.toString(0x2260) + " "
+                + UUID.randomUUID().toString().substring(0, 8);
+    }
+
+    @Test
+    @DisplayName("createLesson stores and returns the name as typed")
+    @TestTransaction
+    void testCreateLesson_nameStoredAsTyped() {
+        final var lesson = new LessonEntity();
+        lesson.name = specialName();
+
+        final LessonViewDto created = this.lessonService.createLesson(lesson);
+        assertEquals(lesson.name, created.name);
+
+        this.em.flush();
+        this.em.clear();
+        final LessonEntity persisted =
+                this.em.createQuery("SELECT l FROM LessonEntity l WHERE l.publicId = :p", LessonEntity.class)
+                        .setParameter("p", created.publicId).getSingleResult();
+        assertEquals(lesson.name, persisted.name);
+    }
+
+    @Test
+    @DisplayName("updateLesson stores and returns the name as typed")
+    @TestTransaction
+    void testUpdateLesson_nameStoredAsTyped() {
+        final LessonViewDto created = this.lessonService.createLesson(this.buildLesson("typed_src"));
+
+        final LessonEntity update = new LessonEntity();
+        update.publicId = created.publicId;
+        update.name = specialName();
+        final LessonViewDto updated = this.lessonService.updateLesson(update);
+        assertEquals(update.name, updated.name);
+
+        this.em.flush();
+        this.em.clear();
+        final LessonEntity persisted =
+                this.em.createQuery("SELECT l FROM LessonEntity l WHERE l.publicId = :p", LessonEntity.class)
+                        .setParameter("p", created.publicId).getSingleResult();
+        assertEquals(update.name, persisted.name);
     }
 
     @SuppressWarnings("NullAway")

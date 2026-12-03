@@ -681,6 +681,30 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
   (letters, digits, `.`, `_`, `-`), because Unicode files blank characters as
   letters and has lookalike letters. `UserDto` checks it, and
   `UserInputRules.normalizeUsername` checks it again for every write.
+- **User text is stored without HTML encoding and escaped where it is shown.**
+  Lesson names, exercise content and comments pass through no HTML sanitizer:
+  one that encodes on input makes every view, since each escapes, show `+` as
+  `&#43;`. Views show user text as a Vaadin text node, a component's text, value
+  or title, or through `ChartUtil.escapeXml` where they build markup. Never put
+  user text into `innerHTML`, an `Html` component, a renderer template or a
+  script string unescaped: a comment holding `<script>` would then run in its
+  reader's browser. A field that is to show formatting gets it where it is
+  rendered, from Vaadin's `Markdown` component (which sanitizes what it renders)
+  or an allow-list sanitizer, never from a sanitizer on input. Checkstyle
+  refuses `Html` and `LitRenderer` imports (`IllegalImport.RawHtml`) and the
+  words `innerHTML`, `outerHTML` and `insertAdjacentHTML` outside comments
+  (`RegexpSinglelineJava.InnerHtml`).
+- **Free-text names** (group and lesson names, exercise titles) are refused when
+  they display as blank: `VisibleTextUtil.displaysAsBlank` (`util/`) counts a
+  text as blank unless it holds a letter, number, punctuation mark or symbol
+  other than the four Hangul fillers, U+2800 and U+1D159. The services check the
+  value they store, and the admin dialogs check the field with the same method;
+  the rank dialog shares that field, while `UserRankService` keeps its own rule.
+  A text with a visible character anywhere is not blank, invisible characters
+  included, since ZWJ and ZWNJ belong in emoji and in Persian and Indic text.
+  These names, exercise content and comments are refused when they hold U+0000
+  (`StoredTextUtil.requireNoNul`), which PostgreSQL text cannot store.
+  Names are not normalised: NFKC would rewrite maths notation (`x²` to `x2`).
 - **User and rank writes are version-checked.** `UserService` and
   `UserRankService` refuse a DTO whose non-null `version` differs from the
   stored one (`BaseEntity.requireVersion`, `AppConstants.STALE_EDIT_MESSAGE`),
@@ -779,9 +803,12 @@ Not threshold changes: bumping the devkit pin (`[devkit]` `version`/`commit`
 with the parent `<version>`) and changing `[frontend.min-pins]`, each as its
 issue directs (e.g. #165, #207). Appending in `pom.xml` a spelling of a license
 the parent already allows is not one either; admitting a new license needs the
-maintainer's approval. Removing or narrowing an entry of a suppression or
-exclusion file, or a suppression in the code, is not one either, although it
-changes the exclusion count.
+maintainer's approval. A suppression or exclusion changes only with the
+maintainer's approval, in either direction. With that approval, two changes to
+the exclusion count are not threshold changes: removing or narrowing an entry
+(in a suppression or exclusion file, or a suppression in the code), and a
+suppression that ships with a new check and covers only the files that check
+legitimately exempts.
 
 ## Database
 

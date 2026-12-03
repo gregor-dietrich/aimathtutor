@@ -22,8 +22,6 @@ import jakarta.validation.Valid;
 import jakarta.validation.ValidationException;
 
 import org.jboss.logging.Logger;
-import org.owasp.html.HtmlPolicyBuilder;
-import org.owasp.html.PolicyFactory;
 
 import de.vptr.aimathtutor.dto.CommentDto;
 import de.vptr.aimathtutor.dto.CommentDto.CommentStatus;
@@ -43,6 +41,7 @@ import de.vptr.aimathtutor.service.security.PermissionService;
 import de.vptr.aimathtutor.util.AppConstants;
 import de.vptr.aimathtutor.util.LogUtil;
 import de.vptr.aimathtutor.util.SearchPatternUtil;
+import de.vptr.aimathtutor.util.StoredTextUtil;
 
 /**
  * Service for managing comments: creation, editing, deletion, listing and moderation. Delegates specialized concerns to
@@ -52,10 +51,6 @@ import de.vptr.aimathtutor.util.SearchPatternUtil;
 public class CommentService {
 
     private static final Logger LOG = Logger.getLogger(CommentService.class);
-
-    // Strict policy: disallow all HTML elements/attributes. Tags are dropped and
-    // residual <, >, & characters are HTML-escaped, yielding safe plain text.
-    private static final PolicyFactory STRICT_HTML_POLICY = new HtmlPolicyBuilder().toFactory();
 
     @Inject
     Event<CommentCreatedEvent> commentCreatedEvent;
@@ -231,7 +226,7 @@ public class CommentService {
 
         // 5. Create and persist entity
         final CommentEntity comment = new CommentEntity();
-        comment.content = this.sanitizeCommentContent(rawContent);
+        comment.content = trimmedContent(rawContent);
         comment.exercise = exercise;
         comment.user = author;
         comment.parentComment = parentComment;
@@ -361,21 +356,20 @@ public class CommentService {
     }
 
     /**
-     * Sanitizes comment content by stripping HTML tags to prevent stored XSS.
+     * Trims comment content and refuses it when it holds a NUL character or is empty after trimming. Otherwise the
+     * content is stored without HTML encoding: every view escapes it where it shows it.
      *
      * @param content
      *            raw comment content
-     * @return sanitized content with HTML tags removed
+     * @return the trimmed content
      */
-    private String sanitizeCommentContent(final String content) {
-        if (content == null) {
-            throw new ValidationException("Comment content cannot be null");
+    private static String trimmedContent(final String content) {
+        StoredTextUtil.requireNoNul(content);
+        final String trimmed = content.trim();
+        if (trimmed.isEmpty()) {
+            throw new ValidationException("Comment content cannot be blank");
         }
-        final String sanitized = STRICT_HTML_POLICY.sanitize(content).trim();
-        if (sanitized.isEmpty()) {
-            throw new ValidationException("Comment content cannot be blank after sanitization");
-        }
-        return sanitized;
+        return trimmed;
     }
 
     /**
@@ -434,7 +428,7 @@ public class CommentService {
         final boolean isAuthor = this.commentPermissionService.isAuthor(comment, editor);
         // Update content
         if (dto.content != null && !dto.content.isBlank()) {
-            comment.content = this.sanitizeCommentContent(dto.content);
+            comment.content = trimmedContent(dto.content);
             this.commentRepository.persist(comment);
             LOG.infof("Comment edited successfully: commentPublicId=%s, editorId=%s, isAuthor=%s",
                     LogUtil.safe(commentPublicId), LogUtil.safe(editorId), isAuthor);

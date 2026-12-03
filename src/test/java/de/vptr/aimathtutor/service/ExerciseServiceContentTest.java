@@ -7,8 +7,10 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.UUID;
+import java.util.stream.Stream;
 
 import jakarta.inject.Inject;
+import jakarta.persistence.EntityManager;
 import jakarta.validation.ValidationException;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -16,6 +18,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mockito;
 
 import de.vptr.aimathtutor.dto.ExerciseDto;
@@ -24,11 +27,13 @@ import de.vptr.aimathtutor.dto.ExerciseViewDto;
 import de.vptr.aimathtutor.repository.UserRepository;
 import de.vptr.aimathtutor.service.security.AuthService;
 import de.vptr.aimathtutor.service.security.PermissionService;
+import de.vptr.aimathtutor.util.AppConstants;
+import de.vptr.aimathtutor.util.TestTexts;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.TestTransaction;
 import io.quarkus.test.junit.QuarkusTest;
 
-/** Content sanitising, required-field messages and PUT field semantics of {@link ExerciseService}. */
+/** Content stored as typed, required-field messages and PUT field semantics of {@link ExerciseService}. */
 @QuarkusTest
 class ExerciseServiceContentTest {
 
@@ -37,6 +42,9 @@ class ExerciseServiceContentTest {
 
     @Inject
     private UserRepository userRepository;
+
+    @Inject
+    private EntityManager em;
 
     @InjectMock
     private PermissionService permissionService;
@@ -57,8 +65,6 @@ class ExerciseServiceContentTest {
         return new ExerciseDto("Exercise " + suffix, "Content for " + suffix, null, published, false);
     }
 
-    private static final String SCRIPT_CONTENT = "<script>alert(1)</script>text";
-
     /** An exercise carrying every flag and Graspable field, to see that an update replaces them. */
     private ExerciseViewDto createFullExercise() {
         final ExerciseDto dto = this.buildDto(true);
@@ -72,31 +78,34 @@ class ExerciseServiceContentTest {
     }
 
     @SuppressWarnings("NullAway")
-    private void assertScriptRemoved(final ExerciseViewDto written) {
-        assertEquals("text", written.content);
-        assertEquals("text", this.exerciseService.findByPublicId(written.publicId).orElseThrow().content);
+    private void assertTypedContent(final ExerciseViewDto written) {
+        assertEquals(TestTexts.typedContent(), written.content);
+        this.em.flush();
+        this.em.clear();
+        assertEquals(TestTexts.typedContent(),
+                this.exerciseService.findByPublicId(written.publicId).orElseThrow().content);
     }
 
     @Test
-    @DisplayName("createExercise strips script elements from the content")
+    @DisplayName("createExercise stores the content as typed")
     @TestTransaction
-    void createExercise_sanitisesContent() {
+    void createExercise_storesContentAsTyped() {
         final ExerciseDto dto = this.buildDto(true);
-        dto.content = SCRIPT_CONTENT;
+        dto.content = TestTexts.typedContent();
 
-        this.assertScriptRemoved(this.exerciseService.createExercise(dto));
+        this.assertTypedContent(this.exerciseService.createExercise(dto));
     }
 
     @SuppressWarnings("NullAway")
     @Test
-    @DisplayName("updateExercise strips script elements from the content")
+    @DisplayName("updateExercise stores the content as typed")
     @TestTransaction
-    void updateExercise_sanitisesContent() {
+    void updateExercise_storesContentAsTyped() {
         final ExerciseViewDto created = this.exerciseService.createExercise(this.buildDto(true));
         final ExerciseDto update = this.buildDto(true);
-        update.content = SCRIPT_CONTENT;
+        update.content = TestTexts.typedContent();
 
-        this.assertScriptRemoved(this.exerciseService.updateExercise(created.publicId, update));
+        this.assertTypedContent(this.exerciseService.updateExercise(created.publicId, update));
     }
 
     @SuppressWarnings("NullAway")
@@ -125,6 +134,52 @@ class ExerciseServiceContentTest {
         });
 
         assertEquals(message, thrown.getMessage());
+    }
+
+    static Stream<String> blankNames() {
+        return TestTexts.blankLookingCharacters();
+    }
+
+    @SuppressWarnings("NullAway")
+    @ParameterizedTest
+    @MethodSource("blankNames")
+    @DisplayName("create and update refuse a title that displays as blank")
+    @TestTransaction
+    void title_displayingAsBlank_refused(final String blank) {
+        final ExerciseViewDto existing = this.exerciseService.createExercise(this.buildDto(false));
+        final ExerciseDto dto = new ExerciseDto(blank, "Content", null, null, null);
+
+        final var onCreate = assertThrows(ValidationException.class, () -> this.exerciseService.createExercise(dto));
+        final var onUpdate = assertThrows(ValidationException.class,
+                () -> this.exerciseService.updateExercise(existing.publicId, dto));
+
+        assertEquals(ValidationException.class, onCreate.getClass());
+        assertEquals("Title is required for creating an exercise", onCreate.getMessage());
+        assertEquals(ValidationException.class, onUpdate.getClass());
+        assertEquals("Title is required for updating an exercise", onUpdate.getMessage());
+    }
+
+    @SuppressWarnings("NullAway")
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = { "create | title", "create | content", "update | title", "update | content" })
+    @DisplayName("create and update refuse a title or content holding a NUL character")
+    @TestTransaction
+    void nulCharacter_refused(final String operation, final String field) {
+        final ExerciseViewDto existing = this.exerciseService.createExercise(this.buildDto(false));
+        final String nul = "a" + Character.toString(0) + "b";
+        final ExerciseDto dto = "title".equals(field) ? new ExerciseDto(nul, "Content", null, null, null)
+                : new ExerciseDto("Title", nul, null, null, null);
+
+        final var thrown = assertThrows(ValidationException.class, () -> {
+            if ("create".equals(operation)) {
+                this.exerciseService.createExercise(dto);
+            } else {
+                this.exerciseService.updateExercise(existing.publicId, dto);
+            }
+        });
+
+        assertEquals(ValidationException.class, thrown.getClass());
+        assertEquals(AppConstants.NUL_CHARACTER_MESSAGE, thrown.getMessage());
     }
 
     @Test

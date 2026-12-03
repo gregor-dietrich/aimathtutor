@@ -16,9 +16,6 @@ import jakarta.transaction.Transactional;
 import jakarta.validation.Valid;
 import jakarta.validation.ValidationException;
 
-import org.owasp.html.HtmlPolicyBuilder;
-import org.owasp.html.PolicyFactory;
-
 import de.vptr.aimathtutor.dto.ExerciseDto;
 import de.vptr.aimathtutor.dto.ExerciseViewDto;
 import de.vptr.aimathtutor.dto.SessionCredentials;
@@ -30,6 +27,8 @@ import de.vptr.aimathtutor.repository.ExerciseRepository;
 import de.vptr.aimathtutor.repository.LessonRepository;
 import de.vptr.aimathtutor.service.security.AuthService;
 import de.vptr.aimathtutor.service.security.PermissionService;
+import de.vptr.aimathtutor.util.StoredTextUtil;
+import de.vptr.aimathtutor.util.VisibleTextUtil;
 
 /**
  * Service for managing exercises and their Graspable Math integration. Provides CRUD operations, search, and filtering
@@ -38,8 +37,6 @@ import de.vptr.aimathtutor.service.security.PermissionService;
  */
 @ApplicationScoped
 public class ExerciseService {
-
-    private static final PolicyFactory STRICT_HTML_POLICY = new HtmlPolicyBuilder().toFactory();
 
     @Inject
     ExerciseCompletionService exerciseCompletionService;
@@ -173,7 +170,8 @@ public class ExerciseService {
      *            the exercise data transfer object with creation details
      * @return the created {@link ExerciseViewDto}
      * @throws ValidationException
-     *             if required fields are missing or references are invalid, or the session has ended
+     *             if required fields are missing, the title or content holds U+0000, references are invalid, or the
+     *             session has ended
      * @throws PermissionDeniedException
      *             if the caller may not add exercises
      */
@@ -215,8 +213,8 @@ public class ExerciseService {
      *            the new exercise data
      * @return the updated {@link ExerciseViewDto}
      * @throws ValidationException
-     *             if the exercise is not found, required fields are missing or references are invalid, or the session
-     *             has ended
+     *             if the exercise is not found, required fields are missing, the title or content holds U+0000,
+     *             references are invalid, or the session has ended
      * @throws PermissionDeniedException
      *             if the caller may not edit exercises
      */
@@ -321,12 +319,14 @@ public class ExerciseService {
 
     private static void requireTitleAndContent(final ExerciseDto exerciseDto, final String titleMessage,
             final String contentMessage) {
-        if (exerciseDto.title == null || exerciseDto.title.isBlank()) {
+        if (VisibleTextUtil.displaysAsBlank(exerciseDto.title)) {
             throw new ValidationException(titleMessage);
         }
         if (exerciseDto.content == null || exerciseDto.content.isBlank()) {
             throw new ValidationException(contentMessage);
         }
+        StoredTextUtil.requireNoNul(exerciseDto.title);
+        StoredTextUtil.requireNoNul(exerciseDto.content);
     }
 
     /** If Graspable Math is enabled, a target expression is required. */
@@ -343,7 +343,8 @@ public class ExerciseService {
      */
     private static void replaceFields(final ExerciseEntity exercise, final ExerciseDto exerciseDto) {
         exercise.title = exerciseDto.title;
-        exercise.content = STRICT_HTML_POLICY.sanitize(exerciseDto.content);
+        // Stored without HTML encoding: every view escapes it where it shows it
+        exercise.content = exerciseDto.content;
         exercise.published = exerciseDto.published != null ? exerciseDto.published : false;
         exercise.commentable = exerciseDto.commentable != null ? exerciseDto.commentable : false;
 

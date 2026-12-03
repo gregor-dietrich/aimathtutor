@@ -62,6 +62,7 @@ import de.vptr.aimathtutor.service.security.AuthService;
 import de.vptr.aimathtutor.service.security.PermissionService;
 import de.vptr.aimathtutor.util.AppConstants;
 import de.vptr.aimathtutor.util.TestLogCapture;
+import de.vptr.aimathtutor.util.TestTexts;
 import de.vptr.aimathtutor.util.UlidUtil;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.InjectMock;
@@ -189,22 +190,83 @@ class CommentServiceTest {
 
     @SuppressWarnings("NullAway")
     @Test
-    @DisplayName("Should sanitize HTML tags from comment content")
+    @DisplayName("Should store comment content as typed on create, trimmed")
     @TestTransaction
-    void shouldSanitizeHtmlInComment() {
+    void shouldStoreContentAsTypedOnCreate() {
         final ExerciseViewDto exercise = this.createCommentableExercise();
 
         final var dto = new CommentDto();
-        dto.content = "<script>alert(1)</script>safe text";
+        dto.content = "  " + TestTexts.typedContent() + "  ";
         dto.exercisePublicId = exercise.publicId;
 
         final CommentViewDto created = this.as(this.userRepository.findByUsername("student1")).createComment(dto);
 
-        assertNotNull(created);
-        assertNotNull(created.content);
-        assertFalse(created.content.contains("<script>"), "Sanitizer should strip <script>, got: " + created.content);
-        assertTrue(created.content.contains("safe text"));
+        assertEquals(TestTexts.typedContent(), created.content);
+        this.entityManager.flush();
+        this.entityManager.clear();
+        assertEquals(TestTexts.typedContent(),
+                this.commentRepository.findByPublicId(created.publicId).orElseThrow().content);
         verify(this.permissionService).requireCommentAdd();
+    }
+
+    @SuppressWarnings("NullAway")
+    @Test
+    @DisplayName("Should refuse comment content holding a NUL character on create")
+    @TestTransaction
+    void shouldRefuseNulCharacterOnCreate() {
+        final var dto = this.commentDto("a" + Character.toString(0) + "b");
+
+        final var thrown = assertThrows(ValidationException.class, () -> {
+            this.as(this.userRepository.findByUsername("student1")).createComment(dto);
+            this.entityManager.flush();
+        });
+
+        assertEquals(ValidationException.class, thrown.getClass());
+        assertEquals(AppConstants.NUL_CHARACTER_MESSAGE, thrown.getMessage());
+    }
+
+    @SuppressWarnings("NullAway")
+    @Test
+    @DisplayName("Should refuse edited comment content holding a NUL character")
+    @TestTransaction
+    void shouldRefuseNulCharacterOnEdit() {
+        final var student = this.userRepository.findByUsername("student1");
+        final CommentViewDto created = this.as(student).createComment(this.commentDto("original content"));
+        final var editDto = new CommentDto();
+        editDto.content = "a" + Character.toString(0) + "b";
+
+        final var thrown =
+                assertThrows(ValidationException.class, () -> this.as(student).editComment(created.publicId, editDto));
+
+        assertEquals(ValidationException.class, thrown.getClass());
+        assertEquals(AppConstants.NUL_CHARACTER_MESSAGE, thrown.getMessage());
+    }
+
+    @SuppressWarnings("NullAway")
+    private CommentDto commentDto(final String content) {
+        final var dto = new CommentDto();
+        dto.content = content;
+        dto.exercisePublicId = this.createCommentableExercise().publicId;
+        return dto;
+    }
+
+    @SuppressWarnings("NullAway")
+    @Test
+    @DisplayName("Should store comment content as typed on edit")
+    @TestTransaction
+    void shouldStoreContentAsTypedOnEdit() {
+        final var student = this.userRepository.findByUsername("student1");
+        final CommentViewDto created = this.as(student).createComment(this.commentDto("before"));
+
+        final var editDto = new CommentDto();
+        editDto.content = TestTexts.typedContent();
+        final CommentViewDto edited = this.as(student).editComment(created.publicId, editDto);
+
+        assertEquals(TestTexts.typedContent(), edited.content);
+        this.entityManager.flush();
+        this.entityManager.clear();
+        assertEquals(TestTexts.typedContent(),
+                this.commentRepository.findByPublicId(created.publicId).orElseThrow().content);
     }
 
     @SuppressWarnings("NullAway")

@@ -58,6 +58,7 @@ import de.vptr.aimathtutor.util.AsyncDataLoader;
 import de.vptr.aimathtutor.util.DateTimeFormatterUtil;
 import de.vptr.aimathtutor.util.NotificationUtil;
 import de.vptr.aimathtutor.util.ServiceRejectionUtil;
+import de.vptr.aimathtutor.util.VisibleTextUtil;
 
 /**
  * Admin view for managing exercises: listing, editing, and publishing.
@@ -308,7 +309,8 @@ public class AdminExercisesView extends AbstractAdminView {
         lessonField.setInvalid(false); // Clear any previous validation state
 
         // Bind fields
-        this.binder.forField(titleField).withValidator(value -> value != null && !value.isBlank(), "Title is required")
+        this.binder.forField(titleField)
+                .withValidator(value -> !VisibleTextUtil.displaysAsBlank(value), "Title is required")
                 .bind(exercise1 -> exercise1.title, (exercise1, value) -> exercise1.title = value);
         this.binder.forField(contentField)
                 .withValidator(value -> value != null && !value.isBlank(), "Content is required")

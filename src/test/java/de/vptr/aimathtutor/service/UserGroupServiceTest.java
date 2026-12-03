@@ -39,6 +39,8 @@ import de.vptr.aimathtutor.repository.UserGroupMetaRepository;
 import de.vptr.aimathtutor.repository.UserGroupRepository;
 import de.vptr.aimathtutor.repository.UserRepository;
 import de.vptr.aimathtutor.service.security.PermissionService;
+import de.vptr.aimathtutor.util.AppConstants;
+import de.vptr.aimathtutor.util.TestTexts;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.TestTransaction;
 import io.quarkus.test.junit.QuarkusTest;
@@ -197,6 +199,49 @@ class UserGroupServiceTest {
 
         assertTrue(deleted);
         assertNull(groupEntity);
+    }
+
+    static Stream<String> blankNames() {
+        return TestTexts.blankLookingCharacters();
+    }
+
+    @SuppressWarnings("NullAway")
+    @ParameterizedTest
+    @MethodSource("blankNames")
+    @DisplayName("createGroup and updateGroup refuse a name that displays as blank")
+    @TestTransaction
+    void testGroupName_displayingAsBlank_refused(final String blank) {
+        final UserGroupViewDto created = this.userGroupService.createGroup(this.buildDto());
+        final UserGroupDto dto = new UserGroupDto();
+        dto.name = blank;
+
+        final var onCreate = assertThrows(ValidationException.class, () -> this.userGroupService.createGroup(dto));
+        final var onUpdate =
+                assertThrows(ValidationException.class, () -> this.userGroupService.updateGroup(created.publicId, dto));
+
+        assertEquals(ValidationException.class, onCreate.getClass());
+        assertEquals("Name is required", onCreate.getMessage());
+        assertEquals(ValidationException.class, onUpdate.getClass());
+        assertEquals("Name is required", onUpdate.getMessage());
+    }
+
+    @SuppressWarnings("NullAway")
+    @Test
+    @DisplayName("createGroup and updateGroup refuse a name holding a NUL character")
+    @TestTransaction
+    void testGroupName_nulCharacter_refused() {
+        final UserGroupViewDto created = this.userGroupService.createGroup(this.buildDto());
+        final UserGroupDto dto = new UserGroupDto();
+        dto.name = "a" + Character.toString(0) + "b";
+
+        final var onCreate = assertThrows(ValidationException.class, () -> this.userGroupService.createGroup(dto));
+        final var onUpdate =
+                assertThrows(ValidationException.class, () -> this.userGroupService.updateGroup(created.publicId, dto));
+
+        assertEquals(ValidationException.class, onCreate.getClass());
+        assertEquals(AppConstants.NUL_CHARACTER_MESSAGE, onCreate.getMessage());
+        assertEquals(ValidationException.class, onUpdate.getClass());
+        assertEquals(AppConstants.NUL_CHARACTER_MESSAGE, onUpdate.getMessage());
     }
 
     @SuppressWarnings("NullAway")

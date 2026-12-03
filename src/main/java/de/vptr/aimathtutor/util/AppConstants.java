@@ -156,6 +156,11 @@ public final class AppConstants {
     public static final String COMMENT_UNAVAILABLE_MESSAGE = "This comment is no longer available.";
 
     /**
+     * Refuses text holding U+0000, which PostgreSQL text cannot store.
+     */
+    public static final String NUL_CHARACTER_MESSAGE = "Text cannot contain a null character (U+0000)";
+
+    /**
      * Rejection message for a write to a user or rank that changed after the caller loaded it (the version the caller
      * sent no longer matches the stored one).
      */

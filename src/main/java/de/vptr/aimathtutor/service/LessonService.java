@@ -9,14 +9,13 @@ import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import jakarta.validation.ValidationException;
 
-import org.owasp.html.HtmlPolicyBuilder;
-import org.owasp.html.PolicyFactory;
-
 import de.vptr.aimathtutor.dto.LessonViewDto;
 import de.vptr.aimathtutor.entity.LessonEntity;
 import de.vptr.aimathtutor.exception.PermissionDeniedException;
 import de.vptr.aimathtutor.repository.LessonRepository;
 import de.vptr.aimathtutor.service.security.PermissionService;
+import de.vptr.aimathtutor.util.StoredTextUtil;
+import de.vptr.aimathtutor.util.VisibleTextUtil;
 
 /**
  * Service for managing hierarchical lesson structures. Provides CRUD operations and parent-child relationship
@@ -24,8 +23,6 @@ import de.vptr.aimathtutor.service.security.PermissionService;
  */
 @ApplicationScoped
 public class LessonService {
-
-    private static final PolicyFactory STRICT_HTML_POLICY = new HtmlPolicyBuilder().toFactory();
 
     @Inject
     LessonRepository lessonRepository;
@@ -65,8 +62,8 @@ public class LessonService {
      *            the lesson entity with creation details; its parent, if any, is identified by its public ID
      * @return the created {@link LessonViewDto}
      * @throws ValidationException
-     *             if name is missing or empty, a parent is given without a public ID or with one no lesson has, or the
-     *             session has ended
+     *             if name is missing, displays as blank or holds U+0000, a parent is given without a public ID or with
+     *             one no lesson has, or the session has ended
      * @throws PermissionDeniedException
      *             if the caller may not add lessons
      */
@@ -75,11 +72,10 @@ public class LessonService {
         this.permissionService.requireLessonAdd();
 
         // Validate name is provided for creation
-        if (lesson.name == null || lesson.name.isBlank()) {
+        if (VisibleTextUtil.displaysAsBlank(lesson.name)) {
             throw new ValidationException("Name is required for creating a lesson");
         }
-
-        lesson.name = STRICT_HTML_POLICY.sanitize(lesson.name);
+        StoredTextUtil.requireNoNul(lesson.name);
 
         // A given parent carries only its public ID: replace it with the stored lesson
         if (lesson.parent != null) {
@@ -100,8 +96,9 @@ public class LessonService {
      *            identified by its public ID
      * @return the updated {@link LessonViewDto}
      * @throws ValidationException
-     *             if name is missing or empty, the lesson is not found, a parent is given without a public ID, with one
-     *             no lesson has, or that is the lesson itself or one of its descendants, or the session has ended
+     *             if name is missing, displays as blank or holds U+0000, the lesson is not found, a parent is given
+     *             without a public ID, with one no lesson has, or that is the lesson itself or one of its descendants,
+     *             or the session has ended
      * @throws PermissionDeniedException
      *             if the caller may not edit lessons
      */
@@ -112,12 +109,13 @@ public class LessonService {
         final var existingLesson = this.requireLessonFound(lesson.publicId);
 
         // Validate name is provided for complete replacement (PUT)
-        if (lesson.name == null || lesson.name.isBlank()) {
+        if (VisibleTextUtil.displaysAsBlank(lesson.name)) {
             throw new ValidationException("Name is required for updating a lesson");
         }
+        StoredTextUtil.requireNoNul(lesson.name);
 
-        // Complete replacement (PUT semantics) - update name and parent
-        existingLesson.name = STRICT_HTML_POLICY.sanitize(lesson.name);
+        // Complete replacement (PUT semantics) - update name and parent; the name is stored without HTML encoding
+        existingLesson.name = lesson.name;
 
         // A null parent makes it a root lesson; a given one carries only its public ID
         existingLesson.parent = lesson.parent == null ? null : this.requireValidParent(

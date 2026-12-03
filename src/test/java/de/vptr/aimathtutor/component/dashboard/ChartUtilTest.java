@@ -106,6 +106,19 @@ class ChartUtilTest {
     }
 
     @Test
+    @DisplayName("Bar labels and donut legend keys are cut between code points, never inside a surrogate pair")
+    void testLabels_keepSurrogatePairs() {
+        final String emoji = Character.toString(0x1F600);
+        final String ellipsis = Character.toString(0x2026);
+
+        final var bar = ChartUtil.horizontalBarChart(Map.of("a".repeat(20) + emoji + "bc", 5), "Title", 400, 200);
+        assertTrue(bar.contains(">" + "a".repeat(20) + emoji + ellipsis + "<"));
+
+        final var donut = ChartUtil.donutChart(Map.of("a".repeat(12) + emoji + "bc", 5), null, null, 200);
+        assertTrue(donut.contains(">" + "a".repeat(12) + emoji + ellipsis + " (100%)<"));
+    }
+
+    @Test
     @DisplayName("Donut chart with a single category draws the full-circle hole in the background colour")
     void testDonutChart_fullCircle() {
         final var svg = ChartUtil.donutChart(Map.of("only", 7), null, null, 200);

@@ -24,6 +24,7 @@ import de.vptr.aimathtutor.service.UserRankService;
 import de.vptr.aimathtutor.service.security.AuthService;
 import de.vptr.aimathtutor.util.AsyncDataLoader;
 import de.vptr.aimathtutor.util.NotificationUtil;
+import de.vptr.aimathtutor.util.VisibleTextUtil;
 import de.vptr.aimathtutor.view.LoginView;
 
 /**
@@ -154,7 +155,7 @@ public abstract class AbstractAdminView extends VerticalLayout implements Before
     }
 
     /**
-     * Creates a required "Name" field bound to the given binder, refusing a blank name.
+     * Creates a required "Name" field bound to the given binder, refusing a name that displays as blank.
      *
      * @param <T>
      *            the bound bean type
@@ -171,7 +172,7 @@ public abstract class AbstractAdminView extends VerticalLayout implements Before
         final var nameField = new TextField("Name");
         nameField.setRequired(true);
         nameField.setInvalid(false); // Clear any previous validation state
-        binder.forField(nameField).withValidator(value -> value != null && !value.isBlank(), "Name is required")
+        binder.forField(nameField).withValidator(value -> !VisibleTextUtil.displaysAsBlank(value), "Name is required")
                 .bind(getter, setter);
         return nameField;
     }
