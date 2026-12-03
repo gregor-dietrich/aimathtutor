@@ -6,13 +6,14 @@ import java.time.temporal.ChronoUnit;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Predicate;
 
 import jakarta.annotation.Nullable;
@@ -192,23 +193,27 @@ public class LoginAttemptService {
      *
      * @param sessionToken
      *            the random per-session token
-     * @return true if the attempt may proceed, false if the session is locked out (nothing is counted then)
+     * @return {@link PasswordChangeAttempt#LOCKED} if the session is locked out (nothing is counted then); otherwise
+     *         the attempt may proceed, and it is {@link PasswordChangeAttempt#LAST_GUESS} when it uses the session's
+     *         last guess (at most once per window), else {@link PasswordChangeAttempt#ALLOWED}
      */
-    public boolean tryRecordPasswordChangeAttempt(final String sessionToken) {
+    public PasswordChangeAttempt tryRecordPasswordChangeAttempt(final String sessionToken) {
         if (fullAndMissing(this.passwordChangeAttempts, sessionToken)) {
             this.cleanupExpiredEntries();
         }
         final var now = this.clock.instant();
-        final var allowed = new AtomicBoolean();
+        final var result = new AtomicReference<>(PasswordChangeAttempt.LOCKED);
         this.passwordChangeAttempts.compute(sessionToken, (k, v) -> {
             if (v != null && !v.isExpired(PASSWORD_CHANGE_POLICY, now)
                     && v.count >= PASSWORD_CHANGE_POLICY.maxAttempts) {
                 return v;
             }
-            allowed.set(true);
-            return WindowedAttempt.after(v, PASSWORD_CHANGE_POLICY, now);
+            final var counted = WindowedAttempt.after(v, PASSWORD_CHANGE_POLICY, now);
+            result.set(counted.count == PASSWORD_CHANGE_POLICY.maxAttempts ? PasswordChangeAttempt.LAST_GUESS
+                    : PasswordChangeAttempt.ALLOWED);
+            return counted;
         });
-        return allowed.get();
+        return Objects.requireNonNull(result.get());
     }
 
     /**
@@ -359,6 +364,16 @@ public class LoginAttemptService {
         // (Java masks the shift to 6 bits).
         return count < MAX_ATTEMPTS ? 0
                 : Math.min(BASE_LOCKOUT_SECONDS * (1L << Math.min(count - MAX_ATTEMPTS, 31)), MAX_LOCKOUT_SECONDS);
+    }
+
+    /** The outcome of counting a password-change attempt. */
+    public enum PasswordChangeAttempt {
+        /** Counted, may proceed, and guesses remain after it. */
+        ALLOWED,
+        /** Counted, may proceed, and it uses the session's last guess, so a wrong password locks the session. */
+        LAST_GUESS,
+        /** The session is locked, nothing is counted. */
+        LOCKED
     }
 
     private static final class LoginAttempt {

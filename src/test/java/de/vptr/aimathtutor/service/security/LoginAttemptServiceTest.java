@@ -1,5 +1,8 @@
 package de.vptr.aimathtutor.service.security;
 
+import static de.vptr.aimathtutor.service.security.LoginAttemptService.PasswordChangeAttempt.ALLOWED;
+import static de.vptr.aimathtutor.service.security.LoginAttemptService.PasswordChangeAttempt.LAST_GUESS;
+import static de.vptr.aimathtutor.service.security.LoginAttemptService.PasswordChangeAttempt.LOCKED;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -23,9 +26,12 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import de.vptr.aimathtutor.service.security.LoginAttemptService.PasswordChangeAttempt;
 import io.quarkus.test.junit.QuarkusTest;
 
 @QuarkusTest
+// The rule measures the number of tests here, not their complexity
+@SuppressWarnings("PMD.TooManyMethods")
 class LoginAttemptServiceTest {
 
     @Inject
@@ -445,15 +451,21 @@ class LoginAttemptServiceTest {
         }
     }
 
+    /** Counts a session's 5 password-change attempts: four {@code ALLOWED}, then the {@code LAST_GUESS}. */
+    private static void useUpPasswordChangeGuesses(final LoginAttemptService service, final String token) {
+        for (int i = 0; i < 4; i++) {
+            assertEquals(ALLOWED, service.tryRecordPasswordChangeAttempt(token), "attempt " + (i + 1));
+        }
+        assertEquals(LAST_GUESS, service.tryRecordPasswordChangeAttempt(token), "attempt 5");
+    }
+
     @Test
     @DisplayName("Password changes are allowed 5 times per session, then refused without counting")
     void passwordChangeAllowsFiveAttempts() {
         final var token = UUID.randomUUID().toString();
-        for (int i = 0; i < 5; i++) {
-            assertTrue(this.loginAttemptService.tryRecordPasswordChangeAttempt(token));
-        }
-        assertFalse(this.loginAttemptService.tryRecordPasswordChangeAttempt(token));
-        assertTrue(this.loginAttemptService.tryRecordPasswordChangeAttempt(UUID.randomUUID().toString()),
+        useUpPasswordChangeGuesses(this.loginAttemptService, token);
+        assertEquals(LOCKED, this.loginAttemptService.tryRecordPasswordChangeAttempt(token));
+        assertEquals(ALLOWED, this.loginAttemptService.tryRecordPasswordChangeAttempt(UUID.randomUUID().toString()),
                 "another session has its own bucket");
     }
 
@@ -462,16 +474,14 @@ class LoginAttemptServiceTest {
     void passwordChangeCapDoesNotResetEveryMinute() {
         final var clock = new MutableClock();
         final var service = serviceWith(clock);
-        for (int i = 0; i < 5; i++) {
-            assertTrue(service.tryRecordPasswordChangeAttempt("t"));
-        }
+        useUpPasswordChangeGuesses(service, "t");
 
         clock.advance(Duration.ofSeconds(61));
-        assertFalse(service.tryRecordPasswordChangeAttempt("t"), "still locked after 61 s");
+        assertEquals(LOCKED, service.tryRecordPasswordChangeAttempt("t"), "still locked after 61 s");
         clock.advance(Duration.ofMinutes(13));
-        assertFalse(service.tryRecordPasswordChangeAttempt("t"), "still locked just before 15 minutes");
+        assertEquals(LOCKED, service.tryRecordPasswordChangeAttempt("t"), "still locked just before 15 minutes");
         clock.advance(Duration.ofMinutes(1));
-        assertTrue(service.tryRecordPasswordChangeAttempt("t"), "window restarts after 15 minutes");
+        assertEquals(ALLOWED, service.tryRecordPasswordChangeAttempt("t"), "window restarts after 15 minutes");
     }
 
     @Test
@@ -480,14 +490,12 @@ class LoginAttemptServiceTest {
         final var clock = new MutableClock();
         final var service = serviceWith(clock);
         for (int i = 0; i < 4; i++) {
-            assertTrue(service.tryRecordPasswordChangeAttempt("t"));
+            assertEquals(ALLOWED, service.tryRecordPasswordChangeAttempt("t"));
             clock.advance(Duration.ofMinutes(4));
         }
         // 16 minutes since the first attempt: a new window, so 5 more are allowed
-        for (int i = 0; i < 5; i++) {
-            assertTrue(service.tryRecordPasswordChangeAttempt("t"));
-        }
-        assertFalse(service.tryRecordPasswordChangeAttempt("t"));
+        useUpPasswordChangeGuesses(service, "t");
+        assertEquals(LOCKED, service.tryRecordPasswordChangeAttempt("t"));
     }
 
     @Test
@@ -495,16 +503,14 @@ class LoginAttemptServiceTest {
     void sizeCapNeverEvictsLockedPasswordChangeBucket() {
         final var clock = new MutableClock();
         final var service = serviceWith(clock);
-        for (int i = 0; i < 5; i++) {
-            assertTrue(service.tryRecordPasswordChangeAttempt("locked"));
-        }
+        useUpPasswordChangeGuesses(service, "locked");
         clock.advance(Duration.ofSeconds(1));
         // Past the 10,000-entry cap, all newer than the locked bucket
         for (int i = 0; i <= 10_000; i++) {
             service.tryRecordPasswordChangeAttempt("flood-" + i);
         }
 
-        assertFalse(service.tryRecordPasswordChangeAttempt("locked"));
+        assertEquals(LOCKED, service.tryRecordPasswordChangeAttempt("locked"));
     }
 
     @Test
@@ -512,15 +518,13 @@ class LoginAttemptServiceTest {
     void clearingPasswordChangeAttemptsIsPerSession() {
         final var a = UUID.randomUUID().toString();
         final var b = UUID.randomUUID().toString();
-        for (int i = 0; i < 5; i++) {
-            assertTrue(this.loginAttemptService.tryRecordPasswordChangeAttempt(a));
-            assertTrue(this.loginAttemptService.tryRecordPasswordChangeAttempt(b));
-        }
+        useUpPasswordChangeGuesses(this.loginAttemptService, a);
+        useUpPasswordChangeGuesses(this.loginAttemptService, b);
 
         this.loginAttemptService.clearPasswordChangeAttempts(a);
 
-        assertTrue(this.loginAttemptService.tryRecordPasswordChangeAttempt(a));
-        assertFalse(this.loginAttemptService.tryRecordPasswordChangeAttempt(b));
+        assertEquals(ALLOWED, this.loginAttemptService.tryRecordPasswordChangeAttempt(a));
+        assertEquals(LOCKED, this.loginAttemptService.tryRecordPasswordChangeAttempt(b));
     }
 
     @Test
@@ -533,26 +537,29 @@ class LoginAttemptServiceTest {
                 this.loginAttemptService.recordFailedAccountAttempt(key);
             }
         }
-        assertTrue(this.loginAttemptService.tryRecordPasswordChangeAttempt(token), "login failures are not counted");
+        assertEquals(ALLOWED, this.loginAttemptService.tryRecordPasswordChangeAttempt(token),
+                "login failures are not counted");
 
-        for (int i = 0; i < 4; i++) {
-            assertTrue(this.loginAttemptService.tryRecordPasswordChangeAttempt(token));
+        for (int i = 0; i < 3; i++) {
+            assertEquals(ALLOWED, this.loginAttemptService.tryRecordPasswordChangeAttempt(token));
         }
-        assertFalse(this.loginAttemptService.tryRecordPasswordChangeAttempt(token));
+        assertEquals(LAST_GUESS, this.loginAttemptService.tryRecordPasswordChangeAttempt(token));
+        assertEquals(LOCKED, this.loginAttemptService.tryRecordPasswordChangeAttempt(token));
         this.loginAttemptService.recordSuccessfulLogin(token, null);
         this.loginAttemptService.recordSuccessfulAccountLogin(token);
-        assertFalse(this.loginAttemptService.tryRecordPasswordChangeAttempt(token), "login success does not clear it");
+        assertEquals(LOCKED, this.loginAttemptService.tryRecordPasswordChangeAttempt(token),
+                "login success does not clear it");
     }
 
     @Test
-    @DisplayName("Concurrent password-change attempts never exceed the cap")
+    @DisplayName("Concurrent password-change attempts never exceed the cap, and exactly one uses the last guess")
     void passwordChangeAttemptsAreAtomic() throws Exception {
         final var token = UUID.randomUUID().toString();
         final var threads = 32;
         final var executor = Executors.newFixedThreadPool(threads);
         try {
             final var start = new CountDownLatch(1);
-            final var results = new ArrayList<Future<Boolean>>();
+            final var results = new ArrayList<Future<PasswordChangeAttempt>>();
             for (int i = 0; i < threads; i++) {
                 results.add(executor.submit(() -> {
                     start.await();
@@ -561,10 +568,14 @@ class LoginAttemptServiceTest {
             }
             start.countDown();
             var allowed = 0;
+            var lastGuesses = 0;
             for (final var result : results) {
-                allowed += result.get(10, TimeUnit.SECONDS) ? 1 : 0;
+                final var attempt = result.get(10, TimeUnit.SECONDS);
+                allowed += attempt == LOCKED ? 0 : 1;
+                lastGuesses += attempt == LAST_GUESS ? 1 : 0;
             }
             assertEquals(5, allowed);
+            assertEquals(1, lastGuesses, "exactly one attempt per window uses the last guess");
         } finally {
             executor.shutdownNow();
         }

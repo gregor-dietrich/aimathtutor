@@ -33,6 +33,7 @@ import de.vptr.aimathtutor.repository.UserRankRepository;
 import de.vptr.aimathtutor.repository.UserRepository;
 import de.vptr.aimathtutor.service.security.AuthService;
 import de.vptr.aimathtutor.service.security.LoginAttemptService;
+import de.vptr.aimathtutor.service.security.LoginAttemptService.PasswordChangeAttempt;
 import de.vptr.aimathtutor.service.security.PasswordHashingService;
 import de.vptr.aimathtutor.service.security.PermissionService;
 import de.vptr.aimathtutor.util.AppConstants;
@@ -569,14 +570,19 @@ public class UserService {
         // correct guess without changing anything.
         UserInputRules.validatePassword(newPassword);
 
-        if (!this.loginAttemptService.tryRecordPasswordChangeAttempt(credentials.throttleKey())) {
-            LOG.warnf("Refused a password change for user %s: too many wrong current passwords in this session",
+        final var attempt = this.loginAttemptService.tryRecordPasswordChangeAttempt(credentials.throttleKey());
+        if (attempt == PasswordChangeAttempt.LOCKED) {
+            LOG.debugf("Refused a password change for user %s: too many wrong current passwords in this session",
                     LogUtil.safe(user.publicId));
             throw new ValidationException("Too many failed attempts. Try again later.");
         }
 
         // Verify current password
         if (user.password == null || !this.passwordHashingService.verifyPassword(currentPassword, user.password)) {
+            if (attempt == PasswordChangeAttempt.LAST_GUESS) {
+                LOG.warnf("Locked password changes in a session of user %s: too many wrong current passwords",
+                        LogUtil.safe(user.publicId));
+            }
             throw new ValidationException("Current password is incorrect");
         }
         this.loginAttemptService.clearPasswordChangeAttempts(credentials.throttleKey());
