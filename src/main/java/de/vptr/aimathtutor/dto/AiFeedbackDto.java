@@ -4,6 +4,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 import jakarta.annotation.Nullable;
 
@@ -153,6 +154,18 @@ public class AiFeedbackDto {
         if (this.confidence != null) {
             this.confidence = this.confidence.isNaN() ? null : Math.max(0.0, Math.min(1.0, this.confidence));
         }
+    }
+
+    /**
+     * Gives each field a reply set to {@code null} its constructor default, as if the reply had omitted it: Jackson
+     * writes an explicit {@code null} over the default, and these fields promise their readers a value.
+     */
+    public void replaceNulls() {
+        final var defaults = new AiFeedbackDto();
+        this.type = Objects.requireNonNullElse(this.type, defaults.type);
+        this.message = Objects.requireNonNullElse(this.message, defaults.message);
+        this.hints = Objects.requireNonNullElse(this.hints, defaults.hints);
+        this.suggestedNextSteps = Objects.requireNonNullElse(this.suggestedNextSteps, defaults.suggestedNextSteps);
     }
 
     /**

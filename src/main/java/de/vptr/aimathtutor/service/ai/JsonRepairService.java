@@ -54,6 +54,7 @@ public class JsonRepairService {
             // Parse JSON to AIFeedbackDto
             final var feedback = this.objectMapper.readValue(json, AiFeedbackDto.class);
             feedback.clampConfidence();
+            feedback.replaceNulls();
 
             // Set timestamp
             feedback.timestamp = LocalDateTime.now(ZoneId.systemDefault());
