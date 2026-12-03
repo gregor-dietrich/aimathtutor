@@ -18,10 +18,12 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 import java.util.function.ToLongFunction;
+import java.util.stream.Stream;
 
 import jakarta.annotation.Nullable;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -39,6 +41,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import de.vptr.aimathtutor.dto.CommentDto;
@@ -242,6 +245,15 @@ class CommentServiceTest {
         assertEquals(AppConstants.NUL_CHARACTER_MESSAGE, thrown.getMessage());
     }
 
+    /** Posts the comment as the actor, expects a refusal and asserts it logged no warning. */
+    private ValidationException refusedWithoutWarning(final UserEntity actor, final CommentDto dto) {
+        final var thrown = new ArrayList<ValidationException>();
+        final var warnings = TestLogCapture.warnings(CommentService.class,
+                () -> thrown.add(assertThrows(ValidationException.class, () -> this.as(actor).createComment(dto))));
+        assertTrue(warnings.isEmpty(), () -> "Unexpected warnings: " + warnings);
+        return thrown.getFirst();
+    }
+
     @SuppressWarnings("NullAway")
     private CommentDto commentDto(final String content) {
         final var dto = new CommentDto();
@@ -303,8 +315,7 @@ class CommentServiceTest {
         dto.content = "hi";
         dto.exercisePublicId = ex.publicId;
 
-        final var thrown = assertThrows(ValidationException.class,
-                () -> this.as(this.userRepository.findByUsername("student1")).createComment(dto));
+        final var thrown = this.refusedWithoutWarning(this.userRepository.findByUsername("student1"), dto);
         assertEquals("Comments not allowed on this exercise", thrown.getMessage());
         verify(this.permissionService).requireCommentAdd();
     }
@@ -1001,8 +1012,7 @@ class CommentServiceTest {
         dto.content = "test";
         dto.exercisePublicId = ex.publicId;
 
-        final var thrown = assertThrows(ValidationException.class,
-                () -> this.as(this.userRepository.findByUsername("student1")).createComment(dto));
+        final var thrown = this.refusedWithoutWarning(this.userRepository.findByUsername("student1"), dto);
         assertEquals("Cannot comment on unpublished exercise", thrown.getMessage());
     }
 
@@ -1222,7 +1232,7 @@ class CommentServiceTest {
         dto.content = "nowhere";
         dto.exercisePublicId = UlidUtil.generate();
 
-        final var ex = assertThrows(ValidationException.class, () -> this.as(student).createComment(dto));
+        final var ex = this.refusedWithoutWarning(student, dto);
         assertEquals("Exercise not found", ex.getMessage());
     }
 
@@ -1335,9 +1345,12 @@ class CommentServiceTest {
         dto.exercisePublicId = exercise.publicId;
         this.eventRecorder.events().clear();
 
-        final var created = this.as(student).createComment(dto);
+        final var created = new ArrayList<CommentViewDto>();
+        final var lines = TestLogCapture.infoOrAbove(CommentService.class,
+                () -> created.add(this.as(student).createComment(dto)));
+        assertTrue(lines.isEmpty(), () -> "Unexpected log lines: " + lines);
 
-        final var stored = this.commentRepository.findByPublicId(created.publicId).orElseThrow();
+        final var stored = this.commentRepository.findByPublicId(created.getFirst().publicId).orElseThrow();
         assertEquals(1, this.eventRecorder.events().size());
         final var event = this.eventRecorder.events().get(0);
         assertEquals(stored.id, event.getCommentId());
@@ -1372,4 +1385,53 @@ class CommentServiceTest {
         }
     }
 
+    static Stream<String> blankContents() {
+        return TestTexts.blankLookingCharacters();
+    }
+
+    @ParameterizedTest
+    @MethodSource("blankContents")
+    @DisplayName("Should refuse comment content that displays as blank, on create and on edit")
+    @TestTransaction
+    void shouldRefuseBlankLookingContent(final String blank) {
+        final var student = Objects.requireNonNull(this.userRepository.findByUsername("student1"));
+        final var dto = this.commentDto(blank);
+        final String createdId =
+                Objects.requireNonNull(this.as(student).createComment(this.commentDto("original content")).publicId);
+        final var editDto = new CommentDto();
+        editDto.content = blank;
+
+        final var onCreate = assertThrows(ValidationException.class, () -> this.as(student).createComment(dto));
+        final var onEdit =
+                assertThrows(ValidationException.class, () -> this.as(student).editComment(createdId, editDto));
+
+        assertEquals(ValidationException.class, onCreate.getClass());
+        assertEquals("Comment content cannot be blank", onCreate.getMessage());
+        assertEquals(ValidationException.class, onEdit.getClass());
+        assertEquals("Comment content cannot be blank", onEdit.getMessage());
+    }
+
+    @Test
+    @DisplayName("Should refuse an edit of plain spaces or an ideographic space, keep the content, log no line at INFO"
+            + " or above for the edit, and no warning for a post of one")
+    @TestTransaction
+    void shouldRefuseBlankEditAndLogNoWarningForBlankPost() {
+        final var student = Objects.requireNonNull(this.userRepository.findByUsername("student1"));
+        final String createdId =
+                Objects.requireNonNull(this.as(student).createComment(this.commentDto("original content")).publicId);
+
+        for (final var blank : List.of("   ", Character.toString(0x3000))) {
+            final var editDto = new CommentDto();
+            editDto.content = blank;
+            final var editLines = TestLogCapture.infoOrAbove(CommentService.class, () -> {
+                final var onEdit =
+                        assertThrows(ValidationException.class, () -> this.as(student).editComment(createdId, editDto));
+                assertEquals("Comment content cannot be blank", onEdit.getMessage());
+            });
+            assertTrue(editLines.isEmpty(), editLines::toString);
+            assertEquals("original content", this.commentRepository.findByPublicId(createdId).orElseThrow().content);
+            assertEquals("Content is required",
+                    this.refusedWithoutWarning(student, this.commentDto(blank)).getMessage());
+        }
+    }
 }

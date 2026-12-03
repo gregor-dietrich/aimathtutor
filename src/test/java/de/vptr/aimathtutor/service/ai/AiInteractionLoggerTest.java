@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
@@ -26,6 +27,7 @@ import de.vptr.aimathtutor.service.ExerciseService;
 import de.vptr.aimathtutor.service.security.AuthService;
 import de.vptr.aimathtutor.service.security.PermissionService;
 import de.vptr.aimathtutor.util.TestExerciseFactory;
+import de.vptr.aimathtutor.util.TestLogCapture;
 import de.vptr.aimathtutor.util.VirtualThreads;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.InjectMock;
@@ -206,6 +208,48 @@ class AiInteractionLoggerTest {
     }
 
     @Test
+    @DisplayName("logInteraction stores a blank event type as UNKNOWN and cuts a long one at 50 code points")
+    @TestTransaction
+    void testLogInteraction_storedEventType() {
+        final var emoji = new String(Character.toChars(0x1F600));
+        final var first50 = "a".repeat(49) + emoji;
+
+        assertEquals("UNKNOWN", this.storedEventType("\0"));
+        assertEquals("UNKNOWN", this.storedEventType("   "));
+        assertEquals("UNKNOWN", this.storedEventType(" ".repeat(50) + "simplify"));
+        // @NotBlank tests String.isBlank(), which also counts Unicode spaces such as EM SPACE
+        assertEquals("UNKNOWN", this.storedEventType(Character.toString(0x2003)));
+        assertEquals("UNKNOWN", this.storedEventType(Character.toString(0x2003).repeat(50) + "simplify"));
+        assertEquals(first50, this.storedEventType(first50 + "b".repeat(10)));
+    }
+
+    private String storedEventType(final String eventType) {
+        final var event = new GraspableEventDto();
+        event.sessionId = "type-session-" + UUID.randomUUID();
+        event.eventType = eventType;
+        this.aiInteractionLogger.logInteraction(event, AiFeedbackDto.positive("Correct!"));
+        final var records = this.aiInteractionRepository.findBySessionId(event.sessionId);
+        assertEquals(1, records.size(), "the row exists");
+        return Objects.requireNonNull(records.getFirst().eventType);
+    }
+
+    @Test
+    @DisplayName("logQuestionInteraction logs nothing above DEBUG for an existing exercise and an unknown one")
+    @TestTransaction
+    void testLogQuestionInteraction_logsNothingAboveDebug() {
+        final Long userId = this.teacherId();
+        final Long exerciseId = this.createExerciseId();
+        assertTrue(TestLogCapture
+                .infoOrAbove(AiInteractionLogger.class, () -> this.aiInteractionLogger
+                        .logQuestionInteraction("log-session-" + UUID.randomUUID(), userId, exerciseId, "Q?", "A."))
+                .isEmpty());
+        assertTrue(TestLogCapture
+                .infoOrAbove(AiInteractionLogger.class, () -> this.aiInteractionLogger
+                        .logQuestionInteraction("log-session-" + UUID.randomUUID(), userId, 999_999L, "Q?", "A."))
+                .isEmpty());
+    }
+
+    @Test
     @DisplayName("logQuestionInteraction persists two records when user and exercise are not found")
     @TestTransaction
     void testLogQuestionInteraction_persistsTwoRecordsWhenUserAndExerciseNotFound() {
@@ -294,5 +338,48 @@ class AiInteractionLoggerTest {
         final var users = QuarkusTransaction.requiringNew().call(() -> this.aiInteractionRepository
                 .findBySessionId(sessionId).stream().map(r -> r.user != null ? r.user.id : null).toList());
         assertEquals(List.of(userId, userId, userId), users, "three rows, each linked to the user");
+    }
+
+    @Test
+    @DisplayName("logInteraction stores its text without U+0000, so the insert succeeds")
+    @TestTransaction
+    void testLogInteraction_dropsNul() {
+        final String nul = Character.toString(0);
+        final var event = new GraspableEventDto();
+        event.sessionId = "nul-session-" + UUID.randomUUID();
+        event.eventType = "sim" + nul + "plify";
+        event.expressionBefore = "2x" + nul + "+2";
+        event.expressionAfter = "2(x" + nul + "+1)";
+        event.correct = true;
+        final var feedback = AiFeedbackDto.positive("Cor" + nul + "rect!");
+
+        this.aiInteractionLogger.logInteraction(event, feedback);
+
+        final var records = this.aiInteractionRepository.findBySessionId(event.sessionId);
+        assertEquals(1, records.size());
+        final var stored = records.get(0);
+        assertEquals("simplify", stored.eventType);
+        assertEquals("2x+2", stored.expressionBefore);
+        assertEquals("2(x+1)", stored.expressionAfter);
+        assertEquals("Correct!", stored.feedbackMessage);
+        assertTrue(Objects.requireNonNull(stored.conversationContext).contains("\"exprBeforeLen\":4"));
+    }
+
+    @Test
+    @DisplayName("logQuestionInteraction stores the question and the answer without U+0000, so the inserts succeed")
+    @TestTransaction
+    void testLogQuestionInteraction_dropsNul() {
+        final String nul = Character.toString(0);
+        final String sessionId = "nul-q-session-" + UUID.randomUUID();
+
+        this.aiInteractionLogger.logQuestionInteraction(sessionId, this.teacherId(), this.createExerciseId(),
+                "Wh" + nul + "y?", "Be" + nul + "cause.");
+
+        final var records = this.aiInteractionRepository.findBySessionId(sessionId);
+        assertEquals(2, records.size());
+        assertTrue(records.stream().anyMatch(r -> "Why?".equals(r.studentMessage)));
+        assertTrue(records.stream().anyMatch(r -> "Because.".equals(r.feedbackMessage)));
+        assertTrue(records.stream()
+                .allMatch(r -> Objects.requireNonNull(r.conversationContext).contains("\"questionLength\":4")));
     }
 }

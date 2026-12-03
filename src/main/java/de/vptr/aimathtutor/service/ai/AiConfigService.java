@@ -40,6 +40,7 @@ import de.vptr.aimathtutor.repository.AiConfigRepository;
 import de.vptr.aimathtutor.service.security.PermissionService;
 import de.vptr.aimathtutor.util.AppConstants;
 import de.vptr.aimathtutor.util.LogUtil;
+import de.vptr.aimathtutor.util.StoredTextUtil;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 
 /**
@@ -386,13 +387,14 @@ public class AiConfigService {
      * Validates one update, outside any DB transaction so a slow DNS resolution holds no connection.
      *
      * @throws ValidationException
-     *             if the key is null or the value is invalid
+     *             if the key is null or the value is invalid or holds U+0000
      */
     private void validateUpdate(@Nullable final String configKey, @Nullable final String configValue) {
         try {
             if (configKey == null) {
                 throw new IllegalArgumentException("Configuration key cannot be null");
             }
+            StoredTextUtil.requireNoNul(configValue);
             this.validateConfigValue(configKey, configValue);
             if (configValue != null && !configValue.isBlank()
                     && (configKey.endsWith(".base-url") || configKey.endsWith(".url"))) {

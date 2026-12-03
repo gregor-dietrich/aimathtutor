@@ -20,7 +20,9 @@ import de.vptr.aimathtutor.entity.UserEntity;
 import de.vptr.aimathtutor.repository.AiInteractionRepository;
 import de.vptr.aimathtutor.repository.ExerciseRepository;
 import de.vptr.aimathtutor.repository.UserRepository;
+import de.vptr.aimathtutor.util.AppConstants;
 import de.vptr.aimathtutor.util.LogUtil;
+import de.vptr.aimathtutor.util.StoredTextUtil;
 
 /**
  * Service for logging AI tutor interactions to the database.
@@ -64,18 +66,22 @@ public class AiInteractionLogger {
                 interaction.exercise = this.exerciseRepository.findById(event.exerciseId);
             }
 
-            interaction.eventType = event.eventType != null ? event.eventType : "UNKNOWN";
-            interaction.expressionBefore = event.expressionBefore;
-            interaction.expressionAfter = event.expressionAfter;
+            // PostgreSQL text cannot hold U+0000, and there is no user to show a refusal to
+            final var eventType = storedEventType(event.eventType);
+            final var expressionBefore = StoredTextUtil.withoutNul(event.expressionBefore);
+            final var expressionAfter = StoredTextUtil.withoutNul(event.expressionAfter);
+            interaction.eventType = eventType;
+            interaction.expressionBefore = expressionBefore;
+            interaction.expressionAfter = expressionAfter;
             interaction.feedbackType = feedback.type != null ? feedback.type.toString() : "UNKNOWN";
-            interaction.feedbackMessage = feedback.message;
+            interaction.feedbackMessage = StoredTextUtil.withoutNul(feedback.message);
             interaction.confidenceScore = feedback.confidence;
             interaction.actionCorrect = Boolean.TRUE.equals(event.correct);
             try {
                 final var contextMap = new HashMap<String, Object>();
-                contextMap.put("eventType", event.eventType);
-                contextMap.put("exprBeforeLen", lengthOf(event.expressionBefore));
-                contextMap.put("exprAfterLen", lengthOf(event.expressionAfter));
+                contextMap.put("eventType", eventType);
+                contextMap.put("exprBeforeLen", lengthOf(expressionBefore));
+                contextMap.put("exprAfterLen", lengthOf(expressionAfter));
                 contextMap.put("actionCorrect", event.correct);
                 interaction.conversationContext = this.objectMapper.writeValueAsString(contextMap);
             } catch (final IOException e) {
@@ -89,6 +95,21 @@ public class AiInteractionLogger {
             LOG.error("Failed to log AI interaction", e);
             // Don't fail the request if logging fails
         }
+    }
+
+    /**
+     * The event type as the {@code event_type} column stores it: without U+0000, cut to the column's length in code
+     * points (never inside a surrogate pair), and {@code UNKNOWN} when null or blank after that: the entity's
+     * {@code @NotBlank}, which Hibernate Validator tests with {@link String#isBlank()}.
+     */
+    private static String storedEventType(@Nullable final String eventType) {
+        final var clean = StoredTextUtil.withoutNul(eventType);
+        if (clean == null) {
+            return "UNKNOWN";
+        }
+        final var cut = clean.codePointCount(0, clean.length()) > AppConstants.AI_EVENT_TYPE_MAX_LENGTH
+                ? clean.substring(0, clean.offsetByCodePoints(0, AppConstants.AI_EVENT_TYPE_MAX_LENGTH)) : clean;
+        return cut.isBlank() ? "UNKNOWN" : cut;
     }
 
     /**
@@ -110,7 +131,7 @@ public class AiInteractionLogger {
     void logQuestionInteraction(final String sessionId, final Long userId, final Long exerciseId,
             final String studentQuestion, final String aiAnswer) {
         try {
-            LOG.infof(
+            LOG.debugf(
                     "Logging question interaction: sessionId=%s, userId=%s, exerciseId=%s, "
                             + "questionLen=%s, answerLen=%s",
                     LogUtil.safe(sessionId), LogUtil.safe(userId), LogUtil.safe(exerciseId), lengthOf(studentQuestion),
@@ -119,14 +140,16 @@ public class AiInteractionLogger {
             // Create TWO separate records: one for student question, one for AI answer
             // This ensures they appear as separate rows in the admin session details
 
-            final var contextJson = this.questionContextJson(studentQuestion, aiAnswer);
+            final var question = StoredTextUtil.withoutNul(studentQuestion);
+            final var answer = StoredTextUtil.withoutNul(aiAnswer);
+            final var contextJson = this.questionContextJson(question, answer);
 
             // 1. Log the student question
             final var studentQuestionRecord = new AiInteractionEntity();
             studentQuestionRecord.sessionId = sessionId;
             studentQuestionRecord.eventType = "QUESTION";
             studentQuestionRecord.feedbackType = "QUESTION";
-            studentQuestionRecord.studentMessage = studentQuestion;
+            studentQuestionRecord.studentMessage = question;
             studentQuestionRecord.conversationContext = contextJson;
 
             final var user = this.findQuestionUser(userId);
@@ -136,23 +159,23 @@ public class AiInteractionLogger {
             studentQuestionRecord.exercise = exercise;
 
             this.aiInteractionRepository.persist(studentQuestionRecord);
-            LOG.infof("Successfully logged student question: id=%s, msgLen=%s", studentQuestionRecord.id,
-                    lengthOf(studentQuestionRecord.studentMessage));
+            LOG.debugf("Successfully logged student question: msgLen=%s, id=%s",
+                    lengthOf(studentQuestionRecord.studentMessage), studentQuestionRecord.id);
 
             // 2. Log the AI answer as a separate record
             final var aiAnswerRecord = new AiInteractionEntity();
             aiAnswerRecord.sessionId = sessionId;
             aiAnswerRecord.eventType = "QUESTION_ANSWER";
             aiAnswerRecord.feedbackType = "ANSWER";
-            aiAnswerRecord.feedbackMessage = aiAnswer;
+            aiAnswerRecord.feedbackMessage = answer;
             aiAnswerRecord.conversationContext = contextJson;
 
             aiAnswerRecord.user = user;
             aiAnswerRecord.exercise = exercise;
 
             this.aiInteractionRepository.persist(aiAnswerRecord);
-            LOG.infof("Successfully logged AI answer: id=%s, msgLen=%s", aiAnswerRecord.id,
-                    lengthOf(aiAnswerRecord.feedbackMessage));
+            LOG.debugf("Successfully logged AI answer: msgLen=%s, id=%s", lengthOf(aiAnswerRecord.feedbackMessage),
+                    aiAnswerRecord.id);
         } catch (final RuntimeException e) {
             LOG.error("Failed to log question interaction", e);
             // Don't fail the request if logging fails
@@ -195,7 +218,7 @@ public class AiInteractionLogger {
         }
         final var exercise = this.exerciseRepository.findById(exerciseId);
         if (exercise == null) {
-            LOG.warnf("Exercise not found for logging question interaction: exerciseId=%s", LogUtil.safe(exerciseId));
+            LOG.debugf("Exercise not found for logging question interaction: exerciseId=%s", LogUtil.safe(exerciseId));
         }
         return exercise;
     }

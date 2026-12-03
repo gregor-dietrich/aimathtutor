@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.Objects;
 
 import jakarta.inject.Inject;
 import jakarta.validation.ValidationException;
@@ -222,5 +223,23 @@ class CommentModerationServiceTest {
         final ExerciseEntity exercise = this.exerciseRepository.findById(1L);
         final var comment = TestCommentFactory.createComment(this.commentRepository, exercise, author);
         return new ModerationFixture(moderator, comment);
+    }
+
+    @Test
+    @DisplayName("Should refuse a reason holding a NUL character and leave the comment unchanged")
+    @TestTransaction
+    void shouldRefuseNulReason() {
+        final var fixture = this.createModerationFixture();
+        final CommentStatus before = fixture.comment().status;
+        final String reason = "a" + Character.toString(0) + "b";
+        final String commentId = Objects.requireNonNull(fixture.comment().publicId);
+
+        final var thrown = assertThrows(ValidationException.class,
+                () -> this.moderationService.moderateComment(commentId, "HIDE", fixture.moderator(), reason));
+
+        assertEquals(ValidationException.class, thrown.getClass());
+        assertEquals(AppConstants.NUL_CHARACTER_MESSAGE, thrown.getMessage());
+        assertEquals(before, fixture.comment().status);
+        assertNull(fixture.comment().moderationReason);
     }
 }

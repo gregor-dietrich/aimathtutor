@@ -107,7 +107,7 @@ public class AiTutorService {
         if (event == null) {
             throw new IllegalArgumentException("event cannot be null");
         }
-        LOG.infof("Analyzing math action: eventType='%s', beforeLen=%s, afterLen=%s, contextActions=%s",
+        LOG.debugf("Analyzing math action: eventType='%s', beforeLen=%s, afterLen=%s, contextActions=%s",
                 LogUtil.safe(event.eventType), lengthOf(event.expressionBefore), lengthOf(event.expressionAfter),
                 contextActionCount(context));
 
@@ -119,19 +119,19 @@ public class AiTutorService {
 
         // Check if problem is completed
         if (event.isComplete != null && event.isComplete) {
-            LOG.info("Problem completed! Generating congratulatory feedback.");
+            LOG.debug("Problem completed! Generating congratulatory feedback.");
             return this.generateCompletionFeedback(event);
         }
 
         // Filter out insignificant actions to reduce spam
         if (!this.isSignificantAction(event)) {
-            LOG.infof("Skipping feedback for insignificant action: eventType='%s'", LogUtil.safe(event.eventType));
+            LOG.debugf("Skipping feedback for insignificant action: eventType='%s'", LogUtil.safe(event.eventType));
             return null;
         }
 
         // Load dynamic provider configuration
         final var aiProvider = this.aiConfigService.getConfigValue(AiConfigKeys.AI_TUTOR_PROVIDER);
-        LOG.infof("Action is significant, generating feedback with provider: %s", LogUtil.safe(aiProvider));
+        LOG.debugf("Action is significant, generating feedback with provider: %s", LogUtil.safe(aiProvider));
 
         // Use different AI provider based on configuration
         final var provider = aiProvider.toLowerCase(Locale.ROOT);

@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Objects;
 
@@ -27,6 +28,7 @@ import de.vptr.aimathtutor.repository.UserRankRepository;
 import de.vptr.aimathtutor.repository.UserRepository;
 import de.vptr.aimathtutor.util.AppConstants;
 import de.vptr.aimathtutor.util.TestCommentFactory;
+import de.vptr.aimathtutor.util.TestLogCapture;
 import io.quarkus.test.TestTransaction;
 import io.quarkus.test.junit.QuarkusTest;
 
@@ -95,12 +97,20 @@ class CommentFlaggingServiceTest {
         final var comment = TestCommentFactory.createComment(this.commentRepository,
                 this.exerciseRepository.findById(1L), this.userRepository.findByUsername("admin"));
         final var publicId = Objects.requireNonNull(comment.publicId);
-        this.flaggingService.flagComment(publicId, flagger, "spam");
-
-        final var ex = assertThrows(ValidationException.class,
+        final var firstFlagLines = TestLogCapture.infoOrAbove(CommentFlaggingService.class,
                 () -> this.flaggingService.flagComment(publicId, flagger, "spam"));
+        // The outcome line "Comment flagged" stays at INFO; the line on entry is DEBUG
+        assertEquals(1, firstFlagLines.size(), () -> "Unexpected log lines: " + firstFlagLines);
+        assertTrue(firstFlagLines.getFirst().startsWith("Comment flagged:"), firstFlagLines::toString);
 
-        assertEquals("You have already flagged this comment", ex.getMessage());
+        final var lines =
+                TestLogCapture.infoOrAbove(CommentFlaggingService.class,
+                        () -> assertEquals("You have already flagged this comment",
+                                assertThrows(ValidationException.class,
+                                        () -> this.flaggingService.flagComment(publicId, flagger, "spam"))
+                                        .getMessage()));
+
+        assertTrue(lines.isEmpty(), () -> "Unexpected log lines: " + lines);
         assertEquals(1, comment.flagsCount);
     }
 

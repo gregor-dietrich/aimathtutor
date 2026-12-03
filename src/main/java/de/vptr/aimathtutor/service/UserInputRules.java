@@ -8,6 +8,7 @@ import jakarta.annotation.Nullable;
 import jakarta.validation.ValidationException;
 
 import de.vptr.aimathtutor.util.AppConstants;
+import de.vptr.aimathtutor.util.StoredTextUtil;
 
 /**
  * The input rules {@link UserService}'s writes apply: password strength, the canonical form of usernames and email
@@ -91,13 +92,15 @@ final class UserInputRules {
      * the user's emoji is reported first within each check.
      *
      * @throws ValidationException
-     *             if an emoji is blank or longer than {@value #AVATAR_EMOJI_MAX_LENGTH} characters
+     *             if an emoji is blank, longer than {@value #AVATAR_EMOJI_MAX_LENGTH} characters or holds U+0000
      */
     static void requireAvatarEmojis(@Nullable final String userEmoji, @Nullable final String tutorEmoji) {
         final String user = requireAvatarEmojiPresent(userEmoji, "User");
         final String tutor = requireAvatarEmojiPresent(tutorEmoji, "Tutor");
         requireAvatarEmojiShort(user, "User");
         requireAvatarEmojiShort(tutor, "Tutor");
+        StoredTextUtil.requireNoNul(user);
+        StoredTextUtil.requireNoNul(tutor);
     }
 
     private static String requireAvatarEmojiPresent(@Nullable final String emoji, final String label) {

@@ -17,6 +17,7 @@ import de.vptr.aimathtutor.entity.UserEntity;
 import de.vptr.aimathtutor.repository.CommentRepository;
 import de.vptr.aimathtutor.util.AppConstants;
 import de.vptr.aimathtutor.util.LogUtil;
+import de.vptr.aimathtutor.util.StoredTextUtil;
 
 /**
  * Service for moderating comments (hide, show, restore, delete).
@@ -41,7 +42,7 @@ public class CommentModerationService {
      * @param reason
      *            the reason for moderation
      * @throws ValidationException
-     *             if the comment does not exist, or the action or the reason is invalid
+     *             if the comment does not exist, or the action is invalid, or the reason is too long or holds U+0000
      */
     @Transactional
     void moderateComment(final String commentPublicId, final String action, final UserEntity moderator,
@@ -50,6 +51,7 @@ public class CommentModerationService {
         if (reason != null && reason.length() > 500) {
             throw new ValidationException("Moderation reason must be <= 500 characters");
         }
+        StoredTextUtil.requireNoNul(reason);
         LOG.infof("Moderating comment: commentPublicId=%s, action=%s, moderatorId=%s, reasonLength=%s",
                 LogUtil.safe(commentPublicId), LogUtil.safe(action), moderatorId, reason != null ? reason.length() : 0);
 

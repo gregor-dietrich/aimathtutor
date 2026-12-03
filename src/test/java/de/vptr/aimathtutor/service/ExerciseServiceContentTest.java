@@ -17,6 +17,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mockito;
@@ -126,55 +127,66 @@ class ExerciseServiceContentTest {
         final ExerciseDto dto = new ExerciseDto(title, content, null, null, null);
 
         final var thrown = assertThrows(ValidationException.class, () -> {
-            if ("create".equals(operation)) {
-                this.exerciseService.createExercise(dto);
-            } else {
-                this.exerciseService.updateExercise(existing.publicId, dto);
+            switch (operation) {
+                case "create" -> this.exerciseService.createExercise(dto);
+                case "update" -> this.exerciseService.updateExercise(existing.publicId, dto);
+                default -> throw new IllegalArgumentException(operation);
             }
         });
 
         assertEquals(message, thrown.getMessage());
     }
 
-    static Stream<String> blankNames() {
-        return TestTexts.blankLookingCharacters();
+    static Stream<Arguments> blankTitlesAndContents() {
+        return Stream.of("Title", "Content")
+                .flatMap(field -> TestTexts.blankLookingCharacters().map(blank -> Arguments.of(field, blank)));
     }
 
     @SuppressWarnings("NullAway")
     @ParameterizedTest
-    @MethodSource("blankNames")
-    @DisplayName("create and update refuse a title that displays as blank")
+    @MethodSource("blankTitlesAndContents")
+    @DisplayName("create and update refuse a title or content that displays as blank")
     @TestTransaction
-    void title_displayingAsBlank_refused(final String blank) {
+    void titleOrContent_displayingAsBlank_refused(final String field, final String blank) {
         final ExerciseViewDto existing = this.exerciseService.createExercise(this.buildDto(false));
-        final ExerciseDto dto = new ExerciseDto(blank, "Content", null, null, null);
+        final ExerciseDto dto = "Title".equals(field) ? new ExerciseDto(blank, "Content", null, null, null)
+                : new ExerciseDto("Title", blank, null, null, null);
 
         final var onCreate = assertThrows(ValidationException.class, () -> this.exerciseService.createExercise(dto));
         final var onUpdate = assertThrows(ValidationException.class,
                 () -> this.exerciseService.updateExercise(existing.publicId, dto));
 
         assertEquals(ValidationException.class, onCreate.getClass());
-        assertEquals("Title is required for creating an exercise", onCreate.getMessage());
+        assertEquals(field + " is required for creating an exercise", onCreate.getMessage());
         assertEquals(ValidationException.class, onUpdate.getClass());
-        assertEquals("Title is required for updating an exercise", onUpdate.getMessage());
+        assertEquals(field + " is required for updating an exercise", onUpdate.getMessage());
     }
 
     @SuppressWarnings("NullAway")
     @ParameterizedTest
-    @CsvSource(delimiter = '|', value = { "create | title", "create | content", "update | title", "update | content" })
-    @DisplayName("create and update refuse a title or content holding a NUL character")
+    @CsvSource(delimiter = '|',
+            value = { "create | title", "create | content", "create | initial", "create | target", "create | hints",
+                    "update | title", "update | content", "update | initial", "update | target", "update | hints" })
+    @DisplayName("create and update refuse a title, content or Graspable Math text holding a NUL character")
     @TestTransaction
     void nulCharacter_refused(final String operation, final String field) {
         final ExerciseViewDto existing = this.exerciseService.createExercise(this.buildDto(false));
         final String nul = "a" + Character.toString(0) + "b";
-        final ExerciseDto dto = "title".equals(field) ? new ExerciseDto(nul, "Content", null, null, null)
-                : new ExerciseDto("Title", nul, null, null, null);
+        final ExerciseDto dto = new ExerciseDto("Title", "Content", null, null, null);
+        switch (field) {
+            case "title" -> dto.title = nul;
+            case "content" -> dto.content = nul;
+            case "initial" -> dto.graspableInitialExpression = nul;
+            case "target" -> dto.graspableTargetExpression = nul;
+            case "hints" -> dto.graspableHints = nul;
+            default -> throw new IllegalArgumentException(field);
+        }
 
         final var thrown = assertThrows(ValidationException.class, () -> {
-            if ("create".equals(operation)) {
-                this.exerciseService.createExercise(dto);
-            } else {
-                this.exerciseService.updateExercise(existing.publicId, dto);
+            switch (operation) {
+                case "create" -> this.exerciseService.createExercise(dto);
+                case "update" -> this.exerciseService.updateExercise(existing.publicId, dto);
+                default -> throw new IllegalArgumentException(operation);
             }
         });
 
