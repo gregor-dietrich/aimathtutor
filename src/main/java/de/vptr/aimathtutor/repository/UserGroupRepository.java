@@ -42,15 +42,17 @@ public class UserGroupRepository extends AbstractRepository {
     }
 
     /**
-     * Searches for user groups matching the given search term.
+     * Searches user groups whose name matches a {@code LIKE} pattern, case-insensitively (PostgreSQL lowers both),
+     * newest first.
      *
-     * @param searchTerm
-     *            the search term to match against user group names
-     * @return a list of {@link UserGroupEntity} objects matching the search term
+     * @param pattern
+     *            a {@code LIKE} pattern with {@code !} as its escape character, as
+     *            {@code SearchPatternUtil.containsPattern} builds it
+     * @return the matching groups
      */
-    public List<UserGroupEntity> search(final String searchTerm) {
+    public List<UserGroupEntity> search(final String pattern) {
         final var q = this.em.createNamedQuery("UserGroup.searchByName", UserGroupEntity.class);
-        q.setParameter("s", searchTerm);
+        q.setParameter("s", pattern);
         return q.getResultList();
     }
 

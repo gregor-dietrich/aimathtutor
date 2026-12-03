@@ -1,7 +1,6 @@
 package de.vptr.aimathtutor.repository;
 
 import java.util.List;
-import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -11,6 +10,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import de.vptr.aimathtutor.entity.UserGroupEntity;
+import de.vptr.aimathtutor.util.SearchPatternUtil;
 import io.quarkus.test.TestTransaction;
 import io.quarkus.test.junit.QuarkusTest;
 
@@ -68,7 +68,7 @@ public class UserGroupRepositoryIT {
     public void testSearch_returnsMatchingGroups() {
         final UserGroupEntity group = this.createGroup("srch");
         final List<UserGroupEntity> result =
-                this.userGroupRepository.search(Objects.requireNonNull(group.name).toLowerCase(Locale.ROOT));
+                this.userGroupRepository.search(SearchPatternUtil.containsPattern("_srch"));
         Assertions.assertFalse(result.isEmpty());
         Assertions.assertTrue(result.stream().anyMatch(g -> Objects.equals(g.id, group.id)));
     }

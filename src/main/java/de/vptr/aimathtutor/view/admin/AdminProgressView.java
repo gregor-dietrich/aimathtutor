@@ -115,7 +115,7 @@ public class AdminProgressView extends AbstractAdminView {
     private HorizontalLayout createSearchLayout() {
         final var components = new AdminSearchLayoutFactory.Components();
         final var searchLayout = AdminSearchLayoutFactory.create(this::loadProgressData, this::searchStudents,
-                "Search by username...", "Search Students", this::filterByDateRange, this::resetFilters,
+                "Search by username or full email...", "Search Students", this::filterByDateRange, this::resetFilters,
                 this::loadProgressData, components);
         this.searchField = components.searchField;
         this.startDatePicker = components.startDatePicker;
@@ -125,7 +125,8 @@ public class AdminProgressView extends AbstractAdminView {
     }
 
     /**
-     * Search for students by username and update the grid with results. Pushes username filtering to the database.
+     * Searches students by a username substring, or by a whole email address for a term containing {@code @}, and
+     * updates the grid with the results. The search runs in the database.
      */
     private void searchStudents() {
         final String searchTerm = this.searchField.getValue();
@@ -135,8 +136,7 @@ public class AdminProgressView extends AbstractAdminView {
         }
 
         final var credentials = this.authService.currentSessionCredentials();
-        AsyncDataLoader.load(
-                () -> this.analyticsService.getUsersProgressSummaryByUsernameSearch(credentials, searchTerm), this,
+        AsyncDataLoader.load(() -> this.analyticsService.getUsersProgressSummaryBySearch(credentials, searchTerm), this,
                 progress -> this.grid.setItems(progress),
                 "An error occurred while searching students. Please try again.");
     }

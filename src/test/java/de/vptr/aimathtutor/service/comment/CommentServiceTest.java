@@ -897,6 +897,19 @@ class CommentServiceTest {
 
     @SuppressWarnings("NullAway")
     @Test
+    @DisplayName("searchComments finds a comment by part of its content")
+    @TestTransaction
+    void testSearchComments_substring() {
+        final var part = UUID.randomUUID().toString();
+        final var content = "Before " + part + " after";
+        this.as(this.userRepository.findByUsername("student1")).createComment(this.commentDto(content));
+
+        final var results = this.commentService.searchComments(CREDENTIALS, part);
+        assertTrue(results.stream().anyMatch(c -> content.equals(c.content)));
+    }
+
+    @SuppressWarnings("NullAway")
+    @Test
     @DisplayName("findFlaggedComments with minFlags=0 returns non-null list")
     @TestTransaction
     void testFindFlaggedComments_zeroMin() {

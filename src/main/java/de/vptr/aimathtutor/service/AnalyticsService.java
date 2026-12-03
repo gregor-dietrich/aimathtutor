@@ -383,22 +383,23 @@ public class AnalyticsService {
     }
 
     /**
-     * Get progress summaries for users matching a username search term.
+     * Get progress summaries for the users whose username contains the search term, or whose email address is the term
+     * when it contains {@code @}.
      *
      * @param credentials
      *            the credentials of the calling session, captured on the UI thread
      * @param searchTerm
-     *            the username search term
+     *            the raw search term: part of a username, or a whole email address
      * @throws ValidationException
      *             if the session has ended
      * @throws PermissionDeniedException
      *             if the caller may not view the administration
      */
     @Transactional
-    public List<StudentProgressSummaryDto> getUsersProgressSummaryByUsernameSearch(
-            @Nullable final SessionCredentials credentials, final String searchTerm) {
+    public List<StudentProgressSummaryDto>
+            getUsersProgressSummaryBySearch(@Nullable final SessionCredentials credentials, final String searchTerm) {
         this.permissionService.requireAdminView(credentials);
-        LOG.tracef("Getting progress summaries for username search with query length: %s",
+        LOG.tracef("Getting progress summaries for user search with query length: %s",
                 searchTerm == null ? 0 : searchTerm.length());
         if (searchTerm == null || searchTerm.isBlank()) {
             return this.findAllUsersProgressSummary();

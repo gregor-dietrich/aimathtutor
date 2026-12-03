@@ -380,6 +380,24 @@ class AnalyticsServiceTest {
     @SuppressWarnings("NullAway")
     @Test
     @TestTransaction
+    @DisplayName("searchSessions finds a session by part of its student's username or of its exercise's title")
+    void testSearchSessions_substring() {
+        when(this.authService.requireCurrentUser()).thenReturn(this.userRepository.findByUsername("teacher"));
+        final var part = UUID.randomUUID().toString();
+        final var dto = new ExerciseDto("Before " + part + " after", "content " + UUID.randomUUID(), null, true, false);
+        final String sessionId = this.createSessionFor(this.studentId(), this.exerciseService.createExercise(dto).id);
+
+        // Neither term occurs in the other field, so each finds the session through its own
+        for (final var term : List.of("tudent1", part)) {
+            final var found =
+                    this.analyticsService.searchSessions(CREDENTIALS, term).stream().map(s -> s.sessionId).toList();
+            assertTrue(found.contains(sessionId), term);
+        }
+    }
+
+    @SuppressWarnings("NullAway")
+    @Test
+    @TestTransaction
     @DisplayName("searchSessions finds an exercise title with a dotted capital I")
     void testSearchSessions_dottedCapitalI() {
         when(this.authService.requireCurrentUser()).thenReturn(this.userRepository.findByUsername("teacher"));
@@ -430,12 +448,11 @@ class AnalyticsServiceTest {
     @SuppressWarnings("NullAway")
     @Test
     @TestTransaction
-    @DisplayName("getUsersProgressSummaryByUsernameSearch gives a user with no sessions zero sessions and success rate")
-    void testGetUsersProgressSummaryByUsernameSearch_noSessions() {
+    @DisplayName("getUsersProgressSummaryBySearch gives a user with no sessions zero sessions and success rate")
+    void testGetUsersProgressSummaryBySearch_noSessions() {
         final var admin = this.userRepository.findByUsername("admin");
         assertNotNull(admin, "Seeded admin must exist");
-        final var summaries =
-                this.analyticsService.getUsersProgressSummaryByUsernameSearch(CREDENTIALS, admin.username);
+        final var summaries = this.analyticsService.getUsersProgressSummaryBySearch(CREDENTIALS, admin.username);
 
         final var summary = summaries.stream().filter(s -> admin.username.equals(s.username)).findFirst().orElseThrow();
         assertEquals(0, summary.totalSessions);
@@ -445,8 +462,8 @@ class AnalyticsServiceTest {
     @SuppressWarnings("NullAway")
     @Test
     @TestTransaction
-    @DisplayName("getUsersProgressSummaryByUsernameSearch counts a new session once")
-    void testGetUsersProgressSummaryByUsernameSearch_withSession() {
+    @DisplayName("getUsersProgressSummaryBySearch counts a new session once")
+    void testGetUsersProgressSummaryBySearch_withSession() {
         final Long studentId = this.studentId();
         final int baselineTotal = this.studentSummary().totalSessions;
 
@@ -457,16 +474,16 @@ class AnalyticsServiceTest {
     }
 
     private StudentProgressSummaryDto studentSummary() {
-        return this.analyticsService.getUsersProgressSummaryByUsernameSearch(CREDENTIALS, "student1").stream()
+        return this.analyticsService.getUsersProgressSummaryBySearch(CREDENTIALS, "student1").stream()
                 .filter(s -> "student1".equals(s.username)).findFirst().orElseThrow();
     }
 
     @Test
     @TestTransaction
-    @DisplayName("getUsersProgressSummaryByUsernameSearch returns all for blank term")
-    void testGetUsersProgressSummaryByUsernameSearch_blank() {
+    @DisplayName("getUsersProgressSummaryBySearch returns all for blank term")
+    void testGetUsersProgressSummaryBySearch_blank() {
         final List<StudentProgressSummaryDto> summaries =
-                this.analyticsService.getUsersProgressSummaryByUsernameSearch(CREDENTIALS, "");
+                this.analyticsService.getUsersProgressSummaryBySearch(CREDENTIALS, "");
         assertNotNull(summaries);
         assertFalse(summaries.isEmpty(),
                 "Blank search lists every user through the private findAllUsersProgressSummary helper");
@@ -474,10 +491,10 @@ class AnalyticsServiceTest {
 
     @Test
     @TestTransaction
-    @DisplayName("getUsersProgressSummaryByUsernameSearch returns matching entries")
-    void testGetUsersProgressSummaryByUsernameSearch_match() {
+    @DisplayName("getUsersProgressSummaryBySearch returns matching entries")
+    void testGetUsersProgressSummaryBySearch_match() {
         final List<StudentProgressSummaryDto> summaries =
-                this.analyticsService.getUsersProgressSummaryByUsernameSearch(CREDENTIALS, "admin");
+                this.analyticsService.getUsersProgressSummaryBySearch(CREDENTIALS, "admin");
         assertNotNull(summaries);
         assertFalse(summaries.isEmpty(), "admin user should match");
         assertTrue(summaries.stream().anyMatch(s -> "admin".equals(s.username)));
@@ -485,10 +502,10 @@ class AnalyticsServiceTest {
 
     @Test
     @TestTransaction
-    @DisplayName("getUsersProgressSummaryByUsernameSearch returns empty for no match")
-    void testGetUsersProgressSummaryByUsernameSearch_noMatch() {
+    @DisplayName("getUsersProgressSummaryBySearch returns empty for no match")
+    void testGetUsersProgressSummaryBySearch_noMatch() {
         final List<StudentProgressSummaryDto> summaries =
-                this.analyticsService.getUsersProgressSummaryByUsernameSearch(CREDENTIALS, "zzz_nobody_xyz");
+                this.analyticsService.getUsersProgressSummaryBySearch(CREDENTIALS, "zzz_nobody_xyz");
         assertNotNull(summaries);
         assertTrue(summaries.isEmpty());
     }
