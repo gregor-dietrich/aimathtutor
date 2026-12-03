@@ -46,7 +46,7 @@ import de.vptr.aimathtutor.entity.converter.EncryptedStringConverter;
                 query = "FROM UserEntity u LEFT JOIN FETCH u.rank ORDER BY u.created DESC"),
         @NamedQuery(name = "User.searchByTerm",
                 query = "FROM UserEntity u LEFT JOIN FETCH u.rank "
-                        + "WHERE LOWER(u.username) LIKE :s ESCAPE '!' ORDER BY u.created DESC") })
+                        + "WHERE LOWER(u.username) LIKE LOWER(:s) ESCAPE '!' ORDER BY u.created DESC") })
 @Entity
 @DynamicUpdate
 @Table(name = "users")

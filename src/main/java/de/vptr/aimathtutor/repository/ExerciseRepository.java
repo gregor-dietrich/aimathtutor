@@ -2,7 +2,6 @@ package de.vptr.aimathtutor.repository;
 
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
 
 import jakarta.annotation.Nullable;
@@ -154,7 +153,7 @@ public class ExerciseRepository extends AbstractRepository {
         if (query == null || query.isBlank()) {
             return this.findAllOrdered();
         }
-        final var searchTerm = SearchPatternUtil.containsPattern(query.trim().toLowerCase(Locale.ROOT));
+        final var searchTerm = SearchPatternUtil.containsPattern(query.trim());
         final var q = this.em.createNamedQuery("Exercise.searchByTerm", ExerciseEntity.class);
         q.setParameter("s", searchTerm);
         return q.getResultList();

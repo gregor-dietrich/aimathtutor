@@ -356,6 +356,18 @@ class UserGroupServiceTest {
         assertTrue(results.stream().anyMatch(g -> uniqueName.equals(g.name)));
     }
 
+    @Test
+    @DisplayName("searchGroups finds a name with a dotted capital I")
+    @TestTransaction
+    void testSearchGroups_dottedCapitalI() {
+        final UserGroupDto dto = this.buildDto();
+        dto.name = "İstanbul";
+        this.userGroupService.createGroup(dto);
+
+        final var results = this.userGroupService.searchGroups(CREDENTIALS, "İstanbul");
+        assertTrue(results.stream().anyMatch(g -> "İstanbul".equals(g.name)));
+    }
+
     @SuppressWarnings("NullAway")
     @Test
     @DisplayName("getGroupsForUser returns groups after adding user")

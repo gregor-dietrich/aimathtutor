@@ -1,7 +1,6 @@
 package de.vptr.aimathtutor.repository;
 
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
 
 import jakarta.annotation.Nullable;
@@ -87,9 +86,9 @@ public class LessonRepository extends AbstractRepository {
         if (searchTerm == null || searchTerm.isBlank()) {
             return this.findAllOrdered();
         }
-        final var pattern = SearchPatternUtil.containsPattern(searchTerm.trim().toLowerCase(Locale.ROOT));
-        final TypedQuery<LessonEntity> q =
-                this.em.createQuery("FROM LessonEntity WHERE LOWER(name) LIKE :s ESCAPE '!'", LessonEntity.class);
+        final var pattern = SearchPatternUtil.containsPattern(searchTerm.trim());
+        final TypedQuery<LessonEntity> q = this.em
+                .createQuery("FROM LessonEntity WHERE LOWER(name) LIKE LOWER(:s) ESCAPE '!'", LessonEntity.class);
         q.setParameter("s", pattern);
         return q.getResultList();
     }

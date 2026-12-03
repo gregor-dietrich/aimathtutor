@@ -381,6 +381,20 @@ class AnalyticsServiceTest {
     @SuppressWarnings("NullAway")
     @Test
     @TestTransaction
+    @DisplayName("searchSessions finds an exercise title with a dotted capital I")
+    void testSearchSessions_dottedCapitalI() {
+        when(this.authService.requireCurrentUser()).thenReturn(this.userRepository.findByUsername("teacher"));
+        final var dto = new ExerciseDto("İstanbul", "content " + UUID.randomUUID(), null, true, false);
+        final Long exerciseId = this.exerciseService.createExercise(dto).id;
+        final String sessionId = this.createSessionFor(this.studentId(), exerciseId);
+
+        final List<StudentSessionViewDto> results = this.analyticsService.searchSessions(CREDENTIALS, "İstanbul");
+        assertTrue(results.stream().anyMatch(s -> sessionId.equals(s.sessionId)));
+    }
+
+    @SuppressWarnings("NullAway")
+    @Test
+    @TestTransaction
     @DisplayName("getSessionsByUserGroupedByExercise returns empty map for null user")
     void testGetSessionsByUserGroupedByExercise_nullUser() {
         final var result = this.analyticsService.getSessionsByUserGroupedByExercise(null);

@@ -454,6 +454,23 @@ class UserServiceTest {
     }
 
     @Test
+    @DisplayName("searchUsers finds a legacy username with a dotted capital I")
+    @TestTransaction
+    void testSearchUsers_dottedCapitalI() {
+        // New usernames are ASCII only, so this account stands for one created before that rule
+        final var legacy = new UserEntity();
+        legacy.username = "İstanbul";
+        legacy.password = "pw";
+        legacy.email = "legacy_" + UUID.randomUUID() + "@example.com";
+        legacy.activated = true;
+        legacy.rank = this.userRankRepository.findByPublicId(STUDENT_RANK_PUBLIC_ID).orElseThrow();
+        this.userRepository.persist(legacy);
+
+        final var results = this.userService.searchUsers(this.adminCredentials(), "İstanbul");
+        assertTrue(results.stream().anyMatch(u -> "İstanbul".equals(u.username)));
+    }
+
+    @Test
     @DisplayName("searchUsers with non-matching term returns empty list")
     @TestTransaction
     void testSearchUsers_noMatch() {

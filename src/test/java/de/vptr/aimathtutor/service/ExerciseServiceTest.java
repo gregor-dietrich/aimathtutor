@@ -292,6 +292,18 @@ class ExerciseServiceTest {
     }
 
     @Test
+    @DisplayName("searchExercises finds a title with a dotted capital I")
+    @TestTransaction
+    void testSearchExercises_dottedCapitalI() {
+        final ExerciseDto dto = this.buildDto(true);
+        dto.title = "İstanbul";
+        this.exerciseService.createExercise(dto);
+
+        final var results = this.exerciseService.searchExercises(CREDENTIALS, "İstanbul");
+        assertTrue(results.stream().anyMatch(e -> "İstanbul".equals(e.title)));
+    }
+
+    @Test
     @DisplayName("searchExercises with non-matching term returns empty list")
     @TestTransaction
     void testSearchExercises_noMatch() {

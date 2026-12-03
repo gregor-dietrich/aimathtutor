@@ -6,7 +6,6 @@ import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeParseException;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -580,7 +579,7 @@ public class CommentService {
         if (query == null || query.isBlank()) {
             return List.of();
         }
-        final var searchTerm = SearchPatternUtil.containsPattern(query.trim().toLowerCase(Locale.ROOT));
+        final var searchTerm = SearchPatternUtil.containsPattern(query.trim());
         final List<CommentEntity> comments = this.commentRepository.search(searchTerm);
         return comments.stream().map(CommentViewDto::new).collect(Collectors.toList());
     }

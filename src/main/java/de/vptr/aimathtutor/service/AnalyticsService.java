@@ -6,7 +6,6 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
@@ -317,7 +316,7 @@ public class AnalyticsService {
         if (searchTerm == null || searchTerm.isBlank()) {
             return List.of();
         }
-        final String pattern = SearchPatternUtil.containsPattern(searchTerm.trim().toLowerCase(Locale.ROOT));
+        final String pattern = SearchPatternUtil.containsPattern(searchTerm.trim());
         final List<StudentSessionEntity> sessions = this.studentSessionRepository.searchByUserOrExerciseTerm(pattern);
         return sessions.stream().map(StudentSessionViewDto::new).toList();
     }

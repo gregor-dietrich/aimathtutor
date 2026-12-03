@@ -2,7 +2,6 @@ package de.vptr.aimathtutor.repository;
 
 import java.util.Arrays;
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
@@ -271,7 +270,7 @@ public class UserRepository extends AbstractRepository {
         if (trimmed.contains("@")) {
             return this.findByEmailOptional(trimmed).map(List::of).orElse(List.of());
         }
-        final var pattern = SearchPatternUtil.containsPattern(trimmed.toLowerCase(Locale.ROOT));
+        final var pattern = SearchPatternUtil.containsPattern(trimmed);
         final var q = this.em.createNamedQuery("User.searchByTerm", UserEntity.class);
         q.setParameter("s", pattern);
         return q.getResultList();

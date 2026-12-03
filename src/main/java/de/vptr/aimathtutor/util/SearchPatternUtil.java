@@ -37,7 +37,9 @@ public final class SearchPatternUtil {
      * {@code %} wildcards are intentionally left unescaped.
      *
      * @param term
-     *            the raw search term (already trimmed/lower-cased by the caller as needed)
+     *            the raw search term, trimmed by the caller but not lower-cased: the query compares
+     *            {@code LOWER(column)} with {@code LOWER(pattern)}, because Java's and PostgreSQL's lower-casing differ
+     *            for some letters
      * @return a {@code LIKE} pattern matching rows that contain the literal term
      */
     public static String containsPattern(final String term) {

@@ -151,8 +151,7 @@ public class UserRankService {
         if (query == null || query.isBlank()) {
             return this.userRankRepository.findAll().stream().map(UserRankViewDto::new).toList();
         }
-        final var searchTerm =
-                SearchPatternUtil.containsPattern(this.normalizeRankName(query).toLowerCase(Locale.ROOT));
+        final var searchTerm = SearchPatternUtil.containsPattern(this.normalizeRankName(query));
         final List<UserRankEntity> ranks = this.userRankRepository.search(searchTerm);
         return ranks.stream().map(UserRankViewDto::new).toList();
     }

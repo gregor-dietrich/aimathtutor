@@ -274,6 +274,18 @@ class LessonServiceTest {
     }
 
     @Test
+    @DisplayName("searchLessons finds a name with a dotted capital I")
+    @TestTransaction
+    void testSearchLessons_dottedCapitalI() {
+        final LessonEntity lesson = this.buildLesson("x");
+        lesson.name = "İstanbul";
+        this.lessonService.createLesson(lesson);
+
+        final var results = this.lessonService.searchLessons("İstanbul");
+        assertTrue(results.stream().anyMatch(l -> "İstanbul".equals(l.name)));
+    }
+
+    @Test
     @DisplayName("searchLessons with non-matching term returns empty list")
     @TestTransaction
     void testSearchLessons_noMatch() {

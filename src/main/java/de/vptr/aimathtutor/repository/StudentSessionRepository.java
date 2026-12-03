@@ -192,19 +192,19 @@ public class StudentSessionRepository extends AbstractRepository {
     }
 
     /**
-     * Search sessions by a lower-cased term matching user or exercise fields with relations eagerly loaded.
+     * Search sessions by a term matching user or exercise fields with relations eagerly loaded.
      *
-     * @param lowerPattern
-     *            lower-cased search pattern (e.g. "%term%")
+     * @param pattern
+     *            search pattern (e.g. "%term%"), compared case-insensitively
      * @return matching sessions or empty list if pattern is null/empty
      */
-    public List<StudentSessionEntity> searchByUserOrExerciseTerm(final String lowerPattern) {
-        if (lowerPattern == null || lowerPattern.isEmpty()) {
+    public List<StudentSessionEntity> searchByUserOrExerciseTerm(final String pattern) {
+        if (pattern == null || pattern.isEmpty()) {
             return List.of();
         }
         final var q = this.em.createNamedQuery("StudentSession.searchByUserOrExerciseWithRelations",
                 StudentSessionEntity.class);
-        q.setParameter("p", lowerPattern);
+        q.setParameter("p", pattern);
         return q.getResultList();
     }
 
