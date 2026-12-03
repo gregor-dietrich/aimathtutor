@@ -8,7 +8,7 @@ import jakarta.validation.constraints.Size;
 import de.vptr.aimathtutor.util.AppConstants;
 
 /**
- * DTO representing a user used for API and UI binding.
+ * DTO representing a user used for UI binding.
  */
 public class UserDto {
     @Nullable
