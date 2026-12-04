@@ -42,11 +42,8 @@ public class StudentProgressSummaryDto {
      * Get completion rate as percentage string
      */
     public String getCompletionRatePercentage() {
-        if (this.totalSessions == 0) {
-            return "0%";
-        }
-        final double rate = (double) this.completedSessions / this.totalSessions;
-        return String.format("%.1f%%", rate * 100);
+        return this.totalSessions == 0 ? "0%"
+                : String.format("%.1f%%", (double) this.completedSessions / this.totalSessions * 100);
     }
 
     /**

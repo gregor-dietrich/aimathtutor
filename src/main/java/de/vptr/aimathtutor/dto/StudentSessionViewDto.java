@@ -62,27 +62,18 @@ public class StudentSessionViewDto {
         }
 
         // Compute duration only for completed sessions
-        if (entity.startTime != null && entity.endTime != null && Boolean.TRUE.equals(entity.completed)) {
-            this.durationSeconds = Duration.between(entity.startTime, entity.endTime).toSeconds();
-        } else {
-            this.durationSeconds = null;
-        }
-
-        // Compute success rate
-        if (entity.actionsCount > 0) {
-            this.successRate = (double) entity.correctActions / entity.actionsCount;
-        } else {
-            this.successRate = 0.0;
-        }
+        this.durationSeconds = entity.startTime != null && entity.endTime != null && entity.completed
+                ? Duration.between(entity.startTime, entity.endTime).toSeconds() : null;
+        this.successRate = entity.actionsCount > 0 ? (double) entity.correctActions / entity.actionsCount : 0.0;
     }
 
     /**
-     * Get formatted duration as HH:mm:ss, or null for incomplete sessions
+     * Get the formatted duration (HH:mm:ss, mm:ss or Ns), or null for incomplete sessions
      */
     @Nullable
     public String getFormattedDuration() {
-        // Don't show duration for incomplete sessions
-        if (this.durationSeconds == null || !this.completed) {
+        // Incomplete sessions have no duration
+        if (this.durationSeconds == null) {
             return null;
         }
 

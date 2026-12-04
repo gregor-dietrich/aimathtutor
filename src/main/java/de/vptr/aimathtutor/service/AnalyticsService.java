@@ -212,7 +212,7 @@ public class AnalyticsService {
                         .collect(Collectors.groupingBy(session -> Objects.requireNonNull(session.user).id));
         return users.stream()
                 .map(user -> this.computeProgressSummary(user, sessionsByUser.getOrDefault(user.id, List.of())))
-                .filter(summary -> summary != null).toList();
+                .toList();
     }
 
     /**

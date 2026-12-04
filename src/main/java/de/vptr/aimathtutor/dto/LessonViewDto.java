@@ -47,12 +47,8 @@ public class LessonViewDto {
             this.childrenPublicIds = List.of();
         }
 
-        if (entity.exercises != null) {
-            this.exercisesCount =
-                    (int) entity.exercises.stream().filter(ex -> Boolean.TRUE.equals(ex.published)).count();
-        } else {
-            this.exercisesCount = 0;
-        }
+        this.exercisesCount =
+                entity.exercises != null ? (int) entity.exercises.stream().filter(ex -> ex.published).count() : 0;
     }
 
     public boolean isRootLesson() {

@@ -220,7 +220,7 @@ public class GraspableMathService {
 
     private boolean doCompleteSession(final String sessionId) {
         final var session = this.findOwnSession(sessionId);
-        if (session == null || Boolean.TRUE.equals(session.completed)) {
+        if (session == null || session.completed) {
             return false;
         }
         session.completed = true;
