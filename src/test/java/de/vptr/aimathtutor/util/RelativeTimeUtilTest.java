@@ -50,18 +50,10 @@ class RelativeTimeUtilTest {
     }
 
     @Test
-    @DisplayName("month names are English whatever the default locale")
-    void testFormat_englishNames() {
-        final var previous = Locale.getDefault();
-        final var previousDisplay = Locale.getDefault(Locale.Category.DISPLAY);
-        final var previousFormat = Locale.getDefault(Locale.Category.FORMAT);
-        Locale.setDefault(Locale.GERMANY);
-        try {
-            assertEquals("31 October 2026", RelativeTimeUtil.format(NOW.minusDays(30), NOW, "d MMMM yyyy"));
-        } finally {
-            Locale.setDefault(previous);
-            Locale.setDefault(Locale.Category.DISPLAY, previousDisplay);
-            Locale.setDefault(Locale.Category.FORMAT, previousFormat);
-        }
+    @DisplayName("month names and week numbers follow English (US) rules whatever the default locale")
+    void testFormat_englishRules() {
+        // A Sunday: US weeks start on it, so its week is one after its ISO week (43)
+        assertEquals("25 October 2026, week 44", TestDefaultLocale.call(Locale.GERMANY,
+                () -> RelativeTimeUtil.format(NOW.minusDays(36), NOW, "d MMMM yyyy, 'week' w")));
     }
 }

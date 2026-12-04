@@ -262,15 +262,16 @@ however.
     still needs the filter named on it, for the records the console handler
     does not accept, and a JSON formatter reports the copy's class as the
     exception type.
-- **Locales:** a call that formats through a locale names one, never
-  `Locale.getDefault()`, which follows the server's `LANG` and `LC_*`: use
+- **Locales:** a call whose output the locale can change names one, never
+  `Locale.getDefault()`, which follows the server's locale settings: use
   `Locale.ROOT`, and for the configured date patterns
   `DateTimeFormatterUtil.ofPattern`, which takes `Locale.ENGLISH` (English
   names and US week numbering; `Locale.ROOT` abbreviates full names). Error
-  Prone's `DefaultLocale` refuses the JDK formatting calls that take the
-  default locale implicitly, such as `String.format` and
-  `DateTimeFormatter.ofPattern`; it accepts an explicit `Locale.getDefault()`
-  and does not read JBoss `*f` templates, which keep to `%s` (see Logging).
+  Prone's `DefaultLocale` refuses such JDK calls when they take the default
+  locale implicitly, such as `String.format` with `%d` and
+  `DateTimeFormatter.ofPattern`; it passes a template of only `%s`, accepts an
+  explicit `Locale.getDefault()`, and does not read JBoss `*f` templates,
+  which keep to `%s` (see Logging).
 - **ULIDs:** Use `UlidUtil`, never import `com.github.f4b6a3.ulid.UlidCreator`
   directly. Enforced by Checkstyle `IllegalImport`.
 - **A service refuses with a plain `ValidationException`** (or Bean

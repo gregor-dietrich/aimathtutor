@@ -62,9 +62,10 @@ public class DateTimeFormatterUtil {
     }
 
     /**
-     * The formatter for a configured pattern, in English ({@link Locale#ENGLISH}) whatever the server's locale: month
-     * and day names and day periods print in English, as the pages are written, and week numbers follow US rules (weeks
-     * start on Sunday, and week 1 holds 1 January). {@link Locale#ROOT} would print full names abbreviated.
+     * The formatter for a configured pattern, in English ({@link Locale#ENGLISH}) whatever the server's locale: text
+     * such as month and day names and day periods prints in English, as the pages are written, and week numbers follow
+     * US rules (weeks start on Sunday, and week 1 holds 1 January). {@link Locale#ROOT} would print full names
+     * abbreviated.
      *
      * @param pattern
      *            a {@link DateTimeFormatter} pattern
