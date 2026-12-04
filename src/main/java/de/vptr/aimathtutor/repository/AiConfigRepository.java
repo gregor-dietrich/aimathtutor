@@ -34,10 +34,10 @@ public class AiConfigRepository extends AbstractRepository {
     }
 
     /**
-     * Persists a new AI configuration entity or updates an existing one.
+     * Persists a new AI configuration entity.
      *
      * @param entity
-     *            the entity to persist or update
+     *            the entity to persist
      */
     @Transactional
     public void persist(final AiConfigEntity entity) {

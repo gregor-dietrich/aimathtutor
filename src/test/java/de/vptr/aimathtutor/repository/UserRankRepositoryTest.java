@@ -21,7 +21,7 @@ class UserRankRepositoryTest {
     UserRankRepository userRankRepository;
 
     @Test
-    @DisplayName("Null handling for repository methods")
+    @DisplayName("findByPublicId(null) finds nothing")
     @TestTransaction
     void testNullHandling() {
         assertTrue(this.userRankRepository.findByPublicId(null).isEmpty());

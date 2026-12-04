@@ -111,7 +111,7 @@ class StudentSessionRepositoryTest {
         assertTrue(results.stream().anyMatch(s -> s.user != null && "student1".equals(s.user.username)));
     }
 
-    private StudentSessionEntity createAndPersistSession(final UserEntity user, final ExerciseEntity exercise) {
+    private void createAndPersistSession(final UserEntity user, final ExerciseEntity exercise) {
         final var session = new StudentSessionEntity();
         session.sessionId = UlidUtil.generate();
         session.user = user;
@@ -119,7 +119,6 @@ class StudentSessionRepositoryTest {
         session.publicId = UlidUtil.generate();
         this.studentSessionRepository.persist(session);
         this.studentSessionRepository.flush();
-        return session;
     }
 
     @SuppressWarnings("NullAway")
