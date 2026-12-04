@@ -114,17 +114,11 @@ public class LessonRepository extends AbstractRepository {
      * Persists a lesson entity to the database.
      *
      * @param lesson
-     *            the lesson to persist; null values are ignored
-     * @return the persisted {@link LessonEntity}, or null if the input was null
+     *            the lesson to persist
      */
     @Transactional
-    @Nullable
-    public LessonEntity persist(final LessonEntity lesson) {
-        if (lesson == null) {
-            return null;
-        }
+    public void persist(final LessonEntity lesson) {
         this.em.persist(lesson);
-        return lesson;
     }
 
 }

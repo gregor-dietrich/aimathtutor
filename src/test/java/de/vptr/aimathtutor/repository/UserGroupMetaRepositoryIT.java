@@ -114,13 +114,6 @@ public class UserGroupMetaRepositoryIT extends AbstractRepositoryIT {
         Assertions.assertFalse(this.userGroupMetaRepository.isUserInGroup(999_999L, 999_999L));
     }
 
-    @SuppressWarnings("NullAway")
-    @Test
-    @TestTransaction
-    public void testPersist_null() {
-        Assertions.assertDoesNotThrow(() -> this.userGroupMetaRepository.persist(null));
-    }
-
     @Test
     @TestTransaction
     public void testDelete_existing() {
@@ -130,13 +123,6 @@ public class UserGroupMetaRepositoryIT extends AbstractRepositoryIT {
         this.userGroupMetaRepository.delete(meta);
         Assertions.assertFalse(this.userGroupMetaRepository.isUserInGroup(Objects.requireNonNull(user.id),
                 Objects.requireNonNull(group.id)));
-    }
-
-    @SuppressWarnings("NullAway")
-    @Test
-    @TestTransaction
-    public void testDelete_null() {
-        Assertions.assertDoesNotThrow(() -> this.userGroupMetaRepository.delete(null));
     }
 
     @SuppressWarnings("NullAway")

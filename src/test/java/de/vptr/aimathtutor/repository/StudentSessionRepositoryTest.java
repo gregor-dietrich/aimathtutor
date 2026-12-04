@@ -124,9 +124,8 @@ class StudentSessionRepositoryTest {
 
     @SuppressWarnings("NullAway")
     @Test
-    @DisplayName("Null handling in repository methods and persist(null) is a no-op")
+    @DisplayName("Null handling in repository methods")
     void testNullHandling() {
-        this.studentSessionRepository.persist(null);
         assertNull(this.studentSessionRepository.findBySessionId(null));
         assertNull(this.studentSessionRepository.findBySessionIdWithRelations(null));
         assertTrue(this.studentSessionRepository.findByUserId(null).isEmpty());

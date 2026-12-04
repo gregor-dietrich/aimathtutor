@@ -60,13 +60,10 @@ public class UserGroupRepository extends AbstractRepository {
      * Persists a user group entity to the database.
      *
      * @param group
-     *            the user group to persist; null values are ignored
+     *            the user group to persist
      */
     @Transactional
     public void persist(final UserGroupEntity group) {
-        if (group == null) {
-            return;
-        }
         this.em.persist(group);
     }
 

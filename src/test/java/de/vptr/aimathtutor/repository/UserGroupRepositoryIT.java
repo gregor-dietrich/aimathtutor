@@ -83,13 +83,6 @@ public class UserGroupRepositoryIT {
         Assertions.assertNotNull(group.publicId);
     }
 
-    @SuppressWarnings("NullAway")
-    @Test
-    @TestTransaction
-    public void testPersist_null() {
-        Assertions.assertDoesNotThrow(() -> this.userGroupRepository.persist(null));
-    }
-
     @Test
     @TestTransaction
     public void testDeleteByPublicId_existing() {

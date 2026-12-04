@@ -111,17 +111,11 @@ public class ExerciseRepository extends AbstractRepository {
      * Persists an exercise entity to the database.
      *
      * @param exercise
-     *            the exercise to persist; null values are ignored
-     * @return the persisted {@link ExerciseEntity}, or null if the input was null
+     *            the exercise to persist
      */
     @Transactional
-    @Nullable
-    public ExerciseEntity persist(final ExerciseEntity exercise) {
-        if (exercise == null) {
-            return null;
-        }
+    public void persist(final ExerciseEntity exercise) {
         this.em.persist(exercise);
-        return exercise;
     }
 
     /**

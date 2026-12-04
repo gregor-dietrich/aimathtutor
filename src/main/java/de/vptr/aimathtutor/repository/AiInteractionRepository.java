@@ -2,7 +2,6 @@ package de.vptr.aimathtutor.repository;
 
 import java.util.List;
 
-import jakarta.annotation.Nullable;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
 
@@ -35,16 +34,10 @@ public class AiInteractionRepository extends AbstractRepository {
      * Persists an AI interaction entity to the database.
      *
      * @param interaction
-     *            the AI interaction to persist; null values are ignored
-     * @return the persisted {@link AiInteractionEntity}, or null if the input was null
+     *            the AI interaction to persist
      */
     @Transactional
-    @Nullable
-    public AiInteractionEntity persist(final AiInteractionEntity interaction) {
-        if (interaction == null) {
-            return null;
-        }
+    public void persist(final AiInteractionEntity interaction) {
         this.em.persist(interaction);
-        return interaction;
     }
 }

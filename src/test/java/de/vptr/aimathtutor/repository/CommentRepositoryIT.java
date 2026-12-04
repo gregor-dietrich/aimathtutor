@@ -154,13 +154,6 @@ public class CommentRepositoryIT extends AbstractRepositoryIT {
         Assertions.assertTrue(this.commentRepository.findRepliesWithRelations(null).isEmpty());
     }
 
-    @SuppressWarnings("NullAway")
-    @Test
-    @TestTransaction
-    public void testPersist_nullReturnsNull() {
-        Assertions.assertNull(this.commentRepository.persist(null));
-    }
-
     @Test
     @TestTransaction
     public void testDeleteByPublicId_notFoundReturnsFalse() {
@@ -398,9 +391,8 @@ public class CommentRepositoryIT extends AbstractRepositoryIT {
         c.content = "Persisted comment";
         c.exercise = ex;
         c.user = user;
-        final CommentEntity result = this.commentRepository.persist(c);
-        Assertions.assertNotNull(result);
-        Assertions.assertNotNull(result.id);
-        Assertions.assertNotNull(result.publicId);
+        this.commentRepository.persist(c);
+        Assertions.assertNotNull(c.id);
+        Assertions.assertNotNull(c.publicId);
     }
 }

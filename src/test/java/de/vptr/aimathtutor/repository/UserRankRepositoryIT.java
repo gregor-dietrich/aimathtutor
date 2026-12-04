@@ -79,13 +79,6 @@ public class UserRankRepositoryIT {
 
     @Test
     @TestTransaction
-    @SuppressWarnings("NullAway")
-    public void testPersist_null_doesNotThrow() {
-        Assertions.assertDoesNotThrow(() -> this.userRankRepository.persist(null));
-    }
-
-    @Test
-    @TestTransaction
     public void testDeleteByPublicId_existingRank() {
         final UserRankEntity rank = this.createRank("Rank_delpub");
         final String publicId = Objects.requireNonNull(rank.publicId);

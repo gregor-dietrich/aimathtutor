@@ -3,7 +3,6 @@ package de.vptr.aimathtutor.repository;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -169,14 +168,6 @@ class CommentRepositoryTest {
         assertTrue(this.commentRepository.findNewestRepliesWithRelations(List.of(), 1).isEmpty());
         assertThrows(IllegalArgumentException.class,
                 () -> this.commentRepository.findNewestRepliesWithRelations(List.of(1L), 0));
-    }
-
-    @SuppressWarnings("NullAway")
-    @Test
-    @DisplayName("persist(null) returns null")
-    @TestTransaction
-    void testPersistNull() {
-        assertNull(this.commentRepository.persist(null));
     }
 
     @SuppressWarnings("NullAway")

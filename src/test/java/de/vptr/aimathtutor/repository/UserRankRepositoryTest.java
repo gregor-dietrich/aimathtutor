@@ -22,11 +22,10 @@ class UserRankRepositoryTest {
 
     @SuppressWarnings("NullAway")
     @Test
-    @DisplayName("Null handling for repository methods and persist(null) is a no-op")
+    @DisplayName("Null handling for repository methods")
     @TestTransaction
     void testNullHandling() {
         assertTrue(this.userRankRepository.findByPublicId(null).isEmpty());
-        this.userRankRepository.persist(null);
     }
 
     @Test

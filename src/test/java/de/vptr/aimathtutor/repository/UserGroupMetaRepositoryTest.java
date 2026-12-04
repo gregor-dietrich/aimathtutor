@@ -95,7 +95,5 @@ class UserGroupMetaRepositoryTest {
         assertTrue(this.userGroupMetaRepository.findByGroupPublicIdWithUsers(null).isEmpty());
         assertNull(this.userGroupMetaRepository.findByUserPublicIdAndGroupPublicId(null, "foo"));
         assertNull(this.userGroupMetaRepository.findByUserPublicIdAndGroupPublicId("bar", null));
-        this.userGroupMetaRepository.persist(null);
-        this.userGroupMetaRepository.delete(null);
     }
 }

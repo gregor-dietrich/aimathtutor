@@ -56,16 +56,8 @@ public class AiInteractionRepositoryIT extends AbstractRepositoryIT {
         interaction.sessionId = "sess-persist";
         interaction.eventType = "expand";
         interaction.feedbackType = "HINT";
-        final AiInteractionEntity result = this.aiInteractionRepository.persist(interaction);
-        Assertions.assertNotNull(result);
-        Assertions.assertNotNull(result.id);
-        Assertions.assertNotNull(result.publicId);
-    }
-
-    @SuppressWarnings("NullAway")
-    @Test
-    @TestTransaction
-    public void testPersist_null() {
-        Assertions.assertNull(this.aiInteractionRepository.persist(null));
+        this.aiInteractionRepository.persist(interaction);
+        Assertions.assertNotNull(interaction.id);
+        Assertions.assertNotNull(interaction.publicId);
     }
 }

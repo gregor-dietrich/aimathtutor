@@ -199,13 +199,6 @@ public class ExerciseRepositoryIT {
         Assertions.assertTrue(this.exerciseRepository.countPublished() >= 1);
     }
 
-    @SuppressWarnings("NullAway")
-    @Test
-    @TestTransaction
-    public void testPersist_null_returnsNull() {
-        Assertions.assertNull(this.exerciseRepository.persist(null));
-    }
-
     @Test
     @TestTransaction
     public void testDeleteByPublicId_existing() {

@@ -30,7 +30,6 @@ class ExerciseRepositoryTest {
     void testNullHandling() {
         assertTrue(this.exerciseRepository.findByPublicId(null).isEmpty());
         assertNull(this.exerciseRepository.findById(null));
-        assertNull(this.exerciseRepository.persist(null));
     }
 
     @Test
