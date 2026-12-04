@@ -357,7 +357,9 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
   tutor is disabled (a question gets the offline answer). Only how fast a
   signed-in user's browser sends math actions or questions bounds those rows.
   They are kept so that a session's details show every action the student
-  took, refused ones included. How large each row may be, and the
+  took, refused ones included. A call that fails for good
+  (`NonRetryableProviderException`, such as a reply the provider stopped for
+  an unexpected finish reason) saves no row. How large each row may be, and the
   session-details page reading all of a session's rows at once, are not
   accepted here (#421). Reopen it (count every saved call against a limit, or
   stop saving those no limit counts) if the growth of `ai_interactions` or
@@ -944,7 +946,14 @@ legitimately exempts.
     one transaction (`psql -1 -v ON_ERROR_STOP=1 -f …`), start once with
     `QUARKUS_FLYWAY_REPAIR_AT_START=true` and remove it again: a repair alone
     leaves the changed statements unapplied, and a standing one hides every
-    later checksum mismatch.
+    later checksum mismatch. Give `psql` the database's connection options;
+    the root Compose stack publishes no database port, so there, from the
+    checkout:
+
+    ```sh
+    docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -1 -v ON_ERROR_STOP=1 -f -' < src/main/resources/db/migration/<file>
+    ```
+
   - Once a 5.x tag exists, the rule binds as written.
 - Every entity change that alters the schema ships with its migration in the
   same PR.
@@ -1034,9 +1043,10 @@ Encrypted columns cannot use SQL `LIKE`. Equality lookups use a companion
   address in an IANA special-purpose range that is not globally reachable,
   judging an IPv4-mapped, NAT64 or 6to4 address by the IPv4 address it embeds
   (`AiConfigService.isNonPublicAddress`).
-- **Runtime settings (DB-backed):** Model, temperature, max tokens, prompts
-  and the optional OpenAI Organization ID — configured via Admin Settings UI
-  at `/admin/config`. The Organization ID has no property/environment input.
+- **Runtime settings (DB-backed):** Model, temperature (Google and Ollama;
+  OpenAI requests send none), max tokens, prompts and the optional OpenAI
+  Organization ID — configured via Admin Settings UI at `/admin/config`. The
+  Organization ID has no property/environment input.
 - **Missing settings rows (accepted risk):** V1 seeds a row for every key, and
   only direct SQL removes one. A save or reset of a key without a row recreates
   it as `STRING`/`GENERAL` and not optional. Saves of a recreated numeric or

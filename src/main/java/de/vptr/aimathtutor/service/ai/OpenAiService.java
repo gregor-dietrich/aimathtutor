@@ -19,8 +19,8 @@ import de.vptr.aimathtutor.util.AppConstants;
 import de.vptr.aimathtutor.util.LogUtil;
 
 /**
- * Service for interacting with OpenAI Chat Completions API Supports GPT-4o, gpt-5-nano, GPT-3.5-turbo, etc.
- * Configuration is loaded dynamically from AiConfigService.
+ * Service for interacting with the OpenAI Chat Completions API. Configuration is loaded dynamically from
+ * AiConfigService.
  */
 @ApplicationScoped
 public class OpenAiService extends AbstractProviderService {
@@ -81,7 +81,6 @@ public class OpenAiService extends AbstractProviderService {
 
         final String model = this.getModel();
         final String baseUrl = this.aiConfigService.getConfigValue(AiConfigKeys.OPENAI_API_BASE_URL);
-        final double temperature = this.aiConfigService.getClampedTemperature(AiConfigKeys.OPENAI_TEMPERATURE);
         final int maxTokens = this.aiConfigService.getClampedTokens(AiConfigKeys.OPENAI_MAX_TOKENS);
         final String organizationId = this.aiConfigService.getConfigValue(AiConfigKeys.OPENAI_ORGANIZATION_ID);
 
@@ -90,9 +89,8 @@ public class OpenAiService extends AbstractProviderService {
 
         this.requireSafeProviderUrl(baseUrl, AiConfigService.ProviderType.OPENAI);
 
-        final var requestDto =
-                jsonMode ? OpenAiRequestDto.createJsonRequest(systemPrompt, prompt, model, temperature, maxTokens)
-                        : OpenAiRequestDto.createChatRequest(systemPrompt, prompt, model, temperature, maxTokens);
+        final var requestDto = jsonMode ? OpenAiRequestDto.createJsonRequest(systemPrompt, prompt, model, maxTokens)
+                : OpenAiRequestDto.createChatRequest(systemPrompt, prompt, model, maxTokens);
 
         try {
             Invocation.Builder builder = this.getClient().target(baseUrl).path("/chat/completions")
@@ -112,7 +110,8 @@ public class OpenAiService extends AbstractProviderService {
     }
 
     /**
-     * Maps a response to the generated text: a non-200 status is an HTTP failure and an empty text is refused.
+     * Maps a response to the generated text: a non-200 status is an HTTP failure, a reply stopped for an unexpected
+     * reason is refused for good, a truncated one is logged, and an empty text is refused.
      */
     private String readContent(final Response response) {
         final int status = response.getStatus();
@@ -123,8 +122,14 @@ public class OpenAiService extends AbstractProviderService {
         }
 
         final var responseDto = response.readEntity(OpenAiResponseDto.class);
-        final String content = responseDto.getTextContent();
+        if (responseDto.isRefused()) {
+            throw this.refusedFinish(responseDto.getFinishReason());
+        }
+        if (responseDto.isTruncated()) {
+            LOG.warnf("OpenAI response was truncated due to token limit (finish_reason=%s)",
+                    LogUtil.safe(responseDto.getFinishReason()));
+        }
 
-        return this.requireNonEmptyContent(content);
+        return this.requireNonEmptyContent(responseDto.getTextContent());
     }
 }

@@ -14,6 +14,7 @@ import static org.mockito.Mockito.when;
 
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 
 import jakarta.ws.rs.client.Client;
@@ -26,6 +27,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.function.Executable;
 
 import de.vptr.aimathtutor.exception.NonRetryableProviderException;
+import de.vptr.aimathtutor.util.TestLogCapture;
 
 /**
  * Base class for JAX-RS based AI service tests.
@@ -82,6 +84,22 @@ public abstract class AbstractJaxRsAiServiceTest extends AbstractAiServiceTest {
         assertTrue(Objects.requireNonNull(failure.getMessage()).contains("rejected by SSRF guard: URL not allowed"),
                 failure.getMessage());
         verify(this.mockClient, never()).target(anyString());
+    }
+
+    /**
+     * Asserts that the call logs exactly one warning from the service class naming {@code warningText}, then fails for
+     * good with an "Empty response" refusal.
+     */
+    protected static void assertOneWarningThenEmptyReply(final Class<?> service, final String warningText,
+            final Executable call) {
+        final var failure = new AtomicReference<NonRetryableProviderException>();
+        final var warnings = TestLogCapture.warnings(service,
+                () -> failure.set(assertThrowsExactly(NonRetryableProviderException.class, call)));
+
+        assertEquals(1, warnings.size(), warnings.toString());
+        assertTrue(warnings.get(0).contains(warningText), warnings.get(0));
+        assertTrue(
+                Objects.requireNonNull(Objects.requireNonNull(failure.get()).getMessage()).contains("Empty response"));
     }
 
     /**

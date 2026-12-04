@@ -344,7 +344,7 @@ class AiConfigServiceTest {
     @DisplayName("getClampedTemperature clamps to [0.0, 2.0] and defaults a missing, unparseable or non-finite one")
     @TestTransaction
     void testGetClampedTemperature() {
-        final var key = AiConfigKeys.OPENAI_TEMPERATURE;
+        final var key = AiConfigKeys.OLLAMA_TEMPERATURE;
         final var builtIn = Double.parseDouble(AiConfigService.defaultValue(key));
 
         setStoredValue(this.aiConfigRepository, key, "0.5");
@@ -413,7 +413,8 @@ class AiConfigServiceTest {
     @Test
     @DisplayName("defaultValue returns the built-in default and refuses an unknown key")
     void testDefaultValue() {
-        assertEquals("gpt-5-nano", AiConfigService.defaultValue(AiConfigKeys.OPENAI_MODEL));
+        assertEquals("gpt-6-luna", AiConfigService.defaultValue(AiConfigKeys.OPENAI_MODEL));
+        assertEquals("8192", AiConfigService.defaultValue(AiConfigKeys.OPENAI_MAX_TOKENS));
         final var e = assertThrows(IllegalArgumentException.class, () -> AiConfigService.defaultValue("no.such.key"));
         assertEquals("No built-in default for AI setting 'no.such.key'", e.getMessage());
     }

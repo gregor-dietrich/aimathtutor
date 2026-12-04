@@ -7,7 +7,9 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.logging.Level;
 import java.util.logging.LogRecord;
 import java.util.logging.SimpleFormatter;
@@ -52,6 +54,10 @@ class AbstractProviderServiceTest {
 
         private String callRequireNonEmptyContent(final String content) {
             return this.requireNonEmptyContent(content);
+        }
+
+        private NonRetryableProviderException callRefusedFinish(final String reason) {
+            return this.refusedFinish(reason);
         }
 
         private void callRequireConfigured(final String value, final String desc) {
@@ -166,6 +172,49 @@ class AbstractProviderServiceTest {
                 () -> assertThrows(NonRetryableProviderException.class,
                         () -> PROVIDER.callRequireNonEmptyContent(" ")));
         assertOneWarning(records, "Test Provider", "Empty response");
+    }
+
+    @Test
+    @DisplayName("refusedFinish logs one warning naming the provider and the reason, and returns the refusal")
+    void testRefusedFinish_logsWarning() {
+        final var refusals = new ArrayList<NonRetryableProviderException>();
+        final var records = TestLogCapture.capture(AbstractProviderService.class,
+                () -> refusals.add(PROVIDER.callRefusedFinish("content_filter")));
+        assertOneWarning(records, "Test Provider", "content_filter");
+        assertEquals(1, refusals.size());
+        assertTrue(Objects.requireNonNull(refusals.get(0).getMessage()).contains("content_filter"));
+    }
+
+    @Test
+    @DisplayName("refusedFinish escapes line breaks in the provider's reason in the log")
+    void testRefusedFinish_escapesReason() {
+        final var records =
+                TestLogCapture.capture(AbstractProviderService.class, () -> PROVIDER.callRefusedFinish("bad\nreason"));
+        assertOneWarning(records, "bad\\nreason");
+    }
+
+    @Test
+    @DisplayName("refusedFinish quotes at most the first 64 code points of a longer reason")
+    void testRefusedFinish_capsReason() {
+        final var kept = Character.toString(0x1F600).repeat(64);
+        final var refusals = new ArrayList<NonRetryableProviderException>();
+        final var records = TestLogCapture.capture(AbstractProviderService.class,
+                () -> refusals.add(PROVIDER.callRefusedFinish(kept + "TAIL")));
+        assertOneWarning(records, kept + "...)");
+        final var message = Objects.requireNonNull(refusals.get(0).getMessage());
+        assertTrue(message.endsWith("(finish reason: " + kept + "...)"), message);
+    }
+
+    @Test
+    @DisplayName("refusedFinish quotes a reason of exactly 64 code points whole, with no cut mark")
+    void testRefusedFinish_atCap() {
+        final var whole = Character.toString(0x1F600).repeat(64);
+        final var refusals = new ArrayList<NonRetryableProviderException>();
+        final var records = TestLogCapture.capture(AbstractProviderService.class,
+                () -> refusals.add(PROVIDER.callRefusedFinish(whole)));
+        assertOneWarning(records, whole + ")");
+        final var message = Objects.requireNonNull(refusals.get(0).getMessage());
+        assertTrue(message.endsWith("(finish reason: " + whole + ")"), message);
     }
 
     @Test

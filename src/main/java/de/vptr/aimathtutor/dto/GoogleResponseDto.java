@@ -1,6 +1,7 @@
 package de.vptr.aimathtutor.dto;
 
 import java.util.List;
+import java.util.Set;
 
 import jakarta.annotation.Nullable;
 
@@ -10,6 +11,11 @@ import com.fasterxml.jackson.annotation.JsonProperty;
  * Response DTO for Google AI API Based on Google REST API specification
  */
 public class GoogleResponseDto {
+
+    /** Finish reasons whose text is shown; any other non-null value is refused. */
+    private static final Set<String> ACCEPTED_FINISH_REASONS =
+            Set.of("STOP", "MAX_TOKENS", "CONTINUATION", "FINISH_REASON_UNSPECIFIED");
+
     @Nullable
     public List<Candidate> candidates;
 
@@ -75,32 +81,28 @@ public class GoogleResponseDto {
     }
 
     /**
-     * Check if the response was blocked due to safety filters
+     * Whether the reply was cut off at the token limit (Google reports {@code "MAX_TOKENS"}, or {@code "CONTINUATION"}
+     * for a reply that stopped at it and can be continued).
      */
-    public boolean isBlocked() {
-        if (this.candidates == null || this.candidates.isEmpty()) {
-            return false;
-        }
-
-        final var finishReason = this.candidates.get(0).finishReason;
-        return "SAFETY".equals(finishReason) || "BLOCKED".equals(finishReason);
+    public boolean isTruncated() {
+        final var reason = this.getFinishReason();
+        return "MAX_TOKENS".equals(reason) || "CONTINUATION".equals(reason);
     }
 
     /**
-     * Check if the response was truncated due to the token limit (Google reports {@code "MAX_TOKENS"} as the finish
-     * reason).
+     * Whether the reply stopped for a reason other than {@code STOP}, {@code MAX_TOKENS}, {@code CONTINUATION} or
+     * {@code FINISH_REASON_UNSPECIFIED}, such as a safety or policy stop or a value Google adds later. A missing reason
+     * is not refused.
      */
-    public boolean isTruncated() {
-        if (this.candidates == null || this.candidates.isEmpty()) {
-            return false;
-        }
-        return "MAX_TOKENS".equals(this.candidates.get(0).finishReason);
+    public boolean isRefused() {
+        final var reason = this.getFinishReason();
+        return reason != null && !ACCEPTED_FINISH_REASONS.contains(reason);
     }
 
     /**
      * Returns the finish reason of the first candidate.
      *
-     * @return the finish reason, or {@code null} if no candidates are present.
+     * @return the finish reason, or {@code null} if there is no candidate or it names none.
      */
     @Nullable
     public String getFinishReason() {

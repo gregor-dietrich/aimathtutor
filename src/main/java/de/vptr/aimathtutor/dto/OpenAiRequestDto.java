@@ -4,6 +4,7 @@ import java.util.List;
 
 import jakarta.annotation.Nullable;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
@@ -13,6 +14,7 @@ import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
  */
 @SuppressFBWarnings(value = "PA_PUBLIC_PRIMITIVE_ATTRIBUTE",
         justification = "Request DTO used for JSON mapping; public fields are intentional")
+@JsonInclude(JsonInclude.Include.NON_NULL)
 public class OpenAiRequestDto {
 
     @Nullable
@@ -22,11 +24,8 @@ public class OpenAiRequestDto {
     public List<Message> messages;
 
     @Nullable
-    public Double temperature; // 0.0 to 2.0
-
-    @Nullable
-    @JsonProperty("max_tokens")
-    public Integer maxTokens;
+    @JsonProperty("max_completion_tokens")
+    public Integer maxCompletionTokens;
 
     @Nullable
     @JsonProperty("response_format")
@@ -63,11 +62,10 @@ public class OpenAiRequestDto {
      * Helper method to create a simple chat request
      */
     public static OpenAiRequestDto createChatRequest(final String systemPrompt, final String userPrompt,
-            final String model, final Double temperature, final Integer maxTokens) {
+            final String model, final Integer maxCompletionTokens) {
         final var request = new OpenAiRequestDto();
         request.model = model;
-        request.temperature = temperature;
-        request.maxTokens = maxTokens;
+        request.maxCompletionTokens = maxCompletionTokens;
 
         request.messages = List.of(new Message("system", systemPrompt), new Message("user", userPrompt));
 
@@ -78,8 +76,8 @@ public class OpenAiRequestDto {
      * Helper method to create a JSON mode request (guarantees valid JSON response)
      */
     public static OpenAiRequestDto createJsonRequest(final String systemPrompt, final String userPrompt,
-            final String model, final Double temperature, final Integer maxTokens) {
-        final var request = createChatRequest(systemPrompt, userPrompt, model, temperature, maxTokens);
+            final String model, final Integer maxCompletionTokens) {
+        final var request = createChatRequest(systemPrompt, userPrompt, model, maxCompletionTokens);
         request.responseFormat = new ResponseFormat("json_object");
         return request;
     }

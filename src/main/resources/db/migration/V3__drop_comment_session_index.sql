@@ -3,7 +3,11 @@
 -- makes the comments trigger stamp last_edit only when the text changes (second section),
 -- moves each reply stored below another reply up to the top-level comment of its thread (third
 -- section), since threads are one level deep and deeper replies were never shown, and removes
--- the request for suggested next steps from the seeded math-tutoring prompt (last section).
+-- the request for suggested next steps from the seeded math-tutoring prompt (fourth section).
+-- It also moves the seeded OpenAI model from gpt-5-nano, which OpenAI shuts down on
+-- 2026-12-11, to gpt-6-luna, raises the seeded OpenAI token limit to 8192 because a reasoning
+-- model's reasoning counts against it, and deletes the OpenAI temperature setting, which
+-- requests no longer send (last section).
 --
 -- IF EXISTS: indexes on adopted databases may have been managed by hand (see V2), so it
 -- may already be gone.
@@ -85,3 +89,13 @@ IMPORTANT Guidelines:
 - Leave suggestedNextSteps empty unless specifically needed
 - Be specific about what they did, not generic
 - In the "message" field, write mathematical expressions in LaTeX: wrap inline math in single $...$ and display math in $$...$$';
+
+-- OpenAI shuts down gpt-5-nano on 2026-12-11; gpt-6-luna is its named replacement. Only rows
+-- still holding V1's seed value change, so a second run changes nothing and another model is
+-- kept; a limit an operator set to 2000 is raised too, since nothing tells it from the seed.
+UPDATE ai_config SET config_value = 'gpt-6-luna', version = version + 1
+WHERE config_key = 'openai.model' AND config_value = 'gpt-5-nano';
+UPDATE ai_config SET config_value = '8192', version = version + 1
+WHERE config_key = 'openai.max-tokens' AND config_value = '2000';
+-- OpenAI requests no longer send a temperature, and nothing reads this key.
+DELETE FROM ai_config WHERE config_key = 'openai.temperature';

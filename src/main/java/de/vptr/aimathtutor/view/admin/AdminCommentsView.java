@@ -55,6 +55,7 @@ import de.vptr.aimathtutor.util.AsyncDataLoader;
 import de.vptr.aimathtutor.util.DateTimeFormatterUtil;
 import de.vptr.aimathtutor.util.NotificationUtil;
 import de.vptr.aimathtutor.util.ServiceRejectionUtil;
+import de.vptr.aimathtutor.util.VisibleTextUtil;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 
 /**
@@ -286,17 +287,9 @@ public class AdminCommentsView extends AbstractAdminView {
 
     private static Span createContentCell(final CommentViewDto comment) {
         final var content = comment.content != null ? comment.content : "";
-        final var span = new Span(shorten(content, 50));
-        span.setTitle(shorten(content.trim(), 200));
+        final var span = new Span(VisibleTextUtil.shorten(content, 50));
+        span.setTitle(VisibleTextUtil.shorten(content.trim(), 200));
         return span;
-    }
-
-    /**
-     * Cuts a text to at most the given number of code points, marking a cut with "...", never inside a surrogate pair.
-     */
-    private static String shorten(final String text, final int maxCodePoints) {
-        return text.codePointCount(0, text.length()) > maxCodePoints
-                ? text.substring(0, text.offsetByCodePoints(0, maxCodePoints)) + "..." : text;
     }
 
     private static Span createStatusCell(final CommentViewDto comment) {

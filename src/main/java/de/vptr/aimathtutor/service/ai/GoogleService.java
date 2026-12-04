@@ -93,8 +93,8 @@ public class GoogleService extends AbstractProviderService {
     }
 
     /**
-     * Maps a response to the generated text: a non-200 status is an HTTP failure, a blocked response is refused for
-     * good, a truncated one is logged, and an empty text is refused.
+     * Maps a response to the generated text: a non-200 status is an HTTP failure, a reply stopped for an unexpected
+     * reason is refused for good, a truncated one is logged, and an empty text is refused.
      */
     private String readContent(final Response response) {
         final int statusCode = response.getStatus();
@@ -107,9 +107,8 @@ public class GoogleService extends AbstractProviderService {
         // Parse response
         final var googleResponse = response.readEntity(GoogleResponseDto.class);
 
-        if (googleResponse.isBlocked()) {
-            LOG.warn("Google response was blocked by safety filters");
-            throw new NonRetryableProviderException(this.getProviderName(), "Response blocked by safety filters");
+        if (googleResponse.isRefused()) {
+            throw this.refusedFinish(googleResponse.getFinishReason());
         }
 
         if (googleResponse.isTruncated()) {

@@ -72,7 +72,7 @@ class AiConfigEffectiveConfigTest {
         setStoredValue(this.aiConfigRepository, AiConfigKeys.OPENAI_MODEL, "stored-model");
         setStoredValue(this.aiConfigRepository, AiConfigKeys.GOOGLE_TEMPERATURE, "warm");
         setStoredValue(this.aiConfigRepository, AiConfigKeys.GOOGLE_MAX_TOKENS, "many");
-        setStoredValue(this.aiConfigRepository, AiConfigKeys.OPENAI_TEMPERATURE, "NaN");
+        setStoredValue(this.aiConfigRepository, AiConfigKeys.OLLAMA_TEMPERATURE, "NaN");
         this.entityManager.flush();
 
         final var config = this.aiConfigService.getEffectiveConfig();
@@ -80,7 +80,7 @@ class AiConfigEffectiveConfigTest {
         assertEquals("stored-model", config.get(AiConfigKeys.OPENAI_MODEL));
         assertEquals(defaults().get(AiConfigKeys.GOOGLE_TEMPERATURE), config.get(AiConfigKeys.GOOGLE_TEMPERATURE));
         assertEquals(defaults().get(AiConfigKeys.GOOGLE_MAX_TOKENS), config.get(AiConfigKeys.GOOGLE_MAX_TOKENS));
-        assertEquals(defaults().get(AiConfigKeys.OPENAI_TEMPERATURE), config.get(AiConfigKeys.OPENAI_TEMPERATURE));
+        assertEquals(defaults().get(AiConfigKeys.OLLAMA_TEMPERATURE), config.get(AiConfigKeys.OLLAMA_TEMPERATURE));
     }
 
     @Test
