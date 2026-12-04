@@ -145,7 +145,7 @@ public class ExerciseWorkspaceView extends HorizontalLayout implements BeforeEnt
         this.exerciseId = Objects.requireNonNull(this.exercise.id);
 
         // Check if exercise is published (students can only see published exercises)
-        if (!Boolean.TRUE.equals(this.exercise.published)) {
+        if (!this.exercise.published) {
             NotificationUtil.showError("This exercise is not available");
             event.rerouteTo(LessonsView.class);
             return;
@@ -181,7 +181,7 @@ public class ExerciseWorkspaceView extends HorizontalLayout implements BeforeEnt
         final var hintsSection = this.createHintsSection();
         this.addExerciseContent(leftPanel, header, hintsSection);
 
-        if (Boolean.TRUE.equals(this.exercise.commentable)) {
+        if (this.exercise.commentable) {
             this.addCommentsSection(leftPanel);
         }
 
@@ -352,7 +352,7 @@ public class ExerciseWorkspaceView extends HorizontalLayout implements BeforeEnt
     /** Adds the exercise content to the left panel, with the canvas only if Graspable Math is enabled. */
     private void addExerciseContent(final VerticalLayout leftPanel, final VerticalLayout header,
             final VerticalLayout hintsSection) {
-        if (Boolean.TRUE.equals(this.exercise.graspableEnabled)) {
+        if (this.exercise.graspableEnabled) {
             this.graspableCanvas = GraspableMathConnector.createCanvas();
 
             leftPanel.add(header, this.graspableCanvas, hintsSection);
@@ -395,7 +395,7 @@ public class ExerciseWorkspaceView extends HorizontalLayout implements BeforeEnt
         super.onAttach(attachEvent);
 
         // Initialize Graspable Math widget using external JavaScript (only if enabled)
-        if (this.currentSessionId != null && Boolean.TRUE.equals(this.exercise.graspableEnabled)) {
+        if (this.currentSessionId != null && this.exercise.graspableEnabled) {
             this.initializeGraspableMath();
         }
     }

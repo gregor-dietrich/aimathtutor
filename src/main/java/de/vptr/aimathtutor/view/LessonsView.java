@@ -178,7 +178,7 @@ public class LessonsView extends VerticalLayout implements BeforeEnterObserver {
         if (!exercises.isEmpty()) {
             final var exerciseGrid = this.createExerciseGrid(exercises);
             section.add(exerciseGrid);
-        } else if (lesson.childrenPublicIds == null || lesson.childrenPublicIds.isEmpty()) {
+        } else if (lesson.childrenPublicIds.isEmpty()) {
             final var noExercisesMsg = new Paragraph("No exercises available in this lesson yet.");
             noExercisesMsg.getStyle().set("color", "var(--vaadin-text-color-secondary)").set("font-style", "italic");
             section.add(noExercisesMsg);
@@ -191,9 +191,6 @@ public class LessonsView extends VerticalLayout implements BeforeEnterObserver {
     private void addChildSections(final VerticalLayout section, final LessonViewDto lesson, final int depth,
             final Map<String, LessonViewDto> lessonByPublicId,
             final Map<String, List<ExerciseViewDto>> exercisesByLesson, final Set<String> visited) {
-        if (lesson.childrenPublicIds == null) {
-            return;
-        }
         for (final String childId : lesson.childrenPublicIds) {
             if (visited.contains(childId)) {
                 continue;
@@ -262,7 +259,7 @@ public class LessonsView extends VerticalLayout implements BeforeEnterObserver {
         }
 
         // Graspable Math badge
-        if (Boolean.TRUE.equals(exercise.graspableEnabled)) {
+        if (exercise.graspableEnabled) {
             final var gmBadge = new Badge("📐 Interactive");
             gmBadge.addThemeVariants(BadgeVariant.SUCCESS);
             badgeLayout.add(gmBadge);

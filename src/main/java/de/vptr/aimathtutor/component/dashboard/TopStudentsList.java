@@ -59,7 +59,7 @@ public class TopStudentsList extends VerticalLayout {
             final var nameSpan = new Span(student.username != null ? student.username : "Unknown");
             nameSpan.getStyle().set("font-size", "13px").set("flex", "1");
 
-            final int count = student.completedSessions != null ? student.completedSessions : 0;
+            final int count = student.completedSessions;
             final var countSpan = new Span(count + " " + (count == 1 ? "session" : "sessions"));
             countSpan.getStyle().set("font-size", "12px").set("color", "var(--vaadin-text-color-secondary)");
 

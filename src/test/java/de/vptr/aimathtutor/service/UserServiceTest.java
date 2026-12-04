@@ -1478,8 +1478,8 @@ class UserServiceTest {
 
         final UserViewDto created = this.userService.createUser(dto);
         assertNotNull(created);
-        assertTrue(created.activated != null && created.activated);
-        assertTrue(created.banned != null && created.banned);
+        assertTrue(created.activated);
+        assertTrue(created.banned);
 
         final var saved = this.userRepository.findByPublicId(created.publicId).orElseThrow();
         assertTrue(saved.activated);

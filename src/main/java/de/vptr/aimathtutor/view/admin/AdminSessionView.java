@@ -220,10 +220,9 @@ public class AdminSessionView extends AbstractAdminView {
         final var duration = session.getFormattedDuration() != null ? session.getFormattedDuration() : "N/A";
         this.headerSubtitle.setText("(" + duration + ") Session ID: " + session.sessionId);
 
-        this.statusBadge.setText(Boolean.TRUE.equals(session.completed) ? "Completed" : "In Progress");
+        this.statusBadge.setText(session.completed ? "Completed" : "In Progress");
         this.statusBadge.removeThemeVariants(BadgeVariant.SUCCESS, BadgeVariant.CONTRAST);
-        this.statusBadge.addThemeVariants(
-                Boolean.TRUE.equals(session.completed) ? BadgeVariant.SUCCESS : BadgeVariant.CONTRAST);
+        this.statusBadge.addThemeVariants(session.completed ? BadgeVariant.SUCCESS : BadgeVariant.CONTRAST);
     }
 
     private void updateMetricCards(final StudentSessionViewDto session) {

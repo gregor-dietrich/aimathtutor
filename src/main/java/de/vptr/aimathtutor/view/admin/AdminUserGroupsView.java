@@ -172,8 +172,7 @@ public class AdminUserGroupsView extends AbstractAdminView {
             return nameSpan;
         }).setHeader("Name").setFlexGrow(2);
 
-        this.grid.addColumn(group -> group.userCount != null ? group.userCount : 0).setHeader("User Count")
-                .setWidth("120px").setFlexGrow(0);
+        this.grid.addColumn(group -> group.userCount).setHeader("User Count").setWidth("120px").setFlexGrow(0);
 
         // Add action column
         this.grid.addComponentColumn(this::createActionButtons).setHeader("Actions").setWidth("180px").setFlexGrow(0);

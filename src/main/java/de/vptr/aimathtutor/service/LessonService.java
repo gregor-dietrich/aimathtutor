@@ -82,8 +82,8 @@ public class LessonService {
                     .orElseThrow(() -> new ValidationException("Parent lesson not found"));
         }
 
-        final LessonEntity persisted = this.lessonRepository.persist(lesson);
-        return new LessonViewDto(persisted);
+        this.lessonRepository.persist(lesson);
+        return new LessonViewDto(lesson);
     }
 
     /**
@@ -119,8 +119,8 @@ public class LessonService {
         existingLesson.parent = lesson.parent == null ? null : this.requireValidParent(
                 this.lessonRepository.findByPublicId(lesson.parent.publicId).orElse(null), existingLesson);
 
-        final LessonEntity persisted = this.lessonRepository.persist(existingLesson);
-        return new LessonViewDto(persisted);
+        this.lessonRepository.persist(existingLesson);
+        return new LessonViewDto(existingLesson);
     }
 
     /**

@@ -13,18 +13,15 @@ public class UserGroupViewDto {
     public String publicId;
     @Nullable
     public String name;
-    @Nullable
-    public Long userCount;
+    public long userCount;
 
     /**
      * Constructs a UserGroupViewDto from a UserGroupEntity.
      */
-    public UserGroupViewDto(@Nullable final UserGroupEntity entity) {
-        if (entity != null) {
-            this.publicId = entity.publicId;
-            this.name = entity.name;
-            this.userCount = entity.getUserCount();
-        }
+    public UserGroupViewDto(final UserGroupEntity entity) {
+        this.publicId = entity.publicId;
+        this.name = entity.name;
+        this.userCount = entity.getUserCount();
     }
 
     /**

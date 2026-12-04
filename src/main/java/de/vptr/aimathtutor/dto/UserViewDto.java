@@ -23,10 +23,8 @@ public class UserViewDto {
     public String rankPublicId;
     @Nullable
     public String rankName;
-    @Nullable
-    public Boolean banned;
-    @Nullable
-    public Boolean activated;
+    public boolean banned;
+    public boolean activated;
     // activationKey is sensitive and not exposed in normal responses
     @Nullable
     public LocalDateTime created;
@@ -34,20 +32,18 @@ public class UserViewDto {
     /**
      * Constructs a UserViewDto from a UserEntity.
      */
-    public UserViewDto(@Nullable final UserEntity entity) {
-        if (entity != null) {
-            this.publicId = entity.publicId;
-            this.version = entity.version;
-            this.username = entity.username;
-            // password is NEVER exposed
-            this.email = entity.email;
-            this.rankPublicId = entity.rank != null ? entity.rank.publicId : null;
-            this.rankName = entity.rank != null ? entity.rank.name : null;
-            this.banned = entity.banned;
-            this.activated = entity.activated;
-            // activationKey is not exposed for security
-            this.created = entity.created;
-        }
+    public UserViewDto(final UserEntity entity) {
+        this.publicId = entity.publicId;
+        this.version = entity.version;
+        this.username = entity.username;
+        // password is NEVER exposed
+        this.email = entity.email;
+        this.rankPublicId = entity.rank != null ? entity.rank.publicId : null;
+        this.rankName = entity.rank != null ? entity.rank.name : null;
+        this.banned = entity.banned;
+        this.activated = entity.activated;
+        // activationKey is not exposed for security
+        this.created = entity.created;
     }
 
     /**

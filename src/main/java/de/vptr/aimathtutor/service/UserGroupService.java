@@ -93,7 +93,7 @@ public class UserGroupService {
             throw new ValidationException("Group not found");
         }
         final var metas = this.userGroupMetaRepository.findByGroupPublicIdWithUsers(groupPublicId);
-        return metas.stream().map(meta -> new UserViewDto(meta.user)).toList();
+        return metas.stream().map(meta -> new UserViewDto(Objects.requireNonNull(meta.user))).toList();
     }
 
     /**
@@ -114,7 +114,7 @@ public class UserGroupService {
             final String userPublicId) {
         this.permissionService.requireAdminView(credentials);
         final var metas = this.userGroupMetaRepository.findByUserPublicId(userPublicId);
-        return metas.stream().map(meta -> new UserGroupViewDto(meta.group)).toList();
+        return metas.stream().map(meta -> new UserGroupViewDto(Objects.requireNonNull(meta.group))).toList();
     }
 
     /**
