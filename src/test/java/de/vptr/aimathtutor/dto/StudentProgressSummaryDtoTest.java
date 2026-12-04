@@ -23,7 +23,7 @@ class StudentProgressSummaryDtoTest {
     @Test
     @DisplayName("The completion rate is the completed share of all sessions")
     void completionRateShare() {
-        assertEquals(String.format("%.1f%%", 100.0 / 3), summary(3, 1, 0.0, 0.0).getCompletionRatePercentage());
+        assertEquals(String.format("%.1f%%", 33.3), summary(3, 1, 0.0, 0.0).getCompletionRatePercentage());
         assertEquals(String.format("%.1f%%", 100.0), summary(4, 4, 0.0, 0.0).getCompletionRatePercentage());
     }
 
@@ -37,7 +37,7 @@ class StudentProgressSummaryDtoTest {
     @Test
     @DisplayName("The average actions are shown with one decimal")
     void formattedAverageActions() {
-        assertEquals(String.format("%.1f", 103.0 / 51), summary(1, 1, 103.0 / 51, 0.0).getFormattedAverageActions());
+        assertEquals(String.format("%.1f", 2.5), summary(1, 1, 2.46, 0.0).getFormattedAverageActions());
         assertEquals(String.format("%.1f", 0.0), summary(1, 1, 0.0, 0.0).getFormattedAverageActions());
     }
 }

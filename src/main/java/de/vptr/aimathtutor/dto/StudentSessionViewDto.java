@@ -68,11 +68,11 @@ public class StudentSessionViewDto {
     }
 
     /**
-     * Get the formatted duration (HH:mm:ss, mm:ss or Ns), or null for incomplete sessions
+     * Get the formatted duration (HH:mm:ss, mm:ss or Ns), or null for an incomplete session or one without a start or
+     * end time
      */
     @Nullable
     public String getFormattedDuration() {
-        // Incomplete sessions have no duration
         if (this.durationSeconds == null) {
             return null;
         }

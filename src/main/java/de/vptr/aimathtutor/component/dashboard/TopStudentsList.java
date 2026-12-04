@@ -2,8 +2,6 @@ package de.vptr.aimathtutor.component.dashboard;
 
 import java.util.List;
 
-import jakarta.annotation.Nullable;
-
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
@@ -20,9 +18,9 @@ public class TopStudentsList extends VerticalLayout {
      * Creates a top students list with the given student summaries.
      *
      * @param students
-     *            ordered list of top students (may be null or empty)
+     *            ordered list of top students (may be empty)
      */
-    public TopStudentsList(@Nullable final List<StudentProgressSummaryDto> students) {
+    public TopStudentsList(final List<StudentProgressSummaryDto> students) {
         setPadding(true);
         setSpacing(false);
         setWidthFull();
@@ -32,7 +30,7 @@ public class TopStudentsList extends VerticalLayout {
         title.addClassName(AppStyles.LIST_CARD_TITLE);
         add(title);
 
-        if (students == null || students.isEmpty()) {
+        if (students.isEmpty()) {
             final var empty = new Span("No student data available");
             empty.addClassName(AppStyles.LIST_CARD_EMPTY);
             add(empty);

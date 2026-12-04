@@ -9,8 +9,6 @@ import jakarta.annotation.Nullable;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
 
 import de.vptr.aimathtutor.entity.StudentSessionEntity;
 
@@ -38,15 +36,18 @@ class StudentSessionViewDtoTest {
         assertNull(view(true, null).getFormattedDuration());
     }
 
-    @ParameterizedTest(name = "{0} s is {1}")
-    @CsvSource({ "0, 0s", "45, 45s", "125, 02:05", "3605, 01:00:05" })
+    @Test
     @DisplayName("A completed session's duration is Ns, mm:ss or HH:mm:ss")
-    void formatsDuration(final long seconds, final String expected) {
-        assertEquals(expected, view(true, START.plusSeconds(seconds)).getFormattedDuration());
+    void formatsDuration() {
+        assertEquals("0s", view(true, START).getFormattedDuration());
+        assertEquals(String.format("%ds", 45), view(true, START.plusSeconds(45)).getFormattedDuration());
+        assertEquals(String.format("%02d:%02d", 2, 5), view(true, START.plusSeconds(125)).getFormattedDuration());
+        assertEquals(String.format("%02d:%02d:%02d", 1, 0, 5),
+                view(true, START.plusSeconds(3605)).getFormattedDuration());
     }
 
     @Test
-    @DisplayName("The success rate is 0% without actions")
+    @DisplayName("The success rate is zero without actions")
     void successRateWithoutActions() {
         final var dto = view(true, null);
 
