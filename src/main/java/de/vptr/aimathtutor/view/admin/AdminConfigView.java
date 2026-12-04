@@ -460,11 +460,10 @@ public class AdminConfigView extends AbstractAdminView {
             final Runnable onDone) {
         AsyncDataLoader.load(testCall, this, result -> {
             onDone.run();
-            final String msg = result.message != null ? result.message : "No response";
             if (result.success) {
-                NotificationUtil.showSuccess(msg);
+                NotificationUtil.showSuccess(result.message);
             } else {
-                NotificationUtil.showError(msg);
+                NotificationUtil.showError(result.message);
             }
             LOG.infof("%s connection test: %s", LogUtil.safe(providerName), LogUtil.safe(result.message));
         }, onDone, "Connection test failed. Please try again later.");

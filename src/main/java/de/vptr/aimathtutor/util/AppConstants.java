@@ -113,9 +113,6 @@ public final class AppConstants {
     /** Maximum exercise hints length. */
     public static final int EXERCISE_HINTS_MAX_LENGTH = 5000;
 
-    /** Minimum lesson name length. */
-    public static final int LESSON_NAME_MIN_LENGTH = 1;
-
     /** Maximum lesson name length. */
     public static final int LESSON_NAME_MAX_LENGTH = 255;
 

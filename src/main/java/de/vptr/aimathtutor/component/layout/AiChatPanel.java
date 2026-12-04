@@ -1,6 +1,5 @@
 package de.vptr.aimathtutor.component.layout;
 
-import java.util.Objects;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import jakarta.annotation.Nullable;
@@ -195,12 +194,12 @@ public class AiChatPanel extends VerticalLayout {
                 final var mathContent = new Div();
                 mathContent.getStyle().set("margin", "0").set("white-space", "pre-wrap");
                 messageDiv.add(mathContent);
-                final var text = message.message != null ? message.message : "";
-                UI.getCurrent().getPage().executeJs("if (typeof window.aiMathRender === 'function') {"
-                        + "  window.aiMathRender($0, $1);" + "} else {" + "  $0.textContent = $1;" + "}",
-                        mathContent.getElement(), text);
+                UI.getCurrent().getPage().executeJs(
+                        "if (typeof window.aiMathRender === 'function') {" + "  window.aiMathRender($0, $1);"
+                                + "} else {" + "  $0.textContent = $1;" + "}",
+                        mathContent.getElement(), message.message);
             } else {
-                final var messagePara = new Paragraph(Objects.toString(message.message, ""));
+                final var messagePara = new Paragraph(message.message);
                 messagePara.getStyle().set("margin", "0").set("white-space", "pre-wrap");
                 messageDiv.add(messagePara);
             }

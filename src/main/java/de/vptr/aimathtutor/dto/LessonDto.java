@@ -1,9 +1,7 @@
 package de.vptr.aimathtutor.dto;
 
 import jakarta.annotation.Nullable;
-import jakarta.validation.constraints.Size;
 
-import de.vptr.aimathtutor.util.AppConstants;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 
 /**
@@ -17,8 +15,6 @@ public class LessonDto {
     public String publicId;
 
     @Nullable
-    @Size(min = AppConstants.LESSON_NAME_MIN_LENGTH, max = AppConstants.LESSON_NAME_MAX_LENGTH,
-            message = "Name must be between {min} and {max} characters")
     public String name;
 
     @Nullable

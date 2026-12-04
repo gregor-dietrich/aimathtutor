@@ -387,17 +387,13 @@ public class AiConfigService {
      * Validates one update, outside any DB transaction so a slow DNS resolution holds no connection.
      *
      * @throws ValidationException
-     *             if the key is null or the value is invalid or holds U+0000
+     *             if the value is invalid or holds U+0000
      */
-    private void validateUpdate(@Nullable final String configKey, @Nullable final String configValue) {
+    private void validateUpdate(final String configKey, final String configValue) {
         try {
-            if (configKey == null) {
-                throw new IllegalArgumentException("Configuration key cannot be null");
-            }
             StoredTextUtil.requireNoNul(configValue);
             this.validateConfigValue(configKey, configValue);
-            if (configValue != null && !configValue.isBlank()
-                    && (configKey.endsWith(".base-url") || configKey.endsWith(".url"))) {
+            if (!configValue.isBlank() && (configKey.endsWith(".base-url") || configKey.endsWith(".url"))) {
                 this.validateUrlSafe(configKey, configValue);
             }
         } catch (final IllegalArgumentException e) {
@@ -416,11 +412,11 @@ public class AiConfigService {
      * @throws IllegalArgumentException
      *             if validation fails
      */
-    private void validateConfigValue(final String configKey, @Nullable final String configValue) {
+    private void validateConfigValue(final String configKey, final String configValue) {
         // Fetch the entity to get its declared type and optionality
         final var existingEntity = this.aiConfigRepository.findByConfigKey(configKey);
 
-        if (configValue == null || configValue.isBlank()) {
+        if (configValue.isBlank()) {
             // Empty is refused only for an existing, non-optional setting
             if (existingEntity.isPresent() && !existingEntity.get().isOptional) {
                 throw new IllegalArgumentException("Configuration '" + configKey + "' does not allow empty values");
