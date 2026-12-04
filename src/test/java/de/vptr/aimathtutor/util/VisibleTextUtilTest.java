@@ -1,5 +1,6 @@
 package de.vptr.aimathtutor.util;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -7,6 +8,7 @@ import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.NullSource;
@@ -50,5 +52,32 @@ class VisibleTextUtilTest {
     @DisplayName("displaysAsBlank is false when a letter, number, punctuation mark or symbol is present")
     void displaysAsBlank_visible(final String text) {
         assertFalse(VisibleTextUtil.displaysAsBlank(text));
+    }
+
+    @Test
+    @DisplayName("shorten returns a text of exactly the limit unchanged")
+    void shorten_atLimit() {
+        assertEquals("abcde", VisibleTextUtil.shorten("abcde", 5));
+    }
+
+    @Test
+    @DisplayName("shorten cuts a text one code point over the limit and marks the cut")
+    void shorten_overLimit() {
+        assertEquals("abcde...", VisibleTextUtil.shorten("abcdef", 5));
+    }
+
+    @Test
+    @DisplayName("shorten cuts supplementary characters by code points, never inside a surrogate pair")
+    void shorten_supplementary() {
+        final var emoji = Character.toString(0x1F600);
+        assertEquals(emoji.repeat(3) + "...", VisibleTextUtil.shorten(emoji.repeat(4), 3));
+    }
+
+    @Test
+    @DisplayName("shorten leaves a text unchanged whose UTF-16 length is over the limit but whose code points are not")
+    void shorten_utf16LongerThanLimit() {
+        final var emoji = Character.toString(0x1F600).repeat(3);
+        assertEquals(6, emoji.length());
+        assertEquals(emoji, VisibleTextUtil.shorten(emoji, 3));
     }
 }

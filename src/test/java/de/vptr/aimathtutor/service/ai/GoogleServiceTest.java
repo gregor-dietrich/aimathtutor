@@ -8,7 +8,6 @@ import static org.mockito.Mockito.when;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
-import java.util.concurrent.atomic.AtomicReference;
 
 import jakarta.annotation.Nullable;
 import jakarta.inject.Inject;
@@ -122,9 +121,14 @@ class GoogleServiceTest extends AbstractJaxRsAiServiceTest {
     }
 
     private void stubReply(@Nullable final String text, @Nullable final String finishReason) {
+        this.stubReply(text, finishReason, false);
+    }
+
+    private void stubReply(@Nullable final String text, @Nullable final String finishReason, final boolean thought) {
         when(this.mockResponse.getStatus()).thenReturn(200);
         final var part = new GoogleResponseDto.Part();
         part.text = text;
+        part.thought = thought;
         final var content = new GoogleResponseDto.Content();
         content.parts = List.of(part);
         final var candidate = new GoogleResponseDto.Candidate();
@@ -175,37 +179,16 @@ class GoogleServiceTest extends AbstractJaxRsAiServiceTest {
     void testGenerateContentTokenLimitBlank(final String text) {
         this.stubReply(text, "MAX_TOKENS");
 
-        this.assertTokenLimitThenEmpty();
+        assertOneWarningThenEmptyReply(GoogleService.class, "MAX_TOKENS",
+                () -> this.googleService.generateContent("Test prompt"));
     }
 
     @Test
     @DisplayName("generateContent should log the token-limit warning, then refuse a reply cut while thinking")
     void testGenerateContentTokenLimitThoughtOnly() {
-        when(this.mockResponse.getStatus()).thenReturn(200);
-        final var part = new GoogleResponseDto.Part();
-        part.text = "Reasoning only";
-        part.thought = true;
-        final var content = new GoogleResponseDto.Content();
-        content.parts = List.of(part);
-        final var candidate = new GoogleResponseDto.Candidate();
-        candidate.content = content;
-        candidate.finishReason = "MAX_TOKENS";
-        final var googleResponse = new GoogleResponseDto();
-        googleResponse.candidates = List.of(candidate);
-        when(this.mockResponse.readEntity(GoogleResponseDto.class)).thenReturn(googleResponse);
+        this.stubReply("Reasoning only", "MAX_TOKENS", true);
 
-        this.assertTokenLimitThenEmpty();
-    }
-
-    private void assertTokenLimitThenEmpty() {
-        final var failure = new AtomicReference<NonRetryableProviderException>();
-        final var warnings = TestLogCapture.warnings(GoogleService.class,
-                () -> failure.set(assertThrowsExactly(NonRetryableProviderException.class,
-                        () -> this.googleService.generateContent("Test prompt"))));
-
-        assertEquals(1, warnings.size(), warnings.toString());
-        assertTrue(warnings.get(0).contains("MAX_TOKENS"), warnings.get(0));
-        assertTrue(
-                Objects.requireNonNull(Objects.requireNonNull(failure.get()).getMessage()).contains("Empty response"));
+        assertOneWarningThenEmptyReply(GoogleService.class, "MAX_TOKENS",
+                () -> this.googleService.generateContent("Test prompt"));
     }
 }

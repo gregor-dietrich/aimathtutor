@@ -13,8 +13,6 @@ import static org.mockito.Mockito.when;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
-import java.util.concurrent.atomic.AtomicReference;
 
 import jakarta.annotation.Nullable;
 import jakarta.inject.Inject;
@@ -44,12 +42,15 @@ class OllamaServiceTest extends AbstractJaxRsAiServiceTest {
     }
 
     private void stubSuccessResponse() {
+        this.stubReply("Ollama response", true, null);
+    }
+
+    private void stubReply(final String response, final boolean done, @Nullable final String doneReason) {
         when(this.mockResponse.getStatus()).thenReturn(200);
-
         final var ollamaResponse = new OllamaResponseDto();
-        ollamaResponse.response = "Ollama response";
-        ollamaResponse.done = true;
-
+        ollamaResponse.response = response;
+        ollamaResponse.done = done;
+        ollamaResponse.doneReason = doneReason;
         when(this.mockResponse.readEntity(OllamaResponseDto.class)).thenReturn(ollamaResponse);
     }
 
@@ -160,24 +161,14 @@ class OllamaServiceTest extends AbstractJaxRsAiServiceTest {
     @Test
     @DisplayName("generateContent should refuse a 200 response with empty content for good")
     void testGenerateContentEmptyContent() {
-        when(this.mockResponse.getStatus()).thenReturn(200);
-
-        final var ollamaResponse = new OllamaResponseDto();
-        ollamaResponse.response = "";
-        ollamaResponse.done = true;
-        when(this.mockResponse.readEntity(OllamaResponseDto.class)).thenReturn(ollamaResponse);
+        this.stubReply("", true, null);
 
         assertThrowsExactly(NonRetryableProviderException.class,
                 () -> this.ollamaService.generateContent("Test prompt"));
     }
 
     private List<String> generateWarnings(@Nullable final String doneReason, final boolean done) {
-        when(this.mockResponse.getStatus()).thenReturn(200);
-        final var ollamaResponse = new OllamaResponseDto();
-        ollamaResponse.response = "Ollama response";
-        ollamaResponse.done = done;
-        ollamaResponse.doneReason = doneReason;
-        when(this.mockResponse.readEntity(OllamaResponseDto.class)).thenReturn(ollamaResponse);
+        this.stubReply("Ollama response", done, doneReason);
 
         final var results = new ArrayList<String>();
         final var warnings = TestLogCapture.warnings(OllamaService.class,
@@ -209,21 +200,9 @@ class OllamaServiceTest extends AbstractJaxRsAiServiceTest {
     @Test
     @DisplayName("generateContent should log the truncation, then refuse an empty reply cut at the limit")
     void testGenerateContentLengthDoneReasonEmpty() {
-        when(this.mockResponse.getStatus()).thenReturn(200);
-        final var ollamaResponse = new OllamaResponseDto();
-        ollamaResponse.response = "";
-        ollamaResponse.done = true;
-        ollamaResponse.doneReason = "length";
-        when(this.mockResponse.readEntity(OllamaResponseDto.class)).thenReturn(ollamaResponse);
+        this.stubReply("", true, "length");
 
-        final var failure = new AtomicReference<NonRetryableProviderException>();
-        final var warnings = TestLogCapture.warnings(OllamaService.class,
-                () -> failure.set(assertThrowsExactly(NonRetryableProviderException.class,
-                        () -> this.ollamaService.generateContent("Test prompt"))));
-
-        assertEquals(1, warnings.size(), warnings.toString());
-        assertTrue(warnings.get(0).contains("done_reason=length"), warnings.get(0));
-        assertTrue(
-                Objects.requireNonNull(Objects.requireNonNull(failure.get()).getMessage()).contains("Empty response"));
+        assertOneWarningThenEmptyReply(OllamaService.class, "done_reason=length",
+                () -> this.ollamaService.generateContent("Test prompt"));
     }
 }

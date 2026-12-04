@@ -12,6 +12,7 @@ import org.jboss.logging.Logger;
 
 import de.vptr.aimathtutor.exception.NonRetryableProviderException;
 import de.vptr.aimathtutor.util.LogUtil;
+import de.vptr.aimathtutor.util.VisibleTextUtil;
 
 /**
  * Base class for AI provider services (OpenAI, Google, Ollama).
@@ -21,7 +22,7 @@ public abstract class AbstractProviderService {
     private static final Logger LOG = Logger.getLogger(AbstractProviderService.class);
 
     /** Code points of a finish reason a refusal quotes; the longest documented value has 25. */
-    static final int MAX_QUOTED_FINISH_REASON = 64;
+    private static final int MAX_QUOTED_FINISH_REASON = 64;
 
     @Inject
     protected AiConfigService aiConfigService;
@@ -162,10 +163,8 @@ public abstract class AbstractProviderService {
      * quoted.
      */
     protected NonRetryableProviderException refusedFinish(@Nullable final String finishReason) {
-        final var quoted = finishReason == null
-                || finishReason.codePointCount(0, finishReason.length()) <= MAX_QUOTED_FINISH_REASON ? finishReason
-                        : finishReason.substring(0, finishReason.offsetByCodePoints(0, MAX_QUOTED_FINISH_REASON))
-                                + "...";
+        final var quoted =
+                finishReason == null ? null : VisibleTextUtil.shorten(finishReason, MAX_QUOTED_FINISH_REASON);
         return this.logged(new NonRetryableProviderException(this.getProviderName(),
                 "Reply stopped by the provider (finish reason: " + quoted + ")"));
     }

@@ -196,13 +196,25 @@ class AbstractProviderServiceTest {
     @Test
     @DisplayName("refusedFinish quotes at most the first 64 code points of a longer reason")
     void testRefusedFinish_capsReason() {
-        final var kept = Character.toString(0x1F600).repeat(AbstractProviderService.MAX_QUOTED_FINISH_REASON);
+        final var kept = Character.toString(0x1F600).repeat(64);
         final var refusals = new ArrayList<NonRetryableProviderException>();
         final var records = TestLogCapture.capture(AbstractProviderService.class,
                 () -> refusals.add(PROVIDER.callRefusedFinish(kept + "TAIL")));
         assertOneWarning(records, kept + "...)");
         final var message = Objects.requireNonNull(refusals.get(0).getMessage());
         assertTrue(message.endsWith("(finish reason: " + kept + "...)"), message);
+    }
+
+    @Test
+    @DisplayName("refusedFinish quotes a reason of exactly 64 code points whole, with no cut mark")
+    void testRefusedFinish_atCap() {
+        final var whole = Character.toString(0x1F600).repeat(64);
+        final var refusals = new ArrayList<NonRetryableProviderException>();
+        final var records = TestLogCapture.capture(AbstractProviderService.class,
+                () -> refusals.add(PROVIDER.callRefusedFinish(whole)));
+        assertOneWarning(records, whole + ")");
+        final var message = Objects.requireNonNull(refusals.get(0).getMessage());
+        assertTrue(message.endsWith("(finish reason: " + whole + ")"), message);
     }
 
     @Test

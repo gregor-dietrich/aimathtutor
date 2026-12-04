@@ -5,7 +5,7 @@ import java.util.regex.Pattern;
 import jakarta.annotation.Nullable;
 
 /**
- * Decides whether a text displays as blank.
+ * Decides how a text displays: whether it displays as blank, and how to shorten it without cutting a character in two.
  *
  * <p>
  * A text displays as blank when it is {@code null}, or holds no code point whose general category is a letter, number,
@@ -40,5 +40,19 @@ public final class VisibleTextUtil {
      */
     public static boolean displaysAsBlank(@Nullable final String text) {
         return text == null || !VISIBLE.matcher(text).find();
+    }
+
+    /**
+     * Cuts a text to at most the given number of code points, marking a cut with "...", never inside a surrogate pair.
+     *
+     * @param text
+     *            the text to shorten
+     * @param maxCodePoints
+     *            the most code points to keep
+     * @return the text, or its first {@code maxCodePoints} code points followed by "..." when it is longer
+     */
+    public static String shorten(final String text, final int maxCodePoints) {
+        return text.codePointCount(0, text.length()) > maxCodePoints
+                ? text.substring(0, text.offsetByCodePoints(0, maxCodePoints)) + "..." : text;
     }
 }

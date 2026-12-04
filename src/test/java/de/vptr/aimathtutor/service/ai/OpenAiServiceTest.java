@@ -15,7 +15,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
-import java.util.concurrent.atomic.AtomicReference;
 
 import jakarta.annotation.Nullable;
 import jakarta.inject.Inject;
@@ -291,14 +290,8 @@ class OpenAiServiceTest extends AbstractJaxRsAiServiceTest {
     void testTruncatedEmptyReply() {
         this.stubReply("", "length");
 
-        final var failure = new AtomicReference<NonRetryableProviderException>();
-        final var warnings = TestLogCapture.warnings(OpenAiService.class,
-                () -> failure.set(assertThrowsExactly(NonRetryableProviderException.class,
-                        () -> this.openAiService.generateContent("Test prompt"))));
-
-        assertTrue(
-                Objects.requireNonNull(Objects.requireNonNull(failure.get()).getMessage()).contains("Empty response"));
-        assertTrue(warnings.get(0).contains("truncated"), warnings.toString());
+        assertOneWarningThenEmptyReply(OpenAiService.class, "truncated",
+                () -> this.openAiService.generateContent("Test prompt"));
     }
 
     @ParameterizedTest

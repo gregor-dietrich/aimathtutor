@@ -358,8 +358,8 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
   signed-in user's browser sends math actions or questions bounds those rows.
   They are kept so that a session's details show every action the student
   took, refused ones included. A call that fails for good
-  (`NonRetryableProviderException`, such as a reply refused for its finish
-  reason) saves no row. How large each row may be, and the
+  (`NonRetryableProviderException`, such as a reply the provider stopped for
+  an unexpected finish reason) saves no row. How large each row may be, and the
   session-details page reading all of a session's rows at once, are not
   accepted here (#421). Reopen it (count every saved call against a limit, or
   stop saving those no limit counts) if the growth of `ai_interactions` or
