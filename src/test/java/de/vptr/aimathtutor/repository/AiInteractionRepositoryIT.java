@@ -20,14 +20,13 @@ public class AiInteractionRepositoryIT extends AbstractRepositoryIT {
     @Inject
     AiInteractionRepository aiInteractionRepository;
 
-    private AiInteractionEntity createInteraction(final String sessionId, final String suffix) {
+    private void createInteraction(final String sessionId, final String suffix) {
         final AiInteractionEntity interaction = new AiInteractionEntity();
         interaction.sessionId = sessionId;
         interaction.eventType = "simplify_" + suffix;
         interaction.feedbackType = "POSITIVE";
         interaction.actionCorrect = true;
         this.aiInteractionRepository.persist(interaction);
-        return interaction;
     }
 
     @Test
@@ -51,21 +50,13 @@ public class AiInteractionRepositoryIT extends AbstractRepositoryIT {
 
     @Test
     @TestTransaction
-    public void testPersist_returnsPersistedEntity() {
+    public void testPersist_setsIdAndPublicId() {
         final AiInteractionEntity interaction = new AiInteractionEntity();
         interaction.sessionId = "sess-persist";
         interaction.eventType = "expand";
         interaction.feedbackType = "HINT";
-        final AiInteractionEntity result = this.aiInteractionRepository.persist(interaction);
-        Assertions.assertNotNull(result);
-        Assertions.assertNotNull(result.id);
-        Assertions.assertNotNull(result.publicId);
-    }
-
-    @SuppressWarnings("NullAway")
-    @Test
-    @TestTransaction
-    public void testPersist_null() {
-        Assertions.assertNull(this.aiInteractionRepository.persist(null));
+        this.aiInteractionRepository.persist(interaction);
+        Assertions.assertNotNull(interaction.id);
+        Assertions.assertNotNull(interaction.publicId);
     }
 }

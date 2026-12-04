@@ -188,7 +188,6 @@ class LogEscapingFilterTest {
 
     @Test
     @DisplayName("a null stack trace or a null frame is replaced by a copy without frames")
-    @SuppressWarnings("NullAway")
     void testNullFrames() {
         for (final StackTraceElement[] frames : new StackTraceElement[][] { null, { null } }) {
             final var broken = new RuntimeException("broken\nframes") {

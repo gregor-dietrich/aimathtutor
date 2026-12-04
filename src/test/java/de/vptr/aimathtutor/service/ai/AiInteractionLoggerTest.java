@@ -261,7 +261,6 @@ class AiInteractionLoggerTest {
                 "Two records should still be persisted when user/exercise not found");
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @DisplayName("logQuestionInteraction links both records to the looked-up user and exercise")
     @TestTransaction

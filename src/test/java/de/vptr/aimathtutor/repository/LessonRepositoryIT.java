@@ -126,17 +126,9 @@ public class LessonRepositoryIT {
     public void testPersist_setsIdAndPublicId() {
         final LessonEntity lesson = new LessonEntity();
         lesson.name = "Persist Test";
-        final LessonEntity result = this.lessonRepository.persist(lesson);
-        Assertions.assertNotNull(result);
-        Assertions.assertNotNull(result.id);
-        Assertions.assertNotNull(result.publicId);
-    }
-
-    @Test
-    @TestTransaction
-    @SuppressWarnings("NullAway")
-    public void testPersist_null() {
-        Assertions.assertNull(this.lessonRepository.persist(null));
+        this.lessonRepository.persist(lesson);
+        Assertions.assertNotNull(lesson.id);
+        Assertions.assertNotNull(lesson.publicId);
     }
 
     @Test

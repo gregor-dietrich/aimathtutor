@@ -111,7 +111,7 @@ class StudentSessionRepositoryTest {
         assertTrue(results.stream().anyMatch(s -> s.user != null && "student1".equals(s.user.username)));
     }
 
-    private StudentSessionEntity createAndPersistSession(final UserEntity user, final ExerciseEntity exercise) {
+    private void createAndPersistSession(final UserEntity user, final ExerciseEntity exercise) {
         final var session = new StudentSessionEntity();
         session.sessionId = UlidUtil.generate();
         session.user = user;
@@ -119,14 +119,12 @@ class StudentSessionRepositoryTest {
         session.publicId = UlidUtil.generate();
         this.studentSessionRepository.persist(session);
         this.studentSessionRepository.flush();
-        return session;
     }
 
     @SuppressWarnings("NullAway")
     @Test
-    @DisplayName("Null handling in repository methods and persist(null) is a no-op")
+    @DisplayName("Null handling in repository methods")
     void testNullHandling() {
-        this.studentSessionRepository.persist(null);
         assertNull(this.studentSessionRepository.findBySessionId(null));
         assertNull(this.studentSessionRepository.findBySessionIdWithRelations(null));
         assertTrue(this.studentSessionRepository.findByUserId(null).isEmpty());

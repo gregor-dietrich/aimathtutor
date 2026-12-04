@@ -2,7 +2,6 @@ package de.vptr.aimathtutor.repository;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import jakarta.inject.Inject;
@@ -21,12 +20,10 @@ class LessonRepositoryTest {
     @Inject
     LessonRepository lessonRepository;
 
-    @SuppressWarnings("NullAway")
     @Test
-    @DisplayName("Null handling for repository methods")
+    @DisplayName("findByPublicId(null) finds nothing")
     void testNullHandling() {
         assertTrue(this.lessonRepository.findByPublicId(null).isEmpty());
-        assertNull(this.lessonRepository.persist(null));
     }
 
     @Test

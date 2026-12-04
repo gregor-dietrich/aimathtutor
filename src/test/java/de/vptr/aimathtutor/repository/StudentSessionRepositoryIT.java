@@ -299,14 +299,6 @@ public class StudentSessionRepositoryIT extends AbstractRepositoryIT {
         Assertions.assertNotNull(this.sessionRepository.findCompletedSessionsByExercise());
     }
 
-    @SuppressWarnings("NullAway")
-    @Test
-    @TestTransaction
-    public void testPersist_null_doesNotThrow() {
-        Assertions.assertDoesNotThrow(() -> this.sessionRepository.persist(null));
-    }
-
-    @SuppressWarnings("NullAway")
     @Test
     @TestTransaction
     public void testSearchByUserOrExerciseTerm_null() {

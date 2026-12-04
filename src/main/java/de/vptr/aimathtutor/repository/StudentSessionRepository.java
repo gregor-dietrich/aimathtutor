@@ -427,13 +427,10 @@ public class StudentSessionRepository extends AbstractRepository {
      * Persist a new student session entity.
      *
      * @param session
-     *            entity to persist; ignored if null
+     *            entity to persist
      */
     @Transactional
     public void persist(final StudentSessionEntity session) {
-        if (session == null) {
-            return;
-        }
         this.em.persist(session);
     }
 }

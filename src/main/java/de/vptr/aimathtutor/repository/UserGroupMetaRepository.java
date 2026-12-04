@@ -94,13 +94,10 @@ public class UserGroupMetaRepository extends AbstractRepository {
      * Persists a user group membership entity to the database.
      *
      * @param meta
-     *            the user group membership to persist; null values are ignored
+     *            the user group membership to persist
      */
     @Transactional
     public void persist(final UserGroupMetaEntity meta) {
-        if (meta == null) {
-            return;
-        }
         this.em.persist(meta);
     }
 
@@ -108,13 +105,10 @@ public class UserGroupMetaRepository extends AbstractRepository {
      * Deletes a user group membership entity from the database.
      *
      * @param meta
-     *            the user group membership to delete; null values are ignored
+     *            the user group membership to delete
      */
     @Transactional
     public void delete(final UserGroupMetaEntity meta) {
-        if (meta == null) {
-            return;
-        }
         final var managed = this.em.find(UserGroupMetaEntity.class, meta.id);
         if (managed != null) {
             this.em.remove(managed);

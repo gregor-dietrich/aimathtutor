@@ -237,7 +237,6 @@ class AnalyticsServiceTest {
         assertNull(result);
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @TestTransaction
     @DisplayName("getAiInteractionsBySession returns the session's interaction with user, exercise and event type")
@@ -460,7 +459,6 @@ class AnalyticsServiceTest {
         assertEquals(0.0, summary.successRate);
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @TestTransaction
     @DisplayName("getUsersProgressSummaryBySearch counts a new session once")
@@ -608,7 +606,6 @@ class AnalyticsServiceTest {
         assertTrue(recent.size() <= 10, "Should not exceed the limit");
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @TestTransaction
     @DisplayName("getTopStudentsByCompletion returns top students sorted by completion")
@@ -622,7 +619,6 @@ class AnalyticsServiceTest {
         }
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @TestTransaction
     @DisplayName("getUsersProgressSummaryByDateRange includes users active in range and excludes those outside")

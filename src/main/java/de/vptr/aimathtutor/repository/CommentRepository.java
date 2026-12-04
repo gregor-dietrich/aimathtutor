@@ -101,17 +101,11 @@ public class CommentRepository extends AbstractRepository {
      * Persists a comment entity to the database.
      *
      * @param comment
-     *            the comment to persist; null values are ignored
-     * @return the persisted {@link CommentEntity}, or null if the input was null
+     *            the comment to persist
      */
     @Transactional
-    @Nullable
-    public CommentEntity persist(final CommentEntity comment) {
-        if (comment == null) {
-            return null;
-        }
+    public void persist(final CommentEntity comment) {
         this.em.persist(comment);
-        return comment;
     }
 
     /**

@@ -77,14 +77,13 @@ class UserGroupMetaRepositoryTest {
         assertTrue(results.stream().anyMatch(m -> "student1".equals(m.user.username)));
     }
 
-    private UserGroupMetaEntity createAndPersistMeta(final UserEntity user, final UserGroupEntity group) {
+    private void createAndPersistMeta(final UserEntity user, final UserGroupEntity group) {
         final var meta = new UserGroupMetaEntity();
         meta.user = user;
         meta.group = group;
         meta.publicId = UlidUtil.generate();
         this.userGroupMetaRepository.persist(meta);
         this.userGroupMetaRepository.flush();
-        return meta;
     }
 
     @SuppressWarnings("NullAway")
@@ -95,7 +94,5 @@ class UserGroupMetaRepositoryTest {
         assertTrue(this.userGroupMetaRepository.findByGroupPublicIdWithUsers(null).isEmpty());
         assertNull(this.userGroupMetaRepository.findByUserPublicIdAndGroupPublicId(null, "foo"));
         assertNull(this.userGroupMetaRepository.findByUserPublicIdAndGroupPublicId("bar", null));
-        this.userGroupMetaRepository.persist(null);
-        this.userGroupMetaRepository.delete(null);
     }
 }

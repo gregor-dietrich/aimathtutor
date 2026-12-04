@@ -142,7 +142,6 @@ class CommentRateLimitServiceTest {
     }
 
     /** Persists {@code count} comments by {@code user} on exercise 1, backdated so the 5-second window is clear. */
-    @SuppressWarnings("NullAway")
     private void seedBackdatedComments(final UserEntity user, final int count) {
         assertEquals(0L,
                 this.em.createQuery("SELECT COUNT(c) FROM CommentEntity c WHERE c.user.id = :id", Long.class)

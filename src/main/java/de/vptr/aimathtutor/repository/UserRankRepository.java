@@ -75,13 +75,10 @@ public class UserRankRepository extends AbstractRepository {
      * Persists a user rank entity to the database.
      *
      * @param rank
-     *            the user rank to persist; null values are ignored
+     *            the user rank to persist
      */
     @Transactional
     public void persist(final UserRankEntity rank) {
-        if (rank == null) {
-            return;
-        }
         this.em.persist(rank);
     }
 

@@ -54,7 +54,6 @@ class AiConfigHostResolutionTest {
     private SessionCredentials credentials;
 
     @BeforeEach
-    @SuppressWarnings("NullAway")
     void setUp() throws UnknownHostException {
         this.aiConfigService.clearCache();
         when(this.hostResolver.resolveAll(anyString())).thenCallRealMethod();

@@ -129,18 +129,12 @@ public class UserRepository extends AbstractRepository {
      * {@code email} so the blind index stays consistent with the encrypted column.
      *
      * @param user
-     *            the user to persist; null values are ignored
-     * @return the persisted {@link UserEntity}, or null if the input was null
+     *            the user to persist
      */
     @Transactional
-    @Nullable
-    public UserEntity persist(final UserEntity user) {
-        if (user == null) {
-            return null;
-        }
+    public void persist(final UserEntity user) {
         user.emailBlindIndex = this.encryptionService.generateBlindIndex(user.email);
         this.em.persist(user);
-        return user;
     }
 
     /**

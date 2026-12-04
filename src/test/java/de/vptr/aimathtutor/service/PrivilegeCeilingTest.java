@@ -69,10 +69,6 @@ class PrivilegeCeilingTest {
     @InjectSpy
     AuthService authService;
 
-    /** The caller's rank: manages users and ranks, but lacks aiConfigEdit and the content permissions. */
-    private UserRankViewDto callerRank;
-
-    @SuppressWarnings("NullAway")
     @BeforeEach
     @Transactional
     void noCeilingForSetup() {
@@ -97,9 +93,9 @@ class PrivilegeCeilingTest {
     @TestTransaction
     void updateHigherUserIsRefused() {
         final UserViewDto admin = this.userService.createUser(userDto(ADMIN_RANK_PUBLIC_ID));
-        this.actAsManager();
+        final var callerRank = this.actAsManager();
         // Assign the caller's own rank, so only the check of the user's current rank can refuse
-        final UserDto change = userDto(this.callerRank.publicId);
+        final UserDto change = userDto(callerRank.publicId);
         change.username = admin.username;
 
         assertRefused(() -> this.userService.updateUser(admin.publicId, change));
@@ -134,8 +130,8 @@ class PrivilegeCeilingTest {
     @DisplayName("Assigning a higher rank to another user is refused")
     @TestTransaction
     void assignHigherRankIsRefused() {
-        this.actAsManager();
-        final UserViewDto peer = this.userService.createUser(userDto(this.callerRank.publicId));
+        final var callerRank = this.actAsManager();
+        final UserViewDto peer = this.userService.createUser(userDto(callerRank.publicId));
         final UserDto promote = new UserDto();
         promote.rankPublicId = ADMIN_RANK_PUBLIC_ID;
 
@@ -147,8 +143,8 @@ class PrivilegeCeilingTest {
     @DisplayName("Assigning a higher rank to oneself is refused")
     @TestTransaction
     void assignHigherRankToSelfIsRefused() {
-        this.actAsManager();
-        final UserViewDto self = this.userService.createUser(userDto(this.callerRank.publicId));
+        final var callerRank = this.actAsManager();
+        final UserViewDto self = this.userService.createUser(userDto(callerRank.publicId));
         // The caller is this user: their ceiling is whatever rank they hold at the moment it is read
         when(this.permissionService.findCurrentUserRank())
                 .thenAnswer(call -> this.userRepository.findByPublicId(self.publicId).orElseThrow().rank);
@@ -178,12 +174,12 @@ class PrivilegeCeilingTest {
     @DisplayName("Granting the caller's own rank a permission it lacks is refused")
     @TestTransaction
     void updateOwnRankBeyondCallerIsRefused() {
-        this.actAsManager();
+        final var callerRank = this.actAsManager();
         final UserRankDto dto = rankDto(true);
-        dto.name = this.callerRank.name;
+        dto.name = callerRank.name;
         dto.set(Permission.AI_CONFIG_EDIT, true);
 
-        assertRefused(() -> this.userRankService.updateRank(this.callerRank.publicId, dto));
+        assertRefused(() -> this.userRankService.updateRank(callerRank.publicId, dto));
     }
 
     @Test
@@ -251,14 +247,14 @@ class PrivilegeCeilingTest {
     @DisplayName("Users with the caller's rank or a lower one can be created, edited and deleted")
     @TestTransaction
     void equalAndLowerUsersAreAllowed() {
-        this.actAsManager();
+        final var callerRank = this.actAsManager();
         final String lowerRank = this.userRankService.createRank(rankDto(false)).publicId;
 
-        final UserViewDto peer = this.userService.createUser(userDto(this.callerRank.publicId));
+        final UserViewDto peer = this.userService.createUser(userDto(callerRank.publicId));
         final UserViewDto lower = this.userService.createUser(userDto(lowerRank));
         final UserDto demote = new UserDto();
         demote.rankPublicId = lowerRank;
-        final UserDto promote = userDto(this.callerRank.publicId);
+        final UserDto promote = userDto(callerRank.publicId);
         promote.username = lower.username;
         promote.activated = true;
 
@@ -274,23 +270,28 @@ class PrivilegeCeilingTest {
     @DisplayName("Ranks with the caller's permissions or fewer can be created, edited and deleted")
     @TestTransaction
     void equalAndLowerRanksAreAllowed() {
-        this.actAsManager();
+        final var callerRank = this.actAsManager();
         final UserRankViewDto same = this.userRankService.createRank(rankDto(true));
         final UserRankViewDto lower = this.userRankService.createRank(rankDto(false));
         final UserRankDto rename = rankDto(true);
         final UserRankDto narrow = rankDto(false);
         narrow.name = same.name;
 
-        assertDoesNotThrow(() -> this.userRankService.updateRank(this.callerRank.publicId, rename));
+        assertDoesNotThrow(() -> this.userRankService.updateRank(callerRank.publicId, rename));
         assertDoesNotThrow(() -> this.userRankService.updateRank(same.publicId, narrow));
         assertDoesNotThrow(() -> this.userRankService.deleteRank(lower.publicId));
     }
 
-    /** Creates the caller's rank while still acting as admin, then makes it the current user's rank. */
-    private void actAsManager() {
-        this.callerRank = this.userRankService.createRank(rankDto(true));
-        final UserRankEntity rank = this.userRankRepository.findByPublicId(this.callerRank.publicId).orElseThrow();
+    /**
+     * Creates the caller's rank while still acting as admin, then makes it the current user's rank.
+     *
+     * @return the caller's rank: manages users and ranks, but lacks aiConfigEdit and the content permissions
+     */
+    private UserRankViewDto actAsManager() {
+        final var callerRank = this.userRankService.createRank(rankDto(true));
+        final UserRankEntity rank = this.userRankRepository.findByPublicId(callerRank.publicId).orElseThrow();
         when(this.permissionService.findCurrentUserRank()).thenReturn(rank);
+        return callerRank;
     }
 
     /** The caller's permissions: the admin view, user editing and everything on users and ranks. */

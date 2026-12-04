@@ -108,7 +108,6 @@ class UserRankServiceTest {
     @InjectMock
     PermissionService permissionService;
 
-    @SuppressWarnings("NullAway")
     @BeforeEach
     @Transactional
     void setUp() {
@@ -118,7 +117,6 @@ class UserRankServiceTest {
         when(this.permissionService.findCurrentUserRank()).thenReturn(adminRank);
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @DisplayName("Create a new rank with default permissions")
     @TestTransaction
@@ -481,7 +479,6 @@ class UserRankServiceTest {
      * starting {@code U+} (refused with the character message naming that code point), or anything else, the stored
      * name. A {@code %s} stands for a suffix unique to the case.
      */
-    @SuppressWarnings("NullAway")
     @ParameterizedTest(name = "{0}")
     @CsvSource(delimiter = '|', ignoreLeadingAndTrailingWhitespace = false,
             value = { "non-ASCII spaces||Tea\u00A0\u2003cher %s\u00A0|Tea cher %s", // U+00A0 U+2003
@@ -630,7 +627,6 @@ class UserRankServiceTest {
                 assertInstanceOf(ConstraintViolationException.class, ex.getCause()).getKind());
     }
 
-    @SuppressWarnings("NullAway")
     @ParameterizedTest(name = "{0}")
     @MethodSource("failuresOtherThanForeignKeyOrUnique")
     @DisplayName("createRank lets a persistence failure other than a unique violation through unchanged")
