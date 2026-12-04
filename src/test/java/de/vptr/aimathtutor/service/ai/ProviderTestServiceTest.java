@@ -68,7 +68,6 @@ class ProviderTestServiceTest {
         this.aiProviderTestService.setHttpClient(this.mockHttpClient);
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @DisplayName("testGoogle returns success when response is 200")
     void testTestGoogle_success200() throws IOException, InterruptedException {
@@ -78,7 +77,6 @@ class ProviderTestServiceTest {
         assertTrue(result.message.contains("successful"));
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @DisplayName("testGoogle returns success when response is 401 (auth required)")
     void testTestGoogle_reachable401() throws IOException, InterruptedException {
@@ -136,7 +134,6 @@ class ProviderTestServiceTest {
         assertTrue(result.message.contains("not configured"));
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @DisplayName("testGoogle returns failure when SSRF guard rejects URL")
     void testTestGoogle_ssrfRejected() {
@@ -157,7 +154,6 @@ class ProviderTestServiceTest {
         assertTrue(result.message.contains("not configured"));
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @DisplayName("testOpenAi returns failure when SSRF guard rejects URL")
     void testTestOpenAi_ssrfRejected() {

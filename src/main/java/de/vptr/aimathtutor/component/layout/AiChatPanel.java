@@ -38,8 +38,8 @@ public class AiChatPanel extends VerticalLayout {
     private final TextField chatInput;
     private final Button sendButton;
     private final MessageSendListener messageSendListener;
-    private String userAvatarEmoji = AppConstants.AVATAR_DEFAULT_USER;
-    private String tutorAvatarEmoji = AppConstants.AVATAR_DEFAULT_TUTOR;
+    private final String userAvatarEmoji;
+    private final String tutorAvatarEmoji;
     @Nullable
     private HorizontalLayout currentTypingIndicator; // Track current typing indicator
     private final AtomicInteger pendingRequestsCount = new AtomicInteger(0); // Track number of pending AI requests
@@ -75,8 +75,8 @@ public class AiChatPanel extends VerticalLayout {
     public AiChatPanel(final MessageSendListener messageSendListener, final String userAvatarEmoji,
             final String tutorAvatarEmoji) {
         this.messageSendListener = messageSendListener;
-        this.userAvatarEmoji = userAvatarEmoji != null ? userAvatarEmoji : AppConstants.AVATAR_DEFAULT_USER;
-        this.tutorAvatarEmoji = tutorAvatarEmoji != null ? tutorAvatarEmoji : AppConstants.AVATAR_DEFAULT_TUTOR;
+        this.userAvatarEmoji = userAvatarEmoji;
+        this.tutorAvatarEmoji = tutorAvatarEmoji;
 
         // Apply right panel styling
         this.setWidth("30%");
@@ -158,9 +158,7 @@ public class AiChatPanel extends VerticalLayout {
         this.sendButton.setEnabled(false);
 
         // Notify listener
-        if (this.messageSendListener != null) {
-            this.messageSendListener.onMessageSend(message);
-        }
+        this.messageSendListener.onMessageSend(message);
     }
 
     /**

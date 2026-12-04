@@ -163,7 +163,6 @@ class AiTutorServiceConfigTest {
         assertTrue(result.message.contains("requests") || result.message.contains("wait"));
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @DisplayName("answerQuestion returns rate limit message when rate limit exceeded")
     void answerQuestion_returnsRateLimitMessageWhenExceeded() {
