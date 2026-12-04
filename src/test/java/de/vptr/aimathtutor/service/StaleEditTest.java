@@ -315,7 +315,6 @@ class StaleEditTest {
         assertEquals(dto.name, this.userRankRepository.findByPublicId(loaded.publicId).orElseThrow().name);
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @DisplayName("A concurrent settings change and an admin write both survive")
     void settingsChangeAndAdminWriteBothSurvive() {
@@ -337,7 +336,6 @@ class StaleEditTest {
         }
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @DisplayName("A settings write over a concurrent admin write fails and the admin write stays")
     void settingsWriteOverAdminWriteFails() {

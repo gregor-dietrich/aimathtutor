@@ -53,7 +53,6 @@ class ExerciseServiceContentTest {
     @InjectMock
     private AuthService authService;
 
-    @SuppressWarnings("NullAway")
     @BeforeEach
     void setUpMocks() {
         Mockito.doNothing().when(this.permissionService).requireExerciseAdd();

@@ -161,7 +161,6 @@ class ExerciseServiceTest {
         assertThrows(ValidationException.class, () -> this.exerciseService.createExercise(dto));
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @DisplayName("Should create exercise with valid data")
     @TestTransaction

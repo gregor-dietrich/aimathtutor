@@ -176,7 +176,6 @@ public class UserRepositoryIT {
         Assertions.assertFalse(this.userRepository.search(null).isEmpty());
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @TestTransaction
     public void testSearch_blankReturnsAll() {
@@ -192,7 +191,6 @@ public class UserRepositoryIT {
         Assertions.assertTrue(this.userRepository.findByPublicId(publicId).isEmpty());
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @TestTransaction
     public void testDeleteByPublicId_nonExisting() {

@@ -56,7 +56,6 @@ public class UserGroupRepositoryIT {
         Assertions.assertTrue(this.userGroupRepository.findByPublicId(null).isEmpty());
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @TestTransaction
     public void testFindByPublicId_notFound() {
@@ -92,7 +91,6 @@ public class UserGroupRepositoryIT {
         Assertions.assertTrue(this.userGroupRepository.findByPublicId(publicId).isEmpty());
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @TestTransaction
     public void testDeleteByPublicId_nonExisting() {

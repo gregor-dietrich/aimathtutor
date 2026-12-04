@@ -107,7 +107,6 @@ public class UserGroupMetaRepositoryIT extends AbstractRepositoryIT {
                 Objects.requireNonNull(group.id)));
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @TestTransaction
     public void testIsUserInGroup_false() {
@@ -125,7 +124,6 @@ public class UserGroupMetaRepositoryIT extends AbstractRepositoryIT {
                 Objects.requireNonNull(group.id)));
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @TestTransaction
     public void testDelete_nonExistentId() {

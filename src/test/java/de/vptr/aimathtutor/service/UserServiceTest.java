@@ -871,7 +871,6 @@ class UserServiceTest {
         assertEquals("Too many failed attempts. Try again later.", e.getMessage());
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @DisplayName("a correct current password clears only its own session's failed attempts")
     @TestTransaction

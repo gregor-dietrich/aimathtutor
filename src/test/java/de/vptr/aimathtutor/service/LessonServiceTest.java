@@ -513,7 +513,6 @@ class LessonServiceTest {
         return ref;
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @DisplayName("updateLesson refuses a grandchild of the lesson as its parent")
     @TestTransaction

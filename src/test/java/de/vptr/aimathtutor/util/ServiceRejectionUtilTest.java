@@ -46,9 +46,7 @@ class ServiceRejectionUtilTest {
     @Inject
     private UserRankRepository userRankRepository;
 
-    // Quarkus injects the mock, which NullAway cannot see
     @InjectMock
-    @SuppressWarnings("NullAway")
     private PermissionService permissionService;
 
     @Test

@@ -254,7 +254,6 @@ class CommentServiceTest {
         return thrown.getFirst();
     }
 
-    @SuppressWarnings("NullAway")
     private CommentDto commentDto(final String content) {
         final var dto = new CommentDto();
         dto.content = content;
@@ -774,7 +773,6 @@ class CommentServiceTest {
     }
 
     /** Runs a read with no, an ended and a valid session: the first two are refused, the last passes the check. */
-    @SuppressWarnings("NullAway")
     private void assertSessionChecked(final Consumer<SessionCredentials> read) {
         final var stale = new SessionCredentials("stale-public-id", "old-stamp", "session-key");
         when(this.authService.requireSessionUser(null))

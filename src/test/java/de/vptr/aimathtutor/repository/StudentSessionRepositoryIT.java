@@ -299,7 +299,6 @@ public class StudentSessionRepositoryIT extends AbstractRepositoryIT {
         Assertions.assertNotNull(this.sessionRepository.findCompletedSessionsByExercise());
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @TestTransaction
     public void testSearchByUserOrExerciseTerm_null() {

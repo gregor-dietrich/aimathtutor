@@ -239,7 +239,6 @@ class AnalyticsServiceDashboardTest {
         assertTrue(trend.totalUsers >= 4);
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @TestTransaction
     @DisplayName("getTopStudentsByCompletion totals the top user's sessions in SQL, with every field as before")

@@ -20,7 +20,6 @@ class UserRankRepositoryTest {
     @Inject
     UserRankRepository userRankRepository;
 
-    @SuppressWarnings("NullAway")
     @Test
     @DisplayName("Null handling for repository methods")
     @TestTransaction

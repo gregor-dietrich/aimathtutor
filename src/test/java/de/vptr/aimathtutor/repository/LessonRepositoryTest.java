@@ -20,7 +20,6 @@ class LessonRepositoryTest {
     @Inject
     LessonRepository lessonRepository;
 
-    @SuppressWarnings("NullAway")
     @Test
     @DisplayName("Null handling for repository methods")
     void testNullHandling() {

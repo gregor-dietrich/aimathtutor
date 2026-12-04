@@ -194,7 +194,6 @@ class ProblemGeneratorServiceTest {
         assertEquals("x = 5; y = 1", problem.targetExpression);
     }
 
-    @SuppressWarnings("NullAway")
     @ParameterizedTest(name = "{0} at {1}")
     @CsvSource(delimiter = '|', value = { "LINEAR_EQUATIONS | BEGINNER | 4x + 6 = 30 | x = 6",
             "LINEAR_EQUATIONS | INTERMEDIATE | 9x + 10 = 100 | x = 10",
