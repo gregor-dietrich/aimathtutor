@@ -26,13 +26,10 @@ public class ChatMessageDto {
         SYSTEM // System messages (e.g., "Problem loaded")
     }
 
-    @Nullable
     public Sender sender;
 
-    @Nullable
     public MessageType messageType;
 
-    @Nullable
     public String message;
 
     /**

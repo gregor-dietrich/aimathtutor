@@ -163,7 +163,6 @@ class AiTutorServiceConfigTest {
         assertTrue(result.message.contains("requests") || result.message.contains("wait"));
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @DisplayName("answerQuestion returns rate limit message when rate limit exceeded")
     void answerQuestion_returnsRateLimitMessageWhenExceeded() {
@@ -521,8 +520,7 @@ class AiTutorServiceConfigTest {
         assertTrue(Arc.container().requestContext().isActive());
         final var answer = this.submitAnswerAndLog().join();
         assertNotNull(answer);
-        verify(this.aiInteractionLogger).logQuestionInteraction("sid", 7L, 9L, "What is x?",
-                Objects.requireNonNull(answer.message));
+        verify(this.aiInteractionLogger).logQuestionInteraction("sid", 7L, 9L, "What is x?", answer.message);
         this.assertDetached(seen);
     }
 

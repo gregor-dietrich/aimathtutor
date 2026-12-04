@@ -1,13 +1,10 @@
 package de.vptr.aimathtutor.dto;
 
-import jakarta.annotation.Nullable;
-
 /**
  * Result of testing an AI provider connection.
  */
 public class ProviderTestResultDto {
     public boolean success;
-    @Nullable
     public String message;
 
     /**

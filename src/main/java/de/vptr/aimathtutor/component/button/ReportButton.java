@@ -38,11 +38,8 @@ public class ReportButton extends Button {
     }
 
     private void showConfirmationDialog(final ClickEvent<Button> event) {
-        final var confirmDialog = new ConfirmationDialog(e -> {
-            if (this.reportAction != null) {
-                this.reportAction.onComponentEvent(event);
-            }
-        }, "Report Content", "Report this content for moderation review?", "Report");
+        final var confirmDialog = new ConfirmationDialog(e -> this.reportAction.onComponentEvent(event),
+                "Report Content", "Report this content for moderation review?", "Report");
         confirmDialog.open();
     }
 }

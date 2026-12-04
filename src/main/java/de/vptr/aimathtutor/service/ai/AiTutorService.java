@@ -329,7 +329,7 @@ public class AiTutorService {
             final var answer = this.answerQuestion(question, currentExpression, initialExpression, targetExpression,
                     sessionId, snapshot, String.valueOf(userId));
             this.logQuietly(() -> this.aiInteractionLogger.logQuestionInteraction(sessionId, userId, exerciseId,
-                    question, answer.message != null ? answer.message : ""));
+                    question, answer.message));
             return answer;
         }, AI_EXECUTOR);
     }

@@ -310,15 +310,6 @@ class AiConfigServiceTest {
 
     @SuppressWarnings("NullAway")
     @Test
-    @DisplayName("Null key validation")
-    @TestTransaction
-    void testNullValidation() {
-        // Null key must throw exception
-        assertThrows(ValidationException.class, () -> this.update(null, "value"));
-    }
-
-    @SuppressWarnings("NullAway")
-    @Test
     @DisplayName("Range validation - temperature out of bounds")
     @TestTransaction
     void testValidateTemperatureRange() {

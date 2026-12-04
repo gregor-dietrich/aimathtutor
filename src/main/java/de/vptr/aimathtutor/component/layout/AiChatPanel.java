@@ -1,6 +1,5 @@
 package de.vptr.aimathtutor.component.layout;
 
-import java.util.Objects;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import jakarta.annotation.Nullable;
@@ -39,8 +38,8 @@ public class AiChatPanel extends VerticalLayout {
     private final TextField chatInput;
     private final Button sendButton;
     private final MessageSendListener messageSendListener;
-    private String userAvatarEmoji = AppConstants.AVATAR_DEFAULT_USER;
-    private String tutorAvatarEmoji = AppConstants.AVATAR_DEFAULT_TUTOR;
+    private final String userAvatarEmoji;
+    private final String tutorAvatarEmoji;
     @Nullable
     private HorizontalLayout currentTypingIndicator; // Track current typing indicator
     private final AtomicInteger pendingRequestsCount = new AtomicInteger(0); // Track number of pending AI requests
@@ -76,8 +75,8 @@ public class AiChatPanel extends VerticalLayout {
     public AiChatPanel(final MessageSendListener messageSendListener, final String userAvatarEmoji,
             final String tutorAvatarEmoji) {
         this.messageSendListener = messageSendListener;
-        this.userAvatarEmoji = userAvatarEmoji != null ? userAvatarEmoji : AppConstants.AVATAR_DEFAULT_USER;
-        this.tutorAvatarEmoji = tutorAvatarEmoji != null ? tutorAvatarEmoji : AppConstants.AVATAR_DEFAULT_TUTOR;
+        this.userAvatarEmoji = userAvatarEmoji;
+        this.tutorAvatarEmoji = tutorAvatarEmoji;
 
         // Apply right panel styling
         this.setWidth("30%");
@@ -159,9 +158,7 @@ public class AiChatPanel extends VerticalLayout {
         this.sendButton.setEnabled(false);
 
         // Notify listener
-        if (this.messageSendListener != null) {
-            this.messageSendListener.onMessageSend(message);
-        }
+        this.messageSendListener.onMessageSend(message);
     }
 
     /**
@@ -195,12 +192,12 @@ public class AiChatPanel extends VerticalLayout {
                 final var mathContent = new Div();
                 mathContent.getStyle().set("margin", "0").set("white-space", "pre-wrap");
                 messageDiv.add(mathContent);
-                final var text = message.message != null ? message.message : "";
-                UI.getCurrent().getPage().executeJs("if (typeof window.aiMathRender === 'function') {"
-                        + "  window.aiMathRender($0, $1);" + "} else {" + "  $0.textContent = $1;" + "}",
-                        mathContent.getElement(), text);
+                UI.getCurrent().getPage().executeJs(
+                        "if (typeof window.aiMathRender === 'function') {" + "  window.aiMathRender($0, $1);"
+                                + "} else {" + "  $0.textContent = $1;" + "}",
+                        mathContent.getElement(), message.message);
             } else {
-                final var messagePara = new Paragraph(Objects.toString(message.message, ""));
+                final var messagePara = new Paragraph(message.message);
                 messagePara.getStyle().set("margin", "0").set("white-space", "pre-wrap");
                 messageDiv.add(messagePara);
             }
