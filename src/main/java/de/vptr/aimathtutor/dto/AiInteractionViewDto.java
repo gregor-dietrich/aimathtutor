@@ -28,13 +28,11 @@ public class AiInteractionViewDto {
      * Constructs an AiInteractionViewDto from an AiInteractionEntity.
      */
     public AiInteractionViewDto(final AiInteractionEntity entity) {
-        if (entity != null) {
-            this.studentMessage = entity.studentMessage;
-            this.expressionBefore = entity.expressionBefore;
-            this.expressionAfter = entity.expressionAfter;
-            this.feedbackType = entity.feedbackType;
-            this.feedbackMessage = entity.feedbackMessage;
-            this.created = entity.created;
-        }
+        this.studentMessage = entity.studentMessage;
+        this.expressionBefore = entity.expressionBefore;
+        this.expressionAfter = entity.expressionAfter;
+        this.feedbackType = entity.feedbackType;
+        this.feedbackMessage = entity.feedbackMessage;
+        this.created = entity.created;
     }
 }

@@ -25,10 +25,8 @@ public class ExerciseViewDto {
     public String lessonPublicId;
     @Nullable
     public String lessonName;
-    @Nullable
-    public Boolean published;
-    @Nullable
-    public Boolean commentable;
+    public boolean published;
+    public boolean commentable;
     @Nullable
     public LocalDateTime created;
     @Nullable
@@ -41,8 +39,7 @@ public class ExerciseViewDto {
     public Integer userCompletionCount;
 
     // Graspable Math fields
-    @Nullable
-    public Boolean graspableEnabled;
+    public boolean graspableEnabled;
     @Nullable
     public String graspableInitialExpression;
     @Nullable
@@ -56,26 +53,24 @@ public class ExerciseViewDto {
      * Constructs an ExerciseViewDto from an ExerciseEntity.
      */
     public ExerciseViewDto(final ExerciseEntity entity) {
-        if (entity != null) {
-            this.id = entity.id;
-            this.publicId = entity.publicId;
-            this.title = entity.title;
-            this.content = entity.content;
-            this.username = entity.user != null ? entity.user.username : null;
-            this.lessonPublicId = entity.lesson != null ? entity.lesson.publicId : null;
-            this.lessonName = entity.lesson != null ? entity.lesson.name : null;
-            this.published = entity.published;
-            this.commentable = entity.commentable;
-            this.created = entity.created;
-            this.lastEdit = entity.lastEdit;
+        this.id = entity.id;
+        this.publicId = entity.publicId;
+        this.title = entity.title;
+        this.content = entity.content;
+        this.username = entity.user != null ? entity.user.username : null;
+        this.lessonPublicId = entity.lesson != null ? entity.lesson.publicId : null;
+        this.lessonName = entity.lesson != null ? entity.lesson.name : null;
+        this.published = entity.published;
+        this.commentable = entity.commentable;
+        this.created = entity.created;
+        this.lastEdit = entity.lastEdit;
 
-            // Graspable Math fields
-            this.graspableEnabled = entity.graspableEnabled;
-            this.graspableInitialExpression = entity.graspableInitialExpression;
-            this.graspableTargetExpression = entity.graspableTargetExpression;
-            this.graspableDifficulty = entity.graspableDifficulty;
-            this.graspableHints = entity.graspableHints;
-        }
+        // Graspable Math fields
+        this.graspableEnabled = entity.graspableEnabled;
+        this.graspableInitialExpression = entity.graspableInitialExpression;
+        this.graspableTargetExpression = entity.graspableTargetExpression;
+        this.graspableDifficulty = entity.graspableDifficulty;
+        this.graspableHints = entity.graspableHints;
     }
 
     /**

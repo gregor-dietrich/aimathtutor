@@ -67,7 +67,7 @@ public class ExerciseCompletionService {
             final var userSessions = this.analyticsService.getSessionsByUserAndExercise(userId, dto.id);
 
             // Check if any session was completed
-            final var completedSessions = userSessions.stream().filter(s -> Boolean.TRUE.equals(s.completed)).toList();
+            final var completedSessions = userSessions.stream().filter(s -> s.completed).toList();
 
             dto.userCompleted = !completedSessions.isEmpty();
             dto.userCompletionCount = completedSessions.size();
@@ -108,8 +108,7 @@ public class ExerciseCompletionService {
 
             for (final ExerciseViewDto dto : dtos) {
                 final var userSessions = sessionsByExercise.getOrDefault(dto.publicId, List.of());
-                final var completedSessions =
-                        userSessions.stream().filter(s -> Boolean.TRUE.equals(s.completed)).toList();
+                final var completedSessions = userSessions.stream().filter(s -> s.completed).toList();
                 dto.userCompleted = !completedSessions.isEmpty();
                 dto.userCompletionCount = completedSessions.size();
             }

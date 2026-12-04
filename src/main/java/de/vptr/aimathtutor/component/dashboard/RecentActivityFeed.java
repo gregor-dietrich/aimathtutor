@@ -2,8 +2,6 @@ package de.vptr.aimathtutor.component.dashboard;
 
 import java.util.List;
 
-import jakarta.annotation.Nullable;
-
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.dom.Element;
@@ -22,11 +20,11 @@ public class RecentActivityFeed extends VerticalLayout {
      * Creates an activity feed with the given sessions.
      *
      * @param sessions
-     *            the list of recent sessions (may be null or empty)
+     *            the list of recent sessions (may be empty)
      * @param datePattern
      *            the configured date pattern, for sessions 30 days or older
      */
-    public RecentActivityFeed(@Nullable final List<StudentSessionViewDto> sessions, final String datePattern) {
+    public RecentActivityFeed(final List<StudentSessionViewDto> sessions, final String datePattern) {
         setPadding(true);
         setSpacing(false);
         setWidthFull();
@@ -36,7 +34,7 @@ public class RecentActivityFeed extends VerticalLayout {
         title.addClassName(AppStyles.LIST_CARD_TITLE);
         add(title);
 
-        if (sessions == null || sessions.isEmpty()) {
+        if (sessions.isEmpty()) {
             final var empty = new Span("No recent activity");
             empty.addClassName(AppStyles.LIST_CARD_EMPTY);
             add(empty);

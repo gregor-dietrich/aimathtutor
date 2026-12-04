@@ -21,7 +21,6 @@ public class LessonViewDto {
     public boolean isRootLesson;
     public int childrenCount;
     public int exercisesCount;
-    @Nullable
     public List<String> childrenPublicIds;
 
     /**
@@ -30,10 +29,7 @@ public class LessonViewDto {
      * @param entity
      *            the lesson entity to convert
      */
-    public LessonViewDto(@Nullable final LessonEntity entity) {
-        if (entity == null) {
-            return;
-        }
+    public LessonViewDto(final LessonEntity entity) {
         this.publicId = entity.publicId;
         this.name = entity.name;
         this.isRootLesson = entity.isRootLesson();
@@ -51,12 +47,8 @@ public class LessonViewDto {
             this.childrenPublicIds = List.of();
         }
 
-        if (entity.exercises != null) {
-            this.exercisesCount =
-                    (int) entity.exercises.stream().filter(ex -> Boolean.TRUE.equals(ex.published)).count();
-        } else {
-            this.exercisesCount = 0;
-        }
+        this.exercisesCount =
+                entity.exercises != null ? (int) entity.exercises.stream().filter(ex -> ex.published).count() : 0;
     }
 
     public boolean isRootLesson() {

@@ -24,10 +24,8 @@ public class CommentViewDto {
     @Nullable
     public LocalDateTime lastEdit;
 
-    @Nullable
     public CommentStatus status;
-    @Nullable
-    public Integer flagsCount;
+    public int flagsCount;
 
     // Internal numeric ID for UI component use
     @Nullable
@@ -44,7 +42,7 @@ public class CommentViewDto {
         this.content = entity.content;
         this.created = entity.created;
         this.lastEdit = entity.lastEdit;
-        this.status = entity.status != null ? entity.status : CommentStatus.VISIBLE;
+        this.status = entity.status;
         this.flagsCount = entity.flagsCount;
 
         if (entity.exercise != null) {

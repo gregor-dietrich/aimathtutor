@@ -232,7 +232,7 @@ public class AdminExercisesView extends AbstractAdminView {
 
         this.grid.addComponentColumn(exercise -> {
             final var checkbox = new Checkbox();
-            checkbox.setValue(exercise.graspableEnabled != null ? exercise.graspableEnabled : false);
+            checkbox.setValue(exercise.graspableEnabled);
             checkbox.setReadOnly(true);
             return checkbox;
         }).setHeader("Graspable Math").setWidth("120px").setFlexGrow(0);

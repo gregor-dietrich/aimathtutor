@@ -18,13 +18,11 @@ public class UserRankViewDto extends UserRankPermissions {
      * Constructs a UserRankViewDto from a UserRankEntity.
      */
     public UserRankViewDto(final UserRankEntity entity) {
-        if (entity != null) {
-            this.publicId = entity.publicId;
-            this.version = entity.version;
-            this.name = entity.name;
-            for (final var permission : Permission.values()) {
-                this.set(permission, entity.has(permission));
-            }
+        this.publicId = entity.publicId;
+        this.version = entity.version;
+        this.name = entity.name;
+        for (final var permission : Permission.values()) {
+            this.set(permission, entity.has(permission));
         }
     }
 

@@ -63,6 +63,4 @@ public class LessonEntity extends BaseEntity {
     public boolean isRootLesson() {
         return this.parent == null;
     }
-
-    // Helper method to get all sub-lessons recursively
 }

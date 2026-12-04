@@ -212,7 +212,7 @@ public class AnalyticsService {
                         .collect(Collectors.groupingBy(session -> Objects.requireNonNull(session.user).id));
         return users.stream()
                 .map(user -> this.computeProgressSummary(user, sessionsByUser.getOrDefault(user.id, List.of())))
-                .filter(summary -> summary != null).toList();
+                .toList();
     }
 
     /**
@@ -373,13 +373,9 @@ public class AnalyticsService {
                         .collect(Collectors.groupingBy(session -> Objects.requireNonNull(session.user).id));
 
         return sessionsByUser.entrySet().stream().map(entry -> {
-            final UserEntity user =
-                    entry.getValue().stream().map(s -> s.user).filter(u -> u != null).findFirst().orElse(null);
-            if (user == null) {
-                return null;
-            }
+            final UserEntity user = Objects.requireNonNull(entry.getValue().getFirst().user);
             return this.computeProgressSummary(user, allSessionsByUser.getOrDefault(entry.getKey(), List.of()));
-        }).filter(summary -> summary != null).toList();
+        }).toList();
     }
 
     /**

@@ -293,7 +293,7 @@ public class AdminCommentsView extends AbstractAdminView {
     }
 
     private static Span createStatusCell(final CommentViewDto comment) {
-        final var status = comment.status != null ? comment.status : CommentStatus.VISIBLE;
+        final var status = comment.status;
         final var statusSpan = new Span(status.getValue());
         statusSpan.getStyle().set("font-weight", "600");
 

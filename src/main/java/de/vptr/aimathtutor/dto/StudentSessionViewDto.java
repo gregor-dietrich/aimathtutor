@@ -25,71 +25,55 @@ public class StudentSessionViewDto {
     public LocalDateTime startTime;
     @Nullable
     public LocalDateTime endTime;
-    @Nullable
-    public Boolean completed;
-    @Nullable
-    public Integer actionsCount;
-    @Nullable
-    public Integer correctActions;
-    @Nullable
-    public Integer hintsUsed;
+    public boolean completed;
+    public int actionsCount;
+    public int correctActions;
+    public int hintsUsed;
     @Nullable
     public String finalExpression;
 
     // Computed fields
     @Nullable
     public Long durationSeconds;
-    @Nullable
-    public Double successRate;
+    public double successRate;
 
     /**
      * Constructs a StudentSessionViewDto from a StudentSessionEntity.
      */
     public StudentSessionViewDto(final StudentSessionEntity entity) {
-        if (entity != null) {
-            this.sessionId = entity.sessionId;
-            this.startTime = entity.startTime;
-            this.endTime = entity.endTime;
-            this.completed = entity.completed;
-            this.actionsCount = entity.actionsCount;
-            this.correctActions = entity.correctActions;
-            this.hintsUsed = entity.hintsUsed;
-            this.finalExpression = entity.finalExpression;
+        this.sessionId = entity.sessionId;
+        this.startTime = entity.startTime;
+        this.endTime = entity.endTime;
+        this.completed = entity.completed;
+        this.actionsCount = entity.actionsCount;
+        this.correctActions = entity.correctActions;
+        this.hintsUsed = entity.hintsUsed;
+        this.finalExpression = entity.finalExpression;
 
-            // Handle user information safely
-            if (entity.user != null) {
-                this.username = entity.user.username;
-            }
-
-            // Handle exercise information safely
-            if (entity.exercise != null) {
-                this.exercisePublicId = entity.exercise.publicId;
-                this.exerciseTitle = entity.exercise.title;
-            }
-
-            // Compute duration only for completed sessions
-            if (entity.startTime != null && entity.endTime != null && Boolean.TRUE.equals(entity.completed)) {
-                this.durationSeconds = Duration.between(entity.startTime, entity.endTime).toSeconds();
-            } else {
-                this.durationSeconds = null;
-            }
-
-            // Compute success rate
-            if (entity.actionsCount > 0) {
-                this.successRate = (double) entity.correctActions / entity.actionsCount;
-            } else {
-                this.successRate = 0.0;
-            }
+        // Handle user information safely
+        if (entity.user != null) {
+            this.username = entity.user.username;
         }
+
+        // Handle exercise information safely
+        if (entity.exercise != null) {
+            this.exercisePublicId = entity.exercise.publicId;
+            this.exerciseTitle = entity.exercise.title;
+        }
+
+        // Compute duration only for completed sessions
+        this.durationSeconds = entity.startTime != null && entity.endTime != null && entity.completed
+                ? Duration.between(entity.startTime, entity.endTime).toSeconds() : null;
+        this.successRate = entity.actionsCount > 0 ? (double) entity.correctActions / entity.actionsCount : 0.0;
     }
 
     /**
-     * Get formatted duration as HH:mm:ss, or null for incomplete sessions
+     * Get the formatted duration (HH:mm:ss, mm:ss or Ns), or null for an incomplete session or one without a start or
+     * end time
      */
     @Nullable
     public String getFormattedDuration() {
-        // Don't show duration for incomplete sessions
-        if (this.durationSeconds == null || !Boolean.TRUE.equals(this.completed)) {
+        if (this.durationSeconds == null) {
             return null;
         }
 
@@ -115,10 +99,6 @@ public class StudentSessionViewDto {
      * Get success rate as percentage string
      */
     public String getSuccessRatePercentage() {
-        if (this.successRate == null) {
-            return "0%";
-        }
-        final double rate = this.successRate;
-        return String.format("%.1f%%", rate * 100);
+        return String.format("%.1f%%", this.successRate * 100);
     }
 }

@@ -12,28 +12,22 @@ public class StudentProgressSummaryDto {
 
     @Nullable
     public String username;
-    @Nullable
-    public Integer totalSessions;
-    @Nullable
-    public Integer completedSessions;
-    @Nullable
-    public Integer totalProblems;
-    @Nullable
-    public Integer hintsUsed;
-    @Nullable
-    public Double averageActionsPerProblem;
-    @Nullable
-    public Double successRate;
+    public int totalSessions;
+    public int completedSessions;
+    public int totalProblems;
+    public int hintsUsed;
+    public double averageActionsPerProblem;
+    public double successRate;
     @Nullable
     public LocalDateTime lastActivity;
 
     /**
      * Constructs a StudentProgressSummaryDto with the specified parameters.
      */
-    public StudentProgressSummaryDto(@Nullable final String username, @Nullable final Integer totalSessions,
-            @Nullable final Integer completedSessions, @Nullable final Integer totalProblems,
-            @Nullable final Integer hintsUsed, @Nullable final Double averageActionsPerProblem,
-            @Nullable final Double successRate, @Nullable final LocalDateTime lastActivity) {
+    public StudentProgressSummaryDto(@Nullable final String username, final int totalSessions,
+            final int completedSessions, final int totalProblems, final int hintsUsed,
+            final double averageActionsPerProblem, final double successRate,
+            @Nullable final LocalDateTime lastActivity) {
         this.username = username;
         this.totalSessions = totalSessions;
         this.completedSessions = completedSessions;
@@ -48,25 +42,14 @@ public class StudentProgressSummaryDto {
      * Get completion rate as percentage string
      */
     public String getCompletionRatePercentage() {
-        if (this.totalSessions == null || this.totalSessions == 0) {
-            return "0%";
-        }
-        final Integer completed = this.completedSessions;
-        final Integer total = this.totalSessions;
-        if (completed == null) {
-            return "0%";
-        }
-        final double rate = (double) completed / total;
-        return String.format("%.1f%%", rate * 100);
+        return this.totalSessions == 0 ? "0%"
+                : String.format("%.1f%%", (double) this.completedSessions / this.totalSessions * 100);
     }
 
     /**
      * Get success rate as percentage string
      */
     public String getSuccessRatePercentage() {
-        if (this.successRate == null) {
-            return "0%";
-        }
         return String.format("%.1f%%", this.successRate * 100);
     }
 
@@ -74,9 +57,6 @@ public class StudentProgressSummaryDto {
      * Get average actions as formatted string
      */
     public String getFormattedAverageActions() {
-        if (this.averageActionsPerProblem == null) {
-            return "0";
-        }
         return String.format("%.1f", this.averageActionsPerProblem);
     }
 }

@@ -261,10 +261,10 @@ class AnalyticsServiceDashboardTest {
 
         final var summary = top.get(0);
         assertEquals(user.username, summary.username);
-        assertEquals(51, summary.totalSessions.intValue());
-        assertEquals(50, summary.completedSessions.intValue());
-        assertEquals(51, summary.totalProblems.intValue());
-        assertEquals(100, summary.hintsUsed.intValue());
+        assertEquals(51, summary.totalSessions);
+        assertEquals(50, summary.completedSessions);
+        assertEquals(51, summary.totalProblems);
+        assertEquals(100, summary.hintsUsed);
         assertEquals(103.0 / 51, summary.averageActionsPerProblem, 1e-9);
         assertEquals(52.0 / 103, summary.successRate, 1e-9);
         assertEquals(lastStart, summary.lastActivity);
