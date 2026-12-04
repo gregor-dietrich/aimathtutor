@@ -419,7 +419,6 @@ class AiConfigServiceTest {
         assertDoesNotThrow(() -> this.aiConfigService.updateMultipleConfigs(List.of(), this.credentials));
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @DisplayName("resetToDefaults restores factory defaults")
     @TestTransaction
@@ -453,7 +452,6 @@ class AiConfigServiceTest {
         assertThrows(ValidationException.class, () -> this.update("test.nonoptional", ""));
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @DisplayName("URL validation - unresolvable hostname allowed for Ollama ONLY if in allow-list")
     @TestTransaction
@@ -466,7 +464,6 @@ class AiConfigServiceTest {
                 () -> this.update("ollama.base-url", "http://nonexistent-host.invalid/"));
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @DisplayName("URL validation - host outside the provider allow-list rejected for non-Ollama providers")
     @TestTransaction
@@ -529,7 +526,6 @@ class AiConfigServiceTest {
                 () -> this.aiConfigService.validateProviderApiUrl("not a url", AiConfigService.ProviderType.OLLAMA));
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @DisplayName("updateMultipleConfigs - non-provider URL key falls through to generic loopback check")
     @TestTransaction

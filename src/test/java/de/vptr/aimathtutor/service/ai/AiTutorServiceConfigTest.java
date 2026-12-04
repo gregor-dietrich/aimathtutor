@@ -27,7 +27,6 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiConsumer;
 import java.util.stream.Stream;
 
-import jakarta.annotation.Nullable;
 import jakarta.enterprise.context.control.ActivateRequestContext;
 import jakarta.inject.Inject;
 import jakarta.transaction.Status;
@@ -65,31 +64,24 @@ class AiTutorServiceConfigTest {
     @Inject
     AiTutorService aiTutorService;
 
-    @Nullable
     @InjectMock
     AiConfigService aiConfigService;
 
-    @Nullable
     @InjectMock
     GoogleProvider googleAiProvider;
 
-    @Nullable
     @InjectMock
     OpenAiProvider openAiProvider;
 
-    @Nullable
     @InjectMock
     OllamaProvider ollamaAiProvider;
 
-    @Nullable
     @InjectMock
     RateLimitService rateLimitService;
 
-    @Nullable
     @InjectMock
     ProblemGeneratorService problemGeneratorService;
 
-    @Nullable
     @InjectMock
     AiInteractionLogger aiInteractionLogger;
 
@@ -103,7 +95,6 @@ class AiTutorServiceConfigTest {
         }
     }
 
-    @SuppressWarnings("NullAway")
     @BeforeEach
     void setUp() {
         when(this.aiConfigService.getConfigValueAsBoolean(AiConfigKeys.AI_TUTOR_ENABLED, true)).thenReturn(true);
@@ -120,13 +111,11 @@ class AiTutorServiceConfigTest {
         return event;
     }
 
-    @SuppressWarnings("NullAway")
     private void configureProvider(final String provider, final boolean rateLimitAllows) {
         when(this.aiConfigService.getConfigValue(AiConfigKeys.AI_TUTOR_PROVIDER)).thenReturn(provider);
         when(this.rateLimitService.tryConsume(any())).thenReturn(rateLimitAllows);
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @DisplayName("analyzeMathAction returns null when AI is disabled")
     void analyzeMathAction_returnsNullWhenAiDisabled() {
@@ -136,7 +125,6 @@ class AiTutorServiceConfigTest {
         assertNull(result);
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @DisplayName("answerQuestion returns offline message when AI is disabled")
     void answerQuestion_returnsOfflineMessageWhenAiDisabled() {
@@ -175,7 +163,6 @@ class AiTutorServiceConfigTest {
         assertTrue(result.message.contains("requests") || result.message.contains("wait"));
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @DisplayName("analyzeMathAction delegates to Google provider when configured and available")
     void analyzeMathAction_usesGoogleProvider() {
@@ -192,7 +179,6 @@ class AiTutorServiceConfigTest {
         verifyNoInteractions(this.openAiProvider, this.ollamaAiProvider);
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @DisplayName("analyzeMathAction delegates to OpenAI provider when configured and available")
     void analyzeMathAction_usesOpenAiProvider() {
@@ -209,7 +195,6 @@ class AiTutorServiceConfigTest {
         verifyNoInteractions(this.googleAiProvider, this.ollamaAiProvider);
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @DisplayName("analyzeMathAction delegates to Ollama provider when configured and available")
     void analyzeMathAction_usesOllamaProvider() {
@@ -226,7 +211,6 @@ class AiTutorServiceConfigTest {
         verifyNoInteractions(this.googleAiProvider, this.openAiProvider);
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @DisplayName("analyzeMathAction falls back to mock when Google provider is unavailable")
     void analyzeMathAction_fallsBackToMockWhenProviderUnavailable() {
@@ -237,7 +221,6 @@ class AiTutorServiceConfigTest {
         assertNotNull(result);
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @DisplayName("analyzeMathAction rethrows NonRetryableProviderException from provider")
     void analyzeMathAction_rethrowsNonRetryableException() {
@@ -249,7 +232,6 @@ class AiTutorServiceConfigTest {
                 .analyzeMathAction(this.buildSignificantEvent(), new ConversationContextDto(), "u1"));
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @DisplayName("analyzeMathAction falls back to mock on transient RuntimeException from provider")
     void analyzeMathAction_fallsBackToMockOnRuntimeException() {
@@ -292,7 +274,6 @@ class AiTutorServiceConfigTest {
         return Stream.of("autosimplify", "addsubnumbers_collect", "postinteraction_factor");
     }
 
-    @SuppressWarnings("NullAway")
     @ParameterizedTest
     @MethodSource("actionKeywords")
     @DisplayName("analyzeMathAction analyses every significant keyword and skips every automatic one")
@@ -314,7 +295,6 @@ class AiTutorServiceConfigTest {
         }
     }
 
-    @SuppressWarnings("NullAway")
     @ParameterizedTest
     @MethodSource("significantAndAutomaticEventTypes")
     @DisplayName("analyzeMathAction counts an event type matching significant and automatic keywords as significant")
@@ -338,7 +318,6 @@ class AiTutorServiceConfigTest {
                 () -> assertTrue(seen.thread().getName().startsWith("ai-call-"), seen.thread().getName()));
     }
 
-    @SuppressWarnings("NullAway")
     private AtomicReference<Seen> captureProviderThread() {
         configureProvider("google", true);
         when(this.googleAiProvider.isAvailable()).thenReturn(true);
@@ -368,7 +347,6 @@ class AiTutorServiceConfigTest {
      * Starts the async call with a context holding one question and one action, clears that context before the provider
      * reads it, and checks that the provider still saw both: the call copied the context when it started.
      */
-    @SuppressWarnings("NullAway")
     @ParameterizedTest
     @ValueSource(strings = { "answerQuestionAsync", "answerQuestionAndLogAsync", "analyzeMathActionAndLogAsync" })
     @DisplayName("Each async AI call hands the provider the context as it was when the call started")
@@ -452,7 +430,6 @@ class AiTutorServiceConfigTest {
         this.assertDetached(seen);
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @DisplayName("generateProblemAsync runs the generator on an ai-call virtual thread and returns its problem")
     void generateProblemAsync_runsOnAiCallThread() {
@@ -503,7 +480,6 @@ class AiTutorServiceConfigTest {
         this.assertDetached(seen);
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @DisplayName("analyzeMathActionAndLogAsync logs nothing for a null feedback")
     void analyzeMathActionAndLogAsync_logsNothingForNullFeedback() {
@@ -524,7 +500,6 @@ class AiTutorServiceConfigTest {
         this.assertDetached(seen);
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @DisplayName("answerQuestionAndLogAsync logs an empty answer when the provider returns none")
     void answerQuestionAndLogAsync_logsEmptyForNullAnswer() {

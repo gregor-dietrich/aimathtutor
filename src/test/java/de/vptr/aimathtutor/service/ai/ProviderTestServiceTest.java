@@ -19,7 +19,6 @@ import java.io.IOException;
 import java.net.http.HttpClient;
 import java.net.http.HttpResponse;
 
-import jakarta.annotation.Nullable;
 import jakarta.inject.Inject;
 import jakarta.validation.ValidationException;
 
@@ -44,19 +43,15 @@ class ProviderTestServiceTest {
     @Inject
     ProviderTestService aiProviderTestService;
 
-    @Nullable
     @InjectMock
     AiConfigService mockAiConfigService;
 
-    @Nullable
     @InjectMock
     GoogleService mockGoogleService;
 
-    @Nullable
     @InjectMock
     OpenAiService mockOpenAiService;
 
-    @Nullable
     @InjectMock
     OllamaService mockOllamaService;
 
@@ -86,7 +81,7 @@ class ProviderTestServiceTest {
         assertTrue(result.message.contains("reachable"));
     }
 
-    @SuppressWarnings({ "NullAway", "unchecked" })
+    @SuppressWarnings("unchecked")
     private void setupGoogleMock(final int statusCode) throws IOException, InterruptedException {
         when(this.mockGoogleService.isConfigured()).thenReturn(true);
         when(this.mockAiConfigService.getConfigValue(eq(AiConfigKeys.GOOGLE_API_BASE_URL)))
@@ -99,7 +94,7 @@ class ProviderTestServiceTest {
     @ParameterizedTest
     @ValueSource(strings = { "google", "openai" })
     @DisplayName("provider tests report an unreachable endpoint without the transport error's text")
-    @SuppressWarnings({ "NullAway", "unchecked" })
+    @SuppressWarnings("unchecked")
     void testProviderTest_ioException(final String provider) throws IOException, InterruptedException {
         final var isGoogle = "google".equals(provider);
         when(isGoogle ? this.mockGoogleService.isConfigured() : this.mockOpenAiService.isConfigured()).thenReturn(true);
@@ -123,7 +118,6 @@ class ProviderTestServiceTest {
         }
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @DisplayName("testGoogle returns failure when not configured")
     void testTestGoogle_notConfigured() {
@@ -143,7 +137,6 @@ class ProviderTestServiceTest {
         assertTrue(result.message.contains("SSRF blocked"));
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @DisplayName("testOpenAi returns failure when not configured")
     void testTestOpenAi_notConfigured() {
@@ -163,7 +156,6 @@ class ProviderTestServiceTest {
         assertTrue(result.message.contains("SSRF blocked"));
     }
 
-    @SuppressWarnings("NullAway")
     private void setupSsrfMock(final String configKey, final AiConfigService.ProviderType type,
             final boolean isGoogle) {
         if (isGoogle) {
@@ -176,7 +168,6 @@ class ProviderTestServiceTest {
                 .validateProviderApiUrl(eq("http://malicious.com"), eq(type));
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @DisplayName("testOllama returns failure when not available")
     void testTestOllama_notAvailable() {
@@ -196,7 +187,6 @@ class ProviderTestServiceTest {
         };
     }
 
-    @SuppressWarnings("NullAway")
     private void verifyNothingTouched() {
         verifyNoInteractions(this.mockGoogleService, this.mockOpenAiService, this.mockOllamaService,
                 this.mockHttpClient);
@@ -205,7 +195,6 @@ class ProviderTestServiceTest {
         verify(this.mockAiConfigService, never()).validateProviderApiUrl(any(), any());
     }
 
-    @SuppressWarnings("NullAway")
     @ParameterizedTest
     @ValueSource(strings = { "google", "openai", "ollama" })
     @DisplayName("provider tests refuse an ended session before any lookup or request")
@@ -217,7 +206,6 @@ class ProviderTestServiceTest {
         this.verifyNothingTouched();
     }
 
-    @SuppressWarnings("NullAway")
     @ParameterizedTest
     @ValueSource(strings = { "google", "openai", "ollama" })
     @DisplayName("provider tests refuse a caller without the permission before any lookup or request")
