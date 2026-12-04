@@ -39,11 +39,7 @@ public class RemoveUserButton extends Button {
     }
 
     private void showConfirmationDialog(final ClickEvent<Button> event) {
-        final var confirmDialog = new ConfirmationDialog(e -> {
-            if (this.deleteAction != null) {
-                this.deleteAction.onComponentEvent(event);
-            }
-        });
+        final var confirmDialog = new ConfirmationDialog(e -> this.deleteAction.onComponentEvent(event));
         confirmDialog.setConfirmText("Remove");
         confirmDialog.open();
     }

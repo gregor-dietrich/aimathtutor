@@ -20,7 +20,7 @@ public class SearchButton extends Button {
             final ButtonVariant... variants) {
         super("", searchAction);
         this.setIcon(LineAwesomeIcon.SEARCH_SOLID.create());
-        final String resolvedTooltip = tooltipText != null && !tooltipText.isBlank() ? tooltipText : DEFAULT_TOOLTIP;
+        final String resolvedTooltip = tooltipText.isBlank() ? DEFAULT_TOOLTIP : tooltipText;
         this.setTooltipText(resolvedTooltip);
         this.getElement().setAttribute("aria-label", resolvedTooltip);
         this.addThemeVariants(variants);
