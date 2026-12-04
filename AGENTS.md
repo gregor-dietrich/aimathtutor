@@ -271,7 +271,8 @@ however.
   `runWrite`/`callWrite` and at DEBUG in `AsyncDataLoader`. Anything else is
   an unexpected failure, shown as one and logged at ERROR, so a check only a
   defect can fail throws `IllegalArgumentException` or
-  `IllegalStateException`. Do not throw
+  `IllegalStateException`, or is an `Objects.requireNonNull`, whose
+  `NullPointerException` takes the same path. Do not throw
   `WebApplicationException`: the app has no REST endpoints, and no handler
   shows one as a refusal. Checkstyle `IllegalImport` refuses an import of any
   exception class directly in `jakarta.ws.rs` but `ProcessingException`, which
