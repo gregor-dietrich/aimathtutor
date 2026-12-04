@@ -7,6 +7,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Locale;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.DisplayName;
@@ -85,7 +86,8 @@ class RecentActivityFeedTest {
         final var dto = session("alice", "Fractions");
         dto.endTime = LocalDateTime.now(ZoneId.systemDefault()).minusDays(40);
         final var text = line(dto).getChild(1).getText();
-        assertTrue(text.endsWith(" — " + dto.endTime.format(DateTimeFormatter.ofPattern(DATE_PATTERN))));
+        assertTrue(
+                text.endsWith(" — " + dto.endTime.format(DateTimeFormatter.ofPattern(DATE_PATTERN, Locale.ENGLISH))));
     }
 
     @Test

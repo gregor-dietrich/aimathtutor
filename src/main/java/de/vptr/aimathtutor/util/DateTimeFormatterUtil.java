@@ -7,6 +7,7 @@ import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.TemporalAccessor;
 import java.util.List;
+import java.util.Locale;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
@@ -25,6 +26,9 @@ import io.quarkus.runtime.Startup;
  * Both patterns are checked when the application starts: a pattern that is invalid, that holds a field its value type
  * lacks (a zone or offset, or a time of day in the date format, which is for dates only), or whose pad width (p) a
  * value overflows, refuses startup. Such a field in an optional section is left out instead.
+ * <p>
+ * Month and day names print in English ({@link Locale#ENGLISH}), as the pages are written, whatever the server's
+ * locale.
  */
 @Startup
 @ApplicationScoped
@@ -60,7 +64,7 @@ public class DateTimeFormatterUtil {
     private static DateTimeFormatter checkedFormatter(final String property, final String pattern,
             final List<? extends TemporalAccessor> samples) {
         try {
-            final var formatter = DateTimeFormatter.ofPattern(pattern);
+            final var formatter = DateTimeFormatter.ofPattern(pattern, Locale.ENGLISH);
             final var out = new StringBuilder();
             samples.forEach(sample -> formatter.formatTo(sample, out));
             return formatter;

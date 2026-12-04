@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.Locale;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -46,5 +47,17 @@ class RelativeTimeUtilTest {
     @DisplayName("an optional time of day in the date pattern is left out")
     void testFormat_optionalTime() {
         assertEquals("2026-10-31", RelativeTimeUtil.format(NOW.minusDays(30), NOW, "yyyy-MM-dd[ HH:mm]"));
+    }
+
+    @Test
+    @DisplayName("month names are English whatever the default locale")
+    void testFormat_englishNames() {
+        final var previous = Locale.getDefault();
+        Locale.setDefault(Locale.GERMANY);
+        try {
+            assertEquals("31 October 2026", RelativeTimeUtil.format(NOW.minusDays(30), NOW, "d MMMM yyyy"));
+        } finally {
+            Locale.setDefault(previous);
+        }
     }
 }

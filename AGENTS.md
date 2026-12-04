@@ -180,10 +180,11 @@ however.
   A bump that moves Vaadin's minor version runs ADR-2's guard
   (`docs/decisions.md`). Dependabot cannot bump the pin, so bumps are by hand.
 - **Project values stay here:** `pom.xml` keeps overrides of the parent's
-  properties (`jacoco.check.*`, `nullaway.annotated.packages`), `jvm.args`, the
-  project's own plugin configuration (e.g. JaCoCo excludes) and any spelling
-  the parent's license allowlist lacks (appended in an `add-third-party`
-  execution with `combine.children="append"`). Beside it are
+  properties (`jacoco.check.*`, `nullaway.annotated.packages`,
+  `error-prone.extra.args`), `jvm.args`, the project's own plugin
+  configuration (e.g. JaCoCo excludes) and any spelling the parent's license
+  allowlist lacks (appended in an `add-third-party` execution with
+  `combine.children="append"`). Beside it are
   `checkstyle-project.xml` (the project's own Checkstyle rules, run as
   checkstyle execution `project`), and the suppression/exclusion files
   (`checkstyle-suppressions.xml`, `spotbugs-exclude.xml`,
@@ -844,9 +845,14 @@ workflow.
   in devkit's parent POM, passes `-Werror` and
   `-Xlint:all,-classfile`, plus `-Xlint:-serial` and `-Xlint:-this-escape`
   appended by the Vaadin parent, so every javac lint warning and every Error
-  Prone warning (any severity) fails compilation. The three excluded lint
-  categories are deliberate and documented in the parent POMs; do not exclude
-  further categories to work around a warning — fix the code.
+  Prone warning (any severity) fails compilation. The project adds Error
+  Prone's `DefaultLocale` at ERROR (`error-prone.extra.args` in `pom.xml`): a
+  `String.format`, `DateTimeFormatter.ofPattern` or other call that would
+  take the JVM's default locale names one instead: `Locale.ROOT`, or
+  `Locale.ENGLISH` where month or day names can appear (the configured date
+  patterns), since `Locale.ROOT` abbreviates full names. The three
+  excluded lint categories are deliberate and documented in the parent POMs;
+  do not exclude further categories to work around a warning — fix the code.
 - **Intentional build warning (do not fix):** `[WARNING]
   [io.quarkus.arc.deployment.ObserverValidationProcessor] The method
   de.vptr.aimathtutor.ProductionProfileGuard#checkProfiles is an observer for

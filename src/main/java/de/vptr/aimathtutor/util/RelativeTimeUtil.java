@@ -4,6 +4,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
+import java.util.Locale;
 
 import jakarta.annotation.Nullable;
 
@@ -54,6 +55,6 @@ public final class RelativeTimeUtil {
         if (days < RELATIVE_DAYS_LIMIT) {
             return days + "d ago";
         }
-        return time.toLocalDate().format(DateTimeFormatter.ofPattern(datePattern));
+        return time.toLocalDate().format(DateTimeFormatter.ofPattern(datePattern, Locale.ENGLISH));
     }
 }

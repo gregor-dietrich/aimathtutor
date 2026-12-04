@@ -28,6 +28,9 @@
     <jacoco.check.lineMinimum>0.92</jacoco.check.lineMinimum>
     <jacoco.check.branchMinimum>0.82</jacoco.check.branchMinimum>
     <nullaway.annotated.packages>de.vptr.aimathtutor</nullaway.annotated.packages>
+    <!-- Error Prone checks beyond devkit's set. DefaultLocale refuses formatting that follows
+    the JVM's default locale, which the server's LANG and LC_* set. -->
+    <error-prone.extra.args>-Xep:DefaultLocale:ERROR</error-prone.extra.args>
     <java.version>25</java.version>
     <maven.compiler.release>${java.version}</maven.compiler.release>
     <maven.compiler.source>${java.version}</maven.compiler.source>
