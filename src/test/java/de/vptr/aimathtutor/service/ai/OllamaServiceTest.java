@@ -13,6 +13,8 @@ import static org.mockito.Mockito.when;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
+import java.util.concurrent.atomic.AtomicReference;
 
 import jakarta.annotation.Nullable;
 import jakarta.inject.Inject;
@@ -202,5 +204,26 @@ class OllamaServiceTest extends AbstractJaxRsAiServiceTest {
     @DisplayName("generateContent should return the text without a warning for done_reason stop")
     void testGenerateContentStopDoneReason() {
         assertTrue(this.generateWarnings("stop", true).isEmpty());
+    }
+
+    @Test
+    @DisplayName("generateContent should log the truncation, then refuse an empty reply cut at the limit")
+    void testGenerateContentLengthDoneReasonEmpty() {
+        when(this.mockResponse.getStatus()).thenReturn(200);
+        final var ollamaResponse = new OllamaResponseDto();
+        ollamaResponse.response = "";
+        ollamaResponse.done = true;
+        ollamaResponse.doneReason = "length";
+        when(this.mockResponse.readEntity(OllamaResponseDto.class)).thenReturn(ollamaResponse);
+
+        final var failure = new AtomicReference<NonRetryableProviderException>();
+        final var warnings = TestLogCapture.warnings(OllamaService.class,
+                () -> failure.set(assertThrowsExactly(NonRetryableProviderException.class,
+                        () -> this.ollamaService.generateContent("Test prompt"))));
+
+        assertEquals(1, warnings.size(), warnings.toString());
+        assertTrue(warnings.get(0).contains("done_reason=length"), warnings.get(0));
+        assertTrue(
+                Objects.requireNonNull(Objects.requireNonNull(failure.get()).getMessage()).contains("Empty response"));
     }
 }

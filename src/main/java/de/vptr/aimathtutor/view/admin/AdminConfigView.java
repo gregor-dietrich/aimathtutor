@@ -214,6 +214,7 @@ public class AdminConfigView extends AbstractAdminView {
         final var openaiUrlField =
                 this.createTextConfigField("API Base URL", configValue(config, AiConfigKeys.OPENAI_API_BASE_URL), null);
         final var openaiMaxTokensField = this.createMaxTokensField(configValue(config, AiConfigKeys.OPENAI_MAX_TOKENS));
+        openaiMaxTokensField.setHelperText(MAX_TOKENS_HELPER + ". The model's reasoning counts against it.");
         final var openaiSection = new VerticalLayout(openaiApiKeyField, openaiOrgIdField, openaiModelField,
                 openaiUrlField, openaiMaxTokensField);
         openaiSection.setSpacing(true);

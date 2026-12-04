@@ -19,8 +19,8 @@ import de.vptr.aimathtutor.util.AppConstants;
 import de.vptr.aimathtutor.util.LogUtil;
 
 /**
- * Service for interacting with OpenAI Chat Completions API Supports gpt-6-luna, etc. Configuration is loaded
- * dynamically from AiConfigService.
+ * Service for interacting with the OpenAI Chat Completions API. Configuration is loaded dynamically from
+ * AiConfigService.
  */
 @ApplicationScoped
 public class OpenAiService extends AbstractProviderService {

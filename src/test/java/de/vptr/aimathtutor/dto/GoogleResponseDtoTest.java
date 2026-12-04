@@ -112,7 +112,9 @@ class GoogleResponseDtoTest {
     @Test
     @DisplayName("A missing finish reason, or no candidate, is neither refused nor truncated")
     void missingFinishReasonPasses() {
-        for (final var response : List.of(withFinishReason(null), new GoogleResponseDto())) {
+        final var noCandidates = new GoogleResponseDto();
+        noCandidates.candidates = List.of();
+        for (final var response : List.of(withFinishReason(null), new GoogleResponseDto(), noCandidates)) {
             assertNull(response.getFinishReason());
             assertFalse(response.isRefused());
             assertFalse(response.isTruncated());

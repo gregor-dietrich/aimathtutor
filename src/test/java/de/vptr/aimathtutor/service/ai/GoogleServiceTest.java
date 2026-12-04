@@ -8,7 +8,9 @@ import static org.mockito.Mockito.when;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicReference;
 
+import jakarta.annotation.Nullable;
 import jakarta.inject.Inject;
 
 import org.junit.jupiter.api.DisplayName;
@@ -34,25 +36,10 @@ class GoogleServiceTest extends AbstractJaxRsAiServiceTest {
         this.googleService.setClient(this.mockClient);
     }
 
-    private void stubSuccessResponse() {
-        when(this.mockResponse.getStatus()).thenReturn(200);
-
-        final var googleResponse = new GoogleResponseDto();
-        final var candidate = new GoogleResponseDto.Candidate();
-        final var content = new GoogleResponseDto.Content();
-        final var part = new GoogleResponseDto.Part();
-        part.text = "Google response";
-        content.parts = List.of(part);
-        candidate.content = content;
-        googleResponse.candidates = List.of(candidate);
-
-        when(this.mockResponse.readEntity(GoogleResponseDto.class)).thenReturn(googleResponse);
-    }
-
     @Test
     @DisplayName("generateContent should return content on success")
     void testGenerateContentSuccess() {
-        this.stubSuccessResponse();
+        this.stubReply("Google response", null);
 
         final String result = this.googleService.generateContent("Test prompt");
         assertEquals("Google response", result);
@@ -61,7 +48,7 @@ class GoogleServiceTest extends AbstractJaxRsAiServiceTest {
     @Test
     @DisplayName("generateContent should succeed on a bare virtual thread without a request context")
     void testGenerateContentWithoutRequestContext() {
-        this.stubSuccessResponse();
+        this.stubReply("Google response", null);
 
         assertEquals("Google response",
                 callOnBareVirtualThread(() -> this.googleService.generateContent("Test prompt")));
@@ -128,23 +115,13 @@ class GoogleServiceTest extends AbstractJaxRsAiServiceTest {
     @Test
     @DisplayName("generateContent should refuse for good a response whose parts hold no answer text")
     void testGenerateContentEmptyContent() {
-        when(this.mockResponse.getStatus()).thenReturn(200);
-
-        final var part = new GoogleResponseDto.Part();
-        part.text = "  ";
-        final var content = new GoogleResponseDto.Content();
-        content.parts = List.of(part);
-        final var candidate = new GoogleResponseDto.Candidate();
-        candidate.content = content;
-        final var googleResponse = new GoogleResponseDto();
-        googleResponse.candidates = List.of(candidate);
-        when(this.mockResponse.readEntity(GoogleResponseDto.class)).thenReturn(googleResponse);
+        this.stubReply("  ", null);
 
         assertThrowsExactly(NonRetryableProviderException.class,
                 () -> this.googleService.generateContent("Test prompt"));
     }
 
-    private GoogleResponseDto stubReply(final String text, final String finishReason) {
+    private void stubReply(@Nullable final String text, @Nullable final String finishReason) {
         when(this.mockResponse.getStatus()).thenReturn(200);
         final var part = new GoogleResponseDto.Part();
         part.text = text;
@@ -156,7 +133,6 @@ class GoogleServiceTest extends AbstractJaxRsAiServiceTest {
         final var googleResponse = new GoogleResponseDto();
         googleResponse.candidates = List.of(candidate);
         when(this.mockResponse.readEntity(GoogleResponseDto.class)).thenReturn(googleResponse);
-        return googleResponse;
     }
 
     @ParameterizedTest
@@ -191,5 +167,45 @@ class GoogleServiceTest extends AbstractJaxRsAiServiceTest {
         final var failure = assertThrowsExactly(NonRetryableProviderException.class,
                 () -> this.googleService.generateContent("Test prompt"));
         assertTrue(Objects.requireNonNull(failure.getMessage()).contains("OTHER"), failure.getMessage());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "", "  " })
+    @DisplayName("generateContent should log the token-limit warning, then refuse a blank reply cut at the limit")
+    void testGenerateContentTokenLimitBlank(final String text) {
+        this.stubReply(text, "MAX_TOKENS");
+
+        this.assertTokenLimitThenEmpty();
+    }
+
+    @Test
+    @DisplayName("generateContent should log the token-limit warning, then refuse a reply cut while thinking")
+    void testGenerateContentTokenLimitThoughtOnly() {
+        when(this.mockResponse.getStatus()).thenReturn(200);
+        final var part = new GoogleResponseDto.Part();
+        part.text = "Reasoning only";
+        part.thought = true;
+        final var content = new GoogleResponseDto.Content();
+        content.parts = List.of(part);
+        final var candidate = new GoogleResponseDto.Candidate();
+        candidate.content = content;
+        candidate.finishReason = "MAX_TOKENS";
+        final var googleResponse = new GoogleResponseDto();
+        googleResponse.candidates = List.of(candidate);
+        when(this.mockResponse.readEntity(GoogleResponseDto.class)).thenReturn(googleResponse);
+
+        this.assertTokenLimitThenEmpty();
+    }
+
+    private void assertTokenLimitThenEmpty() {
+        final var failure = new AtomicReference<NonRetryableProviderException>();
+        final var warnings = TestLogCapture.warnings(GoogleService.class,
+                () -> failure.set(assertThrowsExactly(NonRetryableProviderException.class,
+                        () -> this.googleService.generateContent("Test prompt"))));
+
+        assertEquals(1, warnings.size(), warnings.toString());
+        assertTrue(warnings.get(0).contains("MAX_TOKENS"), warnings.get(0));
+        assertTrue(
+                Objects.requireNonNull(Objects.requireNonNull(failure.get()).getMessage()).contains("Empty response"));
     }
 }

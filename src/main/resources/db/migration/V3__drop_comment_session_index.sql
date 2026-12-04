@@ -90,8 +90,9 @@ IMPORTANT Guidelines:
 - Be specific about what they did, not generic
 - In the "message" field, write mathematical expressions in LaTeX: wrap inline math in single $...$ and display math in $$...$$';
 
--- OpenAI shuts down gpt-5-nano on 2026-12-11; gpt-6-luna is its named replacement. Only rows still holding V1's seed
--- change, so an operator's own model or limit is kept and a second run changes nothing.
+-- OpenAI shuts down gpt-5-nano on 2026-12-11; gpt-6-luna is its named replacement. Only rows
+-- still holding V1's seed value change, so a second run changes nothing and another model is
+-- kept; a limit an operator set to 2000 is raised too, since nothing tells it from the seed.
 UPDATE ai_config SET config_value = 'gpt-6-luna', version = version + 1
 WHERE config_key = 'openai.model' AND config_value = 'gpt-5-nano';
 UPDATE ai_config SET config_value = '8192', version = version + 1

@@ -12,8 +12,9 @@ import com.fasterxml.jackson.annotation.JsonProperty;
  */
 public class GoogleResponseDto {
 
-    /** Finish reasons whose text is shown. */
-    private static final Set<String> ACCEPTED_FINISH_REASONS = Set.of("STOP", "MAX_TOKENS", "CONTINUATION");
+    /** Finish reasons whose text is shown; any other non-null value is refused. */
+    private static final Set<String> ACCEPTED_FINISH_REASONS =
+            Set.of("STOP", "MAX_TOKENS", "CONTINUATION", "FINISH_REASON_UNSPECIFIED");
 
     @Nullable
     public List<Candidate> candidates;
@@ -90,19 +91,18 @@ public class GoogleResponseDto {
 
     /**
      * Whether the reply stopped for a reason other than {@code STOP}, {@code MAX_TOKENS}, {@code CONTINUATION} or
-     * {@code FINISH_REASON_UNSPECIFIED}: a safety or policy stop, or a value Google adds later. A missing reason is not
-     * refused.
+     * {@code FINISH_REASON_UNSPECIFIED}, such as a safety or policy stop or a value Google adds later. A missing reason
+     * is not refused.
      */
     public boolean isRefused() {
         final var reason = this.getFinishReason();
-        return reason != null && !"FINISH_REASON_UNSPECIFIED".equals(reason)
-                && !ACCEPTED_FINISH_REASONS.contains(reason);
+        return reason != null && !ACCEPTED_FINISH_REASONS.contains(reason);
     }
 
     /**
      * Returns the finish reason of the first candidate.
      *
-     * @return the finish reason, or {@code null} if no candidates are present.
+     * @return the finish reason, or {@code null} if there is no candidate or it names none.
      */
     @Nullable
     public String getFinishReason() {

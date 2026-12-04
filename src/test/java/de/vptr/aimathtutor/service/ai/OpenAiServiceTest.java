@@ -11,8 +11,10 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 
 import jakarta.annotation.Nullable;
@@ -22,6 +24,7 @@ import jakarta.ws.rs.client.Entity;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
@@ -52,23 +55,10 @@ class OpenAiServiceTest extends AbstractJaxRsAiServiceTest {
         this.openAiService.setClient(this.mockClient);
     }
 
-    private void stubSuccessResponse() {
-        when(this.mockResponse.getStatus()).thenReturn(200);
-
-        final var openAiResponse = new OpenAiResponseDto();
-        final var choice = new OpenAiResponseDto.Choice();
-        final var message = new OpenAiResponseDto.Message();
-        message.content = "Test response";
-        choice.message = message;
-        openAiResponse.choices = List.of(choice);
-
-        when(this.mockResponse.readEntity(OpenAiResponseDto.class)).thenReturn(openAiResponse);
-    }
-
     @Test
     @DisplayName("generateContent should return content on success")
     void testGenerateContentSuccess() {
-        this.stubSuccessResponse();
+        this.stubReply("Test response", null);
 
         final String result = this.openAiService.generateContent("Test prompt");
         assertEquals("Test response", result);
@@ -77,7 +67,7 @@ class OpenAiServiceTest extends AbstractJaxRsAiServiceTest {
     @Test
     @DisplayName("generateContent should succeed on a bare virtual thread without a request context")
     void testGenerateContentWithoutRequestContext() {
-        this.stubSuccessResponse();
+        this.stubReply("Test response", null);
 
         assertEquals("Test response", callOnBareVirtualThread(() -> this.openAiService.generateContent("Test prompt")));
     }
@@ -117,25 +107,17 @@ class OpenAiServiceTest extends AbstractJaxRsAiServiceTest {
     @Test
     @DisplayName("generateJsonContent should work similarly")
     void testGenerateJsonContentSuccess() {
-        when(this.mockResponse.getStatus()).thenReturn(200);
-
-        final var openAiResponse = new OpenAiResponseDto();
-        final var choice = new OpenAiResponseDto.Choice();
-        final var message = new OpenAiResponseDto.Message();
-        message.content = "{\"answer\": 42}";
-        choice.message = message;
-        openAiResponse.choices = List.of(choice);
-
-        when(this.mockResponse.readEntity(OpenAiResponseDto.class)).thenReturn(openAiResponse);
+        this.stubReply("{\"answer\": 42}", null);
 
         final String result = this.openAiService.generateJsonContent("Test prompt");
         assertEquals("{\"answer\": 42}", result);
     }
 
+    private static final int NON_DEFAULT_LIMIT = 1234;
+
     private JsonNode capturePostedRequest(final boolean jsonMode) {
-        final int limit = Integer.parseInt(AiConfigService.defaultValue(AiConfigKeys.OPENAI_MAX_TOKENS));
-        when(this.aiConfigService.getClampedTokens(AiConfigKeys.OPENAI_MAX_TOKENS)).thenReturn(limit);
-        this.stubSuccessResponse();
+        when(this.aiConfigService.getClampedTokens(AiConfigKeys.OPENAI_MAX_TOKENS)).thenReturn(NON_DEFAULT_LIMIT);
+        this.stubReply("Test response", null);
 
         if (jsonMode) {
             this.openAiService.generateJsonContent("Test prompt");
@@ -148,15 +130,19 @@ class OpenAiServiceTest extends AbstractJaxRsAiServiceTest {
         return this.objectMapper.valueToTree(captor.getValue().getEntity());
     }
 
+    private static Set<String> fieldNames(final JsonNode json) {
+        final var names = new HashSet<String>();
+        json.fieldNames().forEachRemaining(names::add);
+        return names;
+    }
+
     @Test
     @DisplayName("A chat request sends max_completion_tokens and no max_tokens, temperature or response_format")
     void testChatRequestJson() {
         final var json = this.capturePostedRequest(false);
 
-        assertEquals(8192, json.get("max_completion_tokens").asInt());
-        assertFalse(json.has("max_tokens"));
-        assertFalse(json.has("temperature"));
-        assertFalse(json.has("response_format"));
+        assertEquals(NON_DEFAULT_LIMIT, json.get("max_completion_tokens").asInt());
+        assertEquals(Set.of("model", "messages", "max_completion_tokens"), fieldNames(json));
     }
 
     @Test
@@ -165,8 +151,8 @@ class OpenAiServiceTest extends AbstractJaxRsAiServiceTest {
         final var json = this.capturePostedRequest(true);
 
         assertEquals("json_object", json.get("response_format").get("type").asText());
-        assertEquals(8192, json.get("max_completion_tokens").asInt());
-        assertFalse(json.has("temperature"));
+        assertEquals(NON_DEFAULT_LIMIT, json.get("max_completion_tokens").asInt());
+        assertEquals(Set.of("model", "messages", "max_completion_tokens", "response_format"), fieldNames(json));
     }
 
     @Test
@@ -231,15 +217,7 @@ class OpenAiServiceTest extends AbstractJaxRsAiServiceTest {
     @Test
     @DisplayName("generateContent should refuse a 200 response with empty content for good")
     void testGenerateContentEmptyContent() {
-        when(this.mockResponse.getStatus()).thenReturn(200);
-
-        final var choice = new OpenAiResponseDto.Choice();
-        final var message = new OpenAiResponseDto.Message();
-        message.content = "";
-        choice.message = message;
-        final var openAiResponse = new OpenAiResponseDto();
-        openAiResponse.choices = List.of(choice);
-        when(this.mockResponse.readEntity(OpenAiResponseDto.class)).thenReturn(openAiResponse);
+        this.stubReply("", null);
 
         assertThrowsExactly(NonRetryableProviderException.class,
                 () -> this.openAiService.generateContent("Test prompt"));
@@ -333,5 +311,18 @@ class OpenAiServiceTest extends AbstractJaxRsAiServiceTest {
         final var results = new ArrayList<String>();
         assertTrue(this.generateWarnings(results).isEmpty());
         assertEquals(List.of("Answer"), results);
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @DisplayName("generateContent should name a refused finish reason, not an empty response, when there is no text")
+    void testRefusedFinishReasonWithoutText(@Nullable final String content) {
+        this.stubReply(content, "content_filter");
+
+        final var failure = assertThrowsExactly(NonRetryableProviderException.class,
+                () -> this.openAiService.generateContent("Test prompt"));
+        final var message = Objects.requireNonNull(failure.getMessage());
+        assertTrue(message.contains("content_filter"), message);
+        assertFalse(message.contains("Empty response"), message);
     }
 }

@@ -1,9 +1,9 @@
 package de.vptr.aimathtutor.exception;
 
 /**
- * Permanent AI provider failure: a client HTTP error other than 408/429, missing API key, invalid configuration,
- * content blocked by safety filters, or empty/truncated response that retrying would not fix. Used as the
- * {@code abortOn} target for {@code @Retry} on the provider services so the call fails fast.
+ * Permanent AI provider failure that retrying would not fix: a client HTTP error other than 408/429, a missing API key,
+ * invalid configuration, a reply the provider stopped for an unexpected finish reason, or an empty response. Used as
+ * the {@code abortOn} target for {@code @Retry} on the provider services so the call fails fast.
  */
 public class NonRetryableProviderException extends ProviderException {
 
