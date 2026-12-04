@@ -39,6 +39,7 @@ import de.vptr.aimathtutor.repository.UserRepository;
 import de.vptr.aimathtutor.service.security.AuthService;
 import de.vptr.aimathtutor.service.security.PermissionService;
 import de.vptr.aimathtutor.util.AppConstants;
+import de.vptr.aimathtutor.util.TestExerciseFactory;
 import de.vptr.aimathtutor.util.UlidUtil;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.TestTransaction;
@@ -83,11 +84,6 @@ class ExerciseServiceTest {
         final var teacher = this.userRepository.findByUsername("teacher");
         Mockito.when(this.authService.getUserId()).thenReturn(teacher.id);
         Mockito.when(this.authService.requireCurrentUser()).thenReturn(teacher);
-    }
-
-    private ExerciseDto buildDto(final boolean published) {
-        final var suffix = UUID.randomUUID().toString().substring(0, 8);
-        return new ExerciseDto("Exercise " + suffix, "Content for " + suffix, null, published, false);
     }
 
     @Test
@@ -148,7 +144,7 @@ class ExerciseServiceTest {
     void shouldRefuseCreatingExerciseWhenSessionEnded() {
         Mockito.when(this.authService.requireCurrentUser())
                 .thenThrow(new ValidationException(AppConstants.SESSION_ENDED_MESSAGE));
-        final ExerciseDto exerciseDto = new ExerciseDto("Title", "Content", null, true, true);
+        final ExerciseDto exerciseDto = TestExerciseFactory.exerciseDto("Title", "Content", true, true);
 
         final var ex = assertThrows(ValidationException.class, () -> this.exerciseService.createExercise(exerciseDto));
         assertEquals(AppConstants.SESSION_ENDED_MESSAGE, ex.getMessage());
@@ -158,7 +154,7 @@ class ExerciseServiceTest {
     @DisplayName("Should reject Graspable Math exercise without target expression")
     @Transactional
     void shouldRejectGraspableExerciseWithoutTarget() {
-        final ExerciseDto dto = this.buildDto(false);
+        final ExerciseDto dto = TestExerciseFactory.exerciseDto(false);
         dto.graspableEnabled = Boolean.TRUE;
         dto.graspableTargetExpression = null;
 
@@ -170,7 +166,7 @@ class ExerciseServiceTest {
     @DisplayName("Should create exercise with valid data")
     @TestTransaction
     void shouldCreateExerciseWithValidData() {
-        final ExerciseDto dto = this.buildDto(true);
+        final ExerciseDto dto = TestExerciseFactory.exerciseDto(true);
 
         final ExerciseViewDto created = this.exerciseService.createExercise(dto);
 
@@ -186,8 +182,8 @@ class ExerciseServiceTest {
     @DisplayName("Should find only published exercises")
     @TestTransaction
     void shouldFindPublishedExercisesOnly() {
-        final ExerciseViewDto pub = this.exerciseService.createExercise(this.buildDto(true));
-        final ExerciseViewDto draft = this.exerciseService.createExercise(this.buildDto(false));
+        final ExerciseViewDto pub = this.exerciseService.createExercise(TestExerciseFactory.exerciseDto(true));
+        final ExerciseViewDto draft = this.exerciseService.createExercise(TestExerciseFactory.exerciseDto(false));
 
         final var published = this.exerciseService.findPublishedExercises(CREDENTIALS);
 
@@ -203,7 +199,7 @@ class ExerciseServiceTest {
         lessonEntity.name = "lesson_" + UUID.randomUUID().toString().substring(0, 8);
         final LessonViewDto lesson = this.lessonService.createLesson(lessonEntity);
 
-        final ExerciseDto dto = this.buildDto(true);
+        final ExerciseDto dto = TestExerciseFactory.exerciseDto(true);
         dto.lessonPublicId = lesson.publicId;
 
         final ExerciseViewDto created = this.exerciseService.createExercise(dto);
@@ -218,7 +214,7 @@ class ExerciseServiceTest {
     void shouldFindExercisesByUserId() {
         final var teacher = this.userRepository.findByUsername("teacher");
         assertNotNull(teacher, "Seeded teacher user should exist");
-        final ExerciseViewDto created = this.exerciseService.createExercise(this.buildDto(true));
+        final ExerciseViewDto created = this.exerciseService.createExercise(TestExerciseFactory.exerciseDto(true));
 
         final var byUser = this.exerciseService.findByUserId(CREDENTIALS, teacher.id);
 
@@ -230,7 +226,7 @@ class ExerciseServiceTest {
     @DisplayName("Should delete exercise by id")
     @TestTransaction
     void shouldDeleteExercise() {
-        final ExerciseViewDto created = this.exerciseService.createExercise(this.buildDto(true));
+        final ExerciseViewDto created = this.exerciseService.createExercise(TestExerciseFactory.exerciseDto(true));
 
         final boolean deleted = this.exerciseService.deleteExercise(created.publicId);
 
@@ -243,7 +239,7 @@ class ExerciseServiceTest {
     @DisplayName("updateExercise replaces all fields")
     @TestTransaction
     void testUpdateExercise_replacesFields() {
-        final ExerciseViewDto created = this.exerciseService.createExercise(this.buildDto(false));
+        final ExerciseViewDto created = this.exerciseService.createExercise(TestExerciseFactory.exerciseDto(false));
 
         final ExerciseDto update = new ExerciseDto();
         update.title = "Updated Title";
@@ -263,7 +259,7 @@ class ExerciseServiceTest {
     @DisplayName("searchExercises with blank query returns all exercises")
     @TestTransaction
     void testSearchExercises_blank() {
-        this.exerciseService.createExercise(this.buildDto(true));
+        this.exerciseService.createExercise(TestExerciseFactory.exerciseDto(true));
         final var results = this.exerciseService.searchExercises(CREDENTIALS, "");
         assertNotNull(results);
         assertFalse(results.isEmpty(), "Blank query should return all exercises");
@@ -273,7 +269,7 @@ class ExerciseServiceTest {
     @DisplayName("searchExercises with matching term returns results")
     @TestTransaction
     void testSearchExercises_match() {
-        final ExerciseDto dto = this.buildDto(true);
+        final ExerciseDto dto = TestExerciseFactory.exerciseDto(true);
         final String uniqueTitle = "UniqueSearchableTitle_" + UUID.randomUUID().toString().substring(0, 8);
         dto.title = uniqueTitle;
         this.exerciseService.createExercise(dto);
@@ -289,10 +285,10 @@ class ExerciseServiceTest {
     @DisplayName("searchExercises finds a title or content with a dotted capital I")
     @TestTransaction
     void testSearchExercises_dottedCapitalI() {
-        final ExerciseDto byTitle = this.buildDto(true);
+        final ExerciseDto byTitle = TestExerciseFactory.exerciseDto(true);
         byTitle.title = "İstanbul";
         this.exerciseService.createExercise(byTitle);
-        final ExerciseDto byContent = this.buildDto(true);
+        final ExerciseDto byContent = TestExerciseFactory.exerciseDto(true);
         byContent.content = "Visit İstanbul " + UUID.randomUUID();
         final var contentTitle = byContent.title;
         this.exerciseService.createExercise(byContent);
@@ -336,7 +332,7 @@ class ExerciseServiceTest {
     @DisplayName("findByDateRange with today's range includes recently created exercise")
     @TestTransaction
     void testFindByDateRange_today() {
-        final ExerciseViewDto created = this.exerciseService.createExercise(this.buildDto(true));
+        final ExerciseViewDto created = this.exerciseService.createExercise(TestExerciseFactory.exerciseDto(true));
         final String today = LocalDate.now(ZoneId.systemDefault()).toString();
         final var results = this.exerciseService.findByDateRange(CREDENTIALS, today, today);
         assertNotNull(results);
@@ -356,7 +352,7 @@ class ExerciseServiceTest {
     @DisplayName("createExercise throws ValidationException for unknown lessonPublicId")
     @TestTransaction
     void createExercise_lessonNotFound_throwsValidationException() {
-        final ExerciseDto dto = this.buildDto(true);
+        final ExerciseDto dto = TestExerciseFactory.exerciseDto(true);
         dto.lessonPublicId = "00000000000000000000nonexistent";
         assertThrows(ValidationException.class, () -> this.exerciseService.createExercise(dto));
     }
@@ -366,7 +362,7 @@ class ExerciseServiceTest {
     @DisplayName("updateExercise throws ValidationException for graspable exercise without target expression")
     @TestTransaction
     void updateExercise_graspableWithoutTarget_throwsValidationException() {
-        final ExerciseViewDto created = this.exerciseService.createExercise(this.buildDto(false));
+        final ExerciseViewDto created = this.exerciseService.createExercise(TestExerciseFactory.exerciseDto(false));
 
         final ExerciseDto update = new ExerciseDto();
         update.title = "Updated Title";
@@ -400,7 +396,7 @@ class ExerciseServiceTest {
     @DisplayName("createExercise with blank graspableTargetExpression throws ValidationException")
     @TestTransaction
     void createExercise_graspableWithBlankTarget_throwsValidationException() {
-        final ExerciseDto dto = this.buildDto(false);
+        final ExerciseDto dto = TestExerciseFactory.exerciseDto(false);
         dto.graspableEnabled = Boolean.TRUE;
         dto.graspableTargetExpression = "   ";
         assertThrows(ValidationException.class, () -> this.exerciseService.createExercise(dto));
@@ -414,7 +410,7 @@ class ExerciseServiceTest {
         final var lessonEntity = new LessonEntity();
         lessonEntity.name = "upd_lesson_" + UUID.randomUUID().toString().substring(0, 8);
         final LessonViewDto lesson = this.lessonService.createLesson(lessonEntity);
-        final ExerciseViewDto created = this.exerciseService.createExercise(this.buildDto(false));
+        final ExerciseViewDto created = this.exerciseService.createExercise(TestExerciseFactory.exerciseDto(false));
 
         final ExerciseDto update = new ExerciseDto();
         update.title = "Updated";
@@ -435,7 +431,7 @@ class ExerciseServiceTest {
         final var lessonEntity = new LessonEntity();
         lessonEntity.name = "detach_lesson_" + UUID.randomUUID().toString().substring(0, 8);
         final LessonViewDto lesson = this.lessonService.createLesson(lessonEntity);
-        final ExerciseDto dto = this.buildDto(false);
+        final ExerciseDto dto = TestExerciseFactory.exerciseDto(false);
         dto.lessonPublicId = lesson.publicId;
         final ExerciseViewDto created = this.exerciseService.createExercise(dto);
         assertEquals(lesson.publicId, created.lessonPublicId);
@@ -454,7 +450,7 @@ class ExerciseServiceTest {
     @DisplayName("updateExercise throws ValidationException for unknown lessonPublicId")
     @TestTransaction
     void testUpdateExercise_withInvalidLesson_throwsValidationException() {
-        final ExerciseViewDto created = this.exerciseService.createExercise(this.buildDto(false));
+        final ExerciseViewDto created = this.exerciseService.createExercise(TestExerciseFactory.exerciseDto(false));
 
         final ExerciseDto update = new ExerciseDto();
         update.title = "Title";
@@ -474,8 +470,9 @@ class ExerciseServiceTest {
         final var other = this.userRepository.findByUsername("student2");
         assertNotNull(other, "Seeded student2 user should exist");
         // Fresh exercises, so that the demo data's sessions cannot affect the counts
-        final ExerciseViewDto worked = this.exerciseService.createExercise(this.buildDto(true));
-        final ExerciseViewDto notCompletedByStudent = this.exerciseService.createExercise(this.buildDto(true));
+        final ExerciseViewDto worked = this.exerciseService.createExercise(TestExerciseFactory.exerciseDto(true));
+        final ExerciseViewDto notCompletedByStudent =
+                this.exerciseService.createExercise(TestExerciseFactory.exerciseDto(true));
         final var workedExercise = this.exerciseRepository.findByPublicId(worked.publicId).orElseThrow();
         final var otherExercise = this.exerciseRepository.findByPublicId(notCompletedByStudent.publicId).orElseThrow();
 

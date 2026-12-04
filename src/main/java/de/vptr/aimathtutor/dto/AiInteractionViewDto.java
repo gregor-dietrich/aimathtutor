@@ -24,9 +24,6 @@ public class AiInteractionViewDto {
     @Nullable
     public LocalDateTime created;
 
-    public AiInteractionViewDto() {
-    }
-
     /**
      * Constructs an AiInteractionViewDto from an AiInteractionEntity.
      */

@@ -41,9 +41,6 @@ public class OpenAiRequestDto {
         @Nullable
         public String content;
 
-        public Message() {
-        }
-
         public Message(final String role, final String content) {
             this.role = role;
             this.content = content;
@@ -56,9 +53,6 @@ public class OpenAiRequestDto {
     public static class ResponseFormat {
         @Nullable
         public String type; // "text" or "json_object"
-
-        public ResponseFormat() {
-        }
 
         public ResponseFormat(final String type) {
             this.type = type;

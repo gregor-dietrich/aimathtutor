@@ -2,6 +2,7 @@ package de.vptr.aimathtutor.service.security;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -70,10 +71,10 @@ class AuthServiceLoginThrottleTest {
                 assertEquals("Invalid username or password",
                         this.authService.authenticate(other, "wrong-" + PASSWORD).getMessage());
                 if (i == 1) {
-                    assertTrue(this.authService.authenticate(own, own).isSuccess());
+                    assertEquals(AuthResultDto.Status.SUCCESS, this.authService.authenticate(own, own).getStatus());
                 }
             }
-            assertTrue(this.authService.authenticate(own, own).isSuccess());
+            assertEquals(AuthResultDto.Status.SUCCESS, this.authService.authenticate(own, own).getStatus());
             assertFalse(this.loginAttemptService.isLockedOut(clientKey));
 
             final var last = UUID.randomUUID().toString();
@@ -121,8 +122,8 @@ class AuthServiceLoginThrottleTest {
         final var client = randomDocumentationIpv6();
         final var clientKey = ClientIpUtil.loginClientKey(client);
         this.failFromUnknownUsers(client, 4);
-        assertTrue(this.authenticateFrom("student1", "student1", client).isSuccess());
-        assertTrue(this.authenticateFrom("student2", "student2", client).isSuccess());
+        assertEquals(AuthResultDto.Status.SUCCESS, this.authenticateFrom("student1", "student1", client).getStatus());
+        assertEquals(AuthResultDto.Status.SUCCESS, this.authenticateFrom("student2", "student2", client).getStatus());
 
         this.assertLocksOnSecondFailure(client, clientKey);
     }
@@ -135,7 +136,7 @@ class AuthServiceLoginThrottleTest {
         final var clientKey = ClientIpUtil.loginClientKey(client);
         this.authenticateFrom("student1", "wrong-" + PASSWORD, client);
         this.failFromUnknownUsers(client, 3);
-        assertTrue(this.authenticateFrom("student1", "student1", client).isSuccess());
+        assertEquals(AuthResultDto.Status.SUCCESS, this.authenticateFrom("student1", "student1", client).getStatus());
 
         this.assertLocksOnSecondFailure(client, clientKey);
     }
@@ -195,7 +196,8 @@ class AuthServiceLoginThrottleTest {
             when(mockReq.getHeaders("X-Forwarded-For"))
                     .thenReturn(Collections.enumeration(List.of(randomDocumentationIpv6())));
             mockedRequest.when(VaadinRequest::getCurrent).thenReturn(mockReq);
-            assertFalse(this.authService.authenticate(UUID.randomUUID().toString(), "wrong-" + PASSWORD).isSuccess());
+            assertNotEquals(AuthResultDto.Status.SUCCESS,
+                    this.authService.authenticate(UUID.randomUUID().toString(), "wrong-" + PASSWORD).getStatus());
         }
     }
 

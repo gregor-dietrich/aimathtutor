@@ -15,11 +15,4 @@ public class UserRankDto extends UserRankPermissions {
             message = "Name must be between {min} and {max} characters")
     @Nullable
     public String name;
-
-    public UserRankDto() {
-    }
-
-    public UserRankDto(final String name) {
-        this.name = name;
-    }
 }

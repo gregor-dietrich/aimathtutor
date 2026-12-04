@@ -144,10 +144,10 @@ class UserRankServiceTest {
     void testGetAllRanks() {
         // Setup: Create multiple ranks
         final String name1 = "AllRanks_" + UUID.randomUUID().toString().substring(0, 8);
-        this.userRankService.createRank(new UserRankDto(name1));
+        this.userRankService.createRank(TestUserRankFactory.named(name1));
 
         final String name2 = "AllRanks_" + UUID.randomUUID().toString().substring(0, 8);
-        this.userRankService.createRank(new UserRankDto(name2));
+        this.userRankService.createRank(TestUserRankFactory.named(name2));
 
         // Test: Get all ranks
         final List<UserRankViewDto> allRanks = this.userRankService.getAllRanks(CREDENTIALS);
@@ -165,7 +165,7 @@ class UserRankServiceTest {
         // assertion inside would be its cause instead
         final var rollback =
                 assertThrows(QuarkusTransactionException.class, () -> QuarkusTransaction.requiringNew().run(() -> {
-                    this.userRankService.createRank(new UserRankDto(name));
+                    this.userRankService.createRank(TestUserRankFactory.named(name));
                     assertTrue(
                             this.userRankService.getAllRanks(CREDENTIALS).stream().anyMatch(r -> name.equals(r.name)));
                     QuarkusTransaction.setRollbackOnly();
@@ -182,7 +182,7 @@ class UserRankServiceTest {
         final String name = "Committed_" + UUID.randomUUID().toString().substring(0, 8);
         try {
             QuarkusTransaction.requiringNew().run(() -> {
-                this.userRankService.createRank(new UserRankDto(name));
+                this.userRankService.createRank(TestUserRankFactory.named(name));
                 // Another request's read while the write is still open sees the ranks as they were before it
                 assertFalse(QuarkusTransaction.requiringNew().call(() -> this.userRankService.getAllRanks(CREDENTIALS))
                         .stream().anyMatch(r -> name.equals(r.name)));
@@ -276,11 +276,11 @@ class UserRankServiceTest {
     @DisplayName("updateRank turns a permission the DTO leaves out off")
     @TestTransaction
     void updateRankTreatsMissingPermissionAsFalse(final Permission permission) {
-        final UserRankDto createDto = new UserRankDto("Rank_" + UUID.randomUUID().toString().substring(0, 8));
+        final UserRankDto createDto = TestUserRankFactory.named("Rank_" + UUID.randomUUID().toString().substring(0, 8));
         createDto.set(permission, true);
         final UserRankViewDto created = this.userRankService.createRank(createDto);
 
-        final UserRankDto updateDto = new UserRankDto("Rank_" + UUID.randomUUID().toString().substring(0, 8));
+        final UserRankDto updateDto = TestUserRankFactory.named("Rank_" + UUID.randomUUID().toString().substring(0, 8));
         final UserRankViewDto updated = this.userRankService.updateRank(created.publicId, updateDto);
 
         assertFalse(updated.has(permission));
@@ -293,7 +293,7 @@ class UserRankServiceTest {
     void testSearchWithEmptyQuery() {
         // Setup: Create a rank
         final String name = "EmptySearch_" + UUID.randomUUID().toString().substring(0, 8);
-        this.userRankService.createRank(new UserRankDto(name));
+        this.userRankService.createRank(TestUserRankFactory.named(name));
 
         // Test: Search with null/empty query should return all
         final List<UserRankViewDto> allWithNull = this.userRankService.searchRanks(CREDENTIALS, null);
@@ -535,9 +535,9 @@ class UserRankServiceTest {
             final String outcome) {
         final String suffix = UUID.randomUUID().toString().substring(0, 8);
         if (held != null) {
-            this.userRankService.createRank(new UserRankDto(held.formatted(suffix)));
+            this.userRankService.createRank(TestUserRankFactory.named(held.formatted(suffix)));
         }
-        final var dto = new UserRankDto(name.formatted(suffix));
+        final var dto = TestUserRankFactory.named(name.formatted(suffix));
         final String refusal = "TAKEN".equals(outcome) ? NAME_TAKEN
                 : "LENGTH".equals(outcome) ? "Name must be between 1 and 100 characters"
                 : outcome.startsWith("U+") ? NAME_CHARACTERS + " (found " + outcome + ")" : null;
@@ -566,7 +566,7 @@ class UserRankServiceTest {
         final UserRankViewDto b = this.createRank("TakenB_");
 
         final var ex = assertThrows(ValidationException.class,
-                () -> this.userRankService.updateRank(b.publicId, new UserRankDto(a.name + difference)));
+                () -> this.userRankService.updateRank(b.publicId, TestUserRankFactory.named(a.name + difference)));
 
         assertEquals(NAME_TAKEN, ex.getMessage());
         assertNull(ex.getCause());
@@ -578,7 +578,7 @@ class UserRankServiceTest {
     @TestTransaction
     void testUpdateRank_legacyNameBlocksSaveUntilRenamed() {
         final String suffix = UUID.randomUUID().toString().substring(0, 8);
-        final UserRankViewDto created = this.userRankService.createRank(new UserRankDto("Legacy " + suffix));
+        final UserRankViewDto created = this.userRankService.createRank(TestUserRankFactory.named("Legacy " + suffix));
         this.userRankRepository.findByPublicId(created.publicId).orElseThrow().name = "Legacy\u200B " + suffix;
         this.em.flush();
         this.em.clear();
@@ -605,8 +605,8 @@ class UserRankServiceTest {
         // As when another administrator saves the name between the check and the insert
         doReturn(Optional.empty()).when(this.userRankRepository).findByName(a.name);
 
-        final var ex =
-                assertThrows(ValidationException.class, () -> this.userRankService.createRank(new UserRankDto(a.name)));
+        final var ex = assertThrows(ValidationException.class,
+                () -> this.userRankService.createRank(TestUserRankFactory.named(a.name)));
 
         assertEquals(NAME_TAKEN, ex.getMessage());
         assertEquals(ConstraintKind.UNIQUE,
@@ -623,7 +623,7 @@ class UserRankServiceTest {
         doReturn(Optional.empty()).when(this.userRankRepository).findByName(a.name);
 
         final var ex = assertThrows(ValidationException.class,
-                () -> this.userRankService.updateRank(b.publicId, new UserRankDto(a.name)));
+                () -> this.userRankService.updateRank(b.publicId, TestUserRankFactory.named(a.name)));
 
         assertEquals(NAME_TAKEN, ex.getMessage());
         assertEquals(ConstraintKind.UNIQUE,
@@ -639,7 +639,7 @@ class UserRankServiceTest {
         doThrow(failure).when(this.userRankRepository).persist(any(UserRankEntity.class));
 
         assertSame(failure, assertThrows(PersistenceException.class,
-                () -> this.userRankService.createRank(new UserRankDto("Failing_" + UUID.randomUUID()))));
+                () -> this.userRankService.createRank(TestUserRankFactory.named("Failing_" + UUID.randomUUID()))));
     }
 
     @SuppressWarnings("NullAway")
@@ -652,7 +652,7 @@ class UserRankServiceTest {
         doThrow(failure).when(this.userRankRepository).flush();
 
         assertSame(failure, assertThrows(PersistenceException.class,
-                () -> this.userRankService.updateRank(rank.publicId, new UserRankDto(rank.name))));
+                () -> this.userRankService.updateRank(rank.publicId, TestUserRankFactory.named(rank.name))));
     }
 
     @ParameterizedTest(name = "without {0}")

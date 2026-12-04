@@ -32,9 +32,6 @@ public class OllamaRequestDto {
         @JsonProperty("num_predict")
         public Integer numPredict; // max tokens
 
-        public Options() {
-        }
-
         public Options(final Double temperature, final Integer numPredict) {
             this.temperature = temperature;
             this.numPredict = numPredict;

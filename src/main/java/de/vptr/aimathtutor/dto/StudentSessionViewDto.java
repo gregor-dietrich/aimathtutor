@@ -42,9 +42,6 @@ public class StudentSessionViewDto {
     @Nullable
     public Double successRate;
 
-    public StudentSessionViewDto() {
-    }
-
     /**
      * Constructs a StudentSessionViewDto from a StudentSessionEntity.
      */

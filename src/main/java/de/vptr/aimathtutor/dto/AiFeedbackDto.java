@@ -99,18 +99,6 @@ public class AiFeedbackDto {
     }
 
     /**
-     * Creates a neutral feedback DTO with the specified message. Used for informational feedback that is neither
-     * positive nor corrective.
-     *
-     * @param message
-     *            the neutral feedback message
-     * @return an AiFeedbackDto with neutral feedback type
-     */
-    public static AiFeedbackDto neutral(@Nullable final String message) {
-        return new AiFeedbackDto(FeedbackType.NEUTRAL, message);
-    }
-
-    /**
      * Creates an error feedback DTO with the specified message. Convenience method that creates corrective feedback for
      * error scenarios.
      *

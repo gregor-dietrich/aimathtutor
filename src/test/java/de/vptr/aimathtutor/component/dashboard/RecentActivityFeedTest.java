@@ -15,6 +15,9 @@ import org.junit.jupiter.api.Test;
 import com.vaadin.flow.dom.Element;
 
 import de.vptr.aimathtutor.dto.StudentSessionViewDto;
+import de.vptr.aimathtutor.entity.ExerciseEntity;
+import de.vptr.aimathtutor.entity.StudentSessionEntity;
+import de.vptr.aimathtutor.entity.UserEntity;
 
 @DisplayName("RecentActivityFeed - the activity line: user text as text, and time")
 class RecentActivityFeedTest {
@@ -49,10 +52,14 @@ class RecentActivityFeedTest {
     }
 
     private static StudentSessionViewDto session(final String username, final String title) {
-        final var dto = new StudentSessionViewDto();
-        dto.username = username;
-        dto.exerciseTitle = title;
-        return dto;
+        final var user = new UserEntity();
+        user.username = username;
+        final var exercise = new ExerciseEntity();
+        exercise.title = title;
+        final var session = new StudentSessionEntity();
+        session.user = user;
+        session.exercise = exercise;
+        return new StudentSessionViewDto(session);
     }
 
     @Test

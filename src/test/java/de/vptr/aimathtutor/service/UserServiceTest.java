@@ -45,6 +45,7 @@ import com.vaadin.flow.server.VaadinRequest;
 import com.vaadin.flow.server.VaadinSession;
 
 import de.vptr.aimathtutor.dto.Appearance;
+import de.vptr.aimathtutor.dto.AuthResultDto;
 import de.vptr.aimathtutor.dto.Permission;
 import de.vptr.aimathtutor.dto.SessionCredentials;
 import de.vptr.aimathtutor.dto.UserDto;
@@ -917,7 +918,7 @@ class UserServiceTest {
 
             final var result = this.authService.authenticate(entity.username, VALID_PASSWORD);
 
-            assertTrue(result.isSuccess(), result.getMessage());
+            assertEquals(AuthResultDto.Status.SUCCESS, result.getStatus(), result.getMessage());
         }
     }
 

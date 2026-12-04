@@ -50,18 +50,6 @@ public class GraspableProblemDto {
     @Nullable
     public String targetExpression; // The goal expression (if any)
 
-    public GraspableProblemDto() {
-    }
-
-    /**
-     * Constructs a GraspableProblemDto with the specified title and initial expression.
-     */
-    public GraspableProblemDto(final String title, final String initialExpression) {
-        this();
-        this.title = title;
-        this.initialExpression = initialExpression;
-    }
-
     /**
      * Returns a string representation of the GraspableProblemDto.
      *

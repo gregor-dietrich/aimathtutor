@@ -35,9 +35,6 @@ public class ChatMessageDto {
     @Nullable
     public String message;
 
-    public ChatMessageDto() {
-    }
-
     /**
      * Constructs a ChatMessageDto with the specified sender, type, and message.
      *
@@ -49,7 +46,6 @@ public class ChatMessageDto {
      *            the content of the message
      */
     public ChatMessageDto(final Sender sender, final MessageType messageType, @Nullable final String message) {
-        this();
         this.sender = sender;
         this.messageType = messageType;
         this.message = message != null ? message : "";

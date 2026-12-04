@@ -47,10 +47,6 @@ public enum Permission {
         this.label = label;
     }
 
-    public Group group() {
-        return this.group;
-    }
-
     public Operation operation() {
         return this.operation;
     }

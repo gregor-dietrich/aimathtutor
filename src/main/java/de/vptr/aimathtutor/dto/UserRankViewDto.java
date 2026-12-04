@@ -14,9 +14,6 @@ public class UserRankViewDto extends UserRankPermissions {
     @Nullable
     public String name;
 
-    public UserRankViewDto() {
-    }
-
     /**
      * Constructs a UserRankViewDto from a UserRankEntity.
      */

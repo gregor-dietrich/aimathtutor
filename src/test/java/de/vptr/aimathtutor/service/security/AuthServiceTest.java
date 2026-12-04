@@ -2,6 +2,7 @@ package de.vptr.aimathtutor.service.security;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -64,7 +65,7 @@ class AuthServiceTest {
     @DisplayName("Should return invalid input when username is null")
     void shouldReturnInvalidInputWhenUsernameIsNull() {
         final var result = this.authService.authenticate(null, "password");
-        assertFalse(result.isSuccess());
+        assertNotEquals(AuthResultDto.Status.SUCCESS, result.getStatus());
         assertEquals("Username and password are required", result.getMessage());
     }
 
@@ -72,7 +73,7 @@ class AuthServiceTest {
     @DisplayName("Should return invalid input when username is empty")
     void shouldReturnInvalidInputWhenUsernameIsEmpty() {
         final var result = this.authService.authenticate("", "password");
-        assertFalse(result.isSuccess());
+        assertNotEquals(AuthResultDto.Status.SUCCESS, result.getStatus());
         assertEquals("Username and password are required", result.getMessage());
     }
 
@@ -80,7 +81,7 @@ class AuthServiceTest {
     @DisplayName("Should return invalid input when username is whitespace")
     void shouldReturnInvalidInputWhenUsernameIsWhitespace() {
         final var result = this.authService.authenticate("   ", "password");
-        assertFalse(result.isSuccess());
+        assertNotEquals(AuthResultDto.Status.SUCCESS, result.getStatus());
         assertEquals("Username and password are required", result.getMessage());
     }
 
@@ -89,7 +90,7 @@ class AuthServiceTest {
     @DisplayName("Should return invalid input when password is null")
     void shouldReturnInvalidInputWhenPasswordIsNull() {
         final var result = this.authService.authenticate("username", null);
-        assertFalse(result.isSuccess());
+        assertNotEquals(AuthResultDto.Status.SUCCESS, result.getStatus());
         assertEquals("Username and password are required", result.getMessage());
     }
 
@@ -97,7 +98,7 @@ class AuthServiceTest {
     @DisplayName("Should return invalid input when password is empty")
     void shouldReturnInvalidInputWhenPasswordIsEmpty() {
         final var result = this.authService.authenticate("username", "");
-        assertFalse(result.isSuccess());
+        assertNotEquals(AuthResultDto.Status.SUCCESS, result.getStatus());
         assertEquals("Username and password are required", result.getMessage());
     }
 
@@ -105,7 +106,7 @@ class AuthServiceTest {
     @DisplayName("Should return invalid input when password is whitespace")
     void shouldReturnInvalidInputWhenPasswordIsWhitespace() {
         final var result = this.authService.authenticate("username", "   ");
-        assertFalse(result.isSuccess());
+        assertNotEquals(AuthResultDto.Status.SUCCESS, result.getStatus());
         assertEquals("Username and password are required", result.getMessage());
     }
 
@@ -115,7 +116,8 @@ class AuthServiceTest {
     void shouldAuthenticateValidSeededUser() {
         final AuthResultDto result = AuthServiceLoginThrottleTest.authenticateFrom(this.authService,
                 mock(VaadinSession.class), "admin", "admin", AuthServiceLoginThrottleTest.randomDocumentationIpv6());
-        assertTrue(result.isSuccess(), "Expected success but got: " + result.getMessage());
+        assertEquals(AuthResultDto.Status.SUCCESS, result.getStatus(),
+                "Expected success but got: " + result.getMessage());
         assertEquals("Authentication successful", result.getMessage());
     }
 
@@ -135,8 +137,8 @@ class AuthServiceTest {
         user.colorMode = Appearance.ColorMode.DARK;
         this.userRepository.persist(user);
 
-        assertTrue(AuthServiceLoginThrottleTest.authenticateFrom(this.authService, mockSess, user.username, PASSWORD,
-                AuthServiceLoginThrottleTest.randomDocumentationIpv6()).isSuccess());
+        assertEquals(AuthResultDto.Status.SUCCESS, AuthServiceLoginThrottleTest.authenticateFrom(this.authService,
+                mockSess, user.username, PASSWORD, AuthServiceLoginThrottleTest.randomDocumentationIpv6()).getStatus());
 
         verify(mockSess).setAttribute(APPEARANCE_KEY,
                 new Appearance(Appearance.Design.CHALKBOARD, Appearance.ColorMode.DARK));
@@ -215,7 +217,7 @@ class AuthServiceTest {
     @TestTransaction
     void shouldRejectWrongPassword() {
         final AuthResultDto result = this.authService.authenticate("admin", "wrongpassword");
-        assertFalse(result.isSuccess());
+        assertNotEquals(AuthResultDto.Status.SUCCESS, result.getStatus());
         assertEquals("Invalid username or password", result.getMessage());
     }
 
@@ -224,7 +226,7 @@ class AuthServiceTest {
     @TestTransaction
     void shouldRejectNonExistentUser() {
         final AuthResultDto result = this.authService.authenticate("nonexistent", "password");
-        assertFalse(result.isSuccess());
+        assertNotEquals(AuthResultDto.Status.SUCCESS, result.getStatus());
         assertEquals("Invalid username or password", result.getMessage());
     }
 
@@ -238,7 +240,7 @@ class AuthServiceTest {
         this.userRepository.persist(student);
 
         final AuthResultDto result = this.authService.authenticate("student1", "student1");
-        assertFalse(result.isSuccess());
+        assertNotEquals(AuthResultDto.Status.SUCCESS, result.getStatus());
         assertEquals("Invalid username or password", result.getMessage());
     }
 
@@ -252,7 +254,7 @@ class AuthServiceTest {
         this.userRepository.persist(student);
 
         final AuthResultDto result = this.authService.authenticate("student2", "student2");
-        assertFalse(result.isSuccess());
+        assertNotEquals(AuthResultDto.Status.SUCCESS, result.getStatus());
         assertEquals("Invalid username or password", result.getMessage());
     }
 
@@ -467,7 +469,7 @@ class AuthServiceTest {
         assertTrue(this.loginAttemptService.isLockedOut(compositeKey));
 
         final AuthResultDto result = this.authService.authenticate(uniqueKey, "anypassword");
-        assertFalse(result.isSuccess());
+        assertNotEquals(AuthResultDto.Status.SUCCESS, result.getStatus());
         assertTrue(result.getMessage().contains("Too many failed attempts"),
                 "Expected throttle message, got: " + result.getMessage());
 
