@@ -27,8 +27,8 @@ import io.quarkus.runtime.Startup;
  * lacks (a zone or offset, or a time of day in the date format, which is for dates only), or whose pad width (p) a
  * value overflows, refuses startup. Such a field in an optional section is left out instead.
  * <p>
- * Month and day names print in English ({@link Locale#ENGLISH}), as the pages are written, whatever the server's
- * locale.
+ * Both patterns, and the dates {@link RelativeTimeUtil} shows in the date pattern, print through
+ * {@link #ofPattern(String)}: in English, whatever the server's locale.
  */
 @Startup
 @ApplicationScoped
@@ -61,10 +61,25 @@ public class DateTimeFormatterUtil {
                         times.map(dates.getLast()::atTime)).toList());
     }
 
+    /**
+     * The formatter for a configured pattern, in English ({@link Locale#ENGLISH}) whatever the server's locale: month
+     * and day names and day periods print in English, as the pages are written, and week numbers follow US rules (weeks
+     * start on Sunday, and week 1 holds 1 January). {@link Locale#ROOT} would print full names abbreviated.
+     *
+     * @param pattern
+     *            a {@link DateTimeFormatter} pattern
+     * @return the formatter
+     * @throws IllegalArgumentException
+     *             if the pattern is invalid
+     */
+    public static DateTimeFormatter ofPattern(final String pattern) {
+        return DateTimeFormatter.ofPattern(pattern, Locale.ENGLISH);
+    }
+
     private static DateTimeFormatter checkedFormatter(final String property, final String pattern,
             final List<? extends TemporalAccessor> samples) {
         try {
-            final var formatter = DateTimeFormatter.ofPattern(pattern, Locale.ENGLISH);
+            final var formatter = ofPattern(pattern);
             final var out = new StringBuilder();
             samples.forEach(sample -> formatter.formatTo(sample, out));
             return formatter;

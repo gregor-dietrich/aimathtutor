@@ -44,17 +44,22 @@ class DateTimeFormatterUtilStartupTest {
     }
 
     @Test
-    @DisplayName("month and weekday names are English whatever the default locale")
-    void testFormat_englishNames() {
+    @DisplayName("names and week numbers follow English (US) rules whatever the default locale")
+    void testInit_englishRules() {
         final var previous = Locale.getDefault();
+        final var previousDisplay = Locale.getDefault(Locale.Category.DISPLAY);
+        final var previousFormat = Locale.getDefault(Locale.Category.FORMAT);
         Locale.setDefault(Locale.GERMANY);
         try {
-            final var util = util("EEEE d MMMM yyyy", "EEE d MMM yyyy HH:mm");
+            final var util = util("EEEE d MMMM Y, 'week' w", "EEE d MMMM yyyy, h:mm B");
             util.init();
-            assertEquals("Thursday 4 December 2025", util.formatDate(LocalDate.of(2025, 12, 4)));
-            assertEquals("Thu 4 Dec 2025 09:30", util.formatDateTime(LocalDateTime.of(2025, 12, 4, 9, 30)));
+            assertEquals("Friday 1 January 2027, week 1", util.formatDate(LocalDate.of(2027, 1, 1)));
+            assertEquals("Thu 4 December 2025, 9:30 in the morning",
+                    util.formatDateTime(LocalDateTime.of(2025, 12, 4, 9, 30)));
         } finally {
             Locale.setDefault(previous);
+            Locale.setDefault(Locale.Category.DISPLAY, previousDisplay);
+            Locale.setDefault(Locale.Category.FORMAT, previousFormat);
         }
     }
 

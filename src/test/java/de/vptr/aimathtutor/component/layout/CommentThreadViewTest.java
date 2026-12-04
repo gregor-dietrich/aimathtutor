@@ -8,10 +8,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.LocalDateTime;
 import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
 import jakarta.annotation.Nullable;
 
@@ -31,6 +29,7 @@ import de.vptr.aimathtutor.dto.CommentThreadDto;
 import de.vptr.aimathtutor.dto.CommentViewDto;
 import de.vptr.aimathtutor.entity.CommentEntity;
 import de.vptr.aimathtutor.entity.UserEntity;
+import de.vptr.aimathtutor.util.DateTimeFormatterUtil;
 
 @DisplayName("CommentThreadView - items, actions and Show earlier replies")
 class CommentThreadViewTest {
@@ -190,7 +189,7 @@ class CommentThreadViewTest {
                 texts(this.view(new CommentThreadDto(recent, List.of(), false)), "comment-header"));
         final var old = comment("old", OTHER, CommentStatus.VISIBLE, "x");
         old.created = LocalDateTime.now(ZoneId.systemDefault()).minusDays(40);
-        assertEquals("[user2 · " + old.created.format(DateTimeFormatter.ofPattern(DATE_PATTERN, Locale.ENGLISH)) + "]",
+        assertEquals("[user2 · " + old.created.format(DateTimeFormatterUtil.ofPattern(DATE_PATTERN)) + "]",
                 texts(this.view(new CommentThreadDto(old, List.of(), false)), "comment-header"));
     }
 }

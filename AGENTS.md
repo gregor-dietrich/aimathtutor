@@ -262,6 +262,15 @@ however.
     still needs the filter named on it, for the records the console handler
     does not accept, and a JSON formatter reports the copy's class as the
     exception type.
+- **Locales:** a call that formats through a locale names one, never
+  `Locale.getDefault()`, which follows the server's `LANG` and `LC_*`: use
+  `Locale.ROOT`, and for the configured date patterns
+  `DateTimeFormatterUtil.ofPattern`, which takes `Locale.ENGLISH` (English
+  names and US week numbering; `Locale.ROOT` abbreviates full names). Error
+  Prone's `DefaultLocale` refuses the JDK formatting calls that take the
+  default locale implicitly, such as `String.format` and
+  `DateTimeFormatter.ofPattern`; it accepts an explicit `Locale.getDefault()`
+  and does not read JBoss `*f` templates, which keep to `%s` (see Logging).
 - **ULIDs:** Use `UlidUtil`, never import `com.github.f4b6a3.ulid.UlidCreator`
   directly. Enforced by Checkstyle `IllegalImport`.
 - **A service refuses with a plain `ValidationException`** (or Bean
@@ -845,14 +854,12 @@ workflow.
   in devkit's parent POM, passes `-Werror` and
   `-Xlint:all,-classfile`, plus `-Xlint:-serial` and `-Xlint:-this-escape`
   appended by the Vaadin parent, so every javac lint warning and every Error
-  Prone warning (any severity) fails compilation. The project adds Error
-  Prone's `DefaultLocale` at ERROR (`error-prone.extra.args` in `pom.xml`): a
-  `String.format`, `DateTimeFormatter.ofPattern` or other call that would
-  take the JVM's default locale names one instead: `Locale.ROOT`, or
-  `Locale.ENGLISH` where month or day names can appear (the configured date
-  patterns), since `Locale.ROOT` abbreviates full names. The three
+  Prone warning (any severity) fails compilation. The three
   excluded lint categories are deliberate and documented in the parent POMs;
   do not exclude further categories to work around a warning — fix the code.
+  The project adds Error Prone's `DefaultLocale` at ERROR
+  (`error-prone.extra.args` in `pom.xml`; see **Locales** under Coding
+  Conventions).
 - **Intentional build warning (do not fix):** `[WARNING]
   [io.quarkus.arc.deployment.ObserverValidationProcessor] The method
   de.vptr.aimathtutor.ProductionProfileGuard#checkProfiles is an observer for
@@ -868,12 +875,14 @@ workflow.
 **Never modify** any quality gate threshold, tolerance, or exclusion count in
 `pom.xml`, `devkit.toml`, `checkstyle-project.xml`, the suppression files, or
 any other configuration. The thresholds live in devkit's parent POM and shared
-configs plus this pom's override properties (`jacoco.check.*`); never change
+configs plus this pom's override properties (`jacoco.check.*`, and the Error
+Prone checks `error-prone.extra.args` adds); never change
 either here, and a shared value changes only through a devkit release. This
 includes, but is not limited to:
 
 - `pmd-cpd.minTokens` (CPD minimum tokens)
 - Checkstyle severity levels
+- Error Prone check severities
 - SpotBugs effort/maxRank
 - PMD ruleset thresholds
 - JaCoCo coverage limits
