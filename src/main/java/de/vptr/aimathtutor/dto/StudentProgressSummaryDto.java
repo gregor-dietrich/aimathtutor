@@ -1,6 +1,7 @@
 package de.vptr.aimathtutor.dto;
 
 import java.time.LocalDateTime;
+import java.util.Locale;
 
 import jakarta.annotation.Nullable;
 
@@ -43,20 +44,20 @@ public class StudentProgressSummaryDto {
      */
     public String getCompletionRatePercentage() {
         return this.totalSessions == 0 ? "0%"
-                : String.format("%.1f%%", (double) this.completedSessions / this.totalSessions * 100);
+                : String.format(Locale.ROOT, "%.1f%%", (double) this.completedSessions / this.totalSessions * 100);
     }
 
     /**
      * Get success rate as percentage string
      */
     public String getSuccessRatePercentage() {
-        return String.format("%.1f%%", this.successRate * 100);
+        return String.format(Locale.ROOT, "%.1f%%", this.successRate * 100);
     }
 
     /**
      * Get average actions as formatted string
      */
     public String getFormattedAverageActions() {
-        return String.format("%.1f", this.averageActionsPerProblem);
+        return String.format(Locale.ROOT, "%.1f", this.averageActionsPerProblem);
     }
 }

@@ -1,5 +1,7 @@
 package de.vptr.aimathtutor.service.ai;
 
+import java.util.Locale;
+
 import jakarta.annotation.Nullable;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -142,7 +144,7 @@ public class OllamaService extends AbstractProviderService {
         final Double tokensPerSecond = ollamaResponse.getTokensPerSecond();
         if (tokensPerSecond != null) {
             LOG.debugf("Ollama generated %s tokens at %s tokens/second in %sms", (Object) ollamaResponse.evalCount,
-                    String.format("%.2f", tokensPerSecond), duration);
+                    String.format(Locale.ROOT, "%.2f", tokensPerSecond), duration);
         } else {
             LOG.debugf("Successfully generated content from Ollama in %sms, length: %s", duration, content.length());
         }

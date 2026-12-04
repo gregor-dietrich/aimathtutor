@@ -3,6 +3,7 @@ package de.vptr.aimathtutor.view.admin;
 import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 import jakarta.annotation.Nullable;
@@ -200,7 +201,7 @@ public class AdminDashboardView extends AbstractAdminView {
         this.publishedExercisesCard.setValue(formatNumber(data.publishedExercises));
         this.publishedExercisesCard.setTrend(data.trends.publishedExercisesChange());
 
-        final var avgRatePct = String.format("%.1f%%", data.avgSuccessRate * 100);
+        final var avgRatePct = String.format(Locale.ROOT, "%.1f%%", data.avgSuccessRate * 100);
         this.avgSuccessRateCard.setValue(avgRatePct);
 
         this.sessionsChart.setChartContent(ChartUtil.lineChart(data.dailySessionCounts, null, 800, 300));
@@ -220,7 +221,7 @@ public class AdminDashboardView extends AbstractAdminView {
 
     private static String formatNumber(final long n) {
         if (n >= 1000) {
-            return String.format("%,d", n);
+            return String.format(Locale.ROOT, "%,d", n);
         }
         return String.valueOf(n);
     }

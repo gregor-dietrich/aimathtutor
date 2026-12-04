@@ -1,5 +1,7 @@
 package de.vptr.aimathtutor.component.dashboard;
 
+import java.util.Locale;
+
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 
@@ -76,7 +78,7 @@ public class DashboardKpiCard extends VerticalLayout {
             this.trendLabel.getStyle().set("color", "var(--vaadin-text-color-secondary)");
             return;
         }
-        final String formatted = String.format("%+.1f%%", percentChange);
+        final String formatted = String.format(Locale.ROOT, "%+.1f%%", percentChange);
         final String arrow = percentChange > 0 ? "▲" : percentChange < 0 ? "▼" : "—";
         final String color;
         if (percentChange > 0) {
