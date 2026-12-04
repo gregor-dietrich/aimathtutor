@@ -221,7 +221,6 @@ class AiConfigServiceTest {
         assertEquals("new_value3", this.aiConfigService.getConfigValue("batch.config3", "NOT_FOUND"));
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @DisplayName("Type validation - INTEGER type")
     @TestTransaction
@@ -229,7 +228,7 @@ class AiConfigServiceTest {
         // Create an INTEGER type config (marked as optional so empty values are
         // allowed)
         final var entity =
-                new AiConfigEntity("test.integer", "100", ConfigType.INTEGER, ConfigCategory.GENERAL, null, true);
+                new AiConfigEntity("test.integer", "100", ConfigType.INTEGER, ConfigCategory.GENERAL, "test", true);
         entity.lastUpdatedBy = this.adminUser;
         this.aiConfigRepository.persist(entity);
 
@@ -243,14 +242,13 @@ class AiConfigServiceTest {
         assertDoesNotThrow(() -> this.update("test.integer", ""));
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @DisplayName("Type validation - DOUBLE type")
     @TestTransaction
     void testValidateDoubleType() {
         // Create a DOUBLE type config (marked as optional so empty values are allowed)
         final var entity =
-                new AiConfigEntity("test.double", "3.14", ConfigType.DOUBLE, ConfigCategory.GENERAL, null, true);
+                new AiConfigEntity("test.double", "3.14", ConfigType.DOUBLE, ConfigCategory.GENERAL, "test", true);
         entity.lastUpdatedBy = this.adminUser;
         this.aiConfigRepository.persist(entity);
 
@@ -264,14 +262,13 @@ class AiConfigServiceTest {
         assertDoesNotThrow(() -> this.update("test.double", ""));
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @DisplayName("Type validation - BOOLEAN type")
     @TestTransaction
     void testValidateBooleanType() {
         // Create a BOOLEAN type config (marked as optional so empty values are allowed)
         final var entity =
-                new AiConfigEntity("test.boolean", "true", ConfigType.BOOLEAN, ConfigCategory.GENERAL, null, true);
+                new AiConfigEntity("test.boolean", "true", ConfigType.BOOLEAN, ConfigCategory.GENERAL, "test", true);
         entity.lastUpdatedBy = this.adminUser;
         this.aiConfigRepository.persist(entity);
 
@@ -288,14 +285,13 @@ class AiConfigServiceTest {
         assertDoesNotThrow(() -> this.update("test.boolean", ""));
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @DisplayName("Type validation - STRING type accepts anything")
     @TestTransaction
     void testValidateStringType() {
         // Create a STRING type config (marked as optional so empty values are allowed)
         final var entity =
-                new AiConfigEntity("test.string", "value", ConfigType.STRING, ConfigCategory.GENERAL, null, true);
+                new AiConfigEntity("test.string", "value", ConfigType.STRING, ConfigCategory.GENERAL, "test", true);
         entity.lastUpdatedBy = this.adminUser;
         this.aiConfigRepository.persist(entity);
 
@@ -308,13 +304,12 @@ class AiConfigServiceTest {
         assertDoesNotThrow(() -> this.update("test.string", ""));
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @DisplayName("Range validation - temperature out of bounds")
     @TestTransaction
     void testValidateTemperatureRange() {
         final var entity =
-                new AiConfigEntity("test.temperature", "0.5", ConfigType.DOUBLE, ConfigCategory.GENERAL, null, true);
+                new AiConfigEntity("test.temperature", "0.5", ConfigType.DOUBLE, ConfigCategory.GENERAL, "test", true);
         entity.lastUpdatedBy = this.adminUser;
         this.aiConfigRepository.persist(entity);
 
@@ -419,7 +414,6 @@ class AiConfigServiceTest {
         assertDoesNotThrow(() -> this.aiConfigService.updateMultipleConfigs(List.of(), this.credentials));
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @DisplayName("resetToDefaults restores factory defaults")
     @TestTransaction
@@ -440,20 +434,18 @@ class AiConfigServiceTest {
         assertEquals("default", this.aiConfigService.getConfigValue(null, "default"));
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @DisplayName("validateConfigValue - empty value on non-optional config throws")
     @TestTransaction
     void testValidateConfigValue_nonOptionalEmpty() {
-        final var entity =
-                new AiConfigEntity("test.nonoptional", "value", ConfigType.STRING, ConfigCategory.GENERAL, null, false);
+        final var entity = new AiConfigEntity("test.nonoptional", "value", ConfigType.STRING, ConfigCategory.GENERAL,
+                "test", false);
         entity.lastUpdatedBy = this.adminUser;
         this.aiConfigRepository.persist(entity);
 
         assertThrows(ValidationException.class, () -> this.update("test.nonoptional", ""));
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @DisplayName("URL validation - unresolvable hostname allowed for Ollama ONLY if in allow-list")
     @TestTransaction
@@ -466,7 +458,6 @@ class AiConfigServiceTest {
                 () -> this.update("ollama.base-url", "http://nonexistent-host.invalid/"));
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @DisplayName("URL validation - host outside the provider allow-list rejected for non-Ollama providers")
     @TestTransaction
@@ -529,7 +520,6 @@ class AiConfigServiceTest {
                 () -> this.aiConfigService.validateProviderApiUrl("not a url", AiConfigService.ProviderType.OLLAMA));
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @DisplayName("updateMultipleConfigs - non-provider URL key falls through to generic loopback check")
     @TestTransaction
@@ -563,13 +553,12 @@ class AiConfigServiceTest {
                 AiConfigService.ProviderType.GOOGLE));
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @DisplayName("Range validation - max-tokens out of bounds")
     @TestTransaction
     void testValidateMaxTokensRange() {
         final var entity =
-                new AiConfigEntity("test.max-tokens", "1000", ConfigType.INTEGER, ConfigCategory.GENERAL, null, true);
+                new AiConfigEntity("test.max-tokens", "1000", ConfigType.INTEGER, ConfigCategory.GENERAL, "test", true);
         entity.lastUpdatedBy = this.adminUser;
         this.aiConfigRepository.persist(entity);
 
