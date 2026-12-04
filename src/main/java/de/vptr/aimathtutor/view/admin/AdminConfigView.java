@@ -210,13 +210,12 @@ public class AdminConfigView extends AbstractAdminView {
         final var openaiOrgIdField = this.createTextConfigField("Organization ID (Optional)",
                 configValue(config, AiConfigKeys.OPENAI_ORGANIZATION_ID), null);
         final var openaiModelField = this.createTextConfigField("Model", configValue(config, AiConfigKeys.OPENAI_MODEL),
-                "OpenAI model name (e.g., gpt-5-nano, gpt-5.4-mini, gpt-5.5, ...)");
+                "OpenAI model name (e.g., gpt-6-luna, gpt-6.1-terra, gpt-6.2-sol)");
         final var openaiUrlField =
                 this.createTextConfigField("API Base URL", configValue(config, AiConfigKeys.OPENAI_API_BASE_URL), null);
-        final var openaiTempField = this.createTemperatureField(configValue(config, AiConfigKeys.OPENAI_TEMPERATURE));
         final var openaiMaxTokensField = this.createMaxTokensField(configValue(config, AiConfigKeys.OPENAI_MAX_TOKENS));
         final var openaiSection = new VerticalLayout(openaiApiKeyField, openaiOrgIdField, openaiModelField,
-                openaiUrlField, openaiTempField, openaiMaxTokensField);
+                openaiUrlField, openaiMaxTokensField);
         openaiSection.setSpacing(true);
         openaiSection.setPadding(false);
 
@@ -287,8 +286,6 @@ public class AdminConfigView extends AbstractAdminView {
                             new AiConfigUpdateDto(AiConfigKeys.OPENAI_ORGANIZATION_ID, openaiOrgIdField.getValue()),
                             new AiConfigUpdateDto(AiConfigKeys.OPENAI_MODEL, openaiModelField.getValue()),
                             new AiConfigUpdateDto(AiConfigKeys.OPENAI_API_BASE_URL, openaiUrlField.getValue()),
-                            new AiConfigUpdateDto(AiConfigKeys.OPENAI_TEMPERATURE,
-                                    temperatureOrDefault(openaiTempField, AiConfigKeys.OPENAI_TEMPERATURE)),
                             new AiConfigUpdateDto(AiConfigKeys.OPENAI_MAX_TOKENS,
                                     intOrDefault(openaiMaxTokensField, AiConfigKeys.OPENAI_MAX_TOKENS))));
                 } else if ("ollama".equals(provider)) {

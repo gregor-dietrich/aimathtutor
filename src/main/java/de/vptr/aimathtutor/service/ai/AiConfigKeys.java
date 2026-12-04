@@ -31,7 +31,6 @@ public final class AiConfigKeys {
     public static final String OPENAI_PREFIX = "openai";
     public static final String OPENAI_MODEL = OPENAI_PREFIX + SUFFIX_MODEL;
     public static final String OPENAI_API_BASE_URL = OPENAI_PREFIX + SUFFIX_API_BASE_URL;
-    public static final String OPENAI_TEMPERATURE = OPENAI_PREFIX + SUFFIX_TEMPERATURE;
     public static final String OPENAI_MAX_TOKENS = OPENAI_PREFIX + SUFFIX_MAX_TOKENS;
     public static final String OPENAI_ORGANIZATION_ID = OPENAI_PREFIX + ".organization-id";
 

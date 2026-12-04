@@ -38,3 +38,8 @@ paths:
   through `AiConfigService` (Admin Settings UI); API keys come only from
   properties (see `AGENTS.md`, "AI Configuration") and never appear in logs or
   error messages.
+- **OpenAI request:** `OpenAiRequestDto` leaves out null fields
+  (`@JsonInclude(NON_NULL)`), so a parameter is omitted, never sent as `null`.
+  It sends `max_completion_tokens`, which replaces the deprecated `max_tokens`,
+  and no `temperature`: OpenAI's guide for its newest models says to omit it,
+  and whether `gpt-6-luna` takes one was not checked.

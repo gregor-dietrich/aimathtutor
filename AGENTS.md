@@ -1034,9 +1034,10 @@ Encrypted columns cannot use SQL `LIKE`. Equality lookups use a companion
   address in an IANA special-purpose range that is not globally reachable,
   judging an IPv4-mapped, NAT64 or 6to4 address by the IPv4 address it embeds
   (`AiConfigService.isNonPublicAddress`).
-- **Runtime settings (DB-backed):** Model, temperature, max tokens, prompts
-  and the optional OpenAI Organization ID — configured via Admin Settings UI
-  at `/admin/config`. The Organization ID has no property/environment input.
+- **Runtime settings (DB-backed):** Model, temperature (Google and Ollama;
+  OpenAI requests send none), max tokens, prompts and the optional OpenAI
+  Organization ID — configured via Admin Settings UI at `/admin/config`. The
+  Organization ID has no property/environment input.
 - **Missing settings rows (accepted risk):** V1 seeds a row for every key, and
   only direct SQL removes one. A save or reset of a key without a row recreates
   it as `STRING`/`GENERAL` and not optional. Saves of a recreated numeric or

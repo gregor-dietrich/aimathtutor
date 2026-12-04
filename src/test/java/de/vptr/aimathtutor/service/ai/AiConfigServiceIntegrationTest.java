@@ -96,6 +96,17 @@ class AiConfigServiceIntegrationTest {
     }
 
     @Test
+    @DisplayName("V3 seeds OpenAI's model and token limit at their defaults and removes the OpenAI temperature")
+    @TestTransaction
+    void testSeededOpenAiSettingsMatchDefaults() {
+        for (final var key : List.of(AiConfigKeys.OPENAI_MODEL, AiConfigKeys.OPENAI_MAX_TOKENS)) {
+            assertEquals(AiConfigService.defaultValue(key),
+                    this.aiConfigRepository.findByConfigKey(key).orElseThrow().configValue, key);
+        }
+        assertTrue(this.aiConfigRepository.findByConfigKey("openai.temperature").isEmpty());
+    }
+
+    @Test
     @DisplayName("Reset to defaults restores seeded values")
     @TestTransaction
     void testResetToDefaults() {

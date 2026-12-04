@@ -19,8 +19,8 @@ import de.vptr.aimathtutor.util.AppConstants;
 import de.vptr.aimathtutor.util.LogUtil;
 
 /**
- * Service for interacting with OpenAI Chat Completions API Supports GPT-4o, gpt-5-nano, GPT-3.5-turbo, etc.
- * Configuration is loaded dynamically from AiConfigService.
+ * Service for interacting with OpenAI Chat Completions API Supports gpt-6-luna, etc. Configuration is loaded
+ * dynamically from AiConfigService.
  */
 @ApplicationScoped
 public class OpenAiService extends AbstractProviderService {
@@ -81,7 +81,6 @@ public class OpenAiService extends AbstractProviderService {
 
         final String model = this.getModel();
         final String baseUrl = this.aiConfigService.getConfigValue(AiConfigKeys.OPENAI_API_BASE_URL);
-        final double temperature = this.aiConfigService.getClampedTemperature(AiConfigKeys.OPENAI_TEMPERATURE);
         final int maxTokens = this.aiConfigService.getClampedTokens(AiConfigKeys.OPENAI_MAX_TOKENS);
         final String organizationId = this.aiConfigService.getConfigValue(AiConfigKeys.OPENAI_ORGANIZATION_ID);
 
@@ -90,9 +89,8 @@ public class OpenAiService extends AbstractProviderService {
 
         this.requireSafeProviderUrl(baseUrl, AiConfigService.ProviderType.OPENAI);
 
-        final var requestDto =
-                jsonMode ? OpenAiRequestDto.createJsonRequest(systemPrompt, prompt, model, temperature, maxTokens)
-                        : OpenAiRequestDto.createChatRequest(systemPrompt, prompt, model, temperature, maxTokens);
+        final var requestDto = jsonMode ? OpenAiRequestDto.createJsonRequest(systemPrompt, prompt, model, maxTokens)
+                : OpenAiRequestDto.createChatRequest(systemPrompt, prompt, model, maxTokens);
 
         try {
             Invocation.Builder builder = this.getClient().target(baseUrl).path("/chat/completions")

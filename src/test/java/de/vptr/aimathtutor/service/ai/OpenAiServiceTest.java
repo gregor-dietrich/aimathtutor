@@ -1,20 +1,27 @@
 package de.vptr.aimathtutor.service.ai;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrowsExactly;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
 
 import jakarta.inject.Inject;
+import jakarta.ws.rs.client.Entity;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.ArgumentCaptor;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 import de.vptr.aimathtutor.dto.OpenAiResponseDto;
 import de.vptr.aimathtutor.exception.NonRetryableProviderException;
@@ -27,6 +34,9 @@ class OpenAiServiceTest extends AbstractJaxRsAiServiceTest {
 
     @Inject
     OpenAiService openAiService;
+
+    @Inject
+    ObjectMapper objectMapper;
 
     @Override
     protected void setupClient() {
@@ -114,8 +124,45 @@ class OpenAiServiceTest extends AbstractJaxRsAiServiceTest {
         assertEquals("{\"answer\": 42}", result);
     }
 
+    private JsonNode capturePostedRequest(final boolean jsonMode) {
+        final int limit = Integer.parseInt(AiConfigService.defaultValue(AiConfigKeys.OPENAI_MAX_TOKENS));
+        when(this.aiConfigService.getClampedTokens(AiConfigKeys.OPENAI_MAX_TOKENS)).thenReturn(limit);
+        this.stubSuccessResponse();
+
+        if (jsonMode) {
+            this.openAiService.generateJsonContent("Test prompt");
+        } else {
+            this.openAiService.generateContent("Test prompt");
+        }
+
+        final var captor = ArgumentCaptor.forClass(Entity.class);
+        verify(this.mockBuilder).post(captor.capture());
+        return this.objectMapper.valueToTree(captor.getValue().getEntity());
+    }
+
     @Test
-    @DisplayName("Should expose model name from config (default gpt-5-nano)")
+    @DisplayName("A chat request sends max_completion_tokens and no max_tokens, temperature or response_format")
+    void testChatRequestJson() {
+        final var json = this.capturePostedRequest(false);
+
+        assertEquals(8192, json.get("max_completion_tokens").asInt());
+        assertFalse(json.has("max_tokens"));
+        assertFalse(json.has("temperature"));
+        assertFalse(json.has("response_format"));
+    }
+
+    @Test
+    @DisplayName("A JSON-mode request asks for a json_object response format and sends no temperature")
+    void testJsonRequestJson() {
+        final var json = this.capturePostedRequest(true);
+
+        assertEquals("json_object", json.get("response_format").get("type").asText());
+        assertEquals(8192, json.get("max_completion_tokens").asInt());
+        assertFalse(json.has("temperature"));
+    }
+
+    @Test
+    @DisplayName("Should expose model name from config (default gpt-6-luna)")
     void shouldReturnConfiguredModel() {
         assertEquals(AiConfigService.defaultValue(AiConfigKeys.OPENAI_MODEL), this.openAiService.getModel());
     }
