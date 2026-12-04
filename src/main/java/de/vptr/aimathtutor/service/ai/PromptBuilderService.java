@@ -1,5 +1,7 @@
 package de.vptr.aimathtutor.service.ai;
 
+import java.util.Locale;
+
 import jakarta.annotation.Nullable;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -158,9 +160,9 @@ public class PromptBuilderService {
             for (int i = 0; i < recentActions.size(); ++i) {
                 final var action = recentActions.get(i);
                 final String arrow = "→";
-                prompt.append(String.format("%d. %s: '%s' %s '%s'%n", i + 1, this.sanitizePromptInput(action.eventType),
-                        this.sanitizePromptInput(action.expressionBefore), arrow,
-                        this.sanitizePromptInput(action.expressionAfter)));
+                prompt.append(String.format(Locale.ROOT, "%d. %s: '%s' %s '%s'%n", i + 1,
+                        this.sanitizePromptInput(action.eventType), this.sanitizePromptInput(action.expressionBefore),
+                        arrow, this.sanitizePromptInput(action.expressionAfter)));
             }
             prompt.append("</conversation_context>\n\n");
         }
@@ -170,7 +172,7 @@ public class PromptBuilderService {
             prompt.append("<recent_questions>\n");
             for (int i = 0; i < recentQuestions.size(); ++i) {
                 final var q = recentQuestions.get(i);
-                prompt.append(String.format("%d. \"%s\"%n", i + 1, this.sanitizePromptInput(q.message)));
+                prompt.append(String.format(Locale.ROOT, "%d. \"%s\"%n", i + 1, this.sanitizePromptInput(q.message)));
             }
             prompt.append("</recent_questions>\n\n");
         }
@@ -180,7 +182,7 @@ public class PromptBuilderService {
             prompt.append("<recent_responses>\n");
             for (int i = 0; i < recentAiMessages.size(); ++i) {
                 final var msg = recentAiMessages.get(i);
-                prompt.append(String.format("%d. \"%s\"%n", i + 1, this.sanitizePromptInput(msg.message)));
+                prompt.append(String.format(Locale.ROOT, "%d. \"%s\"%n", i + 1, this.sanitizePromptInput(msg.message)));
             }
             prompt.append("</recent_responses>\n\n");
         }
@@ -196,9 +198,9 @@ public class PromptBuilderService {
             for (int i = 0; i < recentActionsTutoring.size(); ++i) {
                 final var action = recentActionsTutoring.get(i);
                 final String arrowTutoring = "→";
-                prompt.append(String.format("%d. %s: '%s' %s '%s'%n", i + 1, this.sanitizePromptInput(action.eventType),
-                        this.sanitizePromptInput(action.expressionBefore), arrowTutoring,
-                        this.sanitizePromptInput(action.expressionAfter)));
+                prompt.append(String.format(Locale.ROOT, "%d. %s: '%s' %s '%s'%n", i + 1,
+                        this.sanitizePromptInput(action.eventType), this.sanitizePromptInput(action.expressionBefore),
+                        arrowTutoring, this.sanitizePromptInput(action.expressionAfter)));
             }
             prompt.append("</recent_actions>\n");
         }
@@ -208,7 +210,7 @@ public class PromptBuilderService {
             prompt.append("\n<recent_questions>\n");
             for (int i = 0; i < recentQuestionsTutoring.size(); ++i) {
                 final var q = recentQuestionsTutoring.get(i);
-                prompt.append(String.format("%d. \"%s\"%n", i + 1, this.sanitizePromptInput(q.message)));
+                prompt.append(String.format(Locale.ROOT, "%d. \"%s\"%n", i + 1, this.sanitizePromptInput(q.message)));
             }
             prompt.append("</recent_questions>\n");
         }
@@ -218,7 +220,7 @@ public class PromptBuilderService {
             prompt.append("\n<recent_feedback>\n");
             for (int i = 0; i < recentAiMessagesTutoring.size(); ++i) {
                 final var msg = recentAiMessagesTutoring.get(i);
-                prompt.append(String.format("%d. \"%s\"%n", i + 1, this.sanitizePromptInput(msg.message)));
+                prompt.append(String.format(Locale.ROOT, "%d. \"%s\"%n", i + 1, this.sanitizePromptInput(msg.message)));
             }
             prompt.append("</recent_feedback>\n");
         }

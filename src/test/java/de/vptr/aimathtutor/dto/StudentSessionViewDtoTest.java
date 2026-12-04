@@ -40,10 +40,9 @@ class StudentSessionViewDtoTest {
     @DisplayName("A completed session's duration is Ns, mm:ss or HH:mm:ss")
     void formatsDuration() {
         assertEquals("0s", view(true, START).getFormattedDuration());
-        assertEquals(String.format("%ds", 45), view(true, START.plusSeconds(45)).getFormattedDuration());
-        assertEquals(String.format("%02d:%02d", 2, 5), view(true, START.plusSeconds(125)).getFormattedDuration());
-        assertEquals(String.format("%02d:%02d:%02d", 1, 0, 5),
-                view(true, START.plusSeconds(3605)).getFormattedDuration());
+        assertEquals("45s", view(true, START.plusSeconds(45)).getFormattedDuration());
+        assertEquals("02:05", view(true, START.plusSeconds(125)).getFormattedDuration());
+        assertEquals("01:00:05", view(true, START.plusSeconds(3605)).getFormattedDuration());
     }
 
     @Test
@@ -52,7 +51,7 @@ class StudentSessionViewDtoTest {
         final var dto = view(true, null);
 
         assertEquals(0.0, dto.successRate);
-        assertEquals(String.format("%.1f%%", 0.0), dto.getSuccessRatePercentage());
+        assertEquals("0.0%", dto.getSuccessRatePercentage());
     }
 
     @Test
@@ -62,6 +61,6 @@ class StudentSessionViewDtoTest {
         entity.actionsCount = 10;
         entity.correctActions = 4;
 
-        assertEquals(String.format("%.1f%%", 40.0), new StudentSessionViewDto(entity).getSuccessRatePercentage());
+        assertEquals("40.0%", new StudentSessionViewDto(entity).getSuccessRatePercentage());
     }
 }

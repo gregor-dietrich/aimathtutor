@@ -23,21 +23,21 @@ class StudentProgressSummaryDtoTest {
     @Test
     @DisplayName("The completion rate is the completed share of all sessions")
     void completionRateShare() {
-        assertEquals(String.format("%.1f%%", 33.3), summary(3, 1, 0.0, 0.0).getCompletionRatePercentage());
-        assertEquals(String.format("%.1f%%", 100.0), summary(4, 4, 0.0, 0.0).getCompletionRatePercentage());
+        assertEquals("33.3%", summary(3, 1, 0.0, 0.0).getCompletionRatePercentage());
+        assertEquals("100.0%", summary(4, 4, 0.0, 0.0).getCompletionRatePercentage());
     }
 
     @Test
     @DisplayName("The success rate is shown as a percentage")
     void successRatePercentage() {
-        assertEquals(String.format("%.1f%%", 52.3), summary(1, 1, 0.0, 0.523).getSuccessRatePercentage());
-        assertEquals(String.format("%.1f%%", 0.0), summary(1, 1, 0.0, 0.0).getSuccessRatePercentage());
+        assertEquals("52.3%", summary(1, 1, 0.0, 0.523).getSuccessRatePercentage());
+        assertEquals("0.0%", summary(1, 1, 0.0, 0.0).getSuccessRatePercentage());
     }
 
     @Test
     @DisplayName("The average actions are shown with one decimal")
     void formattedAverageActions() {
-        assertEquals(String.format("%.1f", 2.5), summary(1, 1, 2.46, 0.0).getFormattedAverageActions());
-        assertEquals(String.format("%.1f", 0.0), summary(1, 1, 0.0, 0.0).getFormattedAverageActions());
+        assertEquals("2.5", summary(1, 1, 2.46, 0.0).getFormattedAverageActions());
+        assertEquals("0.0", summary(1, 1, 0.0, 0.0).getFormattedAverageActions());
     }
 }

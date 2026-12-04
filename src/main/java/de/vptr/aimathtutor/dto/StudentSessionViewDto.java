@@ -2,6 +2,7 @@ package de.vptr.aimathtutor.dto;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.Locale;
 
 import jakarta.annotation.Nullable;
 
@@ -87,11 +88,11 @@ public class StudentSessionViewDto {
         final long seconds = totalSeconds % 60;
 
         if (hours > 0) {
-            return String.format("%02d:%02d:%02d", hours, minutes, seconds);
+            return String.format(Locale.ROOT, "%02d:%02d:%02d", hours, minutes, seconds);
         } else if (minutes > 0) {
-            return String.format("%02d:%02d", minutes, seconds);
+            return String.format(Locale.ROOT, "%02d:%02d", minutes, seconds);
         } else {
-            return String.format("%ds", seconds);
+            return String.format(Locale.ROOT, "%ds", seconds);
         }
     }
 
@@ -99,6 +100,6 @@ public class StudentSessionViewDto {
      * Get success rate as percentage string
      */
     public String getSuccessRatePercentage() {
-        return String.format("%.1f%%", this.successRate * 100);
+        return String.format(Locale.ROOT, "%.1f%%", this.successRate * 100);
     }
 }

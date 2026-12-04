@@ -1,6 +1,7 @@
 package de.vptr.aimathtutor.service;
 
 import java.math.BigInteger;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Random;
 import java.util.concurrent.ThreadLocalRandom;
@@ -130,7 +131,8 @@ public class ProblemGeneratorService {
         final int c = a * x + b;
         problem.title = "Solve for x";
         final String coefStr = a == 1 ? "x" : a + "x";
-        problem.initialExpression = String.format("%s %s %d = %d", coefStr, b >= 0 ? "+" : "-", Math.abs(b), c);
+        problem.initialExpression =
+                String.format(Locale.ROOT, "%s %s %d = %d", coefStr, b >= 0 ? "+" : "-", Math.abs(b), c);
         problem.targetExpression = "x = " + x;
     }
 
@@ -141,8 +143,8 @@ public class ProblemGeneratorService {
         final int sqrtVal = random.nextInt(sqrtMax) + 1; // 1 to sqrtMax
         final int nSquared = sqrtVal * sqrtVal;
         problem.title = "Solve for x";
-        problem.initialExpression = String.format("x^2 = %d", nSquared);
-        problem.targetExpression = String.format("x = ±%d", sqrtVal);
+        problem.initialExpression = String.format(Locale.ROOT, "x^2 = %d", nSquared);
+        problem.targetExpression = String.format(Locale.ROOT, "x = ±%d", sqrtVal);
     }
 
     private static void fillPolynomialSimplification(final GraspableProblemDto problem, final Random random,
@@ -152,7 +154,7 @@ public class ProblemGeneratorService {
         final int coef1 = random.nextInt(coefMax) + 1;
         final int coef2 = random.nextInt(coefMax) + 1;
         problem.title = "Simplify the expression";
-        problem.initialExpression = String.format("%dx + %dx", coef1, coef2);
+        problem.initialExpression = String.format(Locale.ROOT, "%dx + %dx", coef1, coef2);
         problem.targetExpression = (coef1 + coef2) + "x";
     }
 
@@ -165,8 +167,8 @@ public class ProblemGeneratorService {
         final int sum = p + q;
         final int product = p * q;
         problem.title = "Factor the expression";
-        problem.initialExpression = String.format("x^2 + %dx + %d", sum, product);
-        problem.targetExpression = String.format("(x + %d)(x + %d)", p, q);
+        problem.initialExpression = String.format(Locale.ROOT, "x^2 + %dx + %d", sum, product);
+        problem.targetExpression = String.format(Locale.ROOT, "(x + %d)(x + %d)", p, q);
     }
 
     private static void fillFractions(final GraspableProblemDto problem, final Random random,
@@ -178,7 +180,7 @@ public class ProblemGeneratorService {
         final int num2 = random.nextInt(fracMax) + 1;
         final int den2 = random.nextInt(fracMax) + 2;
         problem.title = "Add the fractions";
-        problem.initialExpression = String.format("%d/%d + %d/%d", num1, den1, num2, den2);
+        problem.initialExpression = String.format(Locale.ROOT, "%d/%d + %d/%d", num1, den1, num2, den2);
         problem.targetExpression = "Simplified form";
     }
 
@@ -189,8 +191,8 @@ public class ProblemGeneratorService {
         final int exp1 = random.nextInt(expMax) + 2; // 2 to expMax+1
         final int exp2 = random.nextInt(expMax) + 2; // 2 to expMax+1
         problem.title = "Simplify using exponent rules";
-        problem.initialExpression = String.format("x^%d * x^%d", exp1, exp2);
-        problem.targetExpression = String.format("x^%d", exp1 + exp2);
+        problem.initialExpression = String.format(Locale.ROOT, "x^%d * x^%d", exp1, exp2);
+        problem.targetExpression = String.format(Locale.ROOT, "x^%d", exp1 + exp2);
     }
 
     private static void fillSystemsOfEquations(final GraspableProblemDto problem, final Random random,
@@ -201,8 +203,9 @@ public class ProblemGeneratorService {
         final int xVal = random.nextInt(sysMax) + 1;
         final int coefX = random.nextInt(coefMax(difficulty)) + 1;
         problem.title = "Solve the system of equations";
-        problem.initialExpression = String.format("y = %d; %dx + y = %d", yVal, coefX, coefX * xVal + yVal);
-        problem.targetExpression = String.format("x = %d; y = %d", xVal, yVal);
+        problem.initialExpression =
+                String.format(Locale.ROOT, "y = %d; %dx + y = %d", yVal, coefX, coefX * xVal + yVal);
+        problem.targetExpression = String.format(Locale.ROOT, "x = %d; y = %d", xVal, yVal);
     }
 
     private static void fillInequalities(final GraspableProblemDto problem, final Random random,
@@ -214,7 +217,7 @@ public class ProblemGeneratorService {
         final int cIneq = random.nextInt(constMax * 4);
         problem.title = "Solve the inequality";
         problem.initialExpression =
-                String.format("%dx %s %d < %d", aIneq, bIneq >= 0 ? "+" : "-", Math.abs(bIneq), cIneq);
+                String.format(Locale.ROOT, "%dx %s %d < %d", aIneq, bIneq >= 0 ? "+" : "-", Math.abs(bIneq), cIneq);
         final int numerator = cIneq - bIneq;
         final int denominator = aIneq;
         final int gcd = BigInteger.valueOf(numerator).gcd(BigInteger.valueOf(denominator)).intValueExact();
