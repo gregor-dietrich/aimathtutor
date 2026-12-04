@@ -946,7 +946,14 @@ legitimately exempts.
     one transaction (`psql -1 -v ON_ERROR_STOP=1 -f …`), start once with
     `QUARKUS_FLYWAY_REPAIR_AT_START=true` and remove it again: a repair alone
     leaves the changed statements unapplied, and a standing one hides every
-    later checksum mismatch.
+    later checksum mismatch. Give `psql` the database's connection options;
+    the root Compose stack publishes no database port, so there, from the
+    checkout:
+
+    ```sh
+    docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -1 -v ON_ERROR_STOP=1 -f -' < src/main/resources/db/migration/<file>
+    ```
+
   - Once a 5.x tag exists, the rule binds as written.
 - Every entity change that alters the schema ships with its migration in the
   same PR.
