@@ -43,3 +43,12 @@ paths:
   It sends `max_completion_tokens`, which replaces the deprecated `max_tokens`,
   and no `temperature`: OpenAI's guide for its newest models says to omit it,
   and whether `gpt-6-luna` takes one was not checked.
+- **Finish reasons:** `OpenAiService` and `GoogleService` refuse a reply whose
+  finish reason is not on their response DTO's allow-list, through
+  `AbstractProviderService.refusedFinish`. It is a
+  `NonRetryableProviderException`, so it is neither retried nor answered by the
+  mock provider. A value a provider adds later is refused until it is listed; a
+  missing reason passes. A token-limit stop (OpenAI `length`, Google
+  `MAX_TOKENS` or `CONTINUATION`, Ollama `done_reason` `length`) is logged at
+  WARN before the empty-reply check, and its text is shown. Ollama has no safety
+  stop.

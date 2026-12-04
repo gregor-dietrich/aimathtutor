@@ -1,15 +1,19 @@
 package de.vptr.aimathtutor.dto;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 import jakarta.annotation.Nullable;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 @DisplayName("GoogleResponseDto")
 class GoogleResponseDtoTest {
@@ -80,5 +84,38 @@ class GoogleResponseDtoTest {
         candidate.content = new GoogleResponseDto.Content();
         noParts.candidates = List.of(candidate);
         assertNull(noParts.getTextContent());
+    }
+
+    private static GoogleResponseDto withFinishReason(@Nullable final String finishReason) {
+        final var candidate = new GoogleResponseDto.Candidate();
+        candidate.finishReason = finishReason;
+        final var response = new GoogleResponseDto();
+        response.candidates = List.of(candidate);
+        return response;
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "FINISH_REASON_UNSPECIFIED", "STOP", "MAX_TOKENS", "SAFETY", "RECITATION", "LANGUAGE",
+            "OTHER", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII", "MALFORMED_FUNCTION_CALL", "IMAGE_SAFETY",
+            "IMAGE_PROHIBITED_CONTENT", "IMAGE_OTHER", "NO_IMAGE", "IMAGE_RECITATION", "UNEXPECTED_TOOL_CALL",
+            "TOO_MANY_TOOL_CALLS", "MISSING_THOUGHT_SIGNATURE", "MALFORMED_RESPONSE", "ESCALATION",
+            "PUP_LIMITED_DISABLED", "CONTINUATION", "SOMETHING_NEW" })
+    @DisplayName("isRefused and isTruncated classify each finish reason, an unknown one included")
+    void classifiesFinishReason(final String reason) {
+        final var shown = Set.of("FINISH_REASON_UNSPECIFIED", "STOP", "MAX_TOKENS", "CONTINUATION");
+        final var response = withFinishReason(reason);
+        assertEquals(reason, response.getFinishReason());
+        assertEquals(!shown.contains(reason), response.isRefused(), reason);
+        assertEquals(Set.of("MAX_TOKENS", "CONTINUATION").contains(reason), response.isTruncated(), reason);
+    }
+
+    @Test
+    @DisplayName("A missing finish reason, or no candidate, is neither refused nor truncated")
+    void missingFinishReasonPasses() {
+        for (final var response : List.of(withFinishReason(null), new GoogleResponseDto())) {
+            assertNull(response.getFinishReason());
+            assertFalse(response.isRefused());
+            assertFalse(response.isTruncated());
+        }
     }
 }

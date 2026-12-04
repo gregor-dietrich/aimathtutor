@@ -154,6 +154,16 @@ public abstract class AbstractProviderService {
     }
 
     /**
+     * Logs one warning and returns the refusal for a reply the provider stopped for a reason that is not a normal or
+     * token-limit stop (a safety or policy stop, or a value this code does not know). The caller throws it. The reason
+     * is provider text.
+     */
+    protected NonRetryableProviderException refusedFinish(@Nullable final String finishReason) {
+        return this.logged(new NonRetryableProviderException(this.getProviderName(),
+                "Reply stopped by the provider (finish reason: " + finishReason + ")"));
+    }
+
+    /**
      * Logs a warning and throws {@link NonRetryableProviderException} when a required dynamic configuration value is
      * missing.
      */

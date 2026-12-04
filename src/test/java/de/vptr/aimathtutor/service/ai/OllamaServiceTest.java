@@ -11,6 +11,10 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.util.ArrayList;
+import java.util.List;
+
+import jakarta.annotation.Nullable;
 import jakarta.inject.Inject;
 
 import org.junit.jupiter.api.DisplayName;
@@ -22,6 +26,7 @@ import de.vptr.aimathtutor.dto.OllamaResponseDto;
 import de.vptr.aimathtutor.exception.NonRetryableProviderException;
 import de.vptr.aimathtutor.exception.ProviderException;
 import de.vptr.aimathtutor.util.RetryAnnotationVerifier;
+import de.vptr.aimathtutor.util.TestLogCapture;
 import io.quarkus.test.junit.QuarkusTest;
 
 @QuarkusTest
@@ -162,5 +167,40 @@ class OllamaServiceTest extends AbstractJaxRsAiServiceTest {
 
         assertThrowsExactly(NonRetryableProviderException.class,
                 () -> this.ollamaService.generateContent("Test prompt"));
+    }
+
+    private List<String> generateWarnings(@Nullable final String doneReason, final boolean done) {
+        when(this.mockResponse.getStatus()).thenReturn(200);
+        final var ollamaResponse = new OllamaResponseDto();
+        ollamaResponse.response = "Ollama response";
+        ollamaResponse.done = done;
+        ollamaResponse.doneReason = doneReason;
+        when(this.mockResponse.readEntity(OllamaResponseDto.class)).thenReturn(ollamaResponse);
+
+        final var results = new ArrayList<String>();
+        final var warnings = TestLogCapture.warnings(OllamaService.class,
+                () -> results.add(this.ollamaService.generateContent("Test prompt")));
+        assertEquals(List.of("Ollama response"), results);
+        return warnings;
+    }
+
+    @Test
+    @DisplayName("generateContent should return the text and log one warning for done_reason length")
+    void testGenerateContentLengthDoneReason() {
+        final var warnings = this.generateWarnings("length", true);
+        assertEquals(1, warnings.size());
+        assertTrue(warnings.get(0).contains("done_reason=length"), warnings.get(0));
+    }
+
+    @Test
+    @DisplayName("generateContent should return the text and log one warning when the reply is not done")
+    void testGenerateContentNotDone() {
+        assertEquals(1, this.generateWarnings(null, false).size());
+    }
+
+    @Test
+    @DisplayName("generateContent should return the text without a warning for done_reason stop")
+    void testGenerateContentStopDoneReason() {
+        assertTrue(this.generateWarnings("stop", true).isEmpty());
     }
 }

@@ -4,22 +4,29 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrowsExactly;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
+import java.util.concurrent.atomic.AtomicReference;
 
+import jakarta.annotation.Nullable;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.client.Entity;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -27,6 +34,7 @@ import de.vptr.aimathtutor.dto.OpenAiResponseDto;
 import de.vptr.aimathtutor.exception.NonRetryableProviderException;
 import de.vptr.aimathtutor.exception.ProviderException;
 import de.vptr.aimathtutor.util.RetryAnnotationVerifier;
+import de.vptr.aimathtutor.util.TestLogCapture;
 import io.quarkus.test.junit.QuarkusTest;
 
 @QuarkusTest
@@ -235,5 +243,95 @@ class OpenAiServiceTest extends AbstractJaxRsAiServiceTest {
 
         assertThrowsExactly(NonRetryableProviderException.class,
                 () -> this.openAiService.generateContent("Test prompt"));
+    }
+
+    private static final String SPEC_REPLY = """
+            {"id":"chatcmpl-1","object":"chat.completion","created":1,"model":"gpt-6-luna",
+             "choices":[{"index":0,"message":{"role":"assistant","content":"Spec answer"},
+                         "logprobs":null,"finish_reason":"length"}],
+             "usage":{"prompt_tokens":1,"completion_tokens":2,"total_tokens":3}}
+            """;
+
+    private void stubReply(@Nullable final String content, @Nullable final String finishReason) {
+        when(this.mockResponse.getStatus()).thenReturn(200);
+        final var message = new OpenAiResponseDto.Message();
+        message.content = content;
+        final var choice = new OpenAiResponseDto.Choice();
+        choice.message = message;
+        choice.finishReason = finishReason;
+        final var openAiResponse = new OpenAiResponseDto();
+        openAiResponse.choices = List.of(choice);
+        when(this.mockResponse.readEntity(OpenAiResponseDto.class)).thenReturn(openAiResponse);
+    }
+
+    private List<String> generateWarnings(final List<String> results) {
+        return TestLogCapture.warnings(OpenAiService.class,
+                () -> results.add(this.openAiService.generateContent("Test prompt")));
+    }
+
+    @Test
+    @DisplayName("A spec-shaped reply binds finish_reason through Jackson and its text is shown with one warning")
+    void testReplyBinding() throws JsonProcessingException {
+        when(this.mockResponse.getStatus()).thenReturn(200);
+        when(this.mockResponse.readEntity(OpenAiResponseDto.class))
+                .thenReturn(this.objectMapper.readValue(SPEC_REPLY, OpenAiResponseDto.class));
+
+        final var results = new ArrayList<String>();
+        final var warnings = this.generateWarnings(results);
+
+        assertEquals(List.of("Spec answer"), results);
+        assertEquals(1, warnings.size());
+        assertTrue(warnings.get(0).contains("finish_reason=length"), warnings.get(0));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "content_filter", "tool_calls", "function_call", "something_new" })
+    @DisplayName("generateContent should refuse a reply stopped for an unexpected reason for good, even with text")
+    void testRefusedFinishReason(final String finishReason) {
+        this.stubReply("Partial answer", finishReason);
+
+        final var failure = assertThrowsExactly(NonRetryableProviderException.class,
+                () -> this.openAiService.generateContent("Test prompt"));
+        assertTrue(Objects.requireNonNull(failure.getMessage()).contains(finishReason), failure.getMessage());
+    }
+
+    @Test
+    @DisplayName("generateContent should return the text and log one warning for finish_reason length")
+    void testTruncatedReply() {
+        this.stubReply("Partial answer", "length");
+
+        final var results = new ArrayList<String>();
+        final var warnings = this.generateWarnings(results);
+
+        assertEquals(List.of("Partial answer"), results);
+        assertEquals(1, warnings.size());
+        assertTrue(warnings.get(0).contains("truncated"), warnings.get(0));
+    }
+
+    @Test
+    @DisplayName("generateContent should log the truncation, then refuse an empty reply cut at the limit")
+    void testTruncatedEmptyReply() {
+        this.stubReply("", "length");
+
+        final var failure = new AtomicReference<NonRetryableProviderException>();
+        final var warnings = TestLogCapture.warnings(OpenAiService.class,
+                () -> failure.set(assertThrowsExactly(NonRetryableProviderException.class,
+                        () -> this.openAiService.generateContent("Test prompt"))));
+
+        assertTrue(
+                Objects.requireNonNull(Objects.requireNonNull(failure.get()).getMessage()).contains("Empty response"));
+        assertTrue(warnings.get(0).contains("truncated"), warnings.toString());
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = { "stop" })
+    @DisplayName("generateContent should return the text without a warning for stop and a missing reason")
+    void testNormalStop(@Nullable final String finishReason) {
+        this.stubReply("Answer", finishReason);
+
+        final var results = new ArrayList<String>();
+        assertTrue(this.generateWarnings(results).isEmpty());
+        assertEquals(List.of("Answer"), results);
     }
 }

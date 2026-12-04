@@ -110,7 +110,8 @@ public class OpenAiService extends AbstractProviderService {
     }
 
     /**
-     * Maps a response to the generated text: a non-200 status is an HTTP failure and an empty text is refused.
+     * Maps a response to the generated text: a non-200 status is an HTTP failure, a reply stopped for an unexpected
+     * reason is refused for good, a truncated one is logged, and an empty text is refused.
      */
     private String readContent(final Response response) {
         final int status = response.getStatus();
@@ -121,8 +122,14 @@ public class OpenAiService extends AbstractProviderService {
         }
 
         final var responseDto = response.readEntity(OpenAiResponseDto.class);
-        final String content = responseDto.getTextContent();
+        if (responseDto.isRefused()) {
+            throw this.refusedFinish(responseDto.getFinishReason());
+        }
+        if (responseDto.isTruncated()) {
+            LOG.warnf("OpenAI response was truncated due to token limit (finish_reason=%s)",
+                    LogUtil.safe(responseDto.getFinishReason()));
+        }
 
-        return this.requireNonEmptyContent(content);
+        return this.requireNonEmptyContent(responseDto.getTextContent());
     }
 }
