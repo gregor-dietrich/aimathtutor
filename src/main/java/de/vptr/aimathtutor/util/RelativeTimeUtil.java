@@ -27,8 +27,9 @@ public final class RelativeTimeUtil {
      * @param time
      *            the time to format, may be null
      * @param datePattern
-     *            the {@link DateTimeFormatter} pattern for a time 30 days or older; a string rather than a formatter so
-     *            that a Serializable component can keep it
+     *            the {@link DateTimeFormatter} pattern for a time 30 days or older, printed through
+     *            {@link DateTimeFormatterUtil#ofPattern(String)}; a string rather than a formatter so that a
+     *            Serializable component can keep it
      * @return the relative time, the formatted date, or {@code "unknown"} for null
      */
     public static String format(@Nullable final LocalDateTime time, final String datePattern) {
@@ -54,6 +55,6 @@ public final class RelativeTimeUtil {
         if (days < RELATIVE_DAYS_LIMIT) {
             return days + "d ago";
         }
-        return time.toLocalDate().format(DateTimeFormatter.ofPattern(datePattern));
+        return time.toLocalDate().format(DateTimeFormatterUtil.ofPattern(datePattern));
     }
 }

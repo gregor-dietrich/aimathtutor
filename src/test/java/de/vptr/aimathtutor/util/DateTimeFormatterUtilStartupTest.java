@@ -7,6 +7,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Locale;
 
 import jakarta.annotation.Nullable;
 
@@ -39,6 +42,18 @@ class DateTimeFormatterUtilStartupTest {
     @DisplayName("month and weekday names and a day period start")
     void testInit_textFields() {
         assertDoesNotThrow(util("EEEE, d. MMMM yyyy", "EEEE, d. MMMM yyyy, h:mm a B")::init);
+    }
+
+    @Test
+    @DisplayName("names and week numbers follow English (US) rules whatever the default locale")
+    void testInit_englishRules() {
+        final var util = util("EEEE d MMMM Y, 'week' w", "EEE d MMMM yyyy, h:mm B");
+        final var printed = TestDefaultLocale.call(Locale.GERMANY, () -> {
+            util.init();
+            return List.of(util.formatDate(LocalDate.of(2027, 1, 1)),
+                    util.formatDateTime(LocalDateTime.of(2025, 12, 4, 9, 30)));
+        });
+        assertEquals(List.of("Friday 1 January 2027, week 1", "Thu 4 December 2025, 9:30 in the morning"), printed);
     }
 
     @ParameterizedTest(name = "{0} ''{2}'' refuses startup")

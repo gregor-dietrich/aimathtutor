@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.LocalDateTime;
 import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.stream.Stream;
 
@@ -18,6 +17,7 @@ import de.vptr.aimathtutor.dto.StudentSessionViewDto;
 import de.vptr.aimathtutor.entity.ExerciseEntity;
 import de.vptr.aimathtutor.entity.StudentSessionEntity;
 import de.vptr.aimathtutor.entity.UserEntity;
+import de.vptr.aimathtutor.util.DateTimeFormatterUtil;
 
 @DisplayName("RecentActivityFeed - the activity line: user text as text, and time")
 class RecentActivityFeedTest {
@@ -85,7 +85,7 @@ class RecentActivityFeedTest {
         final var dto = session("alice", "Fractions");
         dto.endTime = LocalDateTime.now(ZoneId.systemDefault()).minusDays(40);
         final var text = line(dto).getChild(1).getText();
-        assertTrue(text.endsWith(" — " + dto.endTime.format(DateTimeFormatter.ofPattern(DATE_PATTERN))));
+        assertTrue(text.endsWith(" — " + dto.endTime.format(DateTimeFormatterUtil.ofPattern(DATE_PATTERN))));
     }
 
     @Test

@@ -436,7 +436,7 @@ public class AnalyticsService {
      */
     @Transactional
     public Map<LocalDate, Long> getDailySessionCounts(final int days) {
-        LOG.tracef("Getting daily session counts for last %d days", days);
+        LOG.tracef("Getting daily session counts for last %s days", days);
         final var zone = ZoneId.systemDefault();
         final var now = LocalDateTime.now(zone);
         final var today = now.toLocalDate();
@@ -574,7 +574,7 @@ public class AnalyticsService {
     public List<StudentSessionViewDto> getRecentSessions(@Nullable final SessionCredentials credentials,
             final int limit) {
         this.permissionService.requireAdminView(credentials);
-        LOG.tracef("Getting recent sessions, limit %d", limit);
+        LOG.tracef("Getting recent sessions, limit %s", limit);
         final var now = LocalDateTime.now(ZoneId.systemDefault());
         final var weekAgo = now.minusDays(7);
         final var sessions = this.studentSessionRepository.findRecentByStartTimeBetween(weekAgo, now, limit);
@@ -599,7 +599,7 @@ public class AnalyticsService {
     public List<StudentProgressSummaryDto> getTopStudentsByCompletion(@Nullable final SessionCredentials credentials,
             final int limit) {
         this.permissionService.requireAdminView(credentials);
-        LOG.tracef("Getting top students by completion, limit %d", limit);
+        LOG.tracef("Getting top students by completion, limit %s", limit);
         if (limit <= 0) {
             return List.of();
         }

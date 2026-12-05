@@ -132,7 +132,7 @@ public final class ChartUtil {
     private static void appendDateLabels(final StringBuilder sb, final List<LocalDate> dates, final int left,
             final int plotW, final int y) {
         final int steps = dates.size() - 1;
-        final var fmt = DateTimeFormatter.ofPattern("MM/dd", Locale.US);
+        final var fmt = DateTimeFormatter.ofPattern("MM/dd", Locale.ROOT);
         for (int i = 0; i <= steps; i += Math.max(1, steps / 6)) {
             final int x = left + (plotW * i / Math.max(steps, 1));
             sb.append("<text x=\"").append(x).append("\" y=\"").append(y)

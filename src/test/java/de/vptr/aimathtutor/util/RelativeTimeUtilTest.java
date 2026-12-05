@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.Locale;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -46,5 +47,13 @@ class RelativeTimeUtilTest {
     @DisplayName("an optional time of day in the date pattern is left out")
     void testFormat_optionalTime() {
         assertEquals("2026-10-31", RelativeTimeUtil.format(NOW.minusDays(30), NOW, "yyyy-MM-dd[ HH:mm]"));
+    }
+
+    @Test
+    @DisplayName("month names and week numbers follow English (US) rules whatever the default locale")
+    void testFormat_englishRules() {
+        // A Sunday: US weeks start on it, so its week is one after its ISO week (43)
+        assertEquals("25 October 2026, week 44", TestDefaultLocale.call(Locale.GERMANY,
+                () -> RelativeTimeUtil.format(NOW.minusDays(36), NOW, "d MMMM yyyy, 'week' w")));
     }
 }

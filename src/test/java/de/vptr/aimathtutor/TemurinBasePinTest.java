@@ -10,6 +10,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.Locale;
 import java.util.regex.Pattern;
 
 import org.junit.jupiter.api.DisplayName;
@@ -182,7 +183,7 @@ class TemurinBasePinTest {
         for (var i = start; i < content.length; i++) {
             final var b = content[i] & 0xFF;
             if (b != '\t' && b != '\n' && (b < 0x20 || b > 0x7E)) {
-                throw new AssertionError(String.format(
+                throw new AssertionError(String.format(Locale.ROOT,
                         "%s has byte 0x%02x on line %d: only tab, LF and printable ASCII are allowed", name, b, line));
             }
             line += b == '\n' ? 1 : 0;

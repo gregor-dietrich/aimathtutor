@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 
+import java.util.Locale;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.DisplayName;
@@ -45,7 +46,7 @@ class LogUtilTest {
                 arguments("CRLF", "a\r\nb", "a\\r\\nb"), arguments("NEL", "a\u0085b", "a\\u0085b"),
                 arguments("LS", "a\u2028b", "a\\u2028b"), arguments("PS", "a\u2029b", "a\\u2029b"),
                 arguments("VT", "a" + (char) 0x0b + "b", "a\\u000bb"),
-                arguments("FF", "a" + (char) 0x0c + "b", String.format("a\\u%04xb", 0x0c)),
+                arguments("FF", "a" + (char) 0x0c + "b", String.format(Locale.ROOT, "a\\u%04xb", 0x0c)),
                 arguments("BS", "a\bb", "a\\u0008b"), arguments("ESC", "a" + (char) 0x1b + "[2Kb", "a\\u001b[2Kb"),
                 arguments("DEL", "a" + (char) 0x7f + "b", "a\\u007fb"),
                 arguments("CSI", "a" + (char) 0x9b + "b", "a\\u009bb"));

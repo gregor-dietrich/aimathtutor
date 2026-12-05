@@ -1,5 +1,6 @@
 package de.vptr.aimathtutor.util;
 
+import java.util.Locale;
 import java.util.Objects;
 
 import jakarta.annotation.Nullable;
@@ -47,7 +48,7 @@ public final class LogUtil {
                 case '\n' -> out.append("\\n");
                 default -> {
                     if (needsEscape(c)) {
-                        out.append(String.format("\\u%04x", (int) c));
+                        out.append(String.format(Locale.ROOT, "\\u%04x", (int) c));
                     } else {
                         out.append(c);
                     }

@@ -68,7 +68,7 @@ public class JsonRepairService {
             } else {
                 final int length = jsonResponse.length();
                 final String hash = Integer.toHexString(jsonResponse.hashCode());
-                LOG.warnf("Malformed AI response from provider. length=%d, hash=%s", length, hash);
+                LOG.warnf("Malformed AI response from provider. length=%s, hash=%s", length, hash);
                 return AiFeedbackDto.error("The AI provider returned an invalid response. Please try again.");
             }
         }

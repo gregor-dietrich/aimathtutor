@@ -180,10 +180,11 @@ however.
   A bump that moves Vaadin's minor version runs ADR-2's guard
   (`docs/decisions.md`). Dependabot cannot bump the pin, so bumps are by hand.
 - **Project values stay here:** `pom.xml` keeps overrides of the parent's
-  properties (`jacoco.check.*`, `nullaway.annotated.packages`), `jvm.args`, the
-  project's own plugin configuration (e.g. JaCoCo excludes) and any spelling
-  the parent's license allowlist lacks (appended in an `add-third-party`
-  execution with `combine.children="append"`). Beside it are
+  properties (`jacoco.check.*`, `nullaway.annotated.packages`,
+  `error-prone.extra.args`), `jvm.args`, the project's own plugin
+  configuration (e.g. JaCoCo excludes) and any spelling the parent's license
+  allowlist lacks (appended in an `add-third-party` execution with
+  `combine.children="append"`). Beside it are
   `checkstyle-project.xml` (the project's own Checkstyle rules, run as
   checkstyle execution `project`), and the suppression/exclusion files
   (`checkstyle-suppressions.xml`, `spotbugs-exclude.xml`,
@@ -261,6 +262,16 @@ however.
     still needs the filter named on it, for the records the console handler
     does not accept, and a JSON formatter reports the copy's class as the
     exception type.
+- **Locales:** a call whose output the locale can change names one, never
+  `Locale.getDefault()`, which follows the server's locale settings: use
+  `Locale.ROOT`, and for the configured date patterns
+  `DateTimeFormatterUtil.ofPattern`, which takes `Locale.ENGLISH` (English
+  names and US week numbering; `Locale.ROOT` abbreviates full names). Error
+  Prone's `DefaultLocale` refuses such JDK calls when they take the default
+  locale implicitly, such as `String.format` with `%d` and
+  `DateTimeFormatter.ofPattern`; it passes a template of only `%s`, accepts an
+  explicit `Locale.getDefault()`, and does not read JBoss `*f` templates,
+  which keep to `%s` (see Logging).
 - **ULIDs:** Use `UlidUtil`, never import `com.github.f4b6a3.ulid.UlidCreator`
   directly. Enforced by Checkstyle `IllegalImport`.
 - **A service refuses with a plain `ValidationException`** (or Bean
@@ -844,9 +855,12 @@ workflow.
   in devkit's parent POM, passes `-Werror` and
   `-Xlint:all,-classfile`, plus `-Xlint:-serial` and `-Xlint:-this-escape`
   appended by the Vaadin parent, so every javac lint warning and every Error
-  Prone warning (any severity) fails compilation. The three excluded lint
-  categories are deliberate and documented in the parent POMs; do not exclude
-  further categories to work around a warning — fix the code.
+  Prone warning (any severity) fails compilation. The three
+  excluded lint categories are deliberate and documented in the parent POMs;
+  do not exclude further categories to work around a warning — fix the code.
+  The project adds Error Prone's `DefaultLocale` at ERROR
+  (`error-prone.extra.args` in `pom.xml`; see **Locales** under Coding
+  Conventions).
 - **Intentional build warning (do not fix):** `[WARNING]
   [io.quarkus.arc.deployment.ObserverValidationProcessor] The method
   de.vptr.aimathtutor.ProductionProfileGuard#checkProfiles is an observer for
@@ -862,12 +876,14 @@ workflow.
 **Never modify** any quality gate threshold, tolerance, or exclusion count in
 `pom.xml`, `devkit.toml`, `checkstyle-project.xml`, the suppression files, or
 any other configuration. The thresholds live in devkit's parent POM and shared
-configs plus this pom's override properties (`jacoco.check.*`); never change
+configs plus this pom's override properties (`jacoco.check.*`, and the Error
+Prone checks `error-prone.extra.args` adds); never change
 either here, and a shared value changes only through a devkit release. This
 includes, but is not limited to:
 
 - `pmd-cpd.minTokens` (CPD minimum tokens)
 - Checkstyle severity levels
+- Error Prone check severities
 - SpotBugs effort/maxRank
 - PMD ruleset thresholds
 - JaCoCo coverage limits
