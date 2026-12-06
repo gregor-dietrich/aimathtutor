@@ -176,12 +176,20 @@ paths:
   the host itself.
   - Through a `127.0.0.1:` mapping the host arrives as the gateway on all
     three, so the same-host proxy advice holds there. The nested engines
-    refused a client container on that mapping. On Docker Desktop, a WSL
-    distribution (over `127.0.0.1`) and containers on any network (over
-    `host.docker.internal`) connect through it too and arrive as the gateway:
-    while the gateway is listed in `app.security.trusted-proxy-ips`, they can
-    name any client in `X-Forwarded-For`, as processes on the host can on any
-    setup. The Quickstart says so.
+    refused a client container on that mapping.
+  - **Local callers of a loopback mapping on Docker Desktop (accepted risk):**
+    there a WSL distribution (over `127.0.0.1`) and containers on any network
+    (over `host.docker.internal`) connect through a `127.0.0.1:` mapping too
+    and arrive as the gateway (measured). While the gateway is listed in
+    `app.security.trusted-proxy-ips`, they can name any client in
+    `X-Forwarded-For`, as processes on the host can on any setup: their
+    sign-ins could escape their own lockout or lock out the address they name.
+    No mapping is known that admits only the host's own processes there, and
+    leaving the gateway unlisted puts every client in one sign-in client
+    bucket; the Quickstart says who reaches the mapping. Reopen it (let the
+    app tell its proxy from other local callers, for example by a secret the
+    proxy sends) if such spoofing is reported, or the app gets another reason
+    to authenticate its proxy.
   - Rootless Docker keeps the clients' addresses with `--userland-proxy=false`
     (from RootlessKit 3.0, by the guide table in `dockerd-rootless.sh`) or with
     the `slirp4netns` port driver, through which the host arrives as
