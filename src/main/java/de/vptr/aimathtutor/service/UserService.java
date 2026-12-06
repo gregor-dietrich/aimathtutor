@@ -127,8 +127,8 @@ public class UserService {
      *            the user data transfer object with creation details
      * @return the created {@link UserViewDto}
      * @throws ValidationException
-     *             if username/email is duplicate, required fields are missing, the password is invalid, or the rank
-     *             grants a permission the caller's rank lacks, or the session has ended
+     *             if username/email is duplicate, required fields are missing, the username or the password is invalid,
+     *             the rank is not found or grants a permission the caller's rank lacks, or the session has ended
      * @throws PermissionDeniedException
      *             if the caller may not add users
      */
@@ -333,10 +333,10 @@ public class UserService {
      *            the new user data
      * @return the updated {@link UserViewDto}
      * @throws ValidationException
-     *             if the new password is invalid, the user is not found, username/email is duplicate, required fields
-     *             missing, the user's current or new rank grants a permission the caller's rank lacks, the change would
-     *             leave no active Administrator, it sets the caller's own password, or the DTO's version is stale, or
-     *             the session has ended
+     *             if the username or the new password is invalid, the user or the new rank is not found, username/email
+     *             is duplicate, required fields missing, the user's current or new rank grants a permission the
+     *             caller's rank lacks, the change would leave no active Administrator, it sets the caller's own
+     *             password, or the DTO's version is stale, or the session has ended
      * @throws PermissionDeniedException
      *             if the caller may not edit users
      */
@@ -391,10 +391,10 @@ public class UserService {
      *            the partial user data with selected fields to update
      * @return the updated {@link UserViewDto}
      * @throws ValidationException
-     *             if the new password is invalid, the user is not found, username/email is duplicate, the user's
-     *             current or new rank grants a permission the caller's rank lacks, the change would leave no active
-     *             Administrator, it sets the caller's own password, or the DTO's version is stale, or the session has
-     *             ended
+     *             if the username or the new password is invalid, the user or the new rank is not found, username/email
+     *             is duplicate, the user's current or new rank grants a permission the caller's rank lacks, the change
+     *             would leave no active Administrator, it sets the caller's own password, or the DTO's version is
+     *             stale, or the session has ended
      * @throws PermissionDeniedException
      *             if the caller may not edit users
      */
@@ -682,15 +682,16 @@ public class UserService {
      * first thing either method does: a database read before it would hold a pooled connection for the length of the
      * hash.
      * <p>
-     * Accepted risk: it runs before every check made under the lock, so a write refused there has still cost one hash.
-     * Reaching it takes only the admin view permission, not the permission to edit users, since the admin views gate on
-     * the privilege ceiling alone; an admin page left open after its session ended reaches it too, and that refusal is
-     * logged only at DEBUG. Nothing limits the rate but the Vaadin session lock (one hash at a time per session), and
-     * an account may hold several sessions. Sign-in already costs anyone, without an account, one password check per
-     * request ({@code AGENTS.md}, "Total sign-in load"). Reopen it (check the permission in a short transaction of its
-     * own before the hash, as {@code AiConfigService} checks before it validates) if CPU load from the admin pages is
-     * reported, if these writes become reachable without the admin view permission, or if sign-in gets a bound on
-     * concurrent password checks, which this path would then be outside.
+     * Accepted risk: it runs before every check made under the lock, so a password change refused there has still cost
+     * one hash. Reaching it takes an open admin page, not the permission to edit users, since the admin views gate on
+     * the privilege ceiling alone. Only the admin view permission opens such a page, but one left open keeps reaching
+     * the hash after its session ended, a refusal logged only at DEBUG, or after its rank lost that permission. Nothing
+     * limits the rate but the Vaadin session lock (one hash at a time per session), and an account may hold several
+     * sessions. Sign-in already costs anyone, without an account, up to one password check per attempt
+     * ({@code AGENTS.md}, "Total sign-in load"). Reopen it (check the permission in a short transaction of its own
+     * before the hash, as {@code AiConfigService} checks before it validates) if CPU load from the admin pages is
+     * reported, if these writes become reachable without an admin page, or if sign-in gets a bound on concurrent
+     * password checks, which this path would then be outside.
      *
      * @param password
      *            the new password; null or blank means none was given

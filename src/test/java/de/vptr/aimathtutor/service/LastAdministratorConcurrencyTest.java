@@ -10,6 +10,7 @@ import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.util.ArrayList;
@@ -53,8 +54,8 @@ import io.quarkus.test.junit.mockito.InjectSpy;
 
 /**
  * Removes each of the last two active administrators in its own transaction at the same time. Concurrent transactions
- * can't share a test transaction, so each of those tests commits its setup and restores it afterwards. The tests of the
- * order in which a write hashes, locks and checks run in a test transaction and commit nothing.
+ * can't share a test transaction, so each of those tests commits its setup and restores it afterwards. The other tests
+ * run in a test transaction and commit nothing.
  */
 @QuarkusTest
 class LastAdministratorConcurrencyTest {
@@ -148,7 +149,7 @@ class LastAdministratorConcurrencyTest {
     @SuppressWarnings("NullAway")
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = { "patchUser", "updateUser" })
-    @DisplayName("A new password is hashed once, before the administrator lock is taken, and that hash is stored")
+    @DisplayName("A new password is hashed once, before the administrator lock is taken, and a hash of it is stored")
     @TestTransaction
     void hashesNewPasswordBeforeLocking(final String method) {
         final var target = this.createTarget();
@@ -165,15 +166,15 @@ class LastAdministratorConcurrencyTest {
     @SuppressWarnings("NullAway")
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = { "patchUser", "updateUser" })
-    @DisplayName("An invalid new password is refused before the administrator lock and the permission check, unhashed")
+    @DisplayName("An invalid new password is refused unhashed, before the write reads or checks anything else")
     @TestTransaction
     void refusesInvalidPasswordBeforeLocking(final String method) {
-        assertTrue(assertThrows(ValidationException.class,
-                () -> this.write(method, UNKNOWN_PUBLIC_ID, "unknown", "lowercase1!")).getMessage()
-                .startsWith("Password must contain"));
+        final var refusal = assertThrows(ValidationException.class,
+                () -> this.write(method, UNKNOWN_PUBLIC_ID, "unknown", "lowercase1!"));
+        assertTrue(refusal.getMessage().startsWith("Password must contain"), refusal::getMessage);
         verify(this.passwordHashingService, never()).hashPassword(anyString());
-        verify(this.userRepository, never()).lockAdministrators();
-        verify(this.permissionService, never()).requireUserEdit();
+        // Neither the lock, nor a read before it, nor the permission check
+        verifyNoInteractions(this.userRepository, this.permissionService);
     }
 
     @SuppressWarnings("NullAway")
@@ -184,7 +185,7 @@ class LastAdministratorConcurrencyTest {
     void blankPasswordChangesNothing(final String method) {
         final var target = this.createTarget();
         final var before = this.userRepository.findByPublicId(target.publicId).orElseThrow().password;
-        this.write(method, target.publicId, target.username, " ".repeat(8));
+        this.write(method, target.publicId, target.username, " ".repeat(AppConstants.PASSWORD_MIN_LENGTH));
         verify(this.passwordHashingService, never()).hashPassword(anyString());
         assertEquals(before, this.userRepository.findByPublicId(target.publicId).orElseThrow().password);
     }

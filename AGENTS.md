@@ -816,15 +816,13 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
   pooled connection, so while the holder is stuck each of those writes queues
   and freezes its admin's page. The holder's own work is lookups, counts and the
   write itself; no password is hashed under the lock. A user deletion's write
-  also deletes the user's exercise sessions, comment flags and group memberships
-  and unlinks the user's exercises, comments, AI interactions and AI settings,
-  so it grows with the account's use (not measured). Otherwise the holder stays
-  stuck only while one of its statements waits on a row lock taken outside the
-  app, such as an operator's open `psql` transaction. Reopen it
-  (`SET LOCAL lock_timeout` in `lockAdministrators()`, or
-  `pg_try_advisory_xact_lock` with a short retry, and a "try again" message) if
-  a freeze of the admin pages is reported, or the datasource gets a lock or
-  statement timeout for another reason.
+  also deletes or unlinks every row that references the account, so it grows
+  with the account's use (not measured). Otherwise the holder stays stuck only
+  while one of its statements waits on a row lock taken outside the app, such as
+  an operator's open `psql` transaction. Reopen it (`SET LOCAL lock_timeout` in
+  `lockAdministrators()`, or `pg_try_advisory_xact_lock` with a short retry, and
+  a "try again" message) if a freeze of the admin pages is reported, or the
+  datasource gets a lock or statement timeout for another reason.
 
 ## Code Quality Gates
 
