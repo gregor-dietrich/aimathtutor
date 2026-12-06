@@ -206,6 +206,33 @@ then stop: make the change again before running `up`.
 > without a host address, every IPv6 client. A listed address can name any
 > client in `X-Forwarded-For`.
 >
+> On Docker Desktop, on a Docker Engine with `"iptables": false` in its daemon
+> configuration, or on rootless Docker with the `builtin` port driver and the
+> userland proxy (its defaults unless the network driver is `pasta`), every
+> client, IPv4 included, reaches a container from its network's gateway through
+> any published port.
+> All clients then share one sign-in lockout, and a proxy container that
+> publishes its ports sees only the gateway too, so it cannot forward the
+> clients' addresses. There, run the reverse proxy on the host itself, not in a
+> container (with Docker Desktop: directly on the computer's own operating
+> system), as the same-host proxy above: it sees the clients' addresses and
+> reaches the application from the gateway through the `127.0.0.1:8080`
+> mapping. Keep that the app's only port mapping: through any other, every
+> client arrives as the listed gateway. On Docker Desktop, containers and WSL
+> distributions on that computer reach the `127.0.0.1` mapping too and arrive
+> as the gateway, so while it is listed they can name any client as well.
+>
+> To check a setup this note does not name, before adding a proxy: set
+> `QUARKUS_HTTP_ACCESS_LOG_ENABLED=true` in `.env`, run `docker compose up -d`,
+> open the application from two devices on the server's network, and compare
+> the addresses in their request lines in `docker compose logs app` (the lines
+> with `access-log`; those from `0:0:0:0:0:0:0:1` are the container's own
+> health check). The same address for both devices, usually the stack
+> network's gateway (`docker network inspect`), means every client reaches the
+> application from one address: run the reverse proxy on the host as above.
+> Remove the setting afterwards and run `docker compose up -d` again: it logs
+> every request with its address, in the log file too.
+>
 > The proxy should send `X-Forwarded-Proto` so that the session cookie is marked
 > `Secure`. Nginx Proxy Manager and Traefik do; nginx needs
 > `proxy_set_header X-Forwarded-Proto $scheme;`. Unlike `X-Forwarded-For`, only

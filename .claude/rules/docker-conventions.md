@@ -163,5 +163,52 @@ paths:
     it creates the network. Reopen it if the stack gains a service that sends
     HTTP to the app, or a recreated proxy's old address is reported still
     trusted.
+- **Setups where every client arrives from the gateway:** on Docker Desktop,
+  on an Engine with `"iptables": false`, and on rootless Docker with
+  RootlessKit's `builtin` port driver while the userland proxy is on, a
+  container behind a published port sees its network's gateway as the peer of
+  every client, IPv4 included (measured behind `0.0.0.0:`, `127.0.0.1:` and no
+  host address, on Docker Desktop 4.101.0 on Windows and on Engine 29.10.1
+  nested in privileged containers; #427 and its PR). All clients then share
+  one sign-in client bucket, and a proxy container that publishes its ports
+  sees only the gateway too (inferred from the same mechanism, not probed with
+  a proxy), so the Quickstart tells these setups to run the reverse proxy on
+  the host itself.
+  - Through a `127.0.0.1:` mapping the host arrives as the gateway on all
+    three, so the same-host proxy advice holds there. The nested engines
+    refused a client container on that mapping.
+  - **Local callers of a loopback mapping on Docker Desktop (accepted risk):**
+    there a WSL distribution (over `127.0.0.1`) and containers on any network
+    (over `host.docker.internal`) connect through a `127.0.0.1:` mapping too
+    and arrive as the gateway (measured). While the gateway is listed in
+    `app.security.trusted-proxy-ips`, they can name any client in
+    `X-Forwarded-For`, as processes on the host can on any setup: their
+    sign-ins could escape their own lockout or lock out the address they name.
+    No mapping is known that admits only the host's own processes there, and
+    leaving the gateway unlisted puts every client in one sign-in client
+    bucket; the Quickstart says who reaches the mapping. Reopen it (let the
+    app tell its proxy from other local callers, for example by a secret the
+    proxy sends) if such spoofing is reported, or the app gets another reason
+    to authenticate its proxy.
+  - Rootless Docker keeps the clients' addresses with `--userland-proxy=false`
+    (from RootlessKit 3.0, by the guide table in `dockerd-rootless.sh`) or with
+    the `slirp4netns` port driver, through which the host arrives as
+    `10.0.2.2`, not the gateway (both measured with RootlessKit 3.3.0). The
+    Quickstart names only the default: `dockerd-rootless.sh` 29.10.1 sets
+    `builtin` unless the network driver is `pasta` (read in the script, not
+    run).
+  - For a setup this list does not name, the Quickstart gives a check: the
+    HTTP access log (`QUARKUS_HTTP_ACCESS_LOG_ENABLED=true` through `.env`)
+    prints each request's peer, whatever `X-Forwarded-For` says (measured on
+    `deploy/compose.yml` with a production build, on Docker Desktop: the
+    gateway for clients through the published port, its own address for each
+    container on the stack's network).
+  - Not measured: Docker Desktop on macOS and on Linux; `"iptables": false`
+    and rootless Docker on a host installed that way; rootless Docker as
+    `dockerd-rootless.sh` starts it (the measured image starts RootlessKit
+    itself, without `--detach-netns`) or with a network driver other than
+    `slirp4netns`; a proxy in a WSL distribution.
+  - Reopen it if one of these setups is shown to hand a container its
+    clients' addresses through a published port.
 - **The encryption key** stays on the `aimathtutor_keys` volume at the
   `app.security.encryption-key-file` path; see `AGENTS.md`, "Docker".
