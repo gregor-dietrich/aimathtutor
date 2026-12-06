@@ -88,6 +88,8 @@ public class AdminSessionView extends AbstractAdminView {
     @Override
     protected void onAttach(final AttachEvent event) {
         super.onAttach(event);
+        // Loads on attach only. The router reuses this instance for another session's URL without attaching it again,
+        // and the page then stays on "Loading"; no link leads from one session's page to another's.
         this.loadSessionDetails();
     }
 
@@ -136,6 +138,7 @@ public class AdminSessionView extends AbstractAdminView {
 
         // Row 3: final expression (single full-width card)
         this.finalExpressionCard = new DashboardKpiCard("Final Expression", "—");
+        this.finalExpressionCard.scrollLongValue();
         final var expressionRow = new Div(this.finalExpressionCard);
         expressionRow.setWidthFull();
         this.add(expressionRow);

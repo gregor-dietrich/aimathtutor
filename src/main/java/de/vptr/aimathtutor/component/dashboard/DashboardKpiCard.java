@@ -67,6 +67,14 @@ public class DashboardKpiCard extends VerticalLayout {
     }
 
     /**
+     * Wraps a long value and scrolls it inside the card beyond three lines, for a value of no fixed length.
+     */
+    public void scrollLongValue() {
+        this.valueLabel.getStyle().set("max-width", "100%").set("overflow-wrap", "anywhere").set("max-height", "3.6em")
+                .set("overflow-y", "auto");
+    }
+
+    /**
      * Updates the trend indicator with the percentage change.
      *
      * @param percentChange
