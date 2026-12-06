@@ -15,18 +15,24 @@ import de.vptr.aimathtutor.entity.AiInteractionEntity;
 public class AiInteractionRepository extends AbstractRepository {
 
     /**
-     * Retrieves all AI interactions for a specific student session.
+     * Retrieves one page of the AI interactions of a student session, oldest first (by creation time, then ID).
      *
      * @param sessionId
      *            the session ID to filter by; null values return empty list
-     * @return a list of {@link AiInteractionEntity} objects for the session
+     * @param page
+     *            the page number (0-indexed)
+     * @param pageSize
+     *            the number of interactions per page
+     * @return a list of {@link AiInteractionEntity} objects for the session; empty past the last page
      */
-    public List<AiInteractionEntity> findBySessionId(final String sessionId) {
+    public List<AiInteractionEntity> findBySessionId(final String sessionId, final int page, final int pageSize) {
         if (sessionId == null) {
             return List.of();
         }
         final var q = this.em.createNamedQuery("AiInteraction.findBySessionId", AiInteractionEntity.class);
         q.setParameter("s", sessionId);
+        q.setFirstResult(page * pageSize);
+        q.setMaxResults(pageSize);
         return q.getResultList();
     }
 

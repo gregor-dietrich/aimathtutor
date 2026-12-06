@@ -194,7 +194,8 @@ public class AdminSessionView extends AbstractAdminView {
             if (this.session == null) {
                 return null;
             }
-            return this.analyticsService.getAiInteractionsBySession(credentials, this.sessionId);
+            return this.analyticsService.getAiInteractionsBySession(credentials, this.sessionId, 0,
+                    AppConstants.DEFAULT_PAGE_SIZE);
         }, this, interactions -> {
             if (interactions == null) {
                 NotificationUtil.showError("Session not found");
