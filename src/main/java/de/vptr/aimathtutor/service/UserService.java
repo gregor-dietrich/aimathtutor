@@ -127,8 +127,8 @@ public class UserService {
      *            the user data transfer object with creation details
      * @return the created {@link UserViewDto}
      * @throws ValidationException
-     *             if username/email is duplicate, required fields are missing, or the rank grants a permission the
-     *             caller's rank lacks, or the session has ended
+     *             if username/email is duplicate, required fields are missing, the username or the password is invalid,
+     *             the rank is not found or grants a permission the caller's rank lacks, or the session has ended
      * @throws PermissionDeniedException
      *             if the caller may not add users
      */
@@ -318,12 +318,14 @@ public class UserService {
 
     /**
      * Completely replaces an existing user account (PUT semantics). Updates username, email, banned/activated status,
-     * rank, and password if provided. Validates duplicate username/email (the user's own is not a conflict) and hashes
-     * new passwords. Fields the caller's rank does not entitle them to change are ignored and keep their stored value:
-     * {@code activated} and {@code banned} without the admin view permission, the rank (so {@code rankPublicId} may
-     * then be absent) without the user rank edit permission. A non-null {@code userDto.version} must equal the stored
-     * version, or the update is refused as stale; the check runs after the target is loaded and the privilege ceiling
-     * is checked, before anything is modified. Null skips the check.
+     * rank, and password if provided. Validates duplicate username/email (the user's own is not a conflict). A new
+     * password is validated and hashed first, before the administrator lock, so an invalid one is refused before every
+     * check this method makes under the lock, a missing permission and an ended session among them. Fields the caller's
+     * rank does not entitle them to change are ignored and keep their stored value: {@code activated} and
+     * {@code banned} without the admin view permission, the rank (so {@code rankPublicId} may then be absent) without
+     * the user rank edit permission. A non-null {@code userDto.version} must equal the stored version, or the update is
+     * refused as stale; the check runs after the target is loaded and the privilege ceiling is checked, before anything
+     * is modified. Null skips the check.
      *
      * @param publicId
      *            the user public ID to update
@@ -331,14 +333,16 @@ public class UserService {
      *            the new user data
      * @return the updated {@link UserViewDto}
      * @throws ValidationException
-     *             if the user is not found, username/email is duplicate, required fields missing, the user's current or
-     *             new rank grants a permission the caller's rank lacks, the change would leave no active Administrator,
-     *             it sets the caller's own password, or the DTO's version is stale, or the session has ended
+     *             if the username or the new password is invalid, the user or the new rank is not found, username/email
+     *             is duplicate, required fields missing, the user's current or new rank grants a permission the
+     *             caller's rank lacks, the change would leave no active Administrator, it sets the caller's own
+     *             password, or the DTO's version is stale, or the session has ended
      * @throws PermissionDeniedException
      *             if the caller may not edit users
      */
     @Transactional
     public UserViewDto updateUser(final String publicId, final @Valid UserDto userDto) {
+        final String passwordHash = this.hashNewPassword(userDto.password);
         this.userRepository.lockAdministrators();
         this.permissionService.requireUserEdit();
 
@@ -366,7 +370,7 @@ public class UserService {
         }
 
         // Handle password and rank updates
-        this.applyPasswordToUser(existingUser, userDto.password != null ? userDto.password : "");
+        this.applyPasswordToUser(existingUser, passwordHash);
         if (caller.has(Permission.USER_RANK_EDIT)) {
             this.applyRankToUser(existingUser, userDto.rankPublicId, caller.granted());
         }
@@ -376,10 +380,10 @@ public class UserService {
     /**
      * Partially updates an existing user account (PATCH semantics). Only updates user properties that are explicitly
      * provided in the DTO; null values are ignored. Validates duplicate username/email (the user's own is not a
-     * conflict), and hashes new passwords if provided. Fields the caller's rank does not entitle them to change are
-     * ignored as well: {@code activated} and {@code banned} without the admin view permission, {@code rankPublicId}
-     * without the user rank edit permission. A non-null {@code userDto.version} is checked like a full update's; null
-     * skips the check.
+     * conflict). A new password is validated and hashed first, as in {@link #updateUser}. Fields the caller's rank does
+     * not entitle them to change are ignored as well: {@code activated} and {@code banned} without the admin view
+     * permission, {@code rankPublicId} without the user rank edit permission. A non-null {@code userDto.version} is
+     * checked like a full update's; null skips the check.
      *
      * @param publicId
      *            the user public ID to update
@@ -387,14 +391,16 @@ public class UserService {
      *            the partial user data with selected fields to update
      * @return the updated {@link UserViewDto}
      * @throws ValidationException
-     *             if the user is not found, username/email is duplicate, the user's current or new rank grants a
-     *             permission the caller's rank lacks, the change would leave no active Administrator, it sets the
-     *             caller's own password, or the DTO's version is stale, or the session has ended
+     *             if the username or the new password is invalid, the user or the new rank is not found, username/email
+     *             is duplicate, the user's current or new rank grants a permission the caller's rank lacks, the change
+     *             would leave no active Administrator, it sets the caller's own password, or the DTO's version is
+     *             stale, or the session has ended
      * @throws PermissionDeniedException
      *             if the caller may not edit users
      */
     @Transactional
     public UserViewDto patchUser(final String publicId, final @Valid UserDto userDto) {
+        final String passwordHash = this.hashNewPassword(userDto.password);
         this.userRepository.lockAdministrators();
         this.permissionService.requireUserEdit();
 
@@ -423,7 +429,7 @@ public class UserService {
         }
 
         // Handle password and rank updates (PATCH: only if provided)
-        this.applyPasswordToUser(existingUser, userDto.password != null ? userDto.password : "");
+        this.applyPasswordToUser(existingUser, passwordHash);
         if (caller.has(Permission.USER_RANK_EDIT) && userDto.rankPublicId != null) {
             this.applyRankToUser(existingUser, userDto.rankPublicId, caller.granted());
         }
@@ -671,24 +677,55 @@ public class UserService {
     }
 
     /**
-     * Applies a new password to a user if provided and non-blank. The caller's own password is refused: only
+     * Validates and hashes a new password for the admin path. {@link #updateUser} and {@link #patchUser} call it before
+     * {@link UserRepository#lockAdministrators()}, so that no other user or rank write waits behind a hash. Keep it the
+     * first thing either method does: a database read before it would hold a pooled connection for the length of the
+     * hash.
+     * <p>
+     * Accepted risk: it runs before every check made under the lock, so a password change refused there has still cost
+     * one hash. Reaching it takes an open admin page, not the permission to edit users, since the admin views gate on
+     * the privilege ceiling alone. Only the admin view permission opens such a page, but one left open keeps reaching
+     * the hash after its session ended, a refusal logged only at DEBUG, or after its rank lost that permission. Nothing
+     * limits the rate but the Vaadin session lock (one hash at a time per session), and an account may hold several
+     * sessions. Sign-in already costs anyone, without an account, up to one password check per attempt
+     * ({@code AGENTS.md}, "Total sign-in load"). Reopen it (check the permission in a short transaction of its own
+     * before the hash, as {@code AiConfigService} checks before it validates) if CPU load from the admin pages is
+     * reported, if these writes become reachable by an account that never held the admin view permission, or if sign-in
+     * gets a bound on concurrent password checks, which this path would then be outside.
+     *
+     * @param password
+     *            the new password; null or blank means none was given
+     * @return the hash, or null when no password was given
+     * @throws ValidationException
+     *             if the password is invalid
+     */
+    @Nullable
+    private String hashNewPassword(@Nullable final String password) {
+        if (password == null || password.isBlank()) {
+            return null;
+        }
+        UserInputRules.validatePassword(password);
+        return this.passwordHashingService.hashPassword(password);
+    }
+
+    /**
+     * Applies a new password's hash to a user if one was given. The caller's own password is refused: only
      * {@link #changePassword} changes it, after checking the current one with a per-session attempt limit, so a
      * hijacked session can't reset its own account's password through the admin path.
      *
      * @param user
      *            the user to update
-     * @param password
-     *            the new password; null or blank leaves it unchanged
+     * @param passwordHash
+     *            the hash from {@link #hashNewPassword}; null leaves the password unchanged
      * @throws ValidationException
-     *             if a password is given and the user is the caller, or the password is invalid
+     *             if a hash is given and the user is the caller
      */
-    private void applyPasswordToUser(final UserEntity user, final String password) {
-        if (password != null && !password.isBlank()) {
+    private void applyPasswordToUser(final UserEntity user, @Nullable final String passwordHash) {
+        if (passwordHash != null) {
             if (Objects.equals(user.id, this.authService.getUserId())) {
                 throw new ValidationException(AppConstants.OWN_PASSWORD_MESSAGE);
             }
-            UserInputRules.validatePassword(password);
-            user.password = this.passwordHashingService.hashPassword(password);
+            user.password = passwordHash;
         }
     }
 

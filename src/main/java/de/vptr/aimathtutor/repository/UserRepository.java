@@ -228,9 +228,9 @@ public class UserRepository extends AbstractRepository {
     /**
      * Takes the transaction-scoped PostgreSQL advisory lock that serializes every write able to remove an active
      * Administrator; it is held until the transaction ends. Without it, two transactions each removing a different one
-     * of the last two Administrators would each still count the other and both commit. Callers take it first, before
-     * loading the target or the caller's rank, so that under READ COMMITTED everything they read afterwards includes
-     * the previous holder's committed change. Logins and other writes don't take it.
+     * of the last two Administrators would each still count the other and both commit. Callers take it before they read
+     * anything from the database, the target and the caller's rank included, so that under READ COMMITTED everything
+     * they read afterwards includes the previous holder's committed change. Logins and other writes don't take it.
      */
     @Transactional(Transactional.TxType.MANDATORY)
     public void lockAdministrators() {
