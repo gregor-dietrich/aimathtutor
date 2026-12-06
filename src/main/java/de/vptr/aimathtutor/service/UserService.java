@@ -690,8 +690,8 @@ public class UserService {
      * sessions. Sign-in already costs anyone, without an account, up to one password check per attempt
      * ({@code AGENTS.md}, "Total sign-in load"). Reopen it (check the permission in a short transaction of its own
      * before the hash, as {@code AiConfigService} checks before it validates) if CPU load from the admin pages is
-     * reported, if these writes become reachable without an admin page, or if sign-in gets a bound on concurrent
-     * password checks, which this path would then be outside.
+     * reported, if these writes become reachable by an account that never held the admin view permission, or if sign-in
+     * gets a bound on concurrent password checks, which this path would then be outside.
      *
      * @param password
      *            the new password; null or blank means none was given
