@@ -34,6 +34,7 @@ import de.vptr.aimathtutor.dto.UserDto;
 import de.vptr.aimathtutor.dto.UserViewDto;
 import de.vptr.aimathtutor.repository.UserRankRepository;
 import de.vptr.aimathtutor.repository.UserRepository;
+import de.vptr.aimathtutor.service.security.PasswordHashingService;
 import de.vptr.aimathtutor.service.security.PermissionService;
 import de.vptr.aimathtutor.util.AppConstants;
 import de.vptr.aimathtutor.util.TestUserRankFactory;
@@ -53,6 +54,7 @@ class LastAdministratorConcurrencyTest {
     private static final String ADMIN_RANK_PUBLIC_ID = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
     // No user or rank has this ID
     private static final String UNKNOWN_PUBLIC_ID = "00000000000000000000000000";
+    private static final String NEW_PASSWORD = "N3wP@ssword!";
 
     @Inject
     UserService userService;
@@ -71,6 +73,9 @@ class LastAdministratorConcurrencyTest {
 
     @InjectMock
     PermissionService permissionService;
+
+    @InjectSpy
+    PasswordHashingService passwordHashingService;
 
     @BeforeEach
     @Transactional
@@ -130,6 +135,22 @@ class LastAdministratorConcurrencyTest {
             case "deleteUser" -> order.verify(this.permissionService).requireUserDelete();
             default -> order.verify(this.permissionService).requireUserRankEdit();
         }
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = { "patchUser", "updateUser" })
+    @DisplayName("A new password is hashed before the administrator lock is taken, so no write waits behind a hash")
+    @TestTransaction
+    void hashesNewPasswordBeforeLocking(final String method) {
+        final var order = inOrder(this.passwordHashingService, this.userRepository);
+        final var update = new UserDto();
+        update.username = "unknown";
+        update.password = NEW_PASSWORD;
+        assertRefused("User not found",
+                "updateUser".equals(method) ? () -> this.userService.updateUser(UNKNOWN_PUBLIC_ID, update)
+                        : () -> this.userService.patchUser(UNKNOWN_PUBLIC_ID, update));
+        order.verify(this.passwordHashingService).hashPassword(NEW_PASSWORD);
+        order.verify(this.userRepository).lockAdministrators();
     }
 
     /**

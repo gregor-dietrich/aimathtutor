@@ -812,9 +812,10 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
   writes that take it (listed above) on the UI thread, each waiting call
   holding a pooled connection, so while the holder is stuck each of those
   writes queues and freezes its admin's page. The holder's own work is short
-  (lookups, counts, at most one password hash); it stays stuck only while one
-  of its statements waits on a row lock taken outside the app, such as an
-  operator's open `psql` transaction. Reopen it (`SET LOCAL lock_timeout` in
+  (lookups and counts; `updateUser` and `patchUser` hash a new password before
+  they take the lock, never under it); it stays stuck only while one of its
+  statements waits on a row lock taken outside the app, such as an operator's
+  open `psql` transaction. Reopen it (`SET LOCAL lock_timeout` in
   `lockAdministrators()`, or `pg_try_advisory_xact_lock` with a short retry,
   and a "try again" message) if a freeze of the admin pages is reported, or the
   datasource gets a lock or statement timeout for another reason.
