@@ -1,5 +1,6 @@
 package de.vptr.aimathtutor.view.admin;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import jakarta.inject.Inject;
@@ -7,6 +8,7 @@ import jakarta.inject.Inject;
 import com.vaadin.flow.component.AttachEvent;
 import com.vaadin.flow.component.badge.Badge;
 import com.vaadin.flow.component.badge.BadgeVariant;
+import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.grid.Grid;
 import com.vaadin.flow.component.grid.GridVariant;
 import com.vaadin.flow.component.html.Div;
@@ -61,6 +63,9 @@ public class AdminSessionView extends AbstractAdminView {
     private transient DashboardKpiCard finalExpressionCard;
 
     private transient Grid<AiInteractionViewDto> interactionsGrid;
+    private transient Button loadMoreButton;
+    private transient List<AiInteractionViewDto> loadedInteractions = new ArrayList<>();
+    private transient int lastLoadedPage;
 
     /**
      * Constructs the AdminSessionView with scrollable full-width layout.
@@ -183,7 +188,13 @@ public class AdminSessionView extends AbstractAdminView {
         this.interactionsGrid.addColumn(interaction -> interaction.feedbackType != null ? interaction.feedbackType : "")
                 .setHeader("Feedback Type").setFlexGrow(0).setWidth("100px");
 
-        card.add(accentBar, cardTitle, this.interactionsGrid);
+        this.loadMoreButton = new Button("Load More Interactions");
+        this.loadMoreButton.setDisableOnClick(true);
+        this.loadMoreButton.setVisible(false);
+        this.loadMoreButton.getStyle().set("margin", "0 var(--vaadin-gap-s) var(--vaadin-gap-s)");
+        this.loadMoreButton.addClickListener(e -> this.loadMoreInteractions());
+
+        card.add(accentBar, cardTitle, this.interactionsGrid, this.loadMoreButton);
         return card;
     }
 
@@ -244,8 +255,29 @@ public class AdminSessionView extends AbstractAdminView {
     }
 
     private void updateInteractionsGrid(final List<AiInteractionViewDto> interactions) {
+        this.loadedInteractions = new ArrayList<>(interactions);
+        this.lastLoadedPage = 0;
+        this.refreshInteractions(interactions.size());
+    }
+
+    private void loadMoreInteractions() {
+        final var credentials = this.authService.currentSessionCredentials();
+        final var page = this.lastLoadedPage + 1;
+        AsyncDataLoader.load(() -> this.analyticsService.getAiInteractionsBySession(credentials, this.sessionId, page,
+                AppConstants.DEFAULT_PAGE_SIZE), this, interactions -> {
+                    this.loadedInteractions.addAll(interactions);
+                    this.lastLoadedPage = page;
+                    this.refreshInteractions(interactions.size());
+                }, () -> this.loadMoreButton.setEnabled(true), "Failed to load more interactions");
+    }
+
+    private void refreshInteractions(final int lastPageSize) {
         if (this.interactionsGrid != null) {
-            this.interactionsGrid.setItems(interactions);
+            this.interactionsGrid.setItems(this.loadedInteractions);
+        }
+        if (this.loadMoreButton != null) {
+            this.loadMoreButton.setEnabled(true);
+            this.loadMoreButton.setVisible(lastPageSize >= AppConstants.DEFAULT_PAGE_SIZE);
         }
     }
 }
