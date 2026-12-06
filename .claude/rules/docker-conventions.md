@@ -163,5 +163,35 @@ paths:
     it creates the network. Reopen it if the stack gains a service that sends
     HTTP to the app, or a recreated proxy's old address is reported still
     trusted.
+- **Setups where every client arrives from the gateway:** on Docker Desktop,
+  with `"iptables": false`, and on rootless Docker with RootlessKit's `builtin`
+  port driver while the userland proxy is on (both defaults), a container
+  behind a published port sees its network's gateway as the peer of every
+  client, IPv4 included, whatever the mapping's host address (#427). All
+  clients then share one sign-in client bucket, and a proxy container sees only
+  the gateway too, so the Quickstart tells these setups to run the reverse
+  proxy on the host itself.
+  - Measured with a listener that reports its peer, behind published ports on
+    an IPv4-only bridge network. Docker Desktop 4.101.0 on Windows (WSL 2
+    backend, Engine 29.10.1): clients on the host, in a WSL distribution, in a
+    container on another network and on another machine of the LAN all arrived
+    as the gateway, while Docker Desktop's listener on Windows saw their
+    addresses.
+  - Engine 29.10.1 nested in privileged containers (`docker:dind`, and
+    `docker:dind-rootless` with RootlessKit 3.3.0 and the `slirp4netns` network
+    driver), with two client containers: `--iptables=false` and rootless with
+    `builtin` showed the gateway for both. The default engine (the control)
+    showed each client's own address, and so did rootless with
+    `--userland-proxy=false` or with the `slirp4netns` port driver; through
+    that port driver the engine's host arrived as `10.0.2.2`, not the gateway.
+  - Through a `127.0.0.1:` mapping only the host connects, and it arrives as
+    the gateway on all three, so the same-host proxy advice holds there.
+  - `dockerd-rootless.sh` 29.10.1 defaults the port driver to `builtin` for
+    every network driver but `pasta` (read in the script, not run).
+  - Not measured: Docker Desktop on macOS (its documentation describes one
+    forwarding of published ports, by a backend process on the host, for both
+    systems); a real proxy container (that it sees only the gateway is
+    inferred from the same mechanism); rootless Docker with another network
+    driver.
 - **The encryption key** stays on the `aimathtutor_keys` volume at the
   `app.security.encryption-key-file` path; see `AGENTS.md`, "Docker".

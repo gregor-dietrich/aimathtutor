@@ -206,6 +206,16 @@ then stop: make the change again before running `up`.
 > without a host address, every IPv6 client. A listed address can name any
 > client in `X-Forwarded-For`.
 >
+> On Docker Desktop, with `"iptables": false` in the Docker daemon's
+> configuration, or on rootless Docker with its default `builtin` port driver,
+> Docker hands every client, IPv4 included, to a container from its network's
+> gateway through any published port. All clients then share one sign-in
+> lockout, and a proxy container sees only the gateway too, so it cannot forward
+> the clients' addresses. There, run the reverse proxy on the host itself (with
+> Docker Desktop: on Windows or macOS), not in a container, as the same-host
+> proxy above: it sees the clients' addresses and reaches the application from
+> the gateway through the `127.0.0.1:8080` mapping.
+>
 > The proxy should send `X-Forwarded-Proto` so that the session cookie is marked
 > `Secure`. Nginx Proxy Manager and Traefik do; nginx needs
 > `proxy_set_header X-Forwarded-Proto $scheme;`. Unlike `X-Forwarded-For`, only
