@@ -197,6 +197,12 @@ paths:
     Quickstart names only the default: `dockerd-rootless.sh` 29.10.1 sets
     `builtin` unless the network driver is `pasta` (read in the script, not
     run).
+  - For a setup this list does not name, the Quickstart gives a check: the
+    HTTP access log (`QUARKUS_HTTP_ACCESS_LOG_ENABLED=true` through `.env`)
+    prints each request's peer, whatever `X-Forwarded-For` says (measured on
+    `deploy/compose.yml` with a production build, on Docker Desktop: the
+    gateway for clients through the published port, its own address for each
+    container on the stack's network).
   - Not measured: Docker Desktop on macOS and on Linux; `"iptables": false`
     and rootless Docker on a host installed that way; rootless Docker as
     `dockerd-rootless.sh` starts it (the measured image starts RootlessKit
