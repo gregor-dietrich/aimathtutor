@@ -207,9 +207,10 @@ then stop: make the change again before running `up`.
 > client in `X-Forwarded-For`.
 >
 > On Docker Desktop, on a Docker Engine with `"iptables": false` in its daemon
-> configuration, or on rootless Docker with the `builtin` port driver (its
-> default unless the network driver is `pasta`), every client, IPv4 included,
-> reaches a container from its network's gateway through any published port.
+> configuration, or on rootless Docker with the `builtin` port driver and the
+> userland proxy (its defaults unless the network driver is `pasta`), every
+> client, IPv4 included, reaches a container from its network's gateway through
+> any published port.
 > All clients then share one sign-in lockout, and a proxy container that
 > publishes its ports sees only the gateway too, so it cannot forward the
 > clients' addresses. There, run the reverse proxy on the host itself, not in a
