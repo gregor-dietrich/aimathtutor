@@ -110,7 +110,7 @@ public class GraspableMathService {
 
         // Update final expression
         if (event.expressionAfter != null) {
-            session.finalExpression = event.expressionAfter;
+            session.finalExpression = StoredTextUtil.cut(event.expressionAfter, AppConstants.AI_INPUT_MAX_LENGTH);
         }
 
         this.studentSessionRepository.persist(session);

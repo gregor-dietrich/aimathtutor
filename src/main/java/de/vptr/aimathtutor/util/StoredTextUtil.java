@@ -9,6 +9,8 @@ import jakarta.validation.ValidationException;
  */
 public final class StoredTextUtil {
 
+    private static final String TRUNCATION_MARKER = "...[truncated]";
+
     private StoredTextUtil() {
         // Utility class
     }
@@ -65,6 +67,26 @@ public final class StoredTextUtil {
         if (name != null && name.codePointCount(0, name.length()) > maxLength) {
             throw new ValidationException("Name must be at most " + maxLength + " characters");
         }
+    }
+
+    /**
+     * Cuts a text to a number of code points (never inside a surrogate pair) and ends a cut text with
+     * {@code ...[truncated]}. The marker is not counted toward {@code maxLength}, so cutting a cut text changes
+     * nothing.
+     *
+     * @param text
+     *            the text to cut, may be {@code null}
+     * @param maxLength
+     *            the number of code points to keep
+     * @return {@code null} for {@code null}, the text itself if it has at most {@code maxLength} code points, otherwise
+     *         its first {@code maxLength} code points followed by the marker
+     */
+    @Nullable
+    public static String cut(@Nullable final String text, final int maxLength) {
+        if (text == null || text.codePointCount(0, text.length()) <= maxLength) {
+            return text;
+        }
+        return text.substring(0, text.offsetByCodePoints(0, maxLength)) + TRUNCATION_MARKER;
     }
 
     /**

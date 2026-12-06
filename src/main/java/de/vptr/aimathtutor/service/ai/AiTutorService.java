@@ -25,7 +25,9 @@ import de.vptr.aimathtutor.service.ai.provider.OllamaProvider;
 import de.vptr.aimathtutor.service.ai.provider.OpenAiProvider;
 import de.vptr.aimathtutor.service.ai.provider.ProviderInterface;
 import de.vptr.aimathtutor.service.security.RateLimitService;
+import de.vptr.aimathtutor.util.AppConstants;
 import de.vptr.aimathtutor.util.LogUtil;
+import de.vptr.aimathtutor.util.StoredTextUtil;
 import de.vptr.aimathtutor.util.VirtualThreads;
 
 /**
@@ -175,10 +177,11 @@ public class AiTutorService {
      * @return Congratulatory feedback message
      */
     private AiFeedbackDto generateCompletionFeedback(final GraspableEventDto event) {
+        final var expression = StoredTextUtil.cut(event.expressionAfter, AppConstants.AI_INPUT_MAX_LENGTH);
         final String[] congratulatoryMessages = { "🎉 Excellent work! You've solved it correctly!",
-                "🌟 Perfect! You reached the solution: " + event.expressionAfter,
+                "🌟 Perfect! You reached the solution: " + expression,
                 "👏 Outstanding! You've successfully completed the problem!",
-                "✨ Great job! You've mastered this problem!", "🎯 Fantastic! You solved it: " + event.expressionAfter,
+                "✨ Great job! You've mastered this problem!", "🎯 Fantastic! You solved it: " + expression,
                 "💯 Well done! You've reached the correct solution!", "🏆 Amazing work! Problem solved successfully!",
                 "💪 Strong work! You crushed this problem!", "👍 Awesome! You got it right!",
                 "🏅 Champion! You conquered this challenge!", "🎊 Congratulations! You nailed it!" };

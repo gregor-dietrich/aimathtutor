@@ -26,6 +26,7 @@ import de.vptr.aimathtutor.repository.UserRepository;
 import de.vptr.aimathtutor.service.ExerciseService;
 import de.vptr.aimathtutor.service.security.AuthService;
 import de.vptr.aimathtutor.service.security.PermissionService;
+import de.vptr.aimathtutor.util.AppConstants;
 import de.vptr.aimathtutor.util.TestExerciseFactory;
 import de.vptr.aimathtutor.util.TestLogCapture;
 import de.vptr.aimathtutor.util.VirtualThreads;
@@ -380,5 +381,62 @@ class AiInteractionLoggerTest {
         assertTrue(records.stream().anyMatch(r -> "Because.".equals(r.feedbackMessage)));
         assertTrue(records.stream()
                 .allMatch(r -> Objects.requireNonNull(r.conversationContext).contains("\"questionLength\":4")));
+    }
+
+    @Test
+    @DisplayName("logInteraction stores expressions over the limit cut with the marker, and the context lengths match")
+    @TestTransaction
+    void testLogInteraction_cutsExpressions() {
+        final var event = new GraspableEventDto();
+        event.sessionId = "cut-session-" + UUID.randomUUID();
+        event.eventType = "simplify";
+        event.expressionBefore = "b".repeat(AppConstants.AI_INPUT_MAX_LENGTH + 5);
+        event.expressionAfter = "a".repeat(AppConstants.AI_INPUT_MAX_LENGTH + 1);
+
+        this.aiInteractionLogger.logInteraction(event, AiFeedbackDto.positive("Correct!"));
+
+        final var records = this.aiInteractionRepository.findBySessionId(event.sessionId);
+        assertEquals(1, records.size());
+        final var stored = records.get(0);
+        assertEquals("b".repeat(AppConstants.AI_INPUT_MAX_LENGTH) + "...[truncated]", stored.expressionBefore);
+        assertEquals("a".repeat(AppConstants.AI_INPUT_MAX_LENGTH) + "...[truncated]", stored.expressionAfter);
+        final var context = Objects.requireNonNull(stored.conversationContext);
+        assertTrue(context.contains("\"exprBeforeLen\":" + Objects.requireNonNull(stored.expressionBefore).length()));
+        assertTrue(context.contains("\"exprAfterLen\":" + Objects.requireNonNull(stored.expressionAfter).length()));
+    }
+
+    @Test
+    @DisplayName("logInteraction strips U+0000 before it cuts, so 2000 characters then U+0000 get no marker")
+    @TestTransaction
+    void testLogInteraction_stripsNulBeforeCut() {
+        final var event = new GraspableEventDto();
+        event.sessionId = "cut-nul-session-" + UUID.randomUUID();
+        event.eventType = "simplify";
+        event.expressionAfter = "a".repeat(AppConstants.AI_INPUT_MAX_LENGTH) + Character.toString(0);
+
+        this.aiInteractionLogger.logInteraction(event, AiFeedbackDto.positive("Correct!"));
+
+        final var records = this.aiInteractionRepository.findBySessionId(event.sessionId);
+        assertEquals(1, records.size());
+        assertEquals("a".repeat(AppConstants.AI_INPUT_MAX_LENGTH), records.get(0).expressionAfter);
+    }
+
+    @Test
+    @DisplayName("logQuestionInteraction stores a question over the limit cut and the answer whole")
+    @TestTransaction
+    void testLogQuestionInteraction_cutsQuestion() {
+        final String sessionId = "cut-q-session-" + UUID.randomUUID();
+        final var answer = "z".repeat(AppConstants.AI_INPUT_MAX_LENGTH + 10);
+        final var storedQuestion = "q".repeat(AppConstants.AI_INPUT_MAX_LENGTH) + "...[truncated]";
+
+        this.aiInteractionLogger.logQuestionInteraction(sessionId, this.teacherId(), this.createExerciseId(),
+                "q".repeat(AppConstants.AI_INPUT_MAX_LENGTH + 1), answer);
+
+        final var records = this.aiInteractionRepository.findBySessionId(sessionId);
+        assertEquals(2, records.size());
+        assertTrue(records.stream().anyMatch(r -> storedQuestion.equals(r.studentMessage)));
+        assertTrue(records.stream().anyMatch(r -> answer.equals(r.feedbackMessage)));
+        assertTrue(records.stream().allMatch(r -> Objects.requireNonNull(r.conversationContext)
+                .contains("\"questionLength\":" + storedQuestion.length())));
     }
 }

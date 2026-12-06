@@ -45,7 +45,8 @@ public class AiInteractionLogger {
     ObjectMapper objectMapper;
 
     /**
-     * Logs an AI interaction to the database for analytics.
+     * Logs an AI interaction to the database for analytics. The expressions are stored without U+0000 and cut to
+     * {@link AppConstants#AI_INPUT_MAX_LENGTH} code points.
      *
      * @param event
      *            the student's action
@@ -66,10 +67,11 @@ public class AiInteractionLogger {
                 interaction.exercise = this.exerciseRepository.findById(event.exerciseId);
             }
 
-            // PostgreSQL text cannot hold U+0000, and there is no user to show a refusal to
+            // PostgreSQL text cannot hold U+0000, and there is no user to show a refusal to; the expressions are cut
+            // to what the tutor reads, after the strip so that the count is of what is stored
             final var eventType = storedEventType(event.eventType);
-            final var expressionBefore = StoredTextUtil.withoutNul(event.expressionBefore);
-            final var expressionAfter = StoredTextUtil.withoutNul(event.expressionAfter);
+            final var expressionBefore = storedInput(event.expressionBefore);
+            final var expressionAfter = storedInput(event.expressionAfter);
             interaction.eventType = eventType;
             interaction.expressionBefore = expressionBefore;
             interaction.expressionAfter = expressionAfter;
@@ -113,8 +115,19 @@ public class AiInteractionLogger {
     }
 
     /**
+     * A question or an expression as the log stores it: without U+0000, cut to {@link AppConstants#AI_INPUT_MAX_LENGTH}
+     * code points.
+     */
+    @Nullable
+    private static String storedInput(@Nullable final String text) {
+        return StoredTextUtil.cut(StoredTextUtil.withoutNul(text), AppConstants.AI_INPUT_MAX_LENGTH);
+    }
+
+    /**
      * Log a student question and AI answer as an interaction. Used for recording conversational interactions in the
-     * admin session details. Marked as @Transactional to ensure proper persistence in async contexts.
+     * admin session details. The question is stored without U+0000 and cut to {@link AppConstants#AI_INPUT_MAX_LENGTH}
+     * code points; the answer is stored as received. Marked as @Transactional to ensure proper persistence in async
+     * contexts.
      *
      * @param sessionId
      *            the session identifier
@@ -140,7 +153,7 @@ public class AiInteractionLogger {
             // Create TWO separate records: one for student question, one for AI answer
             // This ensures they appear as separate rows in the admin session details
 
-            final var question = StoredTextUtil.withoutNul(studentQuestion);
+            final var question = storedInput(studentQuestion);
             final var answer = StoredTextUtil.withoutNul(aiAnswer);
             final var contextJson = this.questionContextJson(question, answer);
 

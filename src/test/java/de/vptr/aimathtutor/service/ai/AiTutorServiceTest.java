@@ -363,6 +363,26 @@ class AiTutorServiceTest {
     }
 
     @Test
+    @DisplayName("Should quote at most the limit of a long final expression in the congratulation")
+    @Transactional
+    void shouldCutLongExpressionInCompletionFeedback() {
+        final var event = new GraspableEventDto();
+        event.eventType = "simplify";
+        event.isComplete = true;
+        event.expressionAfter = "x".repeat(5000);
+        event.sessionId = "session-complete-long";
+
+        for (int i = 0; i < 200; ++i) {
+            final var feedback =
+                    this.aiTutorService.analyzeMathAction(event, new ConversationContextDto(), "test-user");
+            assertNotNull(feedback);
+            final var message = feedback.message;
+            assertNotNull(message);
+            assertTrue(message.codePointCount(0, message.length()) <= 2100, "message over 2100 code points");
+        }
+    }
+
+    @Test
     @DisplayName("Should handle truncated JSON response gracefully")
     @Transactional
     void shouldHandleTruncatedJsonResponseGracefully() {
