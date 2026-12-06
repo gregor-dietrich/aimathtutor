@@ -2,8 +2,14 @@ package de.vptr.aimathtutor.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.ArrayList;
@@ -28,6 +34,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.Mockito;
 
 import de.vptr.aimathtutor.dto.Permission;
 import de.vptr.aimathtutor.dto.UserDto;
@@ -46,7 +53,8 @@ import io.quarkus.test.junit.mockito.InjectSpy;
 
 /**
  * Removes each of the last two active administrators in its own transaction at the same time. Concurrent transactions
- * can't share a test transaction, so each test commits its setup and restores it afterwards.
+ * can't share a test transaction, so each of those tests commits its setup and restores it afterwards. The tests of the
+ * order in which a write hashes, locks and checks run in a test transaction and commit nothing.
  */
 @QuarkusTest
 class LastAdministratorConcurrencyTest {
@@ -137,20 +145,69 @@ class LastAdministratorConcurrencyTest {
         }
     }
 
+    @SuppressWarnings("NullAway")
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = { "patchUser", "updateUser" })
-    @DisplayName("A new password is hashed before the administrator lock is taken, so no write waits behind a hash")
+    @DisplayName("A new password is hashed once, before the administrator lock is taken, and that hash is stored")
     @TestTransaction
     void hashesNewPasswordBeforeLocking(final String method) {
+        final var target = this.createTarget();
         final var order = inOrder(this.passwordHashingService, this.userRepository);
-        final var update = new UserDto();
-        update.username = "unknown";
-        update.password = NEW_PASSWORD;
-        assertRefused("User not found",
-                "updateUser".equals(method) ? () -> this.userService.updateUser(UNKNOWN_PUBLIC_ID, update)
-                        : () -> this.userService.patchUser(UNKNOWN_PUBLIC_ID, update));
+        this.write(method, target.publicId, target.username, NEW_PASSWORD);
         order.verify(this.passwordHashingService).hashPassword(NEW_PASSWORD);
         order.verify(this.userRepository).lockAdministrators();
+        verify(this.passwordHashingService, times(1)).hashPassword(anyString());
+        final var stored = this.userRepository.findByPublicId(target.publicId).orElseThrow().password;
+        assertNotEquals(NEW_PASSWORD, stored);
+        assertTrue(this.passwordHashingService.verifyPassword(NEW_PASSWORD, stored));
+    }
+
+    @SuppressWarnings("NullAway")
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = { "patchUser", "updateUser" })
+    @DisplayName("An invalid new password is refused before the administrator lock and the permission check, unhashed")
+    @TestTransaction
+    void refusesInvalidPasswordBeforeLocking(final String method) {
+        assertTrue(assertThrows(ValidationException.class,
+                () -> this.write(method, UNKNOWN_PUBLIC_ID, "unknown", "lowercase1!")).getMessage()
+                .startsWith("Password must contain"));
+        verify(this.passwordHashingService, never()).hashPassword(anyString());
+        verify(this.userRepository, never()).lockAdministrators();
+        verify(this.permissionService, never()).requireUserEdit();
+    }
+
+    @SuppressWarnings("NullAway")
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = { "patchUser", "updateUser" })
+    @DisplayName("A blank password is none given: nothing is hashed and the stored hash stays")
+    @TestTransaction
+    void blankPasswordChangesNothing(final String method) {
+        final var target = this.createTarget();
+        final var before = this.userRepository.findByPublicId(target.publicId).orElseThrow().password;
+        this.write(method, target.publicId, target.username, " ".repeat(8));
+        verify(this.passwordHashingService, never()).hashPassword(anyString());
+        assertEquals(before, this.userRepository.findByPublicId(target.publicId).orElseThrow().password);
+    }
+
+    /** Creates an active user other than the caller and forgets the calls that setup made. */
+    private UserViewDto createTarget() {
+        final var target = this.createActiveUser(ADMIN_RANK_PUBLIC_ID);
+        Mockito.clearInvocations(this.passwordHashingService, this.userRepository);
+        return target;
+    }
+
+    /** Writes a password with {@code patchUser}, or with {@code updateUser}, which also needs the rest of the user. */
+    private void write(final String method, final String publicId, final String username, final String password) {
+        final var dto = new UserDto();
+        dto.password = password;
+        if ("updateUser".equals(method)) {
+            dto.username = username;
+            dto.rankPublicId = ADMIN_RANK_PUBLIC_ID;
+            dto.activated = true;
+            this.userService.updateUser(publicId, dto);
+        } else {
+            this.userService.patchUser(publicId, dto);
+        }
     }
 
     /**
