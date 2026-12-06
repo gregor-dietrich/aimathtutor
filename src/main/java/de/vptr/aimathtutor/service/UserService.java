@@ -127,8 +127,8 @@ public class UserService {
      *            the user data transfer object with creation details
      * @return the created {@link UserViewDto}
      * @throws ValidationException
-     *             if username/email is duplicate, required fields are missing, or the rank grants a permission the
-     *             caller's rank lacks, or the session has ended
+     *             if username/email is duplicate, required fields are missing, the password is invalid, or the rank
+     *             grants a permission the caller's rank lacks, or the session has ended
      * @throws PermissionDeniedException
      *             if the caller may not add users
      */
@@ -319,13 +319,13 @@ public class UserService {
     /**
      * Completely replaces an existing user account (PUT semantics). Updates username, email, banned/activated status,
      * rank, and password if provided. Validates duplicate username/email (the user's own is not a conflict). A new
-     * password is validated and hashed first, before the administrator lock and every other check, so an invalid one is
-     * refused before a missing permission or an ended session is. Fields the caller's rank does not entitle them to
-     * change are ignored and keep their stored value: {@code activated} and {@code banned} without the admin view
-     * permission, the rank (so {@code rankPublicId} may then be absent) without the user rank edit permission. A
-     * non-null {@code userDto.version} must equal the stored version, or the update is refused as stale; the check runs
-     * after the target is loaded and the privilege ceiling is checked, before anything is modified. Null skips the
-     * check.
+     * password is validated and hashed first, before the administrator lock, so an invalid one is refused before every
+     * check this method makes under the lock, a missing permission and an ended session among them. Fields the caller's
+     * rank does not entitle them to change are ignored and keep their stored value: {@code activated} and
+     * {@code banned} without the admin view permission, the rank (so {@code rankPublicId} may then be absent) without
+     * the user rank edit permission. A non-null {@code userDto.version} must equal the stored version, or the update is
+     * refused as stale; the check runs after the target is loaded and the privilege ceiling is checked, before anything
+     * is modified. Null skips the check.
      *
      * @param publicId
      *            the user public ID to update
@@ -333,9 +333,10 @@ public class UserService {
      *            the new user data
      * @return the updated {@link UserViewDto}
      * @throws ValidationException
-     *             if the user is not found, username/email is duplicate, required fields missing, the user's current or
-     *             new rank grants a permission the caller's rank lacks, the change would leave no active Administrator,
-     *             it sets the caller's own password, or the DTO's version is stale, or the session has ended
+     *             if the new password is invalid, the user is not found, username/email is duplicate, required fields
+     *             missing, the user's current or new rank grants a permission the caller's rank lacks, the change would
+     *             leave no active Administrator, it sets the caller's own password, or the DTO's version is stale, or
+     *             the session has ended
      * @throws PermissionDeniedException
      *             if the caller may not edit users
      */
@@ -390,9 +391,10 @@ public class UserService {
      *            the partial user data with selected fields to update
      * @return the updated {@link UserViewDto}
      * @throws ValidationException
-     *             if the user is not found, username/email is duplicate, the user's current or new rank grants a
-     *             permission the caller's rank lacks, the change would leave no active Administrator, it sets the
-     *             caller's own password, or the DTO's version is stale, or the session has ended
+     *             if the new password is invalid, the user is not found, username/email is duplicate, the user's
+     *             current or new rank grants a permission the caller's rank lacks, the change would leave no active
+     *             Administrator, it sets the caller's own password, or the DTO's version is stale, or the session has
+     *             ended
      * @throws PermissionDeniedException
      *             if the caller may not edit users
      */
@@ -676,8 +678,19 @@ public class UserService {
 
     /**
      * Validates and hashes a new password for the admin path. {@link #updateUser} and {@link #patchUser} call it before
-     * {@link UserRepository#lockAdministrators()}, so that no other user or rank write waits behind a hash. It
-     * therefore runs before every check made under the lock: a write refused there has still cost one hash.
+     * {@link UserRepository#lockAdministrators()}, so that no other user or rank write waits behind a hash. Keep it the
+     * first thing either method does: a database read before it would hold a pooled connection for the length of the
+     * hash.
+     * <p>
+     * Accepted risk: it runs before every check made under the lock, so a write refused there has still cost one hash.
+     * Reaching it takes only the admin view permission, not the permission to edit users, since the admin views gate on
+     * the privilege ceiling alone; an admin page left open after its session ended reaches it too, and that refusal is
+     * logged only at DEBUG. Nothing limits the rate but the Vaadin session lock (one hash at a time per session), and
+     * an account may hold several sessions. Sign-in already costs anyone, without an account, one password check per
+     * request ({@code AGENTS.md}, "Total sign-in load"). Reopen it (check the permission in a short transaction of its
+     * own before the hash, as {@code AiConfigService} checks before it validates) if CPU load from the admin pages is
+     * reported, if these writes become reachable without the admin view permission, or if sign-in gets a bound on
+     * concurrent password checks, which this path would then be outside.
      *
      * @param password
      *            the new password; null or blank means none was given

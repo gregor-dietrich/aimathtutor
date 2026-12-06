@@ -799,26 +799,32 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
   administrator** (activated, unbanned, rank holding every permission;
   `UserRepository.isActiveAdministrator`). A path that can remove one
   (`updateUser`, `patchUser`, `deleteUser`, `updateRank`) calls
-  `UserRepository.lockAdministrators()` first, before its permission check loads
-  the caller and before it loads the target, so concurrent writes can't each
-  count the other's administrator; this relies on READ COMMITTED, which
-  `application.properties` pins. Take the before-state before modifying
-  anything, as `UserService.saveUpdatedUser`/`deleteUser` and
+  `UserRepository.lockAdministrators()` before it reads anything from the
+  database (before its permission check loads the caller and before it loads the
+  target), so concurrent writes can't each count the other's administrator; this
+  relies on READ COMMITTED, which `application.properties` pins. A path that
+  sets a password hashes it before taking the lock, never under it
+  (`UserService.hashNewPassword`, whose javadoc records the risk accepted with
+  that order). Take the before-state before modifying anything, as
+  `UserService.saveUpdatedUser`/`deleteUser` and
   `UserRankService.holdsLastAdministrators` do, and refuse with
   `AppConstants.LAST_ADMINISTRATOR_MESSAGE`.
 - **Wait on the administrator lock (accepted risk):** `lockAdministrators()`
   takes `pg_advisory_xact_lock`, which waits with no limit, and the datasource
-  sets no `lock_timeout` or `statement_timeout`. The admin views run the
-  writes that take it (listed above) on the UI thread, each waiting call
-  holding a pooled connection, so while the holder is stuck each of those
-  writes queues and freezes its admin's page. The holder's own work is short
-  (lookups and counts; `updateUser` and `patchUser` hash a new password before
-  they take the lock, never under it); it stays stuck only while one of its
-  statements waits on a row lock taken outside the app, such as an operator's
-  open `psql` transaction. Reopen it (`SET LOCAL lock_timeout` in
-  `lockAdministrators()`, or `pg_try_advisory_xact_lock` with a short retry,
-  and a "try again" message) if a freeze of the admin pages is reported, or the
-  datasource gets a lock or statement timeout for another reason.
+  sets no `lock_timeout` or `statement_timeout`. The admin views run the writes
+  that take it (listed above) on the UI thread, each waiting call holding a
+  pooled connection, so while the holder is stuck each of those writes queues
+  and freezes its admin's page. The holder's own work is lookups, counts and the
+  write itself; no password is hashed under the lock. A user deletion's write
+  also deletes the user's exercise sessions, comment flags and group memberships
+  and unlinks the user's exercises, comments, AI interactions and AI settings,
+  so it grows with the account's use (not measured). Otherwise the holder stays
+  stuck only while one of its statements waits on a row lock taken outside the
+  app, such as an operator's open `psql` transaction. Reopen it
+  (`SET LOCAL lock_timeout` in `lockAdministrators()`, or
+  `pg_try_advisory_xact_lock` with a short retry, and a "try again" message) if
+  a freeze of the admin pages is reported, or the datasource gets a lock or
+  statement timeout for another reason.
 
 ## Code Quality Gates
 
