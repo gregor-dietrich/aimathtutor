@@ -244,7 +244,10 @@ however.
   find-sec-bugs reads it as CR/LF encoding through `findsecbugs-taint.txt`
   (`CRLF_INJECTION_LOGS`), a static check of each call, so the wraps stay
   although the filter below finds nothing left to escape in them. Wrap a class
-  name, number or enum value only where find-sec-bugs reports it.
+  name, number or enum value only where find-sec-bugs reports it. Browser text
+  (an event type, expression or question) is cut inside the wrap, with
+  `StoredTextUtil.cut(…, AppConstants.AI_INPUT_MAX_LENGTH)`: the argument is
+  built and escaped even when its level is off.
   - `LogEscapingFilter` (`util/`), named by `quarkus.log.console.filter` and
     `quarkus.log.file.filter`, applies the same escaping to every record those
     handlers print: the formatted message, other libraries' records included,
@@ -388,25 +391,28 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
   for each text, and no read shortens it: the session-details page reads 50
   such rows a page and shows the final expression whole, and every read of
   whole sessions loads their final expressions, the unpaged admin session and
-  progress listings and the lesson list's completion badges included. Reopen
-  it (shorten both in a migration) if the session details, a session or
-  progress listing or the lesson list of an upgraded installation is reported
-  slow or failing.
+  progress listings, the lesson list's completion badges and an exercise's
+  page included. Reopen it (shorten both in a migration) if the session
+  details or a page that reads sessions is reported slow or failing on an
+  upgraded installation.
 - **Browser text held whole in memory (accepted risk):** a math action's event
-  type and expressions and a chat question are cut only where they are stored,
-  logged or sent to a provider; the workspace keeps them whole and checks
-  completion on the whole expression. One request carries at most the HTTP
-  body limit (`quarkus.http.limits.max-body-size`, Quarkus's default of 10 MB;
-  measured over XHR in dev mode for a math action, not for the push
-  connection). One workspace view keeps the conversation context's last five
-  actions and questions, the chat's last 20 messages, the current and initial
-  expressions and the chat field's value: by that limit about 50 MB of actions
-  and, with every second chat message a question, 100 MB of chat. The app
-  bounds neither the views nor the sessions one account keeps open, so only
-  what its browsers upload bounds the total, and the chat field sets no
-  maximum length, so it takes no crafted client. Reopen it (cut at
-  `onMathAction` and the chat's send, or lower the body limit) if heap use by
-  workspace sessions is reported.
+  type and expressions, a chat question and a custom problem's expression are
+  cut only where they are stored, logged or sent to a provider; the workspace
+  keeps them whole and checks completion on the whole expression. One request
+  carries at most the HTTP body limit (`quarkus.http.limits.max-body-size`,
+  Quarkus's default of 10 MB; measured over XHR in dev mode for a math action,
+  not for the push connection). One workspace view keeps the conversation
+  context's last five actions and questions, the chat's last 20 messages, the
+  current and initial expressions and the chat field's value: by that limit
+  about 50 MB of actions and up to 200 MB of chat (each message a question or
+  a loaded custom problem) in request bytes, and up to twice that on the heap,
+  where a text with a character above U+00FF takes two bytes a character. The
+  app bounds neither the views nor the sessions one account keeps open, so
+  only what its browsers upload bounds the total, and neither the chat field
+  nor the custom-problem field sets a maximum length, so it takes no crafted
+  client. Reopen it (cut at `onMathAction`, the chat's send and the custom
+  problem, or lower the body limit) if heap use by workspace sessions is
+  reported.
 - **Unbounded reply reads (accepted risk):** a discussion page returns each
   thread's newest three replies, but its window query ranks every visible reply
   of the page's threads, and "Show earlier replies" (`listReplies`) returns and

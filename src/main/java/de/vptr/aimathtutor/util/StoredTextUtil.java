@@ -6,7 +6,7 @@ import jakarta.validation.ValidationException;
 /**
  * Checks and cleans user text before it is stored. PostgreSQL text cannot hold U+0000, so refusing it here turns it
  * into a refusal with a message instead of an unexpected database failure. {@link #cut(String, int)} also cuts the copy
- * of a text that goes into a prompt, which is never stored.
+ * of a text that goes into a prompt or a log line, which is never stored.
  */
 public final class StoredTextUtil {
 
@@ -99,6 +99,7 @@ public final class StoredTextUtil {
      * @param maxLength
      *            the number of code points to keep
      * @return the text itself if it has at most {@code maxLength} code points, otherwise its first {@code maxLength}
+     *         code points
      */
     public static String prefix(final String text, final int maxLength) {
         return text.codePointCount(0, text.length()) <= maxLength ? text

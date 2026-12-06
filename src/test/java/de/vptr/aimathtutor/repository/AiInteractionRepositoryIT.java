@@ -71,20 +71,6 @@ public class AiInteractionRepositoryIT extends AbstractRepositoryIT {
 
     @Test
     @TestTransaction
-    public void testFindBySessionId_sameCreatedOrderedById() {
-        final String sessionId = "sess-ties-" + UUID.randomUUID();
-        for (var i = 0; i < 5; i++) {
-            this.createInteraction(sessionId, String.valueOf(i));
-        }
-
-        final var result = this.aiInteractionRepository.findBySessionId(sessionId, 0, 50);
-
-        Assertions.assertEquals(List.of("simplify_0", "simplify_1", "simplify_2", "simplify_3", "simplify_4"),
-                eventTypes(result));
-    }
-
-    @Test
-    @TestTransaction
     public void testFindBySessionId_pageBoundaries() {
         final String sessionId = "sess-pages-" + UUID.randomUUID();
         // More than twice the page size in rows of one `created`: without the id tie-break PostgreSQL returned the

@@ -136,7 +136,6 @@ public class AdminSessionView extends AbstractAdminView {
 
         // Row 3: final expression (single full-width card)
         this.finalExpressionCard = new DashboardKpiCard("Final Expression", "—");
-        this.finalExpressionCard.getStyle().set("overflow-wrap", "anywhere");
         final var expressionRow = new Div(this.finalExpressionCard);
         expressionRow.setWidthFull();
         this.add(expressionRow);
@@ -262,9 +261,11 @@ public class AdminSessionView extends AbstractAdminView {
     private void loadMoreInteractions() {
         final var credentials = this.authService.currentSessionCredentials();
         final var page = this.lastLoadedPage + 1;
+        // The grid is the loader's component: a result for a grid that buildUi has replaced since is dropped
+        final var grid = this.interactionsGrid;
         AsyncDataLoader.load(() -> this.analyticsService.getAiInteractionsBySession(credentials, this.sessionId, page,
-                AppConstants.DEFAULT_PAGE_SIZE), this, interactions -> {
-                    this.interactionsGrid.getListDataView().addItems(interactions);
+                AppConstants.DEFAULT_PAGE_SIZE), grid, interactions -> {
+                    grid.getListDataView().addItems(interactions);
                     this.showLoaded(page, interactions.size());
                 }, () -> this.loadMoreButton.setEnabled(true), "Failed to load more interactions");
     }

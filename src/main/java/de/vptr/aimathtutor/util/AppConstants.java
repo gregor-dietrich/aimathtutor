@@ -123,8 +123,8 @@ public final class AppConstants {
     public static final int AI_EVENT_TYPE_MAX_LENGTH = 50;
 
     /**
-     * Length, in code points, of each text a prompt includes and of a question or an expression the app stores; a
-     * longer text is cut to it (see {@link StoredTextUtil#cut(String, int)}).
+     * Length, in code points, to which {@link StoredTextUtil#cut(String, int)} cuts each text for a prompt, and
+     * browser-supplied text wherever the app stores or logs a copy of it.
      */
     public static final int AI_INPUT_MAX_LENGTH = 2000;
 
