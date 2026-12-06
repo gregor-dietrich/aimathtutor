@@ -23,6 +23,7 @@ import de.vptr.aimathtutor.dto.ConversationContextDto;
 import de.vptr.aimathtutor.dto.ExerciseDto.DifficultyLevel;
 import de.vptr.aimathtutor.dto.GraspableEventDto;
 import de.vptr.aimathtutor.dto.GraspableProblemDto;
+import de.vptr.aimathtutor.util.AppConstants;
 import de.vptr.aimathtutor.util.TestLogCapture;
 import io.quarkus.test.junit.QuarkusTest;
 
@@ -369,17 +370,23 @@ class AiTutorServiceTest {
         final var event = new GraspableEventDto();
         event.eventType = "simplify";
         event.isComplete = true;
-        event.expressionAfter = "x".repeat(5000);
+        event.expressionAfter = "x".repeat(AppConstants.AI_INPUT_MAX_LENGTH + 1);
         event.sessionId = "session-complete-long";
+        final var quoted = ": " + "x".repeat(AppConstants.AI_INPUT_MAX_LENGTH) + "...[truncated]";
 
-        for (int i = 0; i < 200; ++i) {
+        var quoting = 0;
+        for (var i = 0; i < 200; ++i) {
             final var feedback =
                     this.aiTutorService.analyzeMathAction(event, new ConversationContextDto(), "test-user");
             assertNotNull(feedback);
             final var message = feedback.message;
             assertNotNull(message);
-            assertTrue(message.codePointCount(0, message.length()) <= 2100, "message over 2100 code points");
+            if (message.contains("xx")) {
+                assertTrue(message.endsWith(quoted), "expression not cut to the limit");
+                quoting++;
+            }
         }
+        assertTrue(quoting > 0, "no message quoted the expression");
     }
 
     @Test

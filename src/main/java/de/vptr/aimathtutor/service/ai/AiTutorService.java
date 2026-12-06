@@ -110,8 +110,8 @@ public class AiTutorService {
             throw new IllegalArgumentException("event cannot be null");
         }
         LOG.debugf("Analyzing math action: eventType='%s', beforeLen=%s, afterLen=%s, contextActions=%s",
-                LogUtil.safe(event.eventType), lengthOf(event.expressionBefore), lengthOf(event.expressionAfter),
-                contextActionCount(context));
+                LogUtil.safe(StoredTextUtil.cut(event.eventType, AppConstants.AI_INPUT_MAX_LENGTH)),
+                lengthOf(event.expressionBefore), lengthOf(event.expressionAfter), contextActionCount(context));
 
         // Load dynamic configuration
         if (!this.getConfigBoolean(AiConfigKeys.AI_TUTOR_ENABLED)) {
@@ -127,7 +127,8 @@ public class AiTutorService {
 
         // Filter out insignificant actions to reduce spam
         if (!this.isSignificantAction(event)) {
-            LOG.debugf("Skipping feedback for insignificant action: eventType='%s'", LogUtil.safe(event.eventType));
+            LOG.debugf("Skipping feedback for insignificant action: eventType='%s'",
+                    LogUtil.safe(StoredTextUtil.cut(event.eventType, AppConstants.AI_INPUT_MAX_LENGTH)));
             return null;
         }
 
@@ -210,7 +211,8 @@ public class AiTutorService {
 
         // Skip automatic simplification actions to reduce noise
         if (containsAny(type, AUTOMATIC_TYPES)) {
-            LOG.debugf("Skipping automatic simplification: %s", LogUtil.safe(type));
+            LOG.debugf("Skipping automatic simplification: %s",
+                    LogUtil.safe(StoredTextUtil.cut(type, AppConstants.AI_INPUT_MAX_LENGTH)));
             return false;
         }
 

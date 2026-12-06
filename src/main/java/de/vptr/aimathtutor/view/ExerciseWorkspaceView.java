@@ -47,6 +47,7 @@ import de.vptr.aimathtutor.util.LogUtil;
 import de.vptr.aimathtutor.util.NotificationUtil;
 import de.vptr.aimathtutor.util.PendingFutures;
 import de.vptr.aimathtutor.util.ServiceRejectionUtil;
+import de.vptr.aimathtutor.util.StoredTextUtil;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 
 /**
@@ -475,8 +476,10 @@ public class ExerciseWorkspaceView extends HorizontalLayout implements BeforeEnt
             return;
         }
 
-        LOG.debugf("Math action: type=%s, before=%s, after=%s", LogUtil.safe(eventType), LogUtil.safe(expressionBefore),
-                LogUtil.safe(expressionAfter));
+        LOG.debugf("Math action: type=%s, before=%s, after=%s",
+                LogUtil.safe(StoredTextUtil.cut(eventType, AppConstants.AI_INPUT_MAX_LENGTH)),
+                LogUtil.safe(StoredTextUtil.cut(expressionBefore, AppConstants.AI_INPUT_MAX_LENGTH)),
+                LogUtil.safe(StoredTextUtil.cut(expressionAfter, AppConstants.AI_INPUT_MAX_LENGTH)));
 
         this.currentExpression = expressionAfter;
 

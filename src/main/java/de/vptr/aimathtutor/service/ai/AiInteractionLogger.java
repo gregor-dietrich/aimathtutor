@@ -68,7 +68,7 @@ public class AiInteractionLogger {
             }
 
             // PostgreSQL text cannot hold U+0000, and there is no user to show a refusal to; the expressions are cut
-            // to what the tutor reads, after the strip so that the count is of what is stored
+            // to the length the tutor reads, after the strip so that the count is of what is stored
             final var eventType = storedEventType(event.eventType);
             final var expressionBefore = storedInput(event.expressionBefore);
             final var expressionAfter = storedInput(event.expressionAfter);
@@ -109,8 +109,7 @@ public class AiInteractionLogger {
         if (clean == null) {
             return "UNKNOWN";
         }
-        final var cut = clean.codePointCount(0, clean.length()) > AppConstants.AI_EVENT_TYPE_MAX_LENGTH
-                ? clean.substring(0, clean.offsetByCodePoints(0, AppConstants.AI_EVENT_TYPE_MAX_LENGTH)) : clean;
+        final var cut = StoredTextUtil.prefix(clean, AppConstants.AI_EVENT_TYPE_MAX_LENGTH);
         return cut.isBlank() ? "UNKNOWN" : cut;
     }
 
@@ -126,8 +125,7 @@ public class AiInteractionLogger {
     /**
      * Log a student question and AI answer as an interaction. Used for recording conversational interactions in the
      * admin session details. The question is stored without U+0000 and cut to {@link AppConstants#AI_INPUT_MAX_LENGTH}
-     * code points; the answer is stored as received. Marked as @Transactional to ensure proper persistence in async
-     * contexts.
+     * code points; the answer is not cut. Marked as @Transactional to ensure proper persistence in async contexts.
      *
      * @param sessionId
      *            the session identifier

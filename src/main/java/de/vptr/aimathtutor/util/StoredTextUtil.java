@@ -5,7 +5,8 @@ import jakarta.validation.ValidationException;
 
 /**
  * Checks and cleans user text before it is stored. PostgreSQL text cannot hold U+0000, so refusing it here turns it
- * into a refusal with a message instead of an unexpected database failure.
+ * into a refusal with a message instead of an unexpected database failure. {@link #cut(String, int)} also cuts the copy
+ * of a text that goes into a prompt, which is never stored.
  */
 public final class StoredTextUtil {
 
@@ -83,10 +84,25 @@ public final class StoredTextUtil {
      */
     @Nullable
     public static String cut(@Nullable final String text, final int maxLength) {
-        if (text == null || text.codePointCount(0, text.length()) <= maxLength) {
-            return text;
+        if (text == null) {
+            return null;
         }
-        return text.substring(0, text.offsetByCodePoints(0, maxLength)) + TRUNCATION_MARKER;
+        final var prefix = prefix(text, maxLength);
+        return prefix.length() == text.length() ? text : prefix + TRUNCATION_MARKER;
+    }
+
+    /**
+     * The first code points of a text, never cut inside a surrogate pair.
+     *
+     * @param text
+     *            the text
+     * @param maxLength
+     *            the number of code points to keep
+     * @return the text itself if it has at most {@code maxLength} code points, otherwise its first {@code maxLength}
+     */
+    public static String prefix(final String text, final int maxLength) {
+        return text.codePointCount(0, text.length()) <= maxLength ? text
+                : text.substring(0, text.offsetByCodePoints(0, maxLength));
     }
 
     /**

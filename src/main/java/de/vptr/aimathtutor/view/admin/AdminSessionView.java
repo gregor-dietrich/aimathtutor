@@ -64,7 +64,6 @@ public class AdminSessionView extends AbstractAdminView {
 
     private transient Grid<AiInteractionViewDto> interactionsGrid;
     private transient Button loadMoreButton;
-    private transient List<AiInteractionViewDto> loadedInteractions = new ArrayList<>();
     private transient int lastLoadedPage;
 
     /**
@@ -137,6 +136,7 @@ public class AdminSessionView extends AbstractAdminView {
 
         // Row 3: final expression (single full-width card)
         this.finalExpressionCard = new DashboardKpiCard("Final Expression", "—");
+        this.finalExpressionCard.getStyle().set("overflow-wrap", "anywhere");
         final var expressionRow = new Div(this.finalExpressionCard);
         expressionRow.setWidthFull();
         this.add(expressionRow);
@@ -255,9 +255,8 @@ public class AdminSessionView extends AbstractAdminView {
     }
 
     private void updateInteractionsGrid(final List<AiInteractionViewDto> interactions) {
-        this.loadedInteractions = new ArrayList<>(interactions);
-        this.lastLoadedPage = 0;
-        this.refreshInteractions(interactions.size());
+        this.interactionsGrid.setItems(new ArrayList<>(interactions));
+        this.showLoaded(0, interactions.size());
     }
 
     private void loadMoreInteractions() {
@@ -265,19 +264,14 @@ public class AdminSessionView extends AbstractAdminView {
         final var page = this.lastLoadedPage + 1;
         AsyncDataLoader.load(() -> this.analyticsService.getAiInteractionsBySession(credentials, this.sessionId, page,
                 AppConstants.DEFAULT_PAGE_SIZE), this, interactions -> {
-                    this.loadedInteractions.addAll(interactions);
-                    this.lastLoadedPage = page;
-                    this.refreshInteractions(interactions.size());
+                    this.interactionsGrid.getListDataView().addItems(interactions);
+                    this.showLoaded(page, interactions.size());
                 }, () -> this.loadMoreButton.setEnabled(true), "Failed to load more interactions");
     }
 
-    private void refreshInteractions(final int lastPageSize) {
-        if (this.interactionsGrid != null) {
-            this.interactionsGrid.setItems(this.loadedInteractions);
-        }
-        if (this.loadMoreButton != null) {
-            this.loadMoreButton.setEnabled(true);
-            this.loadMoreButton.setVisible(lastPageSize >= AppConstants.DEFAULT_PAGE_SIZE);
-        }
+    private void showLoaded(final int page, final int pageSize) {
+        this.lastLoadedPage = page;
+        this.loadMoreButton.setEnabled(true);
+        this.loadMoreButton.setVisible(pageSize >= AppConstants.DEFAULT_PAGE_SIZE);
     }
 }

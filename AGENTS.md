@@ -375,24 +375,38 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
   `AppConstants.AI_INPUT_MAX_LENGTH` (2000) code points of a question and of
   each expression, as many as the prompt sends, and marks a cut with
   `...[truncated]` (`StoredTextUtil.cut`); a session's final expression and the
-  completion feedback that quotes it are cut the same way. A provider's answer
-  is stored as received (#324). The session-details page reads a session's rows
-  oldest first, a page at a time. Reopen it (count every saved call against a
-  limit, or stop saving those no limit counts) if the growth of
-  `ai_interactions` or crowded session details are reported. Rows stored before
-  the cut keep their size, and a page of them is read whole; only input sent to
-  an earlier version made one large. Reopen that (shorten them in a migration)
-  if the session details of an upgraded installation are reported slow or
-  failing.
+  expression a completion message quotes are cut the same way. A provider's
+  answer or feedback is not cut (#324). The session-details page reads a
+  session's rows oldest first, a page at a time; each page sorts all of the
+  session's rows, which only `session_id` indexes. Reopen it (count every saved
+  call against a limit, or stop saving those no limit counts) if the growth of
+  `ai_interactions` or crowded session details are reported; add an index on
+  `(session_id, created, id)` if a large session's details are reported slow.
+- **Oversized text from earlier versions (accepted risk):** the cut applies to
+  what is stored from now on. An `ai_interactions` row or a session's final
+  expression stored before it keeps its size, up to the HTTP body limit below
+  for each text, and no read shortens it: the session-details page reads 50
+  such rows a page and shows the final expression whole, and every read of
+  whole sessions loads their final expressions, the unpaged admin session and
+  progress listings and the lesson list's completion badges included. Reopen
+  it (shorten both in a migration) if the session details, a session or
+  progress listing or the lesson list of an upgraded installation is reported
+  slow or failing.
 - **Browser text held whole in memory (accepted risk):** a math action's event
-  type and expressions and a chat question are cut only where they are stored
-  or sent to a provider; the workspace keeps them whole (the current
-  expression, the conversation context's last five actions and questions, the
-  chat's last 20 messages) and checks completion on the whole expression. Only
-  the HTTP body limit (`quarkus.http.limits.max-body-size`, Quarkus's default
-  of 10 MB, measured in dev mode for a math action) bounds each. Reopen it (cut
-  at `onMathAction` and the chat's send, or lower the body limit) if heap use
-  by workspace sessions is reported.
+  type and expressions and a chat question are cut only where they are stored,
+  logged or sent to a provider; the workspace keeps them whole and checks
+  completion on the whole expression. One request carries at most the HTTP
+  body limit (`quarkus.http.limits.max-body-size`, Quarkus's default of 10 MB;
+  measured over XHR in dev mode for a math action, not for the push
+  connection). One workspace view keeps the conversation context's last five
+  actions and questions, the chat's last 20 messages, the current and initial
+  expressions and the chat field's value: by that limit about 50 MB of actions
+  and, with every second chat message a question, 100 MB of chat. The app
+  bounds neither the views nor the sessions one account keeps open, so only
+  what its browsers upload bounds the total, and the chat field sets no
+  maximum length, so it takes no crafted client. Reopen it (cut at
+  `onMathAction` and the chat's send, or lower the body limit) if heap use by
+  workspace sessions is reported.
 - **Unbounded reply reads (accepted risk):** a discussion page returns each
   thread's newest three replies, but its window query ranks every visible reply
   of the page's threads, and "Show earlier replies" (`listReplies`) returns and
@@ -798,11 +812,10 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
   texts without it (`StoredTextUtil.withoutNul`); it also cuts an event type to
   its 50-character column and stores a blank one as `UNKNOWN`, and cuts a
   question and each expression to `AppConstants.AI_INPUT_MAX_LENGTH` code
-  points. A new user-text
-  column gets one or the other. Admin `LIKE` search terms drop it before the
-  query (`SearchPatternUtil.escapeLike`); a search by email address sends only
-  its blind index. Sign-in refuses a username holding it (see the login
-  throttle).
+  points. A new user-text column gets `requireNoNul` or `withoutNul`. Admin
+  `LIKE` search terms drop it before the query (`SearchPatternUtil.escapeLike`);
+  a search by email address sends only its blind index. Sign-in refuses a
+  username holding it (see the login throttle).
 - **User and rank writes are version-checked.** `UserService` and
   `UserRankService` refuse a DTO whose non-null `version` differs from the
   stored one (`BaseEntity.requireVersion`, `AppConstants.STALE_EDIT_MESSAGE`),

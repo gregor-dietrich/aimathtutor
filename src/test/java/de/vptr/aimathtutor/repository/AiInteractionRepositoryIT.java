@@ -87,6 +87,8 @@ public class AiInteractionRepositoryIT extends AbstractRepositoryIT {
     @TestTransaction
     public void testFindBySessionId_pageBoundaries() {
         final String sessionId = "sess-pages-" + UUID.randomUUID();
+        // More than twice the page size in rows of one `created`: without the id tie-break PostgreSQL returned the
+        // first page as simplify_1, simplify_0
         for (var i = 0; i < 5; i++) {
             this.createInteraction(sessionId, String.valueOf(i));
         }
