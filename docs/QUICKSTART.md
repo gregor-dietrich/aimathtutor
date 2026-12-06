@@ -206,15 +206,20 @@ then stop: make the change again before running `up`.
 > without a host address, every IPv6 client. A listed address can name any
 > client in `X-Forwarded-For`.
 >
-> On Docker Desktop, with `"iptables": false` in the Docker daemon's
-> configuration, or on rootless Docker with its default `builtin` port driver,
-> Docker hands every client, IPv4 included, to a container from its network's
-> gateway through any published port. All clients then share one sign-in
-> lockout, and a proxy container sees only the gateway too, so it cannot forward
-> the clients' addresses. There, run the reverse proxy on the host itself (with
-> Docker Desktop: on Windows or macOS), not in a container, as the same-host
-> proxy above: it sees the clients' addresses and reaches the application from
-> the gateway through the `127.0.0.1:8080` mapping.
+> On Docker Desktop, on a Docker Engine with `"iptables": false` in its daemon
+> configuration, or on rootless Docker with the `builtin` port driver (its
+> default unless the network driver is `pasta`), every client, IPv4 included,
+> reaches a container from its network's gateway through any published port.
+> All clients then share one sign-in lockout, and a proxy container that
+> publishes its ports sees only the gateway too, so it cannot forward the
+> clients' addresses. There, run the reverse proxy on the host itself, not in a
+> container (with Docker Desktop: directly on the computer's own operating
+> system), as the same-host proxy above: it sees the clients' addresses and
+> reaches the application from the gateway through the `127.0.0.1:8080`
+> mapping. Keep that the app's only port mapping: through any other, every
+> client arrives as the listed gateway. On Docker Desktop, containers and WSL
+> distributions on that computer reach the `127.0.0.1` mapping too and arrive
+> as the gateway, so while it is listed they can name any client as well.
 >
 > The proxy should send `X-Forwarded-Proto` so that the session cookie is marked
 > `Secure`. Nginx Proxy Manager and Traefik do; nginx needs
