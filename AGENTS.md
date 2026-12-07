@@ -395,24 +395,15 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
   page included. Reopen it (shorten both in a migration) if the session
   details or a page that reads sessions is reported slow or failing on an
   upgraded installation.
-- **Browser text held whole in memory (accepted risk):** a math action's event
-  type and expressions, a chat question and a custom problem's expression are
-  cut only where they are stored, logged or sent to a provider; the workspace
-  keeps them whole and checks completion on the whole expression. One request
-  carries at most the HTTP body limit (`quarkus.http.limits.max-body-size`,
-  Quarkus's default of 10 MB; measured over XHR in dev mode for a math action,
-  not for the push connection). One workspace view keeps the conversation
-  context's last five actions and questions, the chat's last 20 messages, the
-  current and initial expressions and the chat field's value: by that limit
-  about 50 MB of actions and up to 200 MB of chat (each message a question or
-  a loaded custom problem) in request bytes, and up to twice that on the heap,
-  where a text with a character above U+00FF takes two bytes a character. The
-  app bounds neither the views nor the sessions one account keeps open, so
-  only what its browsers upload bounds the total, and neither the chat field
-  nor the custom-problem field sets a maximum length, so it takes no crafted
-  client. Reopen it (cut at `onMathAction`, the chat's send and the custom
-  problem, or lower the body limit) if heap use by workspace sessions is
-  reported.
+- **Browser text held whole in memory (not accepted, #445):** a math action's
+  event type and expressions, a chat question and a custom problem's
+  expression are cut only where they are stored, logged or sent to a provider.
+  The workspace views keep them whole, and the app bounds neither the views
+  nor the sessions one account keeps open. One request carries at most the
+  HTTP body limit (`quarkus.http.limits.max-body-size`, Quarkus's default of
+  10 MB; measured over XHR in dev mode for a math action, not for the push
+  connection). The exposure is older than the cut; #445 holds its figures and
+  the bound that is still to be chosen.
 - **Unbounded reply reads (accepted risk):** a discussion page returns each
   thread's newest three replies, but its window query ranks every visible reply
   of the page's threads, and "Show earlier replies" (`listReplies`) returns and
