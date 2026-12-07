@@ -3,7 +3,6 @@ package de.vptr.aimathtutor.view;
 import jakarta.annotation.Nullable;
 import jakarta.inject.Inject;
 
-import com.vaadin.flow.component.AttachEvent;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.combobox.ComboBox;
@@ -17,6 +16,8 @@ import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.radiobutton.RadioButtonGroup;
 import com.vaadin.flow.component.textfield.PasswordField;
+import com.vaadin.flow.router.AfterNavigationEvent;
+import com.vaadin.flow.router.AfterNavigationObserver;
 import com.vaadin.flow.router.BeforeEnterEvent;
 import com.vaadin.flow.router.BeforeEnterObserver;
 import com.vaadin.flow.router.PageTitle;
@@ -45,7 +46,7 @@ import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 @SuppressWarnings("NullAway")
 @SuppressFBWarnings(value = "NP_NULL_ON_SOME_PATH",
         justification = "Vaadin lifecycle: fields are built before these methods run")
-public class UserSettingsView extends VerticalLayout implements BeforeEnterObserver {
+public class UserSettingsView extends VerticalLayout implements BeforeEnterObserver, AfterNavigationObserver {
 
     @Inject
     private transient AuthService authService;
@@ -103,9 +104,9 @@ public class UserSettingsView extends VerticalLayout implements BeforeEnterObser
             return;
         }
 
-        // Accepted risk: this lookup does not check ban or activation. The settings load in onAttach refuses such an
-        // account, so the page shows only the account's own username and email until that load returns to the sign-in
-        // page.
+        // Accepted risk: this lookup does not check ban or activation. The settings load that follows the navigation
+        // refuses such an account, so the page shows only the account's own username and email until that load
+        // returns to the sign-in page.
         final var user = this.authService.getCurrentUserEntity();
         if (user == null) {
             // The account was deleted or its password changed: the session has ended.
@@ -120,13 +121,18 @@ public class UserSettingsView extends VerticalLayout implements BeforeEnterObser
         this.buildUi();
     }
 
+    /**
+     * Starts the settings load after every navigation to this view. The router reuses the instance for a navigation to
+     * the same route and does not attach it again, so the load cannot start in {@code onAttach}.
+     */
     @Override
-    protected void onAttach(final AttachEvent event) {
-        super.onAttach(event);
+    public void afterNavigation(final AfterNavigationEvent event) {
         this.loadCurrentSettings();
     }
 
     private void buildUi() {
+        // beforeEnter runs again on a reused instance, which must hold one form.
+        this.removeAll();
         this.setSizeFull();
         this.setSpacing(true);
         this.setPadding(true);

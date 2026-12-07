@@ -8,7 +8,6 @@ import java.util.Set;
 
 import jakarta.inject.Inject;
 
-import com.vaadin.flow.component.AttachEvent;
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.badge.Badge;
@@ -23,6 +22,8 @@ import com.vaadin.flow.component.html.Paragraph;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
+import com.vaadin.flow.router.AfterNavigationEvent;
+import com.vaadin.flow.router.AfterNavigationObserver;
 import com.vaadin.flow.router.BeforeEnterEvent;
 import com.vaadin.flow.router.BeforeEnterObserver;
 import com.vaadin.flow.router.Route;
@@ -43,7 +44,7 @@ import de.vptr.aimathtutor.util.NotificationUtil;
  * Public lessons view listing available lessons and their exercises.
  */
 @Route(value = "", layout = MainLayout.class)
-public class LessonsView extends VerticalLayout implements BeforeEnterObserver {
+public class LessonsView extends VerticalLayout implements BeforeEnterObserver, AfterNavigationObserver {
     @Inject
     private transient AuthService authService;
 
@@ -79,9 +80,12 @@ public class LessonsView extends VerticalLayout implements BeforeEnterObserver {
         this.buildUi();
     }
 
+    /**
+     * Starts the lessons load after every navigation to this view. The router reuses the instance for a navigation to
+     * the same route and does not attach it again, so the load cannot start in {@code onAttach}.
+     */
     @Override
-    protected void onAttach(final AttachEvent event) {
-        super.onAttach(event);
+    public void afterNavigation(final AfterNavigationEvent event) {
         // Resolve the user id on the UI thread: AsyncDataLoader runs its supplier on a background
         // thread where VaadinSession.getCurrent() (and thus AuthService.getUserId()) is null, which
         // would otherwise drop the per-user completion badges.
@@ -100,7 +104,7 @@ public class LessonsView extends VerticalLayout implements BeforeEnterObserver {
     }
 
     private void renderLessons(final LessonsPayload payload) {
-        // Re-build UI to clear any previously rendered lessons from prior attach events
+        // Re-build UI to clear the lessons an earlier navigation's load rendered
         this.buildUi();
 
         // Exercises with no lesson are stored under null key
