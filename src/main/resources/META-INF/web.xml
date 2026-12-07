@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<web-app xmlns="https://jakarta.ee/xml/ns/jakartaee" version="6.0">
+    <!-- Vaadin's limit on one request or push message, in characters. Vaadin does not read it from
+         application.properties. Operators raise it with -Dvaadin.maxRequestBodySize=<characters> in
+         JDK_JAVA_OPTIONS. -->
+    <context-param>
+        <param-name>maxRequestBodySize</param-name>
+        <param-value>524288</param-value>
+    </context-param>
+</web-app>
