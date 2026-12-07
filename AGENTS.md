@@ -387,23 +387,49 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
   `(session_id, created, id)` if a large session's details are reported slow.
 - **Oversized text from earlier versions (accepted risk):** the cut applies to
   what is stored from now on. An `ai_interactions` row or a session's final
-  expression stored before it keeps its size, up to the HTTP body limit below
-  for each text, and no read shortens it: the session-details page reads 50
+  expression stored before it keeps its size, up to the 10 MiB a request could
+  carry then for each text, and no read shortens it: the session-details page
+  reads 50
   such rows a page and shows the final expression whole, and every read of
   whole sessions loads their final expressions, the unpaged admin session and
   progress listings, the lesson list's completion badges and an exercise's
   page included. Reopen it (shorten both in a migration) if the session
   details or a page that reads sessions is reported slow or failing on an
   upgraded installation.
-- **Browser text held whole in memory (not accepted, #445):** a math action's
-  event type and expressions, a chat question and a custom problem's
-  expression are cut only where they are stored, logged or sent to a provider.
-  The workspace views keep them whole, and the app bounds neither the views
-  nor the sessions one account keeps open. One request carries at most the
-  HTTP body limit (`quarkus.http.limits.max-body-size`, Quarkus's default of
-  10 MB; measured over XHR in dev mode for a math action, not for the push
-  connection). The exposure is older than the cut; #445 holds its figures and
-  the bound that is still to be chosen.
+- **Browser text is cut where it enters:** a math action's event type and
+  expressions (`GraspableEventFactory`), a chat question (`AiChatPanel`'s send)
+  and a custom problem's expression (`MathWorkspaceView.loadCustomProblem`)
+  pass through `StoredTextUtil.cutBrowserText`, which keeps
+  `AppConstants.AI_INPUT_MAX_LENGTH` (2000) code points and marks a cut with
+  `...[truncated]`. A view keeps and compares only the cut text, the completion
+  check included, so it reads the event's fields, never the arguments of
+  `onMathAction`. The chat field and the custom-problem field set the same
+  number as their maximum length, which the browser enforces in UTF-16 units,
+  so only a crafted client is ever cut. A new `@ClientCallable` argument, or
+  any other browser text a view keeps, is cut the same way.
+- **Request size:** `META-INF/web.xml` sets Vaadin's `maxRequestBodySize` to
+  524,288 characters as a servlet context parameter; Vaadin does not read the
+  key from `application.properties`. Vaadin applies it to each XHR request and
+  each push message, and it is the only bound on a text field's value as the
+  browser sends it, the sign-in fields before sign-in included.
+  `RequestBodyLimitTest` pins that the app refuses a larger request and admits
+  the largest exercise that can be saved. A request over it is refused with
+  HTTP 413 and no message of the app's own, so the limit is also the cap on an
+  AI configuration value, which has no other. Operators raise it with
+  `-Dvaadin.maxRequestBodySize=…` in `JDK_JAVA_OPTIONS` (the system property
+  outranks the parameter); the images set nothing.
+  `quarkus.http.limits.max-body-size` stays at Quarkus's default (10 MiB, in
+  bytes, XHR only), which a request within Vaadin's limit never reaches.
+- **Views and sessions are not counted (accepted risk):** a crafted client can
+  still make a view hold its text fields' values, each as large as one request:
+  measured in dev mode, about 1.5 MiB for the sign-in page's two fields, with
+  no account. The texts cut at entry add a few hundred KiB a view at most
+  (computed). Nothing bounds the views of a session, the sessions of an account
+  or the sessions without one, and a closed browser's view stays until a later
+  request of its session or the session's end (measured: still held after 25
+  minutes). A cap per session or account would not reach the sign-in page.
+  Reopen it (count the UIs of a session, or drop an over-long field value on
+  the server) if memory exhaustion through many views or sessions is reported.
 - **Unbounded reply reads (accepted risk):** a discussion page returns each
   thread's newest three replies, but its window query ranks every visible reply
   of the page's threads, and "Show earlier replies" (`listReplies`) returns and
