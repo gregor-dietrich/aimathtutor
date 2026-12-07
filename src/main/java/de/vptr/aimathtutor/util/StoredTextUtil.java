@@ -1,5 +1,7 @@
 package de.vptr.aimathtutor.util;
 
+import java.util.Objects;
+
 import jakarta.annotation.Nullable;
 import jakarta.validation.ValidationException;
 
@@ -89,6 +91,18 @@ public final class StoredTextUtil {
         }
         final var prefix = prefix(text, maxLength);
         return prefix.length() == text.length() ? text : prefix + TRUNCATION_MARKER;
+    }
+
+    /**
+     * A text a browser sent, as the server keeps it: cut to {@link AppConstants#AI_INPUT_MAX_LENGTH} code points, with
+     * {@code ...[truncated]} ending a cut text (see {@link #cut(String, int)}).
+     *
+     * @param text
+     *            the text the browser sent
+     * @return the text itself if it is within the bound, otherwise its first code points followed by the marker
+     */
+    public static String cutBrowserText(final String text) {
+        return Objects.requireNonNull(cut(text, AppConstants.AI_INPUT_MAX_LENGTH));
     }
 
     /**

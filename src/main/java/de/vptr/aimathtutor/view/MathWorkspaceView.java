@@ -282,10 +282,9 @@ public class MathWorkspaceView extends HorizontalLayout implements BeforeEnterOb
             return;
         }
 
-        this.currentExpression = expressionAfter;
-
         final var event =
                 GraspableEventFactory.createMathActionEvent(eventType, expressionBefore, expressionAfter, userId);
+        this.currentExpression = event.expressionAfter;
         event.sessionId = this.sessionId;
 
         // Add action to conversation context
@@ -296,7 +295,7 @@ public class MathWorkspaceView extends HorizontalLayout implements BeforeEnterOb
             return;
         }
 
-        this.completeIfSolved(event, expressionAfter);
+        this.completeIfSolved(event);
         this.requestAiFeedback(event, userId);
     }
 
@@ -304,9 +303,9 @@ public class MathWorkspaceView extends HorizontalLayout implements BeforeEnterOb
      * Checks the action against the target expression (if one is set) and, on completion, marks the event complete,
      * shows the success notification and clears the target so it is not checked again.
      */
-    private void completeIfSolved(final GraspableEventDto event, final String expressionAfter) {
+    private void completeIfSolved(final GraspableEventDto event) {
         if (this.targetExpression == null || this.targetExpression.isBlank()
-                || !this.graspableMathService.checkCompletion(expressionAfter, this.targetExpression)) {
+                || !this.graspableMathService.checkCompletion(event.expressionAfter, this.targetExpression)) {
             return;
         }
         event.isComplete = true;
@@ -435,6 +434,7 @@ public class MathWorkspaceView extends HorizontalLayout implements BeforeEnterOb
         expressionField.setWidthFull();
         expressionField.setPlaceholder("e.g., 2x+5=15");
         expressionField.setValueChangeMode(ValueChangeMode.EAGER);
+        expressionField.setMaxLength(AppConstants.AI_INPUT_MAX_LENGTH);
         expressionField.focus();
 
         layout.add(instructions, expressionField);
@@ -479,7 +479,8 @@ public class MathWorkspaceView extends HorizontalLayout implements BeforeEnterOb
     /**
      * Loads a custom problem into the Graspable Math canvas.
      */
-    private void loadCustomProblem(final String expression) {
+    private void loadCustomProblem(final String browserExpression) {
+        final var expression = StoredTextUtil.cutBrowserText(browserExpression);
         final var ui = this.getUI().orElse(null);
         if (ui == null) {
             return;

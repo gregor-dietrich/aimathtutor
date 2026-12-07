@@ -24,6 +24,7 @@ import de.vptr.aimathtutor.dto.ChatMessageDto;
 import de.vptr.aimathtutor.util.AppConstants;
 import de.vptr.aimathtutor.util.AppStyles;
 import de.vptr.aimathtutor.util.LogUtil;
+import de.vptr.aimathtutor.util.StoredTextUtil;
 
 /**
  * Reusable AI chat panel component for displaying chat messages and handling user input. This component is designed to
@@ -116,6 +117,7 @@ public class AiChatPanel extends VerticalLayout {
         this.chatInput = new TextField();
         this.chatInput.setPlaceholder("Ask me a question...");
         this.chatInput.setWidthFull();
+        this.chatInput.setMaxLength(AppConstants.AI_INPUT_MAX_LENGTH);
         this.chatInput.setValueChangeMode(ValueChangeMode.EAGER);
 
         this.sendButton = new Button("Send", VaadinIcon.PAPERPLANE.create());
@@ -148,7 +150,7 @@ public class AiChatPanel extends VerticalLayout {
      * Handles sending a message.
      */
     private void handleSend() {
-        final String message = this.chatInput.getValue().trim();
+        final String message = StoredTextUtil.cutBrowserText(this.chatInput.getValue().trim());
         if (message.isEmpty()) {
             return;
         }
