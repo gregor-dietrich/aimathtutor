@@ -9,7 +9,6 @@ import jakarta.inject.Inject;
 
 import org.jboss.logging.Logger;
 
-import com.vaadin.flow.component.AttachEvent;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.datepicker.DatePicker;
@@ -126,16 +125,13 @@ public class AdminCommentsView extends AbstractAdminView {
      */
     @Override
     protected void onBeforeEnter(final BeforeEnterEvent event) {
-        // If navigated with an exerciseId query parameter, store it for onAttach
-        final var params = event.getLocation().getQueryParameters().getParameters();
-        if (params.containsKey("exerciseId")) {
-            this.queryExercisePublicId = params.get("exerciseId").get(0);
-        }
+        // Set on every navigation: a reused instance shows all comments once the parameter is gone
+        final var values = event.getLocation().getQueryParameters().getParameters().get("exerciseId");
+        this.queryExercisePublicId = values == null || values.isEmpty() ? null : values.get(0);
     }
 
     @Override
-    protected void onAttach(final AttachEvent event) {
-        super.onAttach(event);
+    protected void loadData() {
         final var publicId = this.queryExercisePublicId;
         if (publicId != null && !publicId.isBlank()) {
             this.loadComments(credentials -> {
@@ -145,7 +141,6 @@ public class AdminCommentsView extends AbstractAdminView {
                 }
                 return this.commentService.findByExerciseId(credentials, exercise.id);
             }, LOAD_ERROR);
-            this.queryExercisePublicId = null; // Clear it so it doesn't reload on every re-attach
         } else {
             this.loadCommentsAsync();
         }

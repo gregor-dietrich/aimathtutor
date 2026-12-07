@@ -5,7 +5,6 @@ import java.util.List;
 
 import jakarta.inject.Inject;
 
-import com.vaadin.flow.component.AttachEvent;
 import com.vaadin.flow.component.badge.Badge;
 import com.vaadin.flow.component.badge.BadgeVariant;
 import com.vaadin.flow.component.button.Button;
@@ -87,10 +86,7 @@ public class AdminSessionView extends AbstractAdminView {
     }
 
     @Override
-    protected void onAttach(final AttachEvent event) {
-        super.onAttach(event);
-        // Loads on attach only. The router reuses this instance for another session's URL without attaching it again,
-        // and the page then stays on "Loading"; no link leads from one session's page to another's.
+    protected void loadData() {
         this.loadSessionDetails();
     }
 
