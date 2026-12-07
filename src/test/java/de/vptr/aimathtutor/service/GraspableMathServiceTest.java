@@ -180,6 +180,24 @@ class GraspableMathServiceTest {
     }
 
     @Test
+    @DisplayName("Should store a final expression over the limit cut, and leave the event's expression whole")
+    @TestTransaction
+    void shouldCutFinalExpressionOverLimit() {
+        final String sessionId = this.graspableMathService.createSession(this.createExercise());
+        final var event = new GraspableEventDto();
+        event.sessionId = sessionId;
+        event.eventType = "simplify";
+        final var whole = "x".repeat(AppConstants.AI_INPUT_MAX_LENGTH + 1);
+        event.expressionAfter = whole;
+
+        this.graspableMathService.processEvent(event);
+
+        final var session = Objects.requireNonNull(this.studentSessionRepository.findBySessionId(sessionId));
+        assertEquals("x".repeat(AppConstants.AI_INPUT_MAX_LENGTH) + "...[truncated]", session.finalExpression);
+        assertEquals(whole, event.expressionAfter);
+    }
+
+    @Test
     @DisplayName("Should refuse a final expression holding U+0000 and keep the stored one")
     @TestTransaction
     void shouldRefuseNulInExpressionAfter() {

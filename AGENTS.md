@@ -244,7 +244,10 @@ however.
   find-sec-bugs reads it as CR/LF encoding through `findsecbugs-taint.txt`
   (`CRLF_INJECTION_LOGS`), a static check of each call, so the wraps stay
   although the filter below finds nothing left to escape in them. Wrap a class
-  name, number or enum value only where find-sec-bugs reports it.
+  name, number or enum value only where find-sec-bugs reports it. Browser text
+  (an event type, expression or question) is cut inside the wrap, with
+  `StoredTextUtil.cut(…, AppConstants.AI_INPUT_MAX_LENGTH)`: the argument is
+  built and escaped even when its level is off.
   - `LogEscapingFilter` (`util/`), named by `quarkus.log.console.filter` and
     `quarkus.log.file.filter`, applies the same escaping to every record those
     handlers print: the formatted message, other libraries' records included,
@@ -371,11 +374,36 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
   They are kept so that a session's details show every action the student
   took, refused ones included. A call that fails for good
   (`NonRetryableProviderException`, such as a reply the provider stopped for
-  an unexpected finish reason) saves no row. How large each row may be, and the
-  session-details page reading all of a session's rows at once, are not
-  accepted here (#421). Reopen it (count every saved call against a limit, or
-  stop saving those no limit counts) if the growth of `ai_interactions` or
-  crowded session details are reported.
+  an unexpected finish reason) saves no row. The log keeps at most
+  `AppConstants.AI_INPUT_MAX_LENGTH` (2000) code points of a question and of
+  each expression, as many as the prompt sends, and marks a cut with
+  `...[truncated]` (`StoredTextUtil.cut`); a session's final expression and the
+  expression a completion message quotes are cut the same way. A provider's
+  answer or feedback is not cut (#324). The session-details page reads a
+  session's rows oldest first, a page at a time; each page sorts all of the
+  session's rows, which only `session_id` indexes. Reopen it (count every saved
+  call against a limit, or stop saving those no limit counts) if the growth of
+  `ai_interactions` or crowded session details are reported; add an index on
+  `(session_id, created, id)` if a large session's details are reported slow.
+- **Oversized text from earlier versions (accepted risk):** the cut applies to
+  what is stored from now on. An `ai_interactions` row or a session's final
+  expression stored before it keeps its size, up to the HTTP body limit below
+  for each text, and no read shortens it: the session-details page reads 50
+  such rows a page and shows the final expression whole, and every read of
+  whole sessions loads their final expressions, the unpaged admin session and
+  progress listings, the lesson list's completion badges and an exercise's
+  page included. Reopen it (shorten both in a migration) if the session
+  details or a page that reads sessions is reported slow or failing on an
+  upgraded installation.
+- **Browser text held whole in memory (not accepted, #445):** a math action's
+  event type and expressions, a chat question and a custom problem's
+  expression are cut only where they are stored, logged or sent to a provider.
+  The workspace views keep them whole, and the app bounds neither the views
+  nor the sessions one account keeps open. One request carries at most the
+  HTTP body limit (`quarkus.http.limits.max-body-size`, Quarkus's default of
+  10 MB; measured over XHR in dev mode for a math action, not for the push
+  connection). The exposure is older than the cut; #445 holds its figures and
+  the bound that is still to be chosen.
 - **Unbounded reply reads (accepted risk):** a discussion page returns each
   thread's newest three replies, but its window query ranks every visible reply
   of the page's threads, and "Show earlier replies" (`listReplies`) returns and
@@ -779,11 +807,12 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
   expression are refused when they hold it (`StoredTextUtil.requireNoNul`).
   The AI interaction log, which has no user to show a refusal to, stores its
   texts without it (`StoredTextUtil.withoutNul`); it also cuts an event type to
-  its 50-character column and stores a blank one as `UNKNOWN`. A new user-text
-  column gets one or the other. Admin `LIKE` search terms drop it before the
-  query (`SearchPatternUtil.escapeLike`); a search by email address sends only
-  its blind index. Sign-in refuses a username holding it (see the login
-  throttle).
+  its 50-character column and stores a blank one as `UNKNOWN`, and cuts a
+  question and each expression to `AppConstants.AI_INPUT_MAX_LENGTH` code
+  points. A new user-text column gets `requireNoNul` or `withoutNul`. Admin
+  `LIKE` search terms drop it before the query (`SearchPatternUtil.escapeLike`);
+  a search by email address sends only its blind index. Sign-in refuses a
+  username holding it (see the login throttle).
 - **User and rank writes are version-checked.** `UserService` and
   `UserRankService` refuse a DTO whose non-null `version` differs from the
   stored one (`BaseEntity.requireVersion`, `AppConstants.STALE_EDIT_MESSAGE`),

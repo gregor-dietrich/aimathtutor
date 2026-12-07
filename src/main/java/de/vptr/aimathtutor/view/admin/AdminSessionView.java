@@ -1,5 +1,6 @@
 package de.vptr.aimathtutor.view.admin;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import jakarta.inject.Inject;
@@ -7,6 +8,7 @@ import jakarta.inject.Inject;
 import com.vaadin.flow.component.AttachEvent;
 import com.vaadin.flow.component.badge.Badge;
 import com.vaadin.flow.component.badge.BadgeVariant;
+import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.grid.Grid;
 import com.vaadin.flow.component.grid.GridVariant;
 import com.vaadin.flow.component.html.Div;
@@ -61,6 +63,9 @@ public class AdminSessionView extends AbstractAdminView {
     private transient DashboardKpiCard finalExpressionCard;
 
     private transient Grid<AiInteractionViewDto> interactionsGrid;
+    private transient Button loadMoreButton;
+    private transient int lastLoadedPage;
+    private transient int buildId;
 
     /**
      * Constructs the AdminSessionView with scrollable full-width layout.
@@ -84,11 +89,15 @@ public class AdminSessionView extends AbstractAdminView {
     @Override
     protected void onAttach(final AttachEvent event) {
         super.onAttach(event);
+        // Loads on attach only. The router reuses this instance for another session's URL without attaching it again,
+        // and the page then stays on "Loading"; no link leads from one session's page to another's.
         this.loadSessionDetails();
     }
 
     @Override
     protected void buildUi() {
+        // A load started for the page this replaces finds another buildId and drops its result
+        this.buildId++;
         this.removeAll();
 
         // Header
@@ -132,6 +141,7 @@ public class AdminSessionView extends AbstractAdminView {
 
         // Row 3: final expression (single full-width card)
         this.finalExpressionCard = new DashboardKpiCard("Final Expression", "—");
+        this.finalExpressionCard.scrollLongValue();
         final var expressionRow = new Div(this.finalExpressionCard);
         expressionRow.setWidthFull();
         this.add(expressionRow);
@@ -183,19 +193,30 @@ public class AdminSessionView extends AbstractAdminView {
         this.interactionsGrid.addColumn(interaction -> interaction.feedbackType != null ? interaction.feedbackType : "")
                 .setHeader("Feedback Type").setFlexGrow(0).setWidth("100px");
 
-        card.add(accentBar, cardTitle, this.interactionsGrid);
+        this.loadMoreButton = new Button("Load More Interactions");
+        this.loadMoreButton.setDisableOnClick(true);
+        this.loadMoreButton.setVisible(false);
+        this.loadMoreButton.getStyle().set("margin", "0 var(--vaadin-gap-s) var(--vaadin-gap-s)");
+        this.loadMoreButton.addClickListener(e -> this.loadMoreInteractions());
+
+        card.add(accentBar, cardTitle, this.interactionsGrid, this.loadMoreButton);
         return card;
     }
 
     private void loadSessionDetails() {
         final var credentials = this.authService.currentSessionCredentials();
+        final var id = this.sessionId;
+        final var build = this.buildId;
         AsyncDataLoader.load(() -> {
-            this.session = this.analyticsService.getSessionBySessionId(credentials, this.sessionId);
+            this.session = this.analyticsService.getSessionBySessionId(credentials, id);
             if (this.session == null) {
                 return null;
             }
-            return this.analyticsService.getAiInteractionsBySession(credentials, this.sessionId);
+            return this.analyticsService.getAiInteractionsBySession(credentials, id, 0, AppConstants.DEFAULT_PAGE_SIZE);
         }, this, interactions -> {
+            if (build != this.buildId) {
+                return;
+            }
             if (interactions == null) {
                 NotificationUtil.showError("Session not found");
                 this.getUI().ifPresent(ui -> ui.navigate(AdminSessionsView.class));
@@ -243,8 +264,28 @@ public class AdminSessionView extends AbstractAdminView {
     }
 
     private void updateInteractionsGrid(final List<AiInteractionViewDto> interactions) {
-        if (this.interactionsGrid != null) {
-            this.interactionsGrid.setItems(interactions);
-        }
+        this.interactionsGrid.setItems(new ArrayList<>(interactions));
+        this.showLoaded(0, interactions.size());
+    }
+
+    private void loadMoreInteractions() {
+        final var credentials = this.authService.currentSessionCredentials();
+        final var page = this.lastLoadedPage + 1;
+        final var id = this.sessionId;
+        final var build = this.buildId;
+        AsyncDataLoader.load(() -> this.analyticsService.getAiInteractionsBySession(credentials, id, page,
+                AppConstants.DEFAULT_PAGE_SIZE), this, interactions -> {
+                    if (build != this.buildId) {
+                        return;
+                    }
+                    this.interactionsGrid.getListDataView().addItems(interactions);
+                    this.showLoaded(page, interactions.size());
+                }, () -> this.loadMoreButton.setEnabled(true), "Failed to load more interactions");
+    }
+
+    private void showLoaded(final int page, final int pageSize) {
+        this.lastLoadedPage = page;
+        this.loadMoreButton.setEnabled(true);
+        this.loadMoreButton.setVisible(pageSize >= AppConstants.DEFAULT_PAGE_SIZE);
     }
 }

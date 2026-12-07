@@ -26,6 +26,7 @@ import de.vptr.aimathtutor.repository.UserRepository;
 import de.vptr.aimathtutor.service.ExerciseService;
 import de.vptr.aimathtutor.service.security.AuthService;
 import de.vptr.aimathtutor.service.security.PermissionService;
+import de.vptr.aimathtutor.util.AppConstants;
 import de.vptr.aimathtutor.util.TestExerciseFactory;
 import de.vptr.aimathtutor.util.TestLogCapture;
 import de.vptr.aimathtutor.util.VirtualThreads;
@@ -93,7 +94,7 @@ class AiInteractionLoggerTest {
 
         this.aiInteractionLogger.logInteraction(event, feedback);
 
-        assertEquals(1, this.aiInteractionRepository.findBySessionId(event.sessionId).size(),
+        assertEquals(1, this.aiInteractionRepository.findBySessionId(event.sessionId, 0, 100).size(),
                 "One interaction record should be persisted");
     }
 
@@ -111,7 +112,7 @@ class AiInteractionLoggerTest {
 
         this.aiInteractionLogger.logInteraction(event, feedback);
 
-        assertEquals(1, this.aiInteractionRepository.findBySessionId(event.sessionId).size(),
+        assertEquals(1, this.aiInteractionRepository.findBySessionId(event.sessionId, 0, 100).size(),
                 "Record should be persisted even without user/exercise ids");
     }
 
@@ -131,7 +132,7 @@ class AiInteractionLoggerTest {
 
         this.aiInteractionLogger.logInteraction(event, feedback);
 
-        final var records = this.aiInteractionRepository.findBySessionId(sessionId);
+        final var records = this.aiInteractionRepository.findBySessionId(sessionId, 0, 100);
         assertNotNull(records);
         assertTrue(records.stream().anyMatch(r -> sessionId.equals(r.sessionId)),
                 "Persisted record should have matching sessionId");
@@ -146,7 +147,7 @@ class AiInteractionLoggerTest {
         this.aiInteractionLogger.logQuestionInteraction(sessionId, this.teacherId(), this.createExerciseId(),
                 "What is the next step?", "Try factoring the expression.");
 
-        assertEquals(2, this.aiInteractionRepository.findBySessionId(sessionId).size(),
+        assertEquals(2, this.aiInteractionRepository.findBySessionId(sessionId, 0, 100).size(),
                 "logQuestionInteraction should persist exactly two records");
     }
 
@@ -159,7 +160,7 @@ class AiInteractionLoggerTest {
 
         this.aiInteractionLogger.logQuestionInteraction(sessionId, null, null, "Help me.", "Sure, here is help.");
 
-        assertEquals(2, this.aiInteractionRepository.findBySessionId(sessionId).size(),
+        assertEquals(2, this.aiInteractionRepository.findBySessionId(sessionId, 0, 100).size(),
                 "Two records should be persisted even without ids");
     }
 
@@ -172,7 +173,7 @@ class AiInteractionLoggerTest {
 
         this.aiInteractionLogger.logQuestionInteraction(sessionId, null, null, "My question.", "My answer.");
 
-        final var records = this.aiInteractionRepository.findBySessionId(sessionId);
+        final var records = this.aiInteractionRepository.findBySessionId(sessionId, 0, 100);
         assertNotNull(records);
         assertEquals(2, records.size(), "Exactly two records for this session");
         assertTrue(records.stream().anyMatch(r -> "QUESTION".equals(r.eventType)),
@@ -196,10 +197,10 @@ class AiInteractionLoggerTest {
 
         this.aiInteractionLogger.logInteraction(event, feedback);
 
-        assertEquals(1, this.aiInteractionRepository.findBySessionId(event.sessionId).size(),
+        assertEquals(1, this.aiInteractionRepository.findBySessionId(event.sessionId, 0, 100).size(),
                 "One interaction record should be persisted even with null types");
 
-        final var records = this.aiInteractionRepository.findBySessionId(event.sessionId);
+        final var records = this.aiInteractionRepository.findBySessionId(event.sessionId, 0, 100);
         assertNotNull(records);
         assertTrue(records.stream().anyMatch(r -> "UNKNOWN".equals(r.eventType)),
                 "eventType should default to UNKNOWN");
@@ -228,7 +229,7 @@ class AiInteractionLoggerTest {
         event.sessionId = "type-session-" + UUID.randomUUID();
         event.eventType = eventType;
         this.aiInteractionLogger.logInteraction(event, AiFeedbackDto.positive("Correct!"));
-        final var records = this.aiInteractionRepository.findBySessionId(event.sessionId);
+        final var records = this.aiInteractionRepository.findBySessionId(event.sessionId, 0, 100);
         assertEquals(1, records.size(), "the row exists");
         return Objects.requireNonNull(records.getFirst().eventType);
     }
@@ -257,7 +258,7 @@ class AiInteractionLoggerTest {
 
         this.aiInteractionLogger.logQuestionInteraction(sessionId, 999_999L, 999_999L, "Question?", "Answer.");
 
-        assertEquals(2, this.aiInteractionRepository.findBySessionId(sessionId).size(),
+        assertEquals(2, this.aiInteractionRepository.findBySessionId(sessionId, 0, 100).size(),
                 "Two records should still be persisted when user/exercise not found");
     }
 
@@ -271,7 +272,7 @@ class AiInteractionLoggerTest {
 
         this.aiInteractionLogger.logQuestionInteraction(sessionId, userId, exerciseId, "Q?", "A.");
 
-        final var records = this.aiInteractionRepository.findBySessionId(sessionId);
+        final var records = this.aiInteractionRepository.findBySessionId(sessionId, 0, 100);
         assertEquals(2, records.size());
         records.forEach(r -> {
             assertNotNull(r.user, "record must carry the user");
@@ -289,7 +290,7 @@ class AiInteractionLoggerTest {
 
         this.aiInteractionLogger.logQuestionInteraction(sessionId, 999_999L, 999_999L, "Q?", "A.");
 
-        final var records = this.aiInteractionRepository.findBySessionId(sessionId);
+        final var records = this.aiInteractionRepository.findBySessionId(sessionId, 0, 100);
         assertEquals(2, records.size());
         records.forEach(r -> {
             assertNull(r.user);
@@ -306,7 +307,7 @@ class AiInteractionLoggerTest {
 
         this.aiInteractionLogger.logQuestionInteraction(sessionId, null, null, "What?", "Because of this.");
 
-        final var records = this.aiInteractionRepository.findBySessionId(sessionId);
+        final var records = this.aiInteractionRepository.findBySessionId(sessionId, 0, 100);
         assertEquals(2, records.size());
         for (final var eventType : List.of("QUESTION", "QUESTION_ANSWER")) {
             final var record = records.stream().filter(r -> eventType.equals(r.eventType)).findFirst().orElseThrow();
@@ -335,7 +336,7 @@ class AiInteractionLoggerTest {
         }, VirtualThreads.perTask("log-test-")).join();
 
         final var users = QuarkusTransaction.requiringNew().call(() -> this.aiInteractionRepository
-                .findBySessionId(sessionId).stream().map(r -> r.user != null ? r.user.id : null).toList());
+                .findBySessionId(sessionId, 0, 100).stream().map(r -> r.user != null ? r.user.id : null).toList());
         assertEquals(List.of(userId, userId, userId), users, "three rows, each linked to the user");
     }
 
@@ -354,7 +355,7 @@ class AiInteractionLoggerTest {
 
         this.aiInteractionLogger.logInteraction(event, feedback);
 
-        final var records = this.aiInteractionRepository.findBySessionId(event.sessionId);
+        final var records = this.aiInteractionRepository.findBySessionId(event.sessionId, 0, 100);
         assertEquals(1, records.size());
         final var stored = records.get(0);
         assertEquals("simplify", stored.eventType);
@@ -374,11 +375,68 @@ class AiInteractionLoggerTest {
         this.aiInteractionLogger.logQuestionInteraction(sessionId, this.teacherId(), this.createExerciseId(),
                 "Wh" + nul + "y?", "Be" + nul + "cause.");
 
-        final var records = this.aiInteractionRepository.findBySessionId(sessionId);
+        final var records = this.aiInteractionRepository.findBySessionId(sessionId, 0, 100);
         assertEquals(2, records.size());
         assertTrue(records.stream().anyMatch(r -> "Why?".equals(r.studentMessage)));
         assertTrue(records.stream().anyMatch(r -> "Because.".equals(r.feedbackMessage)));
         assertTrue(records.stream()
                 .allMatch(r -> Objects.requireNonNull(r.conversationContext).contains("\"questionLength\":4")));
+    }
+
+    @Test
+    @DisplayName("logInteraction stores expressions over the limit cut with the marker, and the context lengths match")
+    @TestTransaction
+    void testLogInteraction_cutsExpressions() {
+        final var event = new GraspableEventDto();
+        event.sessionId = "cut-session-" + UUID.randomUUID();
+        event.eventType = "simplify";
+        event.expressionBefore = "b".repeat(AppConstants.AI_INPUT_MAX_LENGTH + 5);
+        event.expressionAfter = "a".repeat(AppConstants.AI_INPUT_MAX_LENGTH + 1);
+
+        this.aiInteractionLogger.logInteraction(event, AiFeedbackDto.positive("Correct!"));
+
+        final var records = this.aiInteractionRepository.findBySessionId(event.sessionId, 0, 100);
+        assertEquals(1, records.size());
+        final var stored = records.get(0);
+        assertEquals("b".repeat(AppConstants.AI_INPUT_MAX_LENGTH) + "...[truncated]", stored.expressionBefore);
+        assertEquals("a".repeat(AppConstants.AI_INPUT_MAX_LENGTH) + "...[truncated]", stored.expressionAfter);
+        final var context = Objects.requireNonNull(stored.conversationContext);
+        assertTrue(context.contains("\"exprBeforeLen\":" + Objects.requireNonNull(stored.expressionBefore).length()));
+        assertTrue(context.contains("\"exprAfterLen\":" + Objects.requireNonNull(stored.expressionAfter).length()));
+    }
+
+    @Test
+    @DisplayName("logInteraction strips U+0000 before it cuts, so 2000 characters then U+0000 get no marker")
+    @TestTransaction
+    void testLogInteraction_stripsNulBeforeCut() {
+        final var event = new GraspableEventDto();
+        event.sessionId = "cut-nul-session-" + UUID.randomUUID();
+        event.eventType = "simplify";
+        event.expressionAfter = "a".repeat(AppConstants.AI_INPUT_MAX_LENGTH) + Character.toString(0);
+
+        this.aiInteractionLogger.logInteraction(event, AiFeedbackDto.positive("Correct!"));
+
+        final var records = this.aiInteractionRepository.findBySessionId(event.sessionId, 0, 100);
+        assertEquals(1, records.size());
+        assertEquals("a".repeat(AppConstants.AI_INPUT_MAX_LENGTH), records.get(0).expressionAfter);
+    }
+
+    @Test
+    @DisplayName("logQuestionInteraction stores a question over the limit cut and the answer whole")
+    @TestTransaction
+    void testLogQuestionInteraction_cutsQuestion() {
+        final String sessionId = "cut-q-session-" + UUID.randomUUID();
+        final var answer = "z".repeat(AppConstants.AI_INPUT_MAX_LENGTH + 10);
+        final var storedQuestion = "q".repeat(AppConstants.AI_INPUT_MAX_LENGTH) + "...[truncated]";
+
+        this.aiInteractionLogger.logQuestionInteraction(sessionId, this.teacherId(), this.createExerciseId(),
+                "q".repeat(AppConstants.AI_INPUT_MAX_LENGTH + 1), answer);
+
+        final var records = this.aiInteractionRepository.findBySessionId(sessionId, 0, 100);
+        assertEquals(2, records.size());
+        assertTrue(records.stream().anyMatch(r -> storedQuestion.equals(r.studentMessage)));
+        assertTrue(records.stream().anyMatch(r -> answer.equals(r.feedbackMessage)));
+        assertTrue(records.stream().allMatch(r -> Objects.requireNonNull(r.conversationContext)
+                .contains("\"questionLength\":" + storedQuestion.length())));
     }
 }

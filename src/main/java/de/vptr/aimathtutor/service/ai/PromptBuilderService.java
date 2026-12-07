@@ -10,6 +10,8 @@ import org.jboss.logging.Logger;
 
 import de.vptr.aimathtutor.dto.ConversationContextDto;
 import de.vptr.aimathtutor.dto.GraspableEventDto;
+import de.vptr.aimathtutor.util.AppConstants;
+import de.vptr.aimathtutor.util.StoredTextUtil;
 
 /**
  * Service for building structured prompts for AI math tutoring and question answering.
@@ -18,8 +20,6 @@ import de.vptr.aimathtutor.dto.GraspableEventDto;
 public class PromptBuilderService {
 
     private static final Logger LOG = Logger.getLogger(PromptBuilderService.class);
-
-    private static final int MAX_PROMPT_INPUT_LENGTH = 2000;
 
     @Inject
     AiConfigService aiConfigService;
@@ -137,17 +137,9 @@ public class PromptBuilderService {
      */
     @Nullable
     public String sanitizePromptInput(@Nullable final String input) {
-        if (input == null) {
-            return null;
-        }
-        String sanitized = input;
-        if (sanitized.codePointCount(0, sanitized.length()) > MAX_PROMPT_INPUT_LENGTH) {
-            sanitized =
-                    sanitized.substring(0, sanitized.offsetByCodePoints(0, MAX_PROMPT_INPUT_LENGTH)) + "...[truncated]";
-        }
+        final var cut = StoredTextUtil.cut(input, AppConstants.AI_INPUT_MAX_LENGTH);
         // Escape XML-like closing tags to prevent injection
-        sanitized = sanitized.replace("</", "<\\/");
-        return sanitized;
+        return cut != null ? cut.replace("</", "<\\/") : null;
     }
 
     private void appendConversationContext(final StringBuilder prompt, final ConversationContextDto context) {

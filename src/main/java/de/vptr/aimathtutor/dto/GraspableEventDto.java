@@ -30,12 +30,4 @@ public class GraspableEventDto {
 
     @Nullable
     public Boolean isComplete; // Whether this action resulted in problem completion
-
-    @Override
-    public String toString() {
-        return "GraspableEventDto{" + "eventType='" + this.eventType + '\'' + ", expressionBefore='"
-                + this.expressionBefore + '\'' + ", expressionAfter='" + this.expressionAfter + '\'' + ", studentId="
-                + this.studentId + ", exerciseId=" + this.exerciseId + ", sessionId='" + this.sessionId + '\''
-                + ", correct=" + this.correct + '}';
-    }
 }

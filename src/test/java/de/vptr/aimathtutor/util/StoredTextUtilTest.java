@@ -80,4 +80,36 @@ class StoredTextUtilTest {
                 assertThrows(ValidationException.class, () -> StoredTextUtil.requireStorableName("abcd", "Blank", 3))
                         .getMessage());
     }
+
+    @Test
+    @DisplayName("cut returns null for null and a text of at most the limit unchanged")
+    void cut_keepsShortText() {
+        assertNull(StoredTextUtil.cut(null, 3));
+        assertEquals("", StoredTextUtil.cut("", 3));
+        assertEquals("abc", StoredTextUtil.cut("abc", 3));
+    }
+
+    @Test
+    @DisplayName("cut keeps the first code points of a text one over the limit and ends it with the marker")
+    void cut_marksCutText() {
+        assertEquals("abc...[truncated]", StoredTextUtil.cut("abcd", 3));
+    }
+
+    @Test
+    @DisplayName("cut counts code points and never splits a surrogate pair")
+    void cut_countsCodePoints() {
+        final var emoji = Character.toString(0x1F600);
+
+        assertEquals(emoji.repeat(3), StoredTextUtil.cut(emoji.repeat(3), 3));
+        assertEquals(emoji.repeat(3) + "...[truncated]", StoredTextUtil.cut(emoji.repeat(4), 3));
+        assertEquals("a" + emoji + "...[truncated]", StoredTextUtil.cut("a" + emoji + emoji, 2));
+    }
+
+    @Test
+    @DisplayName("cut twice equals cut once, the marker not counted toward the limit")
+    void cut_isIdempotent() {
+        final var once = StoredTextUtil.cut("abcdef", 3);
+
+        assertEquals(once, StoredTextUtil.cut(once, 3));
+    }
 }

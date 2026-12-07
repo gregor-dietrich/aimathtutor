@@ -23,6 +23,7 @@ import de.vptr.aimathtutor.dto.ConversationContextDto;
 import de.vptr.aimathtutor.dto.ExerciseDto.DifficultyLevel;
 import de.vptr.aimathtutor.dto.GraspableEventDto;
 import de.vptr.aimathtutor.dto.GraspableProblemDto;
+import de.vptr.aimathtutor.util.AppConstants;
 import de.vptr.aimathtutor.util.TestLogCapture;
 import io.quarkus.test.junit.QuarkusTest;
 
@@ -360,6 +361,32 @@ class AiTutorServiceTest {
         assertEquals(AiFeedbackDto.FeedbackType.POSITIVE, feedback.type);
         assertNotNull(feedback.message);
         assertFalse(feedback.message.isEmpty());
+    }
+
+    @Test
+    @DisplayName("Should quote at most the limit of a long final expression in the congratulation")
+    @Transactional
+    void shouldCutLongExpressionInCompletionFeedback() {
+        final var event = new GraspableEventDto();
+        event.eventType = "simplify";
+        event.isComplete = true;
+        event.expressionAfter = "x".repeat(AppConstants.AI_INPUT_MAX_LENGTH + 1);
+        event.sessionId = "session-complete-long";
+        final var quoted = ": " + "x".repeat(AppConstants.AI_INPUT_MAX_LENGTH) + "...[truncated]";
+
+        var quoting = 0;
+        for (var i = 0; i < 200; ++i) {
+            final var feedback =
+                    this.aiTutorService.analyzeMathAction(event, new ConversationContextDto(), "test-user");
+            assertNotNull(feedback);
+            final var message = feedback.message;
+            assertNotNull(message);
+            if (message.contains("xx")) {
+                assertTrue(message.endsWith(quoted), "expression not cut to the limit");
+                quoting++;
+            }
+        }
+        assertTrue(quoting > 0, "no message quoted the expression");
     }
 
     @Test

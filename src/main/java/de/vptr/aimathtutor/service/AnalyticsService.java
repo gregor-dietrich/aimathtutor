@@ -152,12 +152,16 @@ public class AnalyticsService {
     }
 
     /**
-     * Get AI interactions by session ID
+     * Get one page of the AI interactions of a session, oldest first
      *
      * @param credentials
      *            the credentials of the calling session, captured on the UI thread
      * @param sessionId
      *            the session ID string
+     * @param page
+     *            the page number (0-indexed)
+     * @param pageSize
+     *            the number of interactions per page
      * @throws ValidationException
      *             if the session has ended
      * @throws PermissionDeniedException
@@ -165,10 +169,11 @@ public class AnalyticsService {
      */
     @Transactional
     public List<AiInteractionViewDto> getAiInteractionsBySession(@Nullable final SessionCredentials credentials,
-            final String sessionId) {
+            final String sessionId, final int page, final int pageSize) {
         this.permissionService.requireAdminView(credentials);
         LOG.tracef("Getting AI interactions for session: %s", LogUtil.safe(sessionId));
-        final List<AiInteractionEntity> interactions = this.aiInteractionRepository.findBySessionId(sessionId);
+        final List<AiInteractionEntity> interactions =
+                this.aiInteractionRepository.findBySessionId(sessionId, page, pageSize);
         return interactions.stream().map(AiInteractionViewDto::new).toList();
     }
 

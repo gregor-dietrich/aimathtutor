@@ -122,6 +122,12 @@ public final class AppConstants {
     /** Maximum length, in code points, of an AI interaction's event type ({@code ai_interactions.event_type}). */
     public static final int AI_EVENT_TYPE_MAX_LENGTH = 50;
 
+    /**
+     * Length, in code points, to which {@link StoredTextUtil#cut(String, int)} cuts each text for a prompt, and
+     * browser-supplied text wherever the app stores or logs a copy of it.
+     */
+    public static final int AI_INPUT_MAX_LENGTH = 2000;
+
     // Loopback and unspecified host names and addresses: the AI URL settings check refuses the IPv4 and name forms;
     // the IPv4 and IPv6 loopback addresses are also the default trusted proxies
     public static final String BLOCKED_HOST_LOCALHOST = "localhost";

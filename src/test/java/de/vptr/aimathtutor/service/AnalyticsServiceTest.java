@@ -239,16 +239,30 @@ class AnalyticsServiceTest {
 
     @Test
     @TestTransaction
-    @DisplayName("getAiInteractionsBySession returns the session's interaction with user, exercise and event type")
+    @DisplayName("getAiInteractionsBySession returns the session's interactions a page at a time, oldest first")
     void testGetAiInteractionsBySession_found() {
         final Long exerciseId = this.createExercise();
         final String sessionId = this.createSessionWithInteraction(this.studentId(), exerciseId, "test_event", "HINT");
+        for (var i = 1; i < 3; i++) {
+            final var interaction = new AiInteractionEntity();
+            interaction.sessionId = sessionId;
+            interaction.eventType = "test_event";
+            interaction.feedbackType = "HINT";
+            interaction.studentMessage = "message " + i;
+            this.aiInteractionRepository.persist(interaction);
+        }
 
-        final List<AiInteractionViewDto> interactions =
-                this.analyticsService.getAiInteractionsBySession(CREDENTIALS, sessionId);
+        final List<AiInteractionViewDto> firstPage =
+                this.analyticsService.getAiInteractionsBySession(CREDENTIALS, sessionId, 0, 2);
+        final List<AiInteractionViewDto> secondPage =
+                this.analyticsService.getAiInteractionsBySession(CREDENTIALS, sessionId, 1, 2);
 
-        assertEquals(1, interactions.size());
-        assertEquals("HINT", interactions.get(0).feedbackType);
+        assertEquals(2, firstPage.size());
+        assertEquals("HINT", firstPage.get(0).feedbackType);
+        assertNull(firstPage.get(0).studentMessage);
+        assertEquals("message 1", firstPage.get(1).studentMessage);
+        assertEquals(1, secondPage.size());
+        assertEquals("message 2", secondPage.get(0).studentMessage);
     }
 
     @Test
@@ -256,7 +270,7 @@ class AnalyticsServiceTest {
     @DisplayName("getAiInteractionsBySession returns empty list for unknown session")
     void testGetAiInteractionsBySession_notFound() {
         final List<AiInteractionViewDto> interactions =
-                this.analyticsService.getAiInteractionsBySession(CREDENTIALS, "no-such-session");
+                this.analyticsService.getAiInteractionsBySession(CREDENTIALS, "no-such-session", 0, 50);
         assertNotNull(interactions);
         assertTrue(interactions.isEmpty());
     }

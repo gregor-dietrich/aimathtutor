@@ -21,8 +21,8 @@ import org.hibernate.generator.EventType;
  */
 @Entity
 @Table(name = "ai_interactions")
-@NamedQueries({
-        @NamedQuery(name = "AiInteraction.findBySessionId", query = "FROM AiInteractionEntity WHERE sessionId = :s") })
+@NamedQueries({ @NamedQuery(name = "AiInteraction.findBySessionId",
+        query = "FROM AiInteractionEntity WHERE sessionId = :s ORDER BY created ASC, id ASC") })
 public class AiInteractionEntity extends BaseEntity {
     @Nullable
     @Column(name = "session_id")

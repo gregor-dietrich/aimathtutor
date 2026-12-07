@@ -83,7 +83,8 @@ public class GraspableMathService {
     }
 
     /**
-     * Processes a Graspable Math event and updates session statistics. UI thread only.
+     * Processes a Graspable Math event and updates session statistics; the final expression is stored cut to
+     * {@link AppConstants#AI_INPUT_MAX_LENGTH} code points. UI thread only.
      * 
      * @param event
      *            The event to process
@@ -94,7 +95,9 @@ public class GraspableMathService {
     @Transactional
     public void processEvent(final GraspableEventDto event) {
         StoredTextUtil.requireNoNul(event.expressionAfter);
-        LOG.debugf("Processing Graspable Math event: %s", LogUtil.safe(event));
+        LOG.debugf("Processing Graspable Math event: type=%s, session=%s",
+                LogUtil.safe(StoredTextUtil.cut(event.eventType, AppConstants.AI_INPUT_MAX_LENGTH)),
+                LogUtil.safe(event.sessionId));
 
         final var session = this.findOwnSession(event.sessionId);
         if (session == null) {
@@ -110,7 +113,7 @@ public class GraspableMathService {
 
         // Update final expression
         if (event.expressionAfter != null) {
-            session.finalExpression = event.expressionAfter;
+            session.finalExpression = StoredTextUtil.cut(event.expressionAfter, AppConstants.AI_INPUT_MAX_LENGTH);
         }
 
         this.studentSessionRepository.persist(session);
@@ -155,8 +158,9 @@ public class GraspableMathService {
         final String normalizedCurrent = this.normalizeExpression(currentExpression);
         final String normalizedTarget = this.normalizeExpression(targetExpression);
 
-        LOG.debugf("Checking completion: '%s' vs '%s'", LogUtil.safe(normalizedCurrent),
-                LogUtil.safe(normalizedTarget));
+        LOG.debugf("Checking completion: '%s' vs '%s'",
+                LogUtil.safe(StoredTextUtil.cut(normalizedCurrent, AppConstants.AI_INPUT_MAX_LENGTH)),
+                LogUtil.safe(StoredTextUtil.cut(normalizedTarget, AppConstants.AI_INPUT_MAX_LENGTH)));
 
         // Direct string comparison after normalization
         return normalizedCurrent.equals(normalizedTarget);

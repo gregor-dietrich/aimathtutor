@@ -52,7 +52,6 @@ public class CommentsPanel extends VerticalLayout {
      */
     private final Long currentUserId;
     private final String datePattern;
-    private static final int PAGE_SIZE = 50;
     private static final int REPLIES_PER_THREAD = 3;
 
     private final Div commentsContainer = new Div();
@@ -153,8 +152,8 @@ public class CommentsPanel extends VerticalLayout {
         final var commentService = this.getCommentService();
         final int requestId = ++this.loadRequestId;
         AsyncDataLoader.load(
-                () -> commentService.listCommentThreads(credentials, this.exerciseId, page, PAGE_SIZE,
-                        REPLIES_PER_THREAD),
+                () -> commentService.listCommentThreads(credentials, this.exerciseId, page,
+                        AppConstants.DEFAULT_PAGE_SIZE, REPLIES_PER_THREAD),
                 this, threads -> this.onLoaded(requestId, page, threads), () -> this.onLoadFailed(requestId, page),
                 "Failed to load comments");
         // Set only once the load has started; its callbacks go through ui.access, which never runs them inside this
@@ -221,7 +220,7 @@ public class CommentsPanel extends VerticalLayout {
         }
 
         // Add load more button if we got full page
-        if (threads.size() >= PAGE_SIZE) {
+        if (threads.size() >= AppConstants.DEFAULT_PAGE_SIZE) {
             final Button button = new Button("Load More Comments");
             button.setDisableOnClick(true);
             // Ignored while another load runs: that load, or the reload queued behind it, replaces or re-enables
