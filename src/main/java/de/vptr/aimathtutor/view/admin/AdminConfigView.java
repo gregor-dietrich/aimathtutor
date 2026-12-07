@@ -91,14 +91,11 @@ public class AdminConfigView extends AbstractAdminView {
     }
 
     /**
-     * Shows the title and a loading placeholder, and starts loading the settings once the view is attached.
+     * Shows the title and a loading placeholder.
      */
     @Override
     protected void buildUi() {
         this.showLoading();
-        if (this.isAttached()) {
-            this.loadConfig();
-        }
     }
 
     @Override

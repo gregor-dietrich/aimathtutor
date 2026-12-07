@@ -9,6 +9,7 @@ import static org.mockito.Mockito.when;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -21,6 +22,7 @@ import com.vaadin.flow.router.BeforeEnterEvent;
 
 import de.vptr.aimathtutor.dto.Permission;
 import de.vptr.aimathtutor.dto.UserRankViewDto;
+import de.vptr.aimathtutor.entity.UserRankEntity;
 import de.vptr.aimathtutor.service.UserRankService;
 import de.vptr.aimathtutor.service.security.AuthService;
 import de.vptr.aimathtutor.view.LoginView;
@@ -55,18 +57,25 @@ class AbstractAdminViewTest {
     private final BeforeEnterEvent beforeEnter = mock(BeforeEnterEvent.class);
     private final AfterNavigationEvent afterNavigation = mock(AfterNavigationEvent.class);
 
+    private AutoCloseable mocks;
+
     @BeforeEach
     void setUp() {
-        MockitoAnnotations.openMocks(this);
-        final var rank = mock(UserRankViewDto.class);
-        when(rank.has(Permission.ADMIN_VIEW)).thenReturn(true);
+        this.mocks = MockitoAnnotations.openMocks(this);
+        final var rank = new UserRankViewDto(new UserRankEntity());
+        rank.set(Permission.ADMIN_VIEW, true);
         when(this.userRankService.getCurrentUserRank()).thenReturn(rank);
         when(this.authService.isAuthenticated()).thenReturn(true);
     }
 
+    @AfterEach
+    void tearDown() throws Exception {
+        this.mocks.close();
+    }
+
     @Test
-    @DisplayName("builds the UI, then loads the data, on the first navigation")
-    void testNavigation_buildsThenLoads() {
+    @DisplayName("beforeEnter builds the UI and afterNavigation loads the data")
+    void testNavigation_buildsAndLoads() {
         this.view.beforeEnter(this.beforeEnter);
         this.view.afterNavigation(this.afterNavigation);
 
@@ -74,8 +83,8 @@ class AbstractAdminViewTest {
     }
 
     @Test
-    @DisplayName("loads the data again after a navigation that reuses the instance")
-    void testNavigation_reusedInstanceLoadsAgain() {
+    @DisplayName("builds and loads again on every further navigation to the same instance")
+    void testNavigation_reusedInstanceBuildsAndLoadsAgain() {
         this.view.beforeEnter(this.beforeEnter);
         this.view.afterNavigation(this.afterNavigation);
         this.view.beforeEnter(this.beforeEnter);

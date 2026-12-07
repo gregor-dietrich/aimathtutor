@@ -44,7 +44,6 @@ public class AdminSessionView extends AbstractAdminView {
     private transient DateTimeFormatterUtil dateTimeFormatter;
 
     private transient String sessionId;
-    private transient StudentSessionViewDto session;
 
     private transient Span headerSubtitle;
     private transient Badge statusBadge;
@@ -204,33 +203,27 @@ public class AdminSessionView extends AbstractAdminView {
         final var id = this.sessionId;
         final var build = this.buildId;
         AsyncDataLoader.load(() -> {
-            this.session = this.analyticsService.getSessionBySessionId(credentials, id);
-            if (this.session == null) {
-                return null;
-            }
-            return this.analyticsService.getAiInteractionsBySession(credentials, id, 0, AppConstants.DEFAULT_PAGE_SIZE);
-        }, this, interactions -> {
+            final var session = this.analyticsService.getSessionBySessionId(credentials, id);
+            return session == null ? null : new SessionDetails(session, this.analyticsService
+                    .getAiInteractionsBySession(credentials, id, 0, AppConstants.DEFAULT_PAGE_SIZE));
+        }, this, details -> {
             if (build != this.buildId) {
                 return;
             }
-            if (interactions == null) {
+            if (details == null) {
                 NotificationUtil.showError("Session not found");
                 this.getUI().ifPresent(ui -> ui.navigate(AdminSessionsView.class));
                 return;
             }
-            this.updateSessionInfo();
-            this.updateInteractionsGrid(interactions);
+            this.updateHeader(details.session());
+            this.updateMetricCards(details.session());
+            this.updateDetailCards(details.session());
+            this.updateInteractionsGrid(details.interactions());
         }, "Failed to load session details");
     }
 
-    private void updateSessionInfo() {
-        if (this.session == null) {
-            return;
-        }
-
-        this.updateHeader(this.session);
-        this.updateMetricCards(this.session);
-        this.updateDetailCards(this.session);
+    /** A session with its first page of interactions, read by one load so that both belong to the same session. */
+    private record SessionDetails(StudentSessionViewDto session, List<AiInteractionViewDto> interactions) {
     }
 
     private void updateHeader(final StudentSessionViewDto session) {

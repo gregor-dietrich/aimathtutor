@@ -106,13 +106,13 @@ public abstract class AbstractAdminView extends VerticalLayout implements Before
 
     /**
      * Starts the view's data loads. It runs after every navigation to the view, also one that reuses the instance
-     * (where {@code onAttach} does not run again), so after every {@link #buildUi()}. A view must not start its page's
-     * load in {@code onAttach}.
+     * (where {@code onAttach} does not run again). A view must not start its page's load in {@code onAttach} or
+     * {@link #buildUi()}.
      */
     protected abstract void loadData();
 
     @Override
-    public void afterNavigation(final AfterNavigationEvent event) {
+    public final void afterNavigation(final AfterNavigationEvent event) {
         this.loadData();
     }
 
