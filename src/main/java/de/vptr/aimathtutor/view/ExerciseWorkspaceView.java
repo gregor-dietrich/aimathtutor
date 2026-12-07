@@ -470,7 +470,8 @@ public class ExerciseWorkspaceView extends HorizontalLayout implements BeforeEnt
      * signature from graspable-math-init.js
      */
     @ClientCallable
-    public void onMathAction(final String eventType, final String expressionBefore, final String expressionAfter) {
+    public void onMathAction(@Nullable final String eventType, @Nullable final String expressionBefore,
+            @Nullable final String expressionAfter) {
         final var userId = this.resolveUserId();
         if (userId == null) {
             return;

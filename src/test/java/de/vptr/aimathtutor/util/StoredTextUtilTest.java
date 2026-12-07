@@ -132,6 +132,12 @@ class StoredTextUtilTest {
     }
 
     @Test
+    @DisplayName("cutBrowserText answers a null, which only a crafted client sends, with an empty text")
+    void cutBrowserText_turnsNullIntoEmptyText() {
+        assertEquals("", StoredTextUtil.cutBrowserText(null));
+    }
+
+    @Test
     @DisplayName("cutBrowserText never splits a surrogate pair at the bound")
     void cutBrowserText_keepsSurrogatePairWhole() {
         final var emoji = Character.toString(0x1F600);

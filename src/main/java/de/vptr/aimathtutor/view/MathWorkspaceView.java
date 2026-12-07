@@ -26,6 +26,7 @@ import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.textfield.TextField;
 import com.vaadin.flow.data.value.ValueChangeMode;
+import com.vaadin.flow.function.SerializableRunnable;
 import com.vaadin.flow.router.BeforeEnterEvent;
 import com.vaadin.flow.router.BeforeEnterObserver;
 import com.vaadin.flow.router.Route;
@@ -271,7 +272,8 @@ public class MathWorkspaceView extends HorizontalLayout implements BeforeEnterOb
      * backend.
      */
     @ClientCallable
-    public void onMathAction(final String eventType, final String expressionBefore, final String expressionAfter) {
+    public void onMathAction(@Nullable final String eventType, @Nullable final String expressionBefore,
+            @Nullable final String expressionAfter) {
         LOG.debugf("Math action: type=%s, before=%s, after=%s",
                 LogUtil.safe(StoredTextUtil.cut(eventType, AppConstants.AI_INPUT_MAX_LENGTH)),
                 LogUtil.safe(StoredTextUtil.cut(expressionBefore, AppConstants.AI_INPUT_MAX_LENGTH)),
@@ -442,13 +444,14 @@ public class MathWorkspaceView extends HorizontalLayout implements BeforeEnterOb
 
         // Buttons
         final var cancelButton = new Button("Cancel", e -> dialog.close());
-        final var loadButton = new Button("Load Problem", e -> {
+        final SerializableRunnable load = () -> {
             final String expression = expressionField.getValue().trim();
             if (!expression.isEmpty()) {
                 this.loadCustomProblem(expression);
                 dialog.close();
             }
-        });
+        };
+        final var loadButton = new Button("Load Problem", e -> load.run());
         loadButton.addThemeVariants(ButtonVariant.PRIMARY);
         loadButton.setEnabled(false);
 
@@ -457,12 +460,7 @@ public class MathWorkspaceView extends HorizontalLayout implements BeforeEnterOb
         });
 
         // Allow Enter to submit
-        expressionField.addKeyPressListener(Key.ENTER, e -> {
-            if (!expressionField.isEmpty()) {
-                this.loadCustomProblem(expressionField.getValue().trim());
-                dialog.close();
-            }
-        });
+        expressionField.addKeyPressListener(Key.ENTER, e -> load.run());
 
         dialog.getFooter().add(cancelButton, loadButton);
         dialog.open();

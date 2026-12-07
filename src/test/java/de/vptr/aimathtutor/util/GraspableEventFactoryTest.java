@@ -36,4 +36,14 @@ class GraspableEventFactoryTest {
         assertEquals(before, event.expressionBefore);
         assertEquals(after, event.expressionAfter);
     }
+
+    @Test
+    @DisplayName("createMathActionEvent keeps an empty text for each null a crafted client sent")
+    void createMathActionEvent_turnsNullsIntoEmptyTexts() {
+        final var event = GraspableEventFactory.createMathActionEvent(null, null, null, null);
+
+        assertEquals("", event.eventType);
+        assertEquals("", event.expressionBefore);
+        assertEquals("", event.expressionAfter);
+    }
 }

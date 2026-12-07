@@ -1,6 +1,7 @@
 package de.vptr.aimathtutor;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -56,10 +57,13 @@ class RequestBodyLimitTest {
 
     private int post(final int length) throws IOException, InterruptedException {
         final var base = Objects.requireNonNull(this.root);
-        try (final var client = HttpClient.newBuilder().cookieHandler(new CookieManager())
-                .connectTimeout(Duration.ofSeconds(10)).build()) {
+        final var cookies = new CookieManager();
+        try (final var client =
+                HttpClient.newBuilder().cookieHandler(cookies).connectTimeout(Duration.ofSeconds(10)).build()) {
+            // The page itself may fail without a frontend bundle; only the session it starts matters here.
             client.send(HttpRequest.newBuilder(base.resolve("login")).timeout(Duration.ofSeconds(10)).GET().build(),
                     HttpResponse.BodyHandlers.discarding());
+            assertFalse(cookies.getCookieStore().getCookies().isEmpty(), "the sign-in page should start a session");
             final var request = HttpRequest.newBuilder(base.resolve("?v-r=uidl&v-uiId=0"))
                     .timeout(Duration.ofSeconds(30)).header("Content-Type", "application/json; charset=UTF-8")
                     .POST(HttpRequest.BodyPublishers.ofString("x".repeat(length))).build();

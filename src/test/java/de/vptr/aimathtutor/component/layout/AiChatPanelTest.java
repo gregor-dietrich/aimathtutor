@@ -24,7 +24,7 @@ import com.vaadin.flow.server.Command;
 
 import de.vptr.aimathtutor.util.AppConstants;
 
-@DisplayName("AiChatPanel typing indicator")
+@DisplayName("AiChatPanel")
 class AiChatPanelTest {
 
     /** Held in a field: {@code UI.setCurrent} keeps only a weak reference. */
