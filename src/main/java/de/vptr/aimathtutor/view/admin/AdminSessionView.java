@@ -65,6 +65,7 @@ public class AdminSessionView extends AbstractAdminView {
     private transient Grid<AiInteractionViewDto> interactionsGrid;
     private transient Button loadMoreButton;
     private transient int lastLoadedPage;
+    private transient int buildId;
 
     /**
      * Constructs the AdminSessionView with scrollable full-width layout.
@@ -95,6 +96,8 @@ public class AdminSessionView extends AbstractAdminView {
 
     @Override
     protected void buildUi() {
+        // A load started for the page this replaces finds another buildId and drops its result
+        this.buildId++;
         this.removeAll();
 
         // Header
@@ -202,14 +205,18 @@ public class AdminSessionView extends AbstractAdminView {
 
     private void loadSessionDetails() {
         final var credentials = this.authService.currentSessionCredentials();
+        final var id = this.sessionId;
+        final var build = this.buildId;
         AsyncDataLoader.load(() -> {
-            this.session = this.analyticsService.getSessionBySessionId(credentials, this.sessionId);
+            this.session = this.analyticsService.getSessionBySessionId(credentials, id);
             if (this.session == null) {
                 return null;
             }
-            return this.analyticsService.getAiInteractionsBySession(credentials, this.sessionId, 0,
-                    AppConstants.DEFAULT_PAGE_SIZE);
+            return this.analyticsService.getAiInteractionsBySession(credentials, id, 0, AppConstants.DEFAULT_PAGE_SIZE);
         }, this, interactions -> {
+            if (build != this.buildId) {
+                return;
+            }
             if (interactions == null) {
                 NotificationUtil.showError("Session not found");
                 this.getUI().ifPresent(ui -> ui.navigate(AdminSessionsView.class));
@@ -264,11 +271,14 @@ public class AdminSessionView extends AbstractAdminView {
     private void loadMoreInteractions() {
         final var credentials = this.authService.currentSessionCredentials();
         final var page = this.lastLoadedPage + 1;
-        // The grid is the loader's component: a result for a grid that buildUi has replaced since is dropped
-        final var grid = this.interactionsGrid;
-        AsyncDataLoader.load(() -> this.analyticsService.getAiInteractionsBySession(credentials, this.sessionId, page,
-                AppConstants.DEFAULT_PAGE_SIZE), grid, interactions -> {
-                    grid.getListDataView().addItems(interactions);
+        final var id = this.sessionId;
+        final var build = this.buildId;
+        AsyncDataLoader.load(() -> this.analyticsService.getAiInteractionsBySession(credentials, id, page,
+                AppConstants.DEFAULT_PAGE_SIZE), this, interactions -> {
+                    if (build != this.buildId) {
+                        return;
+                    }
+                    this.interactionsGrid.getListDataView().addItems(interactions);
                     this.showLoaded(page, interactions.size());
                 }, () -> this.loadMoreButton.setEnabled(true), "Failed to load more interactions");
     }
