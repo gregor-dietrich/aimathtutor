@@ -2,6 +2,7 @@ package de.vptr.aimathtutor.view;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
@@ -24,6 +25,7 @@ import de.vptr.aimathtutor.entity.UserEntity;
 import de.vptr.aimathtutor.service.ThemeService;
 import de.vptr.aimathtutor.service.UserService;
 import de.vptr.aimathtutor.service.security.AuthService;
+import de.vptr.aimathtutor.util.AsyncDataLoader;
 
 @DisplayName("UserSettingsView")
 class UserSettingsViewTest {
@@ -83,6 +85,17 @@ class UserSettingsViewTest {
         this.view.beforeEnter(this.beforeEnter);
         this.view.afterNavigation(this.afterNavigation);
         verify(this.userService, timeout(LOAD_TIMEOUT_MS).times(2)).getSettings(this.credentials);
+    }
+
+    @Test
+    @DisplayName("beforeEnter alone starts no load")
+    void testBeforeEnter_startsNoLoad() {
+        // The static mock sees the test thread's calls, which is where a view starts a load.
+        try (var loader = mockStatic(AsyncDataLoader.class)) {
+            this.view.beforeEnter(this.beforeEnter);
+
+            loader.verifyNoInteractions();
+        }
     }
 
     @Test

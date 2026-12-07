@@ -1,9 +1,9 @@
 package de.vptr.aimathtutor.view;
 
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import org.junit.jupiter.api.AfterEach;
@@ -20,6 +20,7 @@ import com.vaadin.flow.router.BeforeEnterEvent;
 import de.vptr.aimathtutor.service.ExerciseService;
 import de.vptr.aimathtutor.service.LessonService;
 import de.vptr.aimathtutor.service.security.AuthService;
+import de.vptr.aimathtutor.util.AsyncDataLoader;
 
 @DisplayName("LessonsView")
 class LessonsViewTest {
@@ -79,8 +80,11 @@ class LessonsViewTest {
     @Test
     @DisplayName("beforeEnter alone starts no load")
     void testBeforeEnter_startsNoLoad() {
-        this.view.beforeEnter(this.beforeEnter);
+        // The static mock sees the test thread's calls, which is where a view starts a load.
+        try (var loader = mockStatic(AsyncDataLoader.class)) {
+            this.view.beforeEnter(this.beforeEnter);
 
-        verifyNoInteractions(this.lessonService, this.exerciseService);
+            loader.verifyNoInteractions();
+        }
     }
 }

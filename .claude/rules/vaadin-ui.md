@@ -23,10 +23,11 @@ This file adds how views are built here.
   the base class calls after every navigation, also one that reuses the
   instance, and never in `onAttach`: the router does not attach a reused
   instance again.
-- **A user view that loads its page's data** (`LessonsView`,
-  `UserSettingsView`) implements `AfterNavigationObserver` and starts the load
-  in `afterNavigation`, for the same reason. A `buildUi()` that `beforeEnter`
-  runs on every navigation removes what the earlier one built.
+- **A user view whose `beforeEnter` builds its page on every navigation**
+  (`LessonsView`, `UserSettingsView`) implements `AfterNavigationObserver` and
+  starts its page's load in `afterNavigation`, for the same reason; its
+  `buildUi()` first removes what the earlier navigation built. A view that
+  builds its page once (`MathWorkspaceView`) keeps its `onAttach` work.
 - **User messages** go through `NotificationUtil` (`showSuccess`,
   `showError`, `showWarning`, `showInfo`), not `Notification.show`.
 - **A write that runs on the UI thread** goes through
