@@ -15,6 +15,8 @@ import com.vaadin.flow.component.textfield.TextField;
 import com.vaadin.flow.data.binder.Binder;
 import com.vaadin.flow.data.binder.Setter;
 import com.vaadin.flow.function.ValueProvider;
+import com.vaadin.flow.router.AfterNavigationEvent;
+import com.vaadin.flow.router.AfterNavigationObserver;
 import com.vaadin.flow.router.BeforeEnterEvent;
 import com.vaadin.flow.router.BeforeEnterObserver;
 
@@ -34,8 +36,14 @@ import de.vptr.aimathtutor.view.LoginView;
  * Subclasses should call {@code super.beforeEnter(event)} at the start of their own {@code beforeEnter} override, or
  * rely on the default behaviour which verifies the user is authenticated and authorised before initialising the view.
  * </p>
+ *
+ * <p>
+ * The router may reuse an instance for a navigation to the same route: {@code beforeEnter} then builds the UI again,
+ * but {@code onAttach} does not run. A view therefore starts its data loads in {@link #loadData()}, which runs after
+ * every navigation.
+ * </p>
  */
-public abstract class AbstractAdminView extends VerticalLayout implements BeforeEnterObserver {
+public abstract class AbstractAdminView extends VerticalLayout implements BeforeEnterObserver, AfterNavigationObserver {
 
     private static final Logger LOG = Logger.getLogger(AbstractAdminView.class);
 
@@ -67,7 +75,7 @@ public abstract class AbstractAdminView extends VerticalLayout implements Before
     /**
      * Performs authentication and authorization checks before the view is shown. Redirects unauthenticated users to the
      * login page and unauthorised users to the home page. If authorized, triggers the {@link #onBeforeEnter} hook and
-     * {@link #buildUi()}.
+     * {@link #buildUi()}, on a reused instance as well as a new one.
      *
      * @param event
      *            the before-enter navigation event
@@ -95,6 +103,18 @@ public abstract class AbstractAdminView extends VerticalLayout implements Before
      * security checks pass.
      */
     protected abstract void buildUi();
+
+    /**
+     * Starts the view's data loads. It runs after every navigation to the view, also one that reuses the instance
+     * (where {@code onAttach} does not run again). A view must not start its page's load in {@code onAttach} or
+     * {@link #buildUi()}.
+     */
+    protected abstract void loadData();
+
+    @Override
+    public final void afterNavigation(final AfterNavigationEvent event) {
+        this.loadData();
+    }
 
     /**
      * Checks authentication and authorization. Returns {@code true} if the user may proceed, otherwise forwards the

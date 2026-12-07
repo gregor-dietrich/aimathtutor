@@ -12,7 +12,6 @@ import jakarta.inject.Inject;
 import org.jboss.logging.Logger;
 import org.vaadin.lineawesome.LineAwesomeIcon;
 
-import com.vaadin.flow.component.AttachEvent;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.checkbox.Checkbox;
@@ -88,8 +87,7 @@ public class AdminUsersView extends AbstractAdminView {
     }
 
     @Override
-    protected void onAttach(final AttachEvent event) {
-        super.onAttach(event);
+    protected void loadData() {
         this.loadRanksAndUsersAsync();
     }
 

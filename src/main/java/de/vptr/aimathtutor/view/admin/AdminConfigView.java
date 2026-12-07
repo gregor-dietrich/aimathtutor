@@ -12,7 +12,6 @@ import jakarta.inject.Inject;
 
 import org.jboss.logging.Logger;
 
-import com.vaadin.flow.component.AttachEvent;
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.DetachEvent;
 import com.vaadin.flow.component.button.Button;
@@ -92,19 +91,15 @@ public class AdminConfigView extends AbstractAdminView {
     }
 
     /**
-     * Shows the title and a loading placeholder, and starts loading the settings once the view is attached.
+     * Shows the title and a loading placeholder.
      */
     @Override
     protected void buildUi() {
         this.showLoading();
-        if (this.isAttached()) {
-            this.loadConfig();
-        }
     }
 
     @Override
-    protected void onAttach(final AttachEvent event) {
-        super.onAttach(event);
+    protected void loadData() {
         this.loadConfig();
     }
 

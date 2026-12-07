@@ -9,7 +9,6 @@ import java.util.Map;
 import jakarta.annotation.Nullable;
 import jakarta.inject.Inject;
 
-import com.vaadin.flow.component.AttachEvent;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.H2;
 import com.vaadin.flow.component.html.Span;
@@ -75,8 +74,7 @@ public class AdminDashboardView extends AbstractAdminView {
     private transient VerticalLayout topStudentsContainer;
 
     @Override
-    protected void onAttach(final AttachEvent event) {
-        super.onAttach(event);
+    protected void loadData() {
         this.loadDashboardData();
     }
 

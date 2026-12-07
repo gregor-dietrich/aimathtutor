@@ -5,7 +5,6 @@ import jakarta.annotation.Nullable;
 import org.jboss.logging.Logger;
 import org.vaadin.lineawesome.LineAwesomeIcon;
 
-import com.vaadin.flow.component.AttachEvent;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.checkbox.Checkbox;
@@ -65,8 +64,7 @@ public class AdminUserRanksView extends AbstractAdminView {
     }
 
     @Override
-    protected void onAttach(final AttachEvent event) {
-        super.onAttach(event);
+    protected void loadData() {
         this.loadRanksAsync();
     }
 

@@ -19,7 +19,10 @@ This file adds how views are built here.
   enforce authentication; views add no security annotations.
 - **Admin views** extend `AbstractAdminView`; a search button's call runs
   through its `loadSearch`, and a dialog's required name field comes from its
-  `createNameField`.
+  `createNameField`. A view starts its page's data loads in `loadData()`, which
+  the base class calls after every navigation, also one that reuses the
+  instance, and never in `onAttach`: the router does not attach a reused
+  instance again.
 - **User messages** go through `NotificationUtil` (`showSuccess`,
   `showError`, `showWarning`, `showInfo`), not `Notification.show`.
 - **A write that runs on the UI thread** goes through
