@@ -404,6 +404,10 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
   an empty text. A view keeps and
   compares these texts only cut, the completion check included: after a math
   action it keeps the event's fields, not the arguments of `onMathAction`. The
+  check strips whitespace after the cut, so an expression over the bound that
+  is mostly whitespace no longer matches its target. The canvas sends none
+  (gmath's `to_ascii` puts at most a space after a function name, measured on
+  3.5.16), so only a crafted client's own completion is affected. The
   chat field and the custom-problem field set the same number as their maximum
   length, which the browser enforces in UTF-16 units, so there only a crafted
   client's text is cut; a math action's expressions have no limit in the
