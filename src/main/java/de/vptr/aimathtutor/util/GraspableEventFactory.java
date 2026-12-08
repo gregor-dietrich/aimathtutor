@@ -13,24 +13,26 @@ public final class GraspableEventFactory {
     }
 
     /**
-     * Creates a math action event with the given parameters.
+     * Creates a math action event with the given parameters. The event keeps the three texts a browser sent cut, and an
+     * empty text for a {@code null} (see {@link StoredTextUtil#cutBrowserText(String)}).
      *
      * @param eventType
-     *            the type of action
+     *            the type of action, as the browser sent it
      * @param expressionBefore
-     *            the expression before the action
+     *            the expression before the action, as the browser sent it
      * @param expressionAfter
-     *            the expression after the action
+     *            the expression after the action, as the browser sent it
      * @param studentId
      *            the student ID (may be null)
      * @return the created event
      */
-    public static GraspableEventDto createMathActionEvent(final String eventType, final String expressionBefore,
-            final String expressionAfter, @Nullable final Long studentId) {
+    public static GraspableEventDto createMathActionEvent(@Nullable final String eventType,
+            @Nullable final String expressionBefore, @Nullable final String expressionAfter,
+            @Nullable final Long studentId) {
         final var event = new GraspableEventDto();
-        event.eventType = eventType;
-        event.expressionBefore = expressionBefore;
-        event.expressionAfter = expressionAfter;
+        event.eventType = StoredTextUtil.cutBrowserText(eventType);
+        event.expressionBefore = StoredTextUtil.cutBrowserText(expressionBefore);
+        event.expressionAfter = StoredTextUtil.cutBrowserText(expressionAfter);
         event.studentId = studentId;
         return event;
     }

@@ -124,7 +124,9 @@ public final class AppConstants {
 
     /**
      * Length, in code points, to which {@link StoredTextUtil#cut(String, int)} cuts each text for a prompt, and
-     * browser-supplied text wherever the app stores or logs a copy of it.
+     * browser-supplied text wherever the app stores or logs a copy of it. A view keeps a math action's texts, a chat
+     * question and a custom problem's expression cut to it ({@link StoredTextUtil#cutBrowserText(String)}), and the
+     * chat field and the custom-problem field set it as their maximum length.
      */
     public static final int AI_INPUT_MAX_LENGTH = 2000;
 

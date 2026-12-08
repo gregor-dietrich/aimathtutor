@@ -470,7 +470,8 @@ public class ExerciseWorkspaceView extends HorizontalLayout implements BeforeEnt
      * signature from graspable-math-init.js
      */
     @ClientCallable
-    public void onMathAction(final String eventType, final String expressionBefore, final String expressionAfter) {
+    public void onMathAction(@Nullable final String eventType, @Nullable final String expressionBefore,
+            @Nullable final String expressionAfter) {
         final var userId = this.resolveUserId();
         if (userId == null) {
             return;
@@ -481,10 +482,9 @@ public class ExerciseWorkspaceView extends HorizontalLayout implements BeforeEnt
                 LogUtil.safe(StoredTextUtil.cut(expressionBefore, AppConstants.AI_INPUT_MAX_LENGTH)),
                 LogUtil.safe(StoredTextUtil.cut(expressionAfter, AppConstants.AI_INPUT_MAX_LENGTH)));
 
-        this.currentExpression = expressionAfter;
-
         final var event =
                 GraspableEventFactory.createMathActionEvent(eventType, expressionBefore, expressionAfter, userId);
+        this.currentExpression = event.expressionAfter;
         event.exerciseId = this.exerciseId;
         event.sessionId = this.currentSessionId;
         event.correct = true;
@@ -495,7 +495,7 @@ public class ExerciseWorkspaceView extends HorizontalLayout implements BeforeEnt
         final boolean wasAlreadySolved = this.problemSolved;
 
         if (!wasAlreadySolved) {
-            final boolean completionRefused = this.completeIfSolved(event, expressionAfter);
+            final boolean completionRefused = this.completeIfSolved(event);
             if (completionRefused) {
                 return;
             }
@@ -520,9 +520,9 @@ public class ExerciseWorkspaceView extends HorizontalLayout implements BeforeEnt
      *
      * @return true only if marking the session complete was refused, so the action must not be processed further
      */
-    private boolean completeIfSolved(final GraspableEventDto event, final String expressionAfter) {
+    private boolean completeIfSolved(final GraspableEventDto event) {
         if (this.exercise.graspableTargetExpression == null || this.exercise.graspableTargetExpression.isBlank()
-                || !this.graspableMathService.checkCompletion(expressionAfter,
+                || !this.graspableMathService.checkCompletion(event.expressionAfter,
                         this.exercise.graspableTargetExpression)) {
             return false;
         }

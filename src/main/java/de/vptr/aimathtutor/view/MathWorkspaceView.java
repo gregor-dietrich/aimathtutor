@@ -26,6 +26,7 @@ import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.textfield.TextField;
 import com.vaadin.flow.data.value.ValueChangeMode;
+import com.vaadin.flow.function.SerializableRunnable;
 import com.vaadin.flow.router.BeforeEnterEvent;
 import com.vaadin.flow.router.BeforeEnterObserver;
 import com.vaadin.flow.router.Route;
@@ -271,7 +272,8 @@ public class MathWorkspaceView extends HorizontalLayout implements BeforeEnterOb
      * backend.
      */
     @ClientCallable
-    public void onMathAction(final String eventType, final String expressionBefore, final String expressionAfter) {
+    public void onMathAction(@Nullable final String eventType, @Nullable final String expressionBefore,
+            @Nullable final String expressionAfter) {
         LOG.debugf("Math action: type=%s, before=%s, after=%s",
                 LogUtil.safe(StoredTextUtil.cut(eventType, AppConstants.AI_INPUT_MAX_LENGTH)),
                 LogUtil.safe(StoredTextUtil.cut(expressionBefore, AppConstants.AI_INPUT_MAX_LENGTH)),
@@ -282,10 +284,9 @@ public class MathWorkspaceView extends HorizontalLayout implements BeforeEnterOb
             return;
         }
 
-        this.currentExpression = expressionAfter;
-
         final var event =
                 GraspableEventFactory.createMathActionEvent(eventType, expressionBefore, expressionAfter, userId);
+        this.currentExpression = event.expressionAfter;
         event.sessionId = this.sessionId;
 
         // Add action to conversation context
@@ -296,7 +297,7 @@ public class MathWorkspaceView extends HorizontalLayout implements BeforeEnterOb
             return;
         }
 
-        this.completeIfSolved(event, expressionAfter);
+        this.completeIfSolved(event);
         this.requestAiFeedback(event, userId);
     }
 
@@ -304,9 +305,9 @@ public class MathWorkspaceView extends HorizontalLayout implements BeforeEnterOb
      * Checks the action against the target expression (if one is set) and, on completion, marks the event complete,
      * shows the success notification and clears the target so it is not checked again.
      */
-    private void completeIfSolved(final GraspableEventDto event, final String expressionAfter) {
+    private void completeIfSolved(final GraspableEventDto event) {
         if (this.targetExpression == null || this.targetExpression.isBlank()
-                || !this.graspableMathService.checkCompletion(expressionAfter, this.targetExpression)) {
+                || !this.graspableMathService.checkCompletion(event.expressionAfter, this.targetExpression)) {
             return;
         }
         event.isComplete = true;
@@ -435,6 +436,7 @@ public class MathWorkspaceView extends HorizontalLayout implements BeforeEnterOb
         expressionField.setWidthFull();
         expressionField.setPlaceholder("e.g., 2x+5=15");
         expressionField.setValueChangeMode(ValueChangeMode.EAGER);
+        expressionField.setMaxLength(AppConstants.AI_INPUT_MAX_LENGTH);
         expressionField.focus();
 
         layout.add(instructions, expressionField);
@@ -442,13 +444,14 @@ public class MathWorkspaceView extends HorizontalLayout implements BeforeEnterOb
 
         // Buttons
         final var cancelButton = new Button("Cancel", e -> dialog.close());
-        final var loadButton = new Button("Load Problem", e -> {
+        final SerializableRunnable load = () -> {
             final String expression = expressionField.getValue().trim();
             if (!expression.isEmpty()) {
                 this.loadCustomProblem(expression);
                 dialog.close();
             }
-        });
+        };
+        final var loadButton = new Button("Load Problem", e -> load.run());
         loadButton.addThemeVariants(ButtonVariant.PRIMARY);
         loadButton.setEnabled(false);
 
@@ -457,12 +460,7 @@ public class MathWorkspaceView extends HorizontalLayout implements BeforeEnterOb
         });
 
         // Allow Enter to submit
-        expressionField.addKeyPressListener(Key.ENTER, e -> {
-            if (!expressionField.isEmpty()) {
-                this.loadCustomProblem(expressionField.getValue().trim());
-                dialog.close();
-            }
-        });
+        expressionField.addKeyPressListener(Key.ENTER, e -> load.run());
 
         dialog.getFooter().add(cancelButton, loadButton);
         dialog.open();
@@ -479,7 +477,8 @@ public class MathWorkspaceView extends HorizontalLayout implements BeforeEnterOb
     /**
      * Loads a custom problem into the Graspable Math canvas.
      */
-    private void loadCustomProblem(final String expression) {
+    private void loadCustomProblem(final String browserExpression) {
+        final var expression = StoredTextUtil.cutBrowserText(browserExpression);
         final var ui = this.getUI().orElse(null);
         if (ui == null) {
             return;

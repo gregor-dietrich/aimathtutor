@@ -118,7 +118,7 @@ To add JVM options to either published image, set `JDK_JAVA_OPTIONS` (for
 example, `-e JDK_JAVA_OPTIONS="-Xmx512m"` with `docker run`). With Compose,
 put `JDK_JAVA_OPTIONS=-Xmx512m` in `.env`. Java runs directly as PID 1, with
 no JVM arguments of its own in the image's entrypoint. Java prints the value of
-`JDK_JAVA_OPTIONS` to the container log, so use it for JVM tuning only and keep
+`JDK_JAVA_OPTIONS` to the container log, so never put a secret in it: keep
 secrets in `.env` properties.
 
 ### Using Docker Compose

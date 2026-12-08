@@ -1,12 +1,15 @@
 package de.vptr.aimathtutor.util;
 
+import java.util.Objects;
+
 import jakarta.annotation.Nullable;
 import jakarta.validation.ValidationException;
 
 /**
  * Checks and cleans user text before it is stored. PostgreSQL text cannot hold U+0000, so refusing it here turns it
  * into a refusal with a message instead of an unexpected database failure. {@link #cut(String, int)} also cuts the copy
- * of a text that goes into a prompt or a log line, which is never stored.
+ * of a text that goes into a prompt or a log line, which is never stored, and {@link #cutBrowserText(String)} a math
+ * action's texts, a chat question and a custom problem's expression before a view keeps them.
  */
 public final class StoredTextUtil {
 
@@ -89,6 +92,19 @@ public final class StoredTextUtil {
         }
         final var prefix = prefix(text, maxLength);
         return prefix.length() == text.length() ? text : prefix + TRUNCATION_MARKER;
+    }
+
+    /**
+     * A text a browser sent, as the server keeps it: cut to {@link AppConstants#AI_INPUT_MAX_LENGTH} code points, with
+     * {@code ...[truncated]} ending a cut text (see {@link #cut(String, int)}).
+     *
+     * @param text
+     *            the text the browser sent; {@code null} only from a crafted client
+     * @return the text itself if it is within the bound, an empty text for {@code null}, otherwise its first code
+     *         points followed by the marker
+     */
+    public static String cutBrowserText(@Nullable final String text) {
+        return Objects.requireNonNullElse(cut(text, AppConstants.AI_INPUT_MAX_LENGTH), "");
     }
 
     /**

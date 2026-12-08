@@ -3,6 +3,7 @@ package de.vptr.aimathtutor.util;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import jakarta.validation.ValidationException;
@@ -111,5 +112,37 @@ class StoredTextUtilTest {
         final var once = StoredTextUtil.cut("abcdef", 3);
 
         assertEquals(once, StoredTextUtil.cut(once, 3));
+    }
+
+    @Test
+    @DisplayName("cutBrowserText keeps a text of exactly 2000 code points, as the same instance")
+    void cutBrowserText_keepsTextAtTheBound() {
+        final var text = "a".repeat(AppConstants.AI_INPUT_MAX_LENGTH);
+
+        assertSame(text, StoredTextUtil.cutBrowserText(text));
+    }
+
+    @Test
+    @DisplayName("cutBrowserText cuts a text of 2001 code points and ends it with the marker")
+    void cutBrowserText_cutsTextOverTheBound() {
+        final var text = "a".repeat(AppConstants.AI_INPUT_MAX_LENGTH) + "b";
+
+        assertEquals("a".repeat(AppConstants.AI_INPUT_MAX_LENGTH) + "...[truncated]",
+                StoredTextUtil.cutBrowserText(text));
+    }
+
+    @Test
+    @DisplayName("cutBrowserText answers a null, which only a crafted client sends, with an empty text")
+    void cutBrowserText_turnsNullIntoEmptyText() {
+        assertEquals("", StoredTextUtil.cutBrowserText(null));
+    }
+
+    @Test
+    @DisplayName("cutBrowserText never splits a surrogate pair at the bound")
+    void cutBrowserText_keepsSurrogatePairWhole() {
+        final var emoji = Character.toString(0x1F600);
+        final var kept = "a".repeat(AppConstants.AI_INPUT_MAX_LENGTH - 1) + emoji;
+
+        assertEquals(kept + "...[truncated]", StoredTextUtil.cutBrowserText(kept + "b"));
     }
 }
