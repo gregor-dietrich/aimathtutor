@@ -16,8 +16,6 @@ import java.time.Duration;
 import java.util.Objects;
 import java.util.regex.Pattern;
 
-import jakarta.annotation.Nullable;
-
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -43,7 +41,6 @@ class RequestBodyLimitTest {
             + 5 * 205;
 
     @TestHTTPResource("/")
-    @Nullable
     private URI root;
 
     private static int configuredLimit() throws IOException {
@@ -56,15 +53,15 @@ class RequestBodyLimitTest {
     }
 
     private int post(final int length) throws IOException, InterruptedException {
-        final var base = Objects.requireNonNull(this.root);
         final var cookies = new CookieManager();
         try (final var client =
                 HttpClient.newBuilder().cookieHandler(cookies).connectTimeout(Duration.ofSeconds(10)).build()) {
             // The page itself may fail without a frontend bundle; only the session it starts matters here.
-            client.send(HttpRequest.newBuilder(base.resolve("login")).timeout(Duration.ofSeconds(10)).GET().build(),
+            client.send(
+                    HttpRequest.newBuilder(this.root.resolve("login")).timeout(Duration.ofSeconds(10)).GET().build(),
                     HttpResponse.BodyHandlers.discarding());
             assertFalse(cookies.getCookieStore().getCookies().isEmpty(), "the sign-in page should start a session");
-            final var request = HttpRequest.newBuilder(base.resolve("?v-r=uidl&v-uiId=0"))
+            final var request = HttpRequest.newBuilder(this.root.resolve("?v-r=uidl&v-uiId=0"))
                     .timeout(Duration.ofSeconds(30)).header("Content-Type", "application/json; charset=UTF-8")
                     .POST(HttpRequest.BodyPublishers.ofString("x".repeat(length))).build();
             return client.send(request, HttpResponse.BodyHandlers.discarding()).statusCode();
