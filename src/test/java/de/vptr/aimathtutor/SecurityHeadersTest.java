@@ -13,10 +13,7 @@ import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
-import java.util.Objects;
 import java.util.stream.Stream;
-
-import jakarta.annotation.Nullable;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -37,7 +34,6 @@ import io.quarkus.test.junit.QuarkusTest;
 class SecurityHeadersTest {
 
     @TestHTTPResource("/session-probe")
-    @Nullable
     private URI probeUri;
 
     static Stream<Arguments> headers() {
@@ -58,8 +54,7 @@ class SecurityHeadersTest {
 
     private HttpResponse<String> probe(final String query, final HttpClient.Version version, final String... headers)
             throws IOException, InterruptedException {
-        final var base = Objects.requireNonNull(this.probeUri);
-        final var uri = URI.create(query.isEmpty() ? base.toString() : base + "?" + query);
+        final var uri = URI.create(query.isEmpty() ? this.probeUri.toString() : this.probeUri + "?" + query);
         try (final var client =
                 HttpClient.newBuilder().version(version).connectTimeout(Duration.ofSeconds(10)).build()) {
             final var request = HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(10)).GET();

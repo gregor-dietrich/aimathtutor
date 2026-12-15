@@ -1,8 +1,8 @@
 [devkit]
 url = "ssh://git@git.vptr.de:222/gregor/devkit.git"
 mirror = "https://github.com/gregor-dietrich/devkit.git"
-version = "v0.12.0"
-commit = "6efe55d56a7addf11e5110fc763797052629483c"
+version = "v0.13.0"
+commit = "af8da088e5a21138cffbee94270e5916c793ca9e"
 
 [frontend.min-pins]
 react-router = "7.15.0"

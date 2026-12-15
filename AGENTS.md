@@ -913,7 +913,7 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
 | Checkstyle        | `make lint`                                      | Google Java Style; shared config from devkit, project rules in `checkstyle-project.xml`; alone: `./mvnw checkstyle:check checkstyle:check@project`                 |
 | PMD               | `./mvnw initialize pmd:check`                    | Unused code, complexity, style rules                                                                                                                               |
 | CPD               | `./mvnw pmd:cpd-check`                           | Code duplication detection (DRY). Property `pmd-cpd.minTokens` (devkit parent default 65). CLI override: `-Dpmd-cpd.minTokens=60`. Tokens ≈ lines × 6.             |
-| OWASP dep-check   | `make audit`                                     | Not bound to a phase; CI `security` job runs it. `failBuildOnCVSS=7`. Needs `NVD_API_KEY` from environment or gitignored `.env.build` (not `.env`)                 |
+| OWASP dep-check   | `make audit`                                     | Not bound to a phase; CI `security` job runs it. Fails on any finding, scored or not. Needs `NVD_API_KEY` from environment or gitignored `.env.build` (not `.env`) |
 | License allowlist | `./mvnw license:add-third-party@add-third-party` | Runs at `verify`; fails on a dependency whose license neither the parent's allowlist nor a `pom.xml` append names (`mvn verify` without `-q` lists each)           |
 | Base images       | `make check-base-images`                         | `JAVA_VERSION` matches each tag; the trust store passes the Docker rule. Needs Docker + buildx, `keytool`, network. Run by `make release`, path-filtered CI        |
 
