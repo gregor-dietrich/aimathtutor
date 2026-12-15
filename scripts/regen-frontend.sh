@@ -26,11 +26,15 @@ echo "Regenerating frontend manifest (package.json / package-lock.json)..."
 rm -f package.json package-lock.json
 rm -rf node_modules
 
-"${MVN_CMD}" -q clean compile -Pregen-frontend -Drevision="${REVISION}"
+# npm records no registry URL, whichever registries (global or per scope) the machine configures;
+# normalise_lockfile.py below writes the public ones.
+npm_config_omit_lockfile_registry_resolved=true "${MVN_CMD}" -q clean compile -Pregen-frontend -Drevision="${REVISION}"
 
 if [ ! -f package.json ] || [ ! -f package-lock.json ]; then
     echo "ERROR: frontend manifest was not generated." >&2
     exit 1
 fi
+
+python3 -P -B scripts/normalise_lockfile.py
 
 echo "Frontend manifest regenerated. Review the diff before committing."
