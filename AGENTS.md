@@ -123,10 +123,11 @@ however.
   downloads through the npm registries the machine configures, but sets npm's
   `omit-lockfile-registry-resolved`, so npm records no registry's URL;
   `scripts/normalise_lockfile.py` then writes every registry package's
-  `resolved` as its `https://registry.npmjs.org/` URL, so the file does not
-  depend on who regenerates it. By default, npm swaps that host for the
-  configured registry on install, but never another one. A package that only a
-  private registry has would get a URL that does not exist; none is used today.
+  `resolved` as its `https://registry.npmjs.org/` URL, which
+  `scripts/tests/test_normalise_lockfile.py` checks in the committed file. By
+  default, npm swaps that host for the configured global registry on install,
+  but never another one. A package that only a private registry has would get a
+  URL that does not exist; none is used today.
 - **Frontend installs use `npm ci`** (`vaadin.ci.build`, default `true` in
   devkit's Vaadin parent): builds
   install exactly what `package-lock.json` records and fail when `package.json`

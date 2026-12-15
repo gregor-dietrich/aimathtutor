@@ -90,6 +90,15 @@ class NormaliseLockfileTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.lockfile.read_text(encoding="utf-8"), first)
 
+    def test_committed_lockfile_names_only_the_public_registry(self):
+        packages = json.loads((SCRIPTS.parent / "package-lock.json").read_text(encoding="utf-8"))["packages"]
+        others = [
+            key
+            for key, entry in packages.items()
+            if "integrity" in entry and not entry.get("resolved", "").startswith(PUBLIC)
+        ]
+        self.assertEqual(others, [])
+
     def test_regen_makes_npm_omit_registry_urls_and_normalises_the_lockfile(self):
         """The fake Maven writes the manifest only when npm is told to record no registry URL."""
         shutil.copytree(SCRIPTS, self.root / "scripts", ignore=shutil.ignore_patterns("tests", "__pycache__"))
