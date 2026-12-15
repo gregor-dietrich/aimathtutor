@@ -120,11 +120,13 @@ however.
   machine resolves with the same npm. It moves with the devkit pin and is never
   bumped here by hand; CI reads it from `.devkit/java/vaadin/pom.xml`.
 - **The lockfile names only the public registry:** `make regen-frontend`
-  downloads through the npm registry the machine configures, then
-  `scripts/normalise_lockfile.py` writes the `resolved` URLs that Vaadin
-  dropped, or npm recorded under that registry, as `https://registry.npmjs.org/`
-  ones, so the file does not depend on who regenerates it. npm swaps that host
-  for the configured registry on install, but never another one.
+  downloads through the npm registries the machine configures, but sets npm's
+  `omit-lockfile-registry-resolved`, so npm records no registry's URL;
+  `scripts/normalise_lockfile.py` then writes every registry package's
+  `resolved` as its `https://registry.npmjs.org/` URL, so the file does not
+  depend on who regenerates it. By default, npm swaps that host for the
+  configured registry on install, but never another one. A package that only a
+  private registry has would get a URL that does not exist; none is used today.
 - **Frontend installs use `npm ci`** (`vaadin.ci.build`, default `true` in
   devkit's Vaadin parent): builds
   install exactly what `package-lock.json` records and fail when `package.json`

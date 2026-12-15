@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
-"""Make package-lock.json independent of the npm registry it was generated through.
+"""Write the public npm registry's `resolved` URL into every package-lock.json entry that lacks one.
 
-Usage: normalise_lockfile.py <registry> [<lockfile>], where <registry> is what `npm config get registry` prints.
+Usage: normalise_lockfile.py [<lockfile>]
 
-With a custom registry configured, Vaadin drops every `resolved` URL of its bundled lockfile that is not from
-that registry, and npm records the packages it resolves itself under that registry's address. This writes both
-as the public registry's URL, which npm swaps for the configured registry when it installs. Other entries and
-the formatting (as npm writes it) stay as they are.
+regen-frontend.sh makes npm record no registry's URL, so the lockfile does not depend on the registries the machine
+configures. By default, npm swaps the public registry's host for the configured registry when it installs. Entries
+that have a `resolved` (git, a tarball URL) or no `integrity`, and the formatting (as npm writes it), stay as they are.
 """
 
 import json
@@ -21,10 +20,7 @@ def public_url(key, entry):
     return f"{PUBLIC_REGISTRY}{name}/-/{name.rpartition('/')[2]}-{entry['version']}.tgz"
 
 
-def normalise_entry(key, entry, registry):
-    resolved = entry.get("resolved")
-    if isinstance(resolved, str) and resolved.startswith(registry):
-        return {**entry, "resolved": PUBLIC_REGISTRY + resolved.removeprefix(registry)}
+def normalise_entry(key, entry):
     if "resolved" in entry or "integrity" not in entry:
         return entry
     normalised = {}
@@ -35,13 +31,10 @@ def normalise_entry(key, entry, registry):
     return normalised
 
 
-def main(registry, lockfile="package-lock.json"):
-    if not registry.startswith(("https://", "http://")):
-        sys.exit(f"ERROR: npm reported no usable registry URL: '{registry}'")
-    registry = registry.rstrip("/") + "/"
+def main(lockfile="package-lock.json"):
     path = Path(lockfile)
     lock = json.loads(path.read_text(encoding="utf-8"))
-    lock["packages"] = {key: normalise_entry(key, entry, registry) for key, entry in lock["packages"].items()}
+    lock["packages"] = {key: normalise_entry(key, entry) for key, entry in lock["packages"].items()}
     path.write_text(json.dumps(lock, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
