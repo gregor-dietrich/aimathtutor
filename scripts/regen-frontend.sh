@@ -33,4 +33,11 @@ if [ ! -f package.json ] || [ ! -f package-lock.json ]; then
     exit 1
 fi
 
+# Ask the npm that Vaadin ran, so both read the same configuration. Vaadin's bin/npm can be an empty file that
+# exits 0, hence npm-cli.js.
+NODE_VERSION=$(sed -nE 's:.*<vaadin.node.version>(v[0-9.]+)</vaadin.node.version>.*:\1:p' "${DEVKIT}/java/vaadin/pom.xml")
+NODE_HOME="${HOME}/.vaadin/node-${NODE_VERSION}"
+REGISTRY=$("${NODE_HOME}/bin/node" "${NODE_HOME}/lib/node_modules/npm/bin/npm-cli.js" config get registry)
+python3 -P -B scripts/normalise_lockfile.py "${REGISTRY}"
+
 echo "Frontend manifest regenerated. Review the diff before committing."

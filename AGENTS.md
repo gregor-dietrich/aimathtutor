@@ -116,10 +116,15 @@ however.
 - **Node.js is pinned:** `vaadin.node.version`, set in devkit's Vaadin parent
   (Vaadin's default for the release it pins), is used by every frontend build
   path (production and regen builds, the Quarkus build step, dev mode). Vaadin
-  downloads it to `~/.vaadin` and ignores any `node` on `PATH`, so
-  `package-lock.json` comes out the same everywhere. It moves with the devkit
-  pin and is never bumped here by hand; CI reads it from
-  `.devkit/java/vaadin/pom.xml`.
+  downloads it to `~/.vaadin` and ignores any `node` on `PATH`, so every
+  machine resolves with the same npm. It moves with the devkit pin and is never
+  bumped here by hand; CI reads it from `.devkit/java/vaadin/pom.xml`.
+- **The lockfile names only the public registry:** `make regen-frontend`
+  downloads through the npm registry the machine configures, then
+  `scripts/normalise_lockfile.py` writes the `resolved` URLs that Vaadin
+  dropped, or npm recorded under that registry, as `https://registry.npmjs.org/`
+  ones, so the file does not depend on who regenerates it. npm swaps that host
+  for the configured registry on install, but never another one.
 - **Frontend installs use `npm ci`** (`vaadin.ci.build`, default `true` in
   devkit's Vaadin parent): builds
   install exactly what `package-lock.json` records and fail when `package.json`
