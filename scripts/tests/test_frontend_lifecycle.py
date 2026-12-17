@@ -136,11 +136,11 @@ class FrontendLifecycleTest(unittest.TestCase):
 
     def test_committed_workspace_holds_release_age_settings(self):
         text = (Path(__file__).resolve().parents[2] / "pnpm-workspace.yaml").read_text()
-        lines = [line.rstrip() for line in text.splitlines()]
+        # Vaadin rewrites the file in its own style, which indents a list at most by its own items.
+        lines = [line.strip() for line in text.splitlines()]
 
         self.assertIn("minimumReleaseAge: 1440", lines)
-        self.assertIn("minimumReleaseAgeExclude:", lines)
-        self.assertIn('  - "@vaadin/*"', lines)
+        self.assertEqual(lines[lines.index("minimumReleaseAgeExclude:") + 1], '- "@vaadin/*"')
 
     def run_regen(self, generated):
         """Run regen-frontend.sh with a fake Maven that writes the given manifest files, as Vaadin would."""
