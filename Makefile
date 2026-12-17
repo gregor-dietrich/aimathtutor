@@ -20,7 +20,7 @@ dev: ## start Quarkus in dev mode (port 9001)
 password: ## generate a bcrypt hash for seed data or an administrator reset
 	@scripts/password.sh
 
-regen-frontend: ## recreate package.json and package-lock.json from scratch at the current Vaadin version
+regen-frontend: ## recreate package.json, pnpm-lock.yaml and pnpm-workspace.yaml from scratch at the current Vaadin version
 	@scripts/regen-frontend.sh
 
 release: ## pull from origin/main, test, make tag, and buildx-push multi-platform images

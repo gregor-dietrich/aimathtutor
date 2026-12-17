@@ -358,7 +358,7 @@ The frontend toolchain (`prepare-frontend`/`build-frontend`, run with
 `-Pproduction`) is **not** covered by the fail-on-warning policy. Warnings you
 may see there are expected and harmless:
 
-- On a fresh checkout, **npm may print deprecation or peer-dependency notices**
+- On a fresh checkout, **pnpm may print deprecation or peer-dependency notices**
   for bundled `@vaadin/*` packages while installing `node_modules`.
 
 These warnings originate in Vaadin's published packages, cannot be fixed in this

@@ -154,7 +154,8 @@ user administration.
 - `make lint` – Repository gates (devkitw, pins, decisions, secrets, Markdown),
   then the Java quality gates
 - `make format` – Fix Markdown, then format Java sources
-- `make audit` – OWASP dependency-check (needs `NVD_API_KEY` or `.env.build`)
+- `make audit` – OWASP dependency-check (needs `NVD_API_KEY` or `.env.build`,
+  and pnpm on `PATH`)
 - `make build` – Build the Docker images for the local image store
   (`make check`, `mvn package`, native-platform `docker build`)
 - `make install` – `make check` and `mvn clean install -DskipTests`
@@ -162,8 +163,8 @@ user administration.
   compose services
 - `make password` – Generate a bcrypt hash for a password (for seed data or an
   administrator reset)
-- `make regen-frontend` – Recreate `package.json` and `package-lock.json` at the
-  current Vaadin version
+- `make regen-frontend` – Recreate `package.json`, `pnpm-lock.yaml` and
+  `pnpm-workspace.yaml` at the current Vaadin version
 - `make release` – Pull from origin/main, test, `make tag`, and build and push
   multi-platform Docker images with `docker buildx`
 - `make branch`, `make tag`, `make rebase`, `make untag` – Git branch/tag
