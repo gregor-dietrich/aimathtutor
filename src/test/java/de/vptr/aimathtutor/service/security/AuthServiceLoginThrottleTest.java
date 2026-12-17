@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
@@ -22,7 +21,6 @@ import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
 
 import com.vaadin.flow.server.VaadinRequest;
-import com.vaadin.flow.server.VaadinService;
 import com.vaadin.flow.server.VaadinSession;
 
 import de.vptr.aimathtutor.dto.AuthResultDto;
@@ -59,13 +57,11 @@ class AuthServiceLoginThrottleTest {
         final var clientKey = ClientIpUtil.loginClientKey(client);
         final var own = "student1";
         try (MockedStatic<VaadinRequest> mockedRequest = mockStatic(VaadinRequest.class);
-                MockedStatic<VaadinSession> mockedSession = mockStatic(VaadinSession.class);
-                MockedStatic<VaadinService> mockedService = mockStatic(VaadinService.class)) {
+                MockedStatic<VaadinSession> mockedSession = mockStatic(VaadinSession.class)) {
             final VaadinRequest mockReq = mock(VaadinRequest.class);
             when(mockReq.getRemoteAddr()).thenReturn(client);
             mockedRequest.when(VaadinRequest::getCurrent).thenReturn(mockReq);
             mockedSession.when(VaadinSession::getCurrent).thenReturn(mock(VaadinSession.class));
-            mockedService.when(() -> VaadinService.reinitializeSession(any())).thenAnswer(i -> null);
             for (var i = 0; i < 4; i++) {
                 final var other = UUID.randomUUID().toString();
                 assertEquals("Invalid username or password",
@@ -209,13 +205,11 @@ class AuthServiceLoginThrottleTest {
     static AuthResultDto authenticateFrom(final AuthService authService, final VaadinSession session,
             final String username, final String password, final String remoteAddr) {
         try (MockedStatic<VaadinRequest> mockedRequest = mockStatic(VaadinRequest.class);
-                MockedStatic<VaadinSession> mockedSession = mockStatic(VaadinSession.class);
-                MockedStatic<VaadinService> mockedService = mockStatic(VaadinService.class)) {
+                MockedStatic<VaadinSession> mockedSession = mockStatic(VaadinSession.class)) {
             final VaadinRequest mockReq = mock(VaadinRequest.class);
             when(mockReq.getRemoteAddr()).thenReturn(remoteAddr);
             mockedRequest.when(VaadinRequest::getCurrent).thenReturn(mockReq);
             mockedSession.when(VaadinSession::getCurrent).thenReturn(session);
-            mockedService.when(() -> VaadinService.reinitializeSession(any())).thenAnswer(i -> null);
             return authService.authenticate(username, password);
         }
     }

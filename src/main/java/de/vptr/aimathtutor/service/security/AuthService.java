@@ -31,7 +31,7 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.jboss.logging.Logger;
 
 import com.vaadin.flow.server.VaadinRequest;
-import com.vaadin.flow.server.VaadinService;
+import com.vaadin.flow.server.VaadinServletRequest;
 import com.vaadin.flow.server.VaadinSession;
 
 import de.vptr.aimathtutor.dto.Appearance;
@@ -365,9 +365,9 @@ public class AuthService {
         try {
             // Regenerate session ID to defeat session-fixation attacks where an
             // attacker pre-sets the victim's session ID before login.
-            final VaadinRequest request = VaadinRequest.getCurrent();
+            final var request = VaadinServletRequest.getCurrent();
             if (request != null) {
-                VaadinService.reinitializeSession(request);
+                request.changeSessionId();
             }
             final var session = VaadinSession.getCurrent();
             if (session != null) {
@@ -424,9 +424,9 @@ public class AuthService {
 
         // Regenerate session ID after logout so a leaked pre-logout ID cannot
         // be reused by an attacker on a future login from the same browser.
-        final VaadinRequest request = VaadinRequest.getCurrent();
+        final var request = VaadinServletRequest.getCurrent();
         if (request != null) {
-            VaadinService.reinitializeSession(request);
+            request.changeSessionId();
         }
 
         LOG.trace("User logged out");

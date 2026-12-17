@@ -111,18 +111,20 @@ public final class AsyncDataLoader {
     private static void showFailure(final UI ui, final Throwable throwable, @Nullable final Runnable onError,
             final Duration timeout, final String errorMessage) {
         final var cause = unwrap(throwable);
-        if (cause instanceof final ValidationException rejection && ServiceRejectionUtil.isRejection(rejection)) {
-            // Expected service rejection; the message can carry user data, so it is never logged.
-            ServiceRejectionUtil.showRejection(ui, ServiceRejectionUtil.rejectionMessage(rejection));
-        } else if (cause instanceof final PermissionDeniedException denied) {
-            // The message names the missing permission, not user data; expected, so DEBUG without it.
-            LOG.debug("Service denied a permission");
-            NotificationUtil.showError(denied.getMessage() != null ? denied.getMessage() : errorMessage);
-        } else if (cause instanceof TimeoutException) {
-            showTimeout(timeout, errorMessage);
-        } else {
-            LOG.errorf(cause, "Async load failed: %s", LogUtil.safe(errorMessage));
-            NotificationUtil.showError(errorMessage);
+        switch (cause) {
+            case final ValidationException rejection when ServiceRejectionUtil.isRejection(rejection) ->
+                // Expected service rejection; the message can carry user data, so it is never logged.
+                ServiceRejectionUtil.showRejection(ui, ServiceRejectionUtil.rejectionMessage(rejection));
+            case final PermissionDeniedException denied -> {
+                // The message names the missing permission, not user data; expected, so DEBUG without it.
+                LOG.debug("Service denied a permission");
+                NotificationUtil.showError(denied.getMessage() != null ? denied.getMessage() : errorMessage);
+            }
+            case final TimeoutException _ -> showTimeout(timeout, errorMessage);
+            default -> {
+                LOG.errorf(cause, "Async load failed: %s", LogUtil.safe(errorMessage));
+                NotificationUtil.showError(errorMessage);
+            }
         }
         if (onError == null) {
             return;

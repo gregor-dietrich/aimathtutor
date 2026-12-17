@@ -34,7 +34,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
 
 import com.vaadin.flow.server.VaadinRequest;
-import com.vaadin.flow.server.VaadinService;
+import com.vaadin.flow.server.VaadinServletRequest;
 import com.vaadin.flow.server.VaadinSession;
 
 import de.vptr.aimathtutor.dto.AuthResultDto;
@@ -329,14 +329,12 @@ class AuthServiceFailurePathsTest {
         final var user = this.persistUser();
         final var session = mock(VaadinSession.class);
         try (MockedStatic<VaadinRequest> mockedRequest = mockStatic(VaadinRequest.class);
-                MockedStatic<VaadinSession> mockedSession = mockStatic(VaadinSession.class);
-                MockedStatic<VaadinService> mockedService = mockStatic(VaadinService.class)) {
-            final var request = mock(VaadinRequest.class);
+                MockedStatic<VaadinSession> mockedSession = mockStatic(VaadinSession.class)) {
+            final var request = mock(VaadinServletRequest.class);
             when(request.getRemoteAddr()).thenReturn(AuthServiceLoginThrottleTest.randomDocumentationIpv6());
             mockedRequest.when(VaadinRequest::getCurrent).thenReturn(request);
             mockedSession.when(VaadinSession::getCurrent).thenReturn(session);
-            mockedService.when(() -> VaadinService.reinitializeSession(any()))
-                    .thenThrow(new IllegalStateException("session store is down"));
+            when(request.changeSessionId()).thenThrow(new IllegalStateException("session store is down"));
 
             final var result = this.authService.authenticate(Objects.requireNonNull(user.username), PASSWORD);
 
