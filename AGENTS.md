@@ -68,9 +68,9 @@ however.
   earlier (at `test`) would silently omit every integration test.
 - **Install (skip tests):** `make install` → `make check`, the
   `frontend-manifest` check, `mvn -q clean install -DskipTests`, then the
-  frontend pin check. It builds from the committed
-  `package.json`/`package-lock.json` and fails if either is missing; it never
-  regenerates them.
+  frontend pin check. It builds from the committed `package.json`,
+  `pnpm-lock.yaml` and `pnpm-workspace.yaml` and fails if any is missing; it
+  never regenerates them.
 - **Format:** `make format` — runs `format-md` (markdownlint fixes), then
   `spotless:apply` to auto-format code.
 - **Lint:** `make lint` — runs `lint-repo` first (`lint-devkitw`, `lint-pins`,
@@ -79,7 +79,9 @@ however.
   PMD, CPD and the frontend pin check (minimums in `devkit.toml`
   `[frontend.min-pins]`).
 - **Audit:** `make audit` runs the OWASP dependency-check (`NVD_API_KEY` from
-  the environment or gitignored `.env.build`).
+  the environment or gitignored `.env.build`). It needs pnpm on `PATH`:
+  dependency-check runs `pnpm audit` on `pnpm-lock.yaml`. CI installs the
+  version Vaadin uses, which is raised by hand when a devkit bump moves it.
 - **Production build:** Must pass `-Pproduction` for Vaadin `prepare-frontend` +
   `build-frontend`. CI: `make install` with `MAVEN_ARGS=-Pproduction`.
   The pinned Maven's launcher reads `MAVEN_ARGS`, so this works through
@@ -116,40 +118,33 @@ however.
 - **Node.js is pinned:** `vaadin.node.version`, set in devkit's Vaadin parent
   (Vaadin's default for the release it pins), is used by every frontend build
   path (production and regen builds, the Quarkus build step, dev mode). Vaadin
-  downloads it to `~/.vaadin` and ignores any `node` on `PATH`, so every
-  machine resolves with the same npm. It moves with the devkit pin and is never
+  downloads it to `~/.vaadin`, ignores any `node` on `PATH`, and runs the pnpm
+  version its release pins through that Node.js's `npx`, so every machine
+  resolves with the same pnpm. It moves with the devkit pin and is never
   bumped here by hand; CI reads it from `.devkit/java/vaadin/pom.xml`.
-- **The lockfile names only the public registry:** `make regen-frontend`
-  downloads through the npm registries the machine configures, but sets npm's
-  `omit-lockfile-registry-resolved`, so npm records no registry's URL;
-  `scripts/normalise_lockfile.py` then writes every registry package's
-  `resolved` as its `https://registry.npmjs.org/` URL, which
-  `scripts/tests/test_normalise_lockfile.py` checks in the committed file. By
-  default, npm swaps that host for the configured global registry on install,
-  but never another one. A package that only a private registry has would get a
-  URL that does not exist; none is used today.
-- **Frontend installs use `npm ci`** (`vaadin.ci.build`, default `true` in
-  devkit's Vaadin parent): builds
-  install exactly what `package-lock.json` records and fail when `package.json`
-  disagrees with it, e.g. after changing an `@NpmPackage`. Fix that with
-  `make regen-frontend` (the only path that runs `npm install`, besides dev
-  mode's runtime dev server, which Vaadin can't switch to `npm ci`), then commit
-  the regenerated manifest.
-- **Minimum release age:** the project `.npmrc` sets `min-release-age=1` and
-  `min-release-age-exclude=@vaadin/*`: npm resolves no version published less
-  than a day ago (devkit's 24-hour rule, applied here), except `@vaadin/*`,
-  which the generated manifest pins to the exact versions the parent's Vaadin
-  release sets.
-  - npm keeps a version already in the lockfile, whatever its age, and a
-    regeneration starts from one: Vaadin copies the one in its dev bundle into
-    the emptied project. The regenerated lockfile therefore carries the
-    versions Vaadin locked for its release, which arrive with the devkit pin.
-  - The age bounds only what npm resolves beyond that lockfile, such as an
-    `@NpmPackage` the bundle lacks; when only a younger version satisfies a
-    range, the install fails.
-  - Vaadin passes the same two values by default but keeps a configured age
-    instead, so the file holds one day whichever way a Vaadin release changes
-    its default.
+- **Frontend installs use pnpm's frozen lockfile** (`vaadin.ci.build`, default
+  `true` in devkit's Vaadin parent): builds install exactly what
+  `pnpm-lock.yaml` records and fail when `package.json` or
+  `pnpm-workspace.yaml` disagrees with it, e.g. after changing an
+  `@NpmPackage`. Fix that with `make regen-frontend` (the only path that runs
+  an unfrozen `pnpm install`, besides dev mode's runtime dev server, which
+  Vaadin can't switch to a frozen install), then commit the regenerated
+  manifest. `pnpm-lock.yaml` records no registry URL, so it does not depend on
+  the registries a machine configures.
+- **Minimum release age:** `pnpm-workspace.yaml` sets `minimumReleaseAge: 1440`
+  (minutes) and excludes `@vaadin/*` (`minimumReleaseAgeExclude`): pnpm
+  resolves no version published less than a day ago (devkit's 24-hour rule,
+  applied here), except `@vaadin/*`, which Vaadin's `overrides` in the same
+  file pin to the exact versions the parent's Vaadin release sets.
+  `make regen-frontend` writes both settings into a new file before the build,
+  and Vaadin keeps them when it adds its `overrides`.
+  - pnpm keeps a version already in `pnpm-lock.yaml`, whatever its age, but a
+    regeneration starts from none: Vaadin's dev bundle carries only an npm
+    lockfile, which pnpm does not read. Each regeneration therefore resolves
+    every range afresh under the age limit, and can move a version the
+    previous lockfile held.
+  - Vaadin keeps a configured age instead of writing its own default, so the
+    file holds one day whichever way a Vaadin release changes its default.
 - **Versioning:** Maven property `${revision}` (default `1.0.0-SNAPSHOT`). Pass
   `-Drevision=X.Y.Z`.
 
@@ -189,7 +184,7 @@ however.
   (`docs/decisions.md`). Dependabot cannot bump the pin, so bumps are by hand.
 - **Project values stay here:** `pom.xml` keeps overrides of the parent's
   properties (`jacoco.check.*`, `nullaway.annotated.packages`,
-  `error-prone.extra.args`, `vaadin.pnpm.enable`), `jvm.args`, the project's
+  `error-prone.extra.args`), `jvm.args`, the project's
   own plugin configuration (e.g. JaCoCo excludes) and any spelling the
   parent's license allowlist lacks (appended in an `add-third-party` execution
   with `combine.children="append"`). Beside it are
@@ -1252,7 +1247,8 @@ Encrypted columns cannot use SQL `LIKE`. Equality lookups use a companion
   driver also needs the containerd image store) or `make check-base-images`
   (which needs `keytool` on `PATH` and HTTPS to Docker Hub outside Docker's
   proxy and login) fails. It
-  also refuses a `package.json` or `package-lock.json` that differs from HEAD,
+  also refuses a `package.json`, `pnpm-lock.yaml` or `pnpm-workspace.yaml` that
+  differs from HEAD,
   both before the tests and again right before packaging, so the images ship
   the committed lockfile (`scripts/lib/frontend.sh`). A cache-only
   multi-platform build of each Dockerfile runs before the git tag, so only a
