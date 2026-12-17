@@ -122,7 +122,8 @@ jobs:
       actions: read
       security-events: write
     # if: cannot read secrets, so the job carries only whether the key is set; the key itself
-    # reaches the audit step alone (and the pnpm it runs), not make install's plugins and npm scripts or CodeQL.
+    # reaches the audit step alone (and the pnpm it runs), not make install's plugins and npm scripts
+    # or CodeQL. An earlier step can still set that step's environment through $GITHUB_ENV.
     env:
       HAS_NVD_KEY: ${{ secrets.NVD_API_KEY != '' }}
     steps:
@@ -186,8 +187,8 @@ jobs:
           key: ${{ steps.nvd.outputs.key }}
           restore-keys: ${{ steps.nvd.outputs.prefix }}
       # dependency-check runs pnpm audit on pnpm-lock.yaml. Vaadin fetches its own pnpm through npx,
-      # so nothing else here needs one. Any pnpm that reads the lockfile's format (9.0) serves; it need
-      # not follow Vaadin's. This pnpm runs in the audit step, which holds the NVD key.
+      # so only the audit uses this one, and it need not follow Vaadin's. It runs in the audit step,
+      # which holds the NVD key.
       - name: Install pnpm
         if: env.HAS_NVD_KEY == 'true'
         run: npm install --global --ignore-scripts pnpm@11.28.9

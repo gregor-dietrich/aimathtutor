@@ -20,8 +20,8 @@ set -e
 
 # Vaadin's pnpm run writes an .npmrc, which is not committed: refuse to remove one Vaadin did not write, and
 # remove Vaadin's on every exit, a failed build included.
-if [ -e .npmrc ]; then
-    echo "ERROR: .npmrc exists. Move it away first: this script removes the .npmrc Vaadin writes." >&2
+if [ -e .npmrc ] || [ -L .npmrc ]; then
+    echo "ERROR: .npmrc exists (yours, or left by an earlier build). Move it away: this script removes Vaadin's." >&2
     exit 1
 fi
 trap 'rm -f .npmrc' EXIT
@@ -34,7 +34,7 @@ rm -f package.json pnpm-lock.yaml
 rm -rf node_modules
 
 # pnpm resolves no version published less than a day (1440 minutes) ago, except @vaadin/*, whose versions Vaadin's
-# overrides and devkit's frontend check hold to the release's. Vaadin keeps both settings and adds its overrides.
+# overrides and devkit's frontend pin check hold to the release's. Vaadin keeps both settings and adds its overrides.
 cat > pnpm-workspace.yaml <<'YAML'
 minimumReleaseAge: 1440
 minimumReleaseAgeExclude:

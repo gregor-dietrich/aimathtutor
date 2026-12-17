@@ -160,6 +160,8 @@ class FrontendLifecycleTest(unittest.TestCase):
             lines[: lines.index("overrides:")],
             ["---", "minimumReleaseAge: 1440", "minimumReleaseAgeExclude:", '- "@vaadin/*"'],
         )
+        # Nothing follows the overrides at the top level.
+        self.assertTrue(all(line.startswith("  ") for line in lines[lines.index("overrides:") + 1 :]))
 
     def test_committed_lockfile_records_no_registry_url(self):
         text = (Path(__file__).resolve().parents[2] / "pnpm-lock.yaml").read_text()
@@ -238,6 +240,9 @@ class FrontendLifecycleTest(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertFalse((self.root / "mvn.args").exists())
         self.assertEqual((self.root / ".npmrc").read_text(), "registry=https://example.invalid\n")
+        for name in MANIFESTS:
+            self.assertEqual((self.root / name).read_text(), "stale\n", name)
+        self.assertTrue((self.root / "node_modules" / "stale.txt").is_file())
 
     def test_regen_fails_when_a_manifest_is_not_generated(self):
         result = self.run_regen(("package.json",))
