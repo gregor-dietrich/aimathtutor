@@ -189,10 +189,10 @@ however.
   (`docs/decisions.md`). Dependabot cannot bump the pin, so bumps are by hand.
 - **Project values stay here:** `pom.xml` keeps overrides of the parent's
   properties (`jacoco.check.*`, `nullaway.annotated.packages`,
-  `error-prone.extra.args`), `jvm.args`, the project's own plugin
-  configuration (e.g. JaCoCo excludes) and any spelling the parent's license
-  allowlist lacks (appended in an `add-third-party` execution with
-  `combine.children="append"`). Beside it are
+  `error-prone.extra.args`, `vaadin.pnpm.enable`), `jvm.args`, the project's
+  own plugin configuration (e.g. JaCoCo excludes) and any spelling the
+  parent's license allowlist lacks (appended in an `add-third-party` execution
+  with `combine.children="append"`). Beside it are
   `checkstyle-project.xml` (the project's own Checkstyle rules, run as
   checkstyle execution `project`), and the suppression/exclusion files
   (`checkstyle-suppressions.xml`, `spotbugs-exclude.xml`,

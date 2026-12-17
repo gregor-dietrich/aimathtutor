@@ -33,11 +33,11 @@
     when they take the JVM's default locale implicitly: it follows the server's locale settings. -->
     <error-prone.extra.args>-Xep:DefaultLocale:ERROR</error-prone.extra.args>
     <java.version>25</java.version>
-    <!-- The frontend stays on npm until #129 moves it to pnpm, the default of devkit's Vaadin parent. -->
-    <vaadin.pnpm.enable>false</vaadin.pnpm.enable>
     <maven.compiler.release>${java.version}</maven.compiler.release>
     <maven.compiler.source>${java.version}</maven.compiler.source>
     <maven.compiler.target>${java.version}</maven.compiler.target>
+    <!-- The frontend stays on npm until #129 moves it to pnpm, the default of devkit's Vaadin parent. -->
+    <vaadin.pnpm.enable>false</vaadin.pnpm.enable>
 
     <!-- The app's own dev-mode JVM flags, appended to the shared list of devkit's Quarkus
     parent (JvmArgsParityTest reads this property). -->
