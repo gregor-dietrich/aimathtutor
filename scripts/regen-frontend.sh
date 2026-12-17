@@ -18,15 +18,23 @@ cd "${PROJECT_ROOT:?run this through make}" || exit
 
 set -e
 
+# Vaadin's pnpm run writes an .npmrc, which is not committed: refuse to remove one Vaadin did not write, and
+# remove Vaadin's on every exit, a failed build included.
+if [ -e .npmrc ]; then
+    echo "ERROR: .npmrc exists. Move it away first: this script removes the .npmrc Vaadin writes." >&2
+    exit 1
+fi
+trap 'rm -f .npmrc' EXIT
+
 REVISION=${REVISION:-1.0.0-SNAPSHOT}
 
 echo "Regenerating frontend manifest (package.json / pnpm-lock.yaml / pnpm-workspace.yaml)..."
 
-rm -f package.json pnpm-lock.yaml pnpm-workspace.yaml
+rm -f package.json pnpm-lock.yaml
 rm -rf node_modules
 
-# pnpm resolves no version published less than a day (1440 minutes) ago, except @vaadin/*, which Vaadin pins
-# to its release's exact versions. Vaadin keeps both settings and adds its overrides.
+# pnpm resolves no version published less than a day (1440 minutes) ago, except @vaadin/*, whose versions Vaadin's
+# overrides and devkit's frontend check hold to the release's. Vaadin keeps both settings and adds its overrides.
 cat > pnpm-workspace.yaml <<'YAML'
 minimumReleaseAge: 1440
 minimumReleaseAgeExclude:
@@ -35,9 +43,6 @@ YAML
 
 "${MVN_CMD}" -q clean compile -Pproduction -Drevision="${REVISION}" -Dvaadin.ci.build=false \
     -Dvaadin.force.production.build=true -Dvaadin.clean.build.frontend.files=false
-
-# Vaadin's pnpm run writes an .npmrc, which is not committed.
-rm -f .npmrc
 
 for manifest in package.json pnpm-lock.yaml pnpm-workspace.yaml; do
     if [ ! -f "$manifest" ]; then

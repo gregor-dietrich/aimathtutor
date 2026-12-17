@@ -79,9 +79,18 @@ however.
   PMD, CPD and the frontend pin check (minimums in `devkit.toml`
   `[frontend.min-pins]`).
 - **Audit:** `make audit` runs the OWASP dependency-check (`NVD_API_KEY` from
-  the environment or gitignored `.env.build`). It needs pnpm on `PATH`:
-  dependency-check runs `pnpm audit` on `pnpm-lock.yaml`. CI installs the
-  version Vaadin uses, which is raised by hand when a devkit bump moves it.
+  the environment or gitignored `.env.build`). It needs pnpm 9 or later on
+  `PATH`, which reads `pnpm-lock.yaml`'s format 9.0: dependency-check runs
+  `pnpm audit` on that file. CI pins a pnpm 11 release, which need not follow
+  the one Vaadin runs.
+  - **Transitive frontend packages (accepted risk):** under pnpm,
+    dependency-check matches only the packages `package.json` declares against
+    the NVD, where under npm it matched every package `package-lock.json`
+    locked. The packages they pull in are checked only by `pnpm audit`,
+    against the npm registry's advisories, the source npm's audit used. devkit
+    tracks it (devkit issue 439). Reopen it if a vulnerability in a transitive frontend
+    package is found that `pnpm audit` missed, or once devkit's audit matches
+    `pnpm-lock.yaml`'s packages.
 - **Production build:** Must pass `-Pproduction` for Vaadin `prepare-frontend` +
   `build-frontend`. CI: `make install` with `MAVEN_ARGS=-Pproduction`.
   The pinned Maven's launcher reads `MAVEN_ARGS`, so this works through
@@ -134,8 +143,9 @@ however.
 - **Minimum release age:** `pnpm-workspace.yaml` sets `minimumReleaseAge: 1440`
   (minutes) and excludes `@vaadin/*` (`minimumReleaseAgeExclude`): pnpm
   resolves no version published less than a day ago (devkit's 24-hour rule,
-  applied here), except `@vaadin/*`, which Vaadin's `overrides` in the same
-  file pin to the exact versions the parent's Vaadin release sets.
+  applied here), except `@vaadin/*`, whose versions Vaadin's `overrides` in
+  the same file and devkit's frontend check hold to the parent's Vaadin
+  release.
   `make regen-frontend` writes both settings into a new file before the build,
   and Vaadin keeps them when it adds its `overrides`.
   - pnpm keeps a version already in `pnpm-lock.yaml`, whatever its age, but a
@@ -916,7 +926,7 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
 | Checkstyle        | `make lint`                                      | Google Java Style; shared config from devkit, project rules in `checkstyle-project.xml`; alone: `./mvnw checkstyle:check checkstyle:check@project`                 |
 | PMD               | `./mvnw initialize pmd:check`                    | Unused code, complexity, style rules                                                                                                                               |
 | CPD               | `./mvnw pmd:cpd-check`                           | Code duplication detection (DRY). Property `pmd-cpd.minTokens` (devkit parent default 65). CLI override: `-Dpmd-cpd.minTokens=60`. Tokens ≈ lines × 6.             |
-| OWASP dep-check   | `make audit`                                     | Not bound to a phase; CI `security` job runs it. Fails on any finding, scored or not. Needs `NVD_API_KEY` from environment or gitignored `.env.build` (not `.env`) |
+| OWASP dep-check   | `make audit`                                     | Not bound to a phase; CI `security` job runs it. Fails on any finding, scored or not. Needs pnpm 9+ on `PATH`; `NVD_API_KEY` from env or `.env.build` (not `.env`) |
 | License allowlist | `./mvnw license:add-third-party@add-third-party` | Runs at `verify`; fails on a dependency whose license neither the parent's allowlist nor a `pom.xml` append names (`mvn verify` without `-q` lists each)           |
 | Base images       | `make check-base-images`                         | `JAVA_VERSION` matches each tag; the trust store passes the Docker rule. Needs Docker + buildx, `keytool`, network. Run by `make release`, path-filtered CI        |
 

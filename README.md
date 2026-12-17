@@ -155,7 +155,7 @@ user administration.
   then the Java quality gates
 - `make format` – Fix Markdown, then format Java sources
 - `make audit` – OWASP dependency-check (needs `NVD_API_KEY` or `.env.build`,
-  and pnpm on `PATH`)
+  and pnpm 9 or later on `PATH`)
 - `make build` – Build the Docker images for the local image store
   (`make check`, `mvn package`, native-platform `docker build`)
 - `make install` – `make check` and `mvn clean install -DskipTests`

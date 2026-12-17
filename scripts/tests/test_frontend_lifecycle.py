@@ -56,6 +56,15 @@ class FrontendLifecycleTest(unittest.TestCase):
             check=False,
         )
 
+    def test_install_refuses_missing_workspace(self):
+        for name in ("package.json", "pnpm-lock.yaml"):
+            (self.root / name).write_text("committed contents\n")
+
+        result = self.run_check("require_frontend_manifest")
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("pnpm-workspace.yaml", result.stderr)
+
     def test_makefile_recipe_accepts_committed_manifests(self):
         for name in MANIFESTS:
             (self.root / name).write_text("committed contents\n")
@@ -97,6 +106,14 @@ class FrontendLifecycleTest(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("committed lockfile", result.stderr)
 
+    def test_release_refuses_changed_workspace(self):
+        self.commit_manifests()
+        (self.root / "pnpm-workspace.yaml").write_text("regenerated contents\n")
+
+        result = self.check_committed_manifest()
+
+        self.assertNotEqual(result.returncode, 0)
+
     def test_release_refuses_missing_lockfile(self):
         self.commit_manifests()
         (self.root / "pnpm-lock.yaml").unlink()
@@ -135,15 +152,26 @@ class FrontendLifecycleTest(unittest.TestCase):
                 self.assertTrue(all(call.startswith("check-ref-format") for call in calls if call), calls)
 
     def test_committed_workspace_holds_release_age_settings(self):
-        text = (Path(__file__).resolve().parents[2] / "pnpm-workspace.yaml").read_text()
-        # Vaadin rewrites the file in its own style, which indents a list at most by its own items.
-        lines = [line.strip() for line in text.splitlines()]
+        lines = (Path(__file__).resolve().parents[2] / "pnpm-workspace.yaml").read_text().splitlines()
 
-        self.assertIn("minimumReleaseAge: 1440", lines)
-        self.assertEqual(lines[lines.index("minimumReleaseAgeExclude:") + 1], '- "@vaadin/*"')
+        self.assertIn("overrides:", lines)
+        # Vaadin writes the file in its own YAML style: a leading "---", list items not indented.
+        self.assertEqual(
+            lines[: lines.index("overrides:")],
+            ["---", "minimumReleaseAge: 1440", "minimumReleaseAgeExclude:", '- "@vaadin/*"'],
+        )
 
-    def run_regen(self, generated):
-        """Run regen-frontend.sh with a fake Maven that writes the given manifest files, as Vaadin would."""
+    def test_committed_lockfile_records_no_registry_url(self):
+        text = (Path(__file__).resolve().parents[2] / "pnpm-lock.yaml").read_text()
+
+        self.assertNotIn("tarball:", text)
+        self.assertNotIn("://", text)
+
+    def run_regen(self, generated, fail=False, npmrc=None):
+        """Run regen-frontend.sh with a fake Maven that writes the given manifest files, as Vaadin would.
+
+        The fake Maven refuses to run while package.json or pnpm-lock.yaml exists, and exits 1 when `fail`;
+        `npmrc` is the content of an .npmrc that exists before the run."""
         devkit = self.root / "devkit"
         (devkit / "scripts" / "lib").mkdir(parents=True)
         fake_mvn = self.root / "fake-mvn"
@@ -152,13 +180,16 @@ class FrontendLifecycleTest(unittest.TestCase):
         fake_mvn.write_text(
             "#!/bin/sh\n"
             f"echo \"$@\" > '{self.root}/mvn.args'\n"
+            "if [ -e package.json ] || [ -e pnpm-lock.yaml ]; then echo 'stale manifest present' >&2; exit 1; fi\n"
             f"cp pnpm-workspace.yaml '{self.root}/workspace.seen'\n"
             "printf 'overrides:\\n  x: 1\\n' >> pnpm-workspace.yaml\n"
-            "echo generated > .npmrc\n" + writes
+            "echo generated > .npmrc\n" + writes + ("exit 1\n" if fail else "")
         )
         fake_mvn.chmod(0o755)
         for name in MANIFESTS:
             (self.root / name).write_text("stale\n")
+        if npmrc is not None:
+            (self.root / ".npmrc").write_text(npmrc)
         (self.root / "node_modules").mkdir()
         (self.root / "node_modules" / "stale.txt").write_text("stale\n")
         self.environment.update(PROJECT_ROOT=str(self.root), DEVKIT=str(devkit))
@@ -179,6 +210,8 @@ class FrontendLifecycleTest(unittest.TestCase):
         self.assertEqual((self.root / "workspace.seen").read_text(), seeded)
         arguments = (self.root / "mvn.args").read_text().split()
         for argument in (
+            "clean",
+            "compile",
             "-Pproduction",
             "-Dvaadin.ci.build=false",
             "-Dvaadin.force.production.build=true",
@@ -190,7 +223,21 @@ class FrontendLifecycleTest(unittest.TestCase):
         for name in MANIFESTS:
             self.assertTrue((self.root / name).is_file(), name)
         self.assertEqual((self.root / "package.json").read_text(), "generated\n")
-        self.assertTrue((self.root / "pnpm-workspace.yaml").read_text().startswith(seeded))
+        self.assertEqual((self.root / "pnpm-workspace.yaml").read_text(), seeded + "overrides:\n  x: 1\n")
+
+    def test_regen_removes_npmrc_when_maven_fails(self):
+        result = self.run_regen(("package.json", "pnpm-lock.yaml"), fail=True)
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertTrue((self.root / "mvn.args").is_file())
+        self.assertFalse((self.root / ".npmrc").exists())
+
+    def test_regen_refuses_an_existing_npmrc(self):
+        result = self.run_regen(("package.json", "pnpm-lock.yaml"), npmrc="registry=https://example.invalid\n")
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse((self.root / "mvn.args").exists())
+        self.assertEqual((self.root / ".npmrc").read_text(), "registry=https://example.invalid\n")
 
     def test_regen_fails_when_a_manifest_is_not_generated(self):
         result = self.run_regen(("package.json",))
