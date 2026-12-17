@@ -628,6 +628,6 @@ public class AnalyticsService {
                         (LocalDateTime) t[6]));
             }
         }
-        return summaries;
+        return List.copyOf(summaries);
     }
 }

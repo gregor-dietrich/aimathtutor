@@ -8,8 +8,11 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -24,8 +27,9 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
 
+import com.vaadin.flow.component.UI;
 import com.vaadin.flow.server.VaadinRequest;
-import com.vaadin.flow.server.VaadinService;
+import com.vaadin.flow.server.VaadinServletRequest;
 import com.vaadin.flow.server.VaadinSession;
 
 import de.vptr.aimathtutor.dto.Appearance;
@@ -144,6 +148,35 @@ class AuthServiceTest {
                 new Appearance(Appearance.Design.CHALKBOARD, Appearance.ColorMode.DARK));
     }
 
+    @Test
+    @DisplayName("a successful sign-in changes the session ID and closes the other pages before it marks it signed in")
+    void successfulSignInChangesSessionId() {
+        final var mockReq = mock(VaadinServletRequest.class);
+        when(mockReq.getRemoteAddr()).thenReturn(AuthServiceLoginThrottleTest.randomDocumentationIpv6());
+        final var mockSess = mock(VaadinSession.class);
+        final var current = mock(UI.class);
+        final var other1 = mock(UI.class);
+        final var other2 = mock(UI.class);
+        when(mockSess.getUIs()).thenReturn(List.of(other1, current, other2));
+        UI.setCurrent(current);
+        try (MockedStatic<VaadinRequest> mockedRequest = mockStatic(VaadinRequest.class);
+                MockedStatic<VaadinSession> mockedSession = mockStatic(VaadinSession.class)) {
+            mockedRequest.when(VaadinRequest::getCurrent).thenReturn(mockReq);
+            mockedSession.when(VaadinSession::getCurrent).thenReturn(mockSess);
+
+            assertEquals(AuthResultDto.Status.SUCCESS,
+                    this.authService.authenticate("student1", "student1").getStatus());
+        } finally {
+            UI.setCurrent(null);
+        }
+        final var order = inOrder(mockReq, other1, other2, mockSess);
+        order.verify(mockReq).changeSessionId();
+        order.verify(other1).close();
+        order.verify(other2).close();
+        order.verify(mockSess).setAttribute(eq(USER_PUBLIC_ID_KEY), any());
+        verify(current, never()).close();
+    }
+
     private AuthResultDto authenticateBehindProxy(final String username, final String forwarded) {
         try (MockedStatic<VaadinRequest> mockedRequest = mockStatic(VaadinRequest.class)) {
             final VaadinRequest mockReq = mock(VaadinRequest.class);
@@ -259,24 +292,41 @@ class AuthServiceTest {
     }
 
     @Test
-    @DisplayName("logout should clear session")
+    @DisplayName("logout clears the session, changes its ID and closes its other pages, with or without a request")
     void testLogout_withSession() {
-        try (MockedStatic<VaadinSession> mockedSession = mockStatic(VaadinSession.class);
-                MockedStatic<VaadinService> mockedService = mockStatic(VaadinService.class)) {
-
-            final VaadinSession mockSess = mock(VaadinSession.class);
+        final var mockReq = mock(VaadinServletRequest.class);
+        final var mockSess = mock(VaadinSession.class);
+        final var current = mock(UI.class);
+        final var other = mock(UI.class);
+        when(mockSess.getUIs()).thenReturn(List.of(current, other));
+        UI.setCurrent(current);
+        try (MockedStatic<VaadinRequest> mockedRequest = mockStatic(VaadinRequest.class);
+                MockedStatic<VaadinSession> mockedSession = mockStatic(VaadinSession.class)) {
+            mockedRequest.when(VaadinRequest::getCurrent).thenReturn(mockReq);
             mockedSession.when(VaadinSession::getCurrent).thenReturn(mockSess);
-
-            mockedService.when(() -> VaadinService.reinitializeSession(any())).thenAnswer(i -> null);
 
             this.authService.logout();
 
-            // Verify session clearing calls with correct keys
             verify(mockSess).setAttribute(USER_PUBLIC_ID_KEY, null);
             verify(mockSess).setAttribute(CREDENTIAL_STAMP_KEY, null);
             verify(mockSess).setAttribute(AUTHENTICATED_KEY, false);
             verify(mockSess).setAttribute(LAST_DB_CHECK_KEY, null);
-            verify(mockSess).setAttribute(APPEARANCE_KEY, null);
+            final var order = inOrder(mockSess, mockReq, other);
+            order.verify(mockSess).setAttribute(APPEARANCE_KEY, null);
+            order.verify(mockReq).changeSessionId();
+            order.verify(other).close();
+            verify(current, never()).close();
+
+            // No current request and no current UI: every page of the session is closed
+            UI.setCurrent(null);
+            mockedRequest.when(VaadinRequest::getCurrent).thenReturn(null);
+
+            this.authService.logout();
+
+            verify(current).close();
+            verify(other, times(2)).close();
+        } finally {
+            UI.setCurrent(null);
         }
     }
 

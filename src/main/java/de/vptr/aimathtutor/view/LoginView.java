@@ -95,7 +95,7 @@ public class LoginView extends VerticalLayout {
                 switch (result.getStatus()) {
                     case SUCCESS -> {
                         LOG.trace("Authentication successful, navigating to main view");
-                        // Full reload: the bootstrap page renders the new session's appearance
+                        // Full reload: the bootstrap page renders the signed-in user's appearance
                         this.getUI().ifPresent(ui -> ui.getPage().setLocation("./"));
                     }
                     case INVALID_CREDENTIALS -> {

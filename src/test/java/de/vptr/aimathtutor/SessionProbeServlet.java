@@ -15,8 +15,10 @@ import jakarta.servlet.http.HttpServletResponse;
  *
  * <ul>
  * <li>none: opens a session and answers 204;
- * <li>{@code renew}: opens a session, invalidates it and opens a new one, as Vaadin's {@code reinitializeSession} does,
- * then answers 200 with a short text body;
+ * <li>{@code check}: opens no session, and answers 200 with {@code present} when the request's session ID finds an
+ * existing session, else {@code absent};
+ * <li>{@code renew}: opens a session and changes its ID, as sign-in and logout do, then answers 200 with a short text
+ * body;
  * <li>{@code error}: opens a session, then throws an unchecked exception, so the container answers 500;
  * <li>{@code senderror}: opens a session, then answers 500 through {@code sendError}.
  * </ul>
@@ -26,8 +28,13 @@ public class SessionProbeServlet extends HttpServlet {
 
     @Override
     protected void doGet(final HttpServletRequest req, final HttpServletResponse resp) throws IOException {
-        final var session = req.getSession(true);
         resp.addCookie(new Cookie("probe", "1"));
+        if (req.getParameter("check") != null) {
+            resp.setContentType("text/plain");
+            resp.getWriter().write(req.getSession(false) == null ? "absent" : "present");
+            return;
+        }
+        final var _ = req.getSession(true);
         if (req.getParameter("error") != null) {
             throw new IllegalStateException("probe error");
         }
@@ -36,8 +43,7 @@ public class SessionProbeServlet extends HttpServlet {
             return;
         }
         if (req.getParameter("renew") != null) {
-            session.invalidate();
-            final var _ = req.getSession(true);
+            final var _ = req.changeSessionId();
             resp.setContentType("text/plain");
             resp.getWriter().write("renewed");
             return;

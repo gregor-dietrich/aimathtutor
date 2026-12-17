@@ -7,7 +7,7 @@
   <parent>
     <groupId>de.vptr.devkit</groupId>
     <artifactId>devkit-vaadin-parent</artifactId>
-    <version>0.13.0</version>
+    <version>0.14.0</version>
     <relativePath>.devkit/java/vaadin/pom.xml</relativePath>
   </parent>
 
@@ -36,6 +36,8 @@
     <maven.compiler.release>${java.version}</maven.compiler.release>
     <maven.compiler.source>${java.version}</maven.compiler.source>
     <maven.compiler.target>${java.version}</maven.compiler.target>
+    <!-- The frontend stays on npm until #129 moves it to pnpm, the default of devkit's Vaadin parent. -->
+    <vaadin.pnpm.enable>false</vaadin.pnpm.enable>
 
     <!-- The app's own dev-mode JVM flags, appended to the shared list of devkit's Quarkus
     parent (JvmArgsParityTest reads this property). -->

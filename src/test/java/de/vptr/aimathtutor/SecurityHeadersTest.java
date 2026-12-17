@@ -2,6 +2,7 @@ package de.vptr.aimathtutor;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -105,14 +106,43 @@ class SecurityHeadersTest {
         assertEquals(status, response.statusCode(), "the probe should answer as its mode does");
         final var cookies = sessionCookies(response);
         assertFalse(cookies.isEmpty(), "the probe should set a JSESSIONID cookie");
+        assertPlainHttpAttributes(cookies);
+        assertTrue(response.headers().allValues("Set-Cookie").contains("probe=1"),
+                "the other cookie should be sent as the servlet set it");
+    }
+
+    private static void assertPlainHttpAttributes(final List<String> cookies) {
         for (final var cookie : cookies) {
             final var attributes = attributes(cookie);
             assertTrue(attributes.contains("samesite=lax"), "SameSite=Lax missing in " + attributes);
             assertTrue(attributes.contains("httponly"), "HttpOnly missing in " + attributes);
             assertFalse(attributes.contains("secure"), "Secure must not be set over plain HTTP: " + attributes);
         }
-        assertTrue(response.headers().allValues("Set-Cookie").contains("probe=1"),
-                "the other cookie should be sent as the servlet set it");
+    }
+
+    private static String sessionId(final HttpResponse<String> response) {
+        final var cookies = sessionCookies(response);
+        assertEquals(1, cookies.size(), "exactly one JSESSIONID cookie expected: " + cookies);
+        final var cookie = cookies.get(0);
+        return cookie.substring("JSESSIONID=".length(), cookie.indexOf(';'));
+    }
+
+    @Test
+    @DisplayName("renewing an existing session's ID moves it to the new ID and leaves the old ID without a session")
+    void testSessionIdRenewalMovesSession() throws IOException, InterruptedException {
+        final var http = HttpClient.Version.HTTP_1_1;
+        final var oldId = sessionId(this.probe("", http));
+
+        final var renewed = this.probe("renew", http, "Cookie", "JSESSIONID=" + oldId);
+        final var newCookies = sessionCookies(renewed);
+        final var newId = sessionId(renewed);
+        assertNotEquals(oldId, newId, "the session ID should change");
+        assertPlainHttpAttributes(newCookies);
+
+        assertEquals("absent", this.probe("check", http, "Cookie", "JSESSIONID=" + oldId).body(),
+                "the old ID should no longer find the session");
+        assertEquals("present", this.probe("check", http, "Cookie", "JSESSIONID=" + newId).body(),
+                "the new ID should find the session");
     }
 
     @Test
