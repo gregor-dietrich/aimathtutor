@@ -30,6 +30,7 @@ import jakarta.validation.ValidationException;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.jboss.logging.Logger;
 
+import com.vaadin.flow.component.UI;
 import com.vaadin.flow.server.VaadinRequest;
 import com.vaadin.flow.server.VaadinServletRequest;
 import com.vaadin.flow.server.VaadinSession;
@@ -363,13 +364,8 @@ public class AuthService {
 
     private AuthResultDto completeLogin(final UserEntity user) {
         try {
-            // Regenerate session ID to defeat session-fixation attacks where an
-            // attacker pre-sets the victim's session ID before login.
-            final var request = VaadinServletRequest.getCurrent();
-            if (request != null) {
-                request.changeSessionId();
-            }
             final var session = VaadinSession.getCurrent();
+            renewSession(session);
             if (session != null) {
                 session.setAttribute(USER_PUBLIC_ID_KEY, user.publicId);
                 session.setAttribute(CREDENTIAL_STAMP_KEY, credentialStamp(user.password));
@@ -411,7 +407,28 @@ public class AuthService {
     }
 
     /**
-     * Clears the session's sign-in attributes and regenerates its ID.
+     * Changes the servlet session's ID, which defeats session fixation, and closes the session's other pages.
+     * {@code changeSessionId()} keeps the same session object, so a page opened under the old ID would otherwise carry
+     * over into the signed-in (or signed-out) session. A UI closed during a request is removed from the session at the
+     * request's end, which also disconnects its push connection.
+     */
+    private static void renewSession(@Nullable final VaadinSession session) {
+        final var request = VaadinServletRequest.getCurrent();
+        if (request != null) {
+            request.changeSessionId();
+        }
+        if (session != null) {
+            final var current = UI.getCurrent();
+            for (final var ui : List.copyOf(session.getUIs())) {
+                if (!ui.equals(current)) {
+                    ui.close();
+                }
+            }
+        }
+    }
+
+    /**
+     * Clears the session's sign-in attributes, regenerates its ID and closes the session's other pages.
      */
     public void logout() {
         LOG.trace("Logging out user");
@@ -422,12 +439,8 @@ public class AuthService {
         }
         clearAuthAttributes(session);
 
-        // Regenerate session ID after logout so a leaked pre-logout ID cannot
-        // be reused by an attacker on a future login from the same browser.
-        final var request = VaadinServletRequest.getCurrent();
-        if (request != null) {
-            request.changeSessionId();
-        }
+        // A leaked pre-logout ID cannot be reused at a later sign-in from this browser.
+        renewSession(session);
 
         LOG.trace("User logged out");
     }
