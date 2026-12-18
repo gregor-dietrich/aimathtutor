@@ -123,7 +123,13 @@ jobs:
       security-events: write
     # if: cannot read secrets, so the job carries only whether the key is set; the key itself
     # reaches the audit step alone (and the pnpm it runs), not make install's plugins and npm scripts
-    # or CodeQL. An earlier step can still set that step's environment through $GITHUB_ENV.
+    # or CodeQL.
+    # Accepted risk: an earlier step's code (make install's plugins and npm scripts, CodeQL) can
+    # still write to $GITHUB_ENV and so set the audit step's environment, for example to run code
+    # of its own there, beside the key. The key is a free NVD key that only raises NVD's request
+    # rate, and only code the job already runs can write there. Reopen it (move the audit to a job
+    # of its own) if the audit step gets a secret worth more, or code the job runs is found writing
+    # to $GITHUB_ENV.
     env:
       HAS_NVD_KEY: ${{ secrets.NVD_API_KEY != '' }}
     steps:
