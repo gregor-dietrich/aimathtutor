@@ -50,7 +50,7 @@ make clean
 make install
 make lint
 make test
-# Nothing above may have rewritten the lockfile that package_app's npm ci installs from.
+# Nothing above may have rewritten the lockfile that package_app's frozen-lockfile pnpm install uses.
 require_committed_frontend_manifest || abort_untagged
 package_app
 
