@@ -79,10 +79,10 @@ however.
   PMD, CPD and the frontend pin check (minimums in `devkit.toml`
   `[frontend.min-pins]`).
 - **Audit:** `make audit` runs the OWASP dependency-check (`NVD_API_KEY` from
-  the environment or gitignored `.env.build`). It needs pnpm 9 or later on
-  `PATH`, which reads `pnpm-lock.yaml`'s format 9.0: dependency-check runs
-  `pnpm audit` on that file. CI pins a pnpm 11 release, which need not follow
-  the one Vaadin runs.
+  the environment or gitignored `.env.build`). It needs pnpm 10.5 or later
+  on `PATH`: dependency-check runs `pnpm audit`, and older releases refuse a
+  `pnpm-workspace.yaml` without a `packages` key, which this one lacks. CI pins
+  a pnpm 11 release, which need not follow the one Vaadin runs.
   - **Transitive frontend packages (accepted risk):** under pnpm,
     dependency-check matches only the packages `package.json` declares against
     the NVD, where under npm it matched every package `package-lock.json`
@@ -148,10 +148,9 @@ however.
   release.
   `make regen-frontend` writes both settings into a new file before the build,
   and Vaadin keeps them when it adds its `overrides`.
-  - pnpm keeps a version already in `pnpm-lock.yaml`, whatever its age, but a
-    regeneration starts from none: Vaadin's dev bundle carries only an npm
-    lockfile, which pnpm does not read. Each regeneration therefore resolves
-    every range afresh under the age limit, and can move a version the
+  - A regeneration starts from no locked versions: Vaadin's dev bundle carries
+    only an npm lockfile, which pnpm does not read. Each regeneration therefore
+    resolves every range afresh under the age limit, and can move a version the
     previous lockfile held.
   - Vaadin keeps a configured age instead of writing its own default, so the
     file holds one day whichever way a Vaadin release changes its default.
@@ -926,7 +925,7 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
 | Checkstyle        | `make lint`                                      | Google Java Style; shared config from devkit, project rules in `checkstyle-project.xml`; alone: `./mvnw checkstyle:check checkstyle:check@project`                 |
 | PMD               | `./mvnw initialize pmd:check`                    | Unused code, complexity, style rules                                                                                                                               |
 | CPD               | `./mvnw pmd:cpd-check`                           | Code duplication detection (DRY). Property `pmd-cpd.minTokens` (devkit parent default 65). CLI override: `-Dpmd-cpd.minTokens=60`. Tokens ≈ lines × 6.             |
-| OWASP dep-check   | `make audit`                                     | Not bound to a phase; CI `security` job runs it. Fails on any finding, scored or not. Needs pnpm 9+; `NVD_API_KEY` in env or gitignored `.env.build` (not `.env`)  |
+| OWASP dep-check   | `make audit`                                     | Bound to no phase; CI `security` job runs it. Fails on any finding, scored or not. Needs pnpm 10.5+; `NVD_API_KEY` in env or gitignored `.env.build` (not `.env`)  |
 | License allowlist | `./mvnw license:add-third-party@add-third-party` | Runs at `verify`; fails on a dependency whose license neither the parent's allowlist nor a `pom.xml` append names (`mvn verify` without `-q` lists each)           |
 | Base images       | `make check-base-images`                         | `JAVA_VERSION` matches each tag; the trust store passes the Docker rule. Needs Docker + buildx, `keytool`, network. Run by `make release`, path-filtered CI        |
 
