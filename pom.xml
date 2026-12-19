@@ -45,6 +45,12 @@
     <eclipse-formatter.version>4.41</eclipse-formatter.version>
     <error-prone.version>2.53.0</error-prone.version>
     <html-sanitizer.version>20261110.1</html-sanitizer.version>
+    <!-- Security pins (transitive via Quarkus; Jackson 3 via Vaadin). See dependencyManagement. -->
+    <jackson2.version>2.21.10</jackson2.version>
+    <jackson3.version>3.1.10</jackson3.version>
+    <netty.version>4.1.142.Final</netty.version>
+    <postgresql.version>42.7.15</postgresql.version>
+    <vertx.version>4.5.38</vertx.version>
     <!-- Also drives the org.jacoco artifacts quarkus-jacoco uses. See dependencyManagement. -->
     <jacoco-plugin.version>0.8.16</jacoco-plugin.version>
     <license-plugin.version>2.10.0</license-plugin.version>
@@ -72,6 +78,83 @@
 
   <dependencyManagement>
     <dependencies>
+      <!-- Security pins. Declared before the Quarkus and Vaadin BOMs so that they win version
+      resolution. Quarkus 3.40.2.1, the newest 3.40.x, manages Netty 4.1.140.Final, Vert.x 4.5.36,
+      the PostgreSQL driver 42.7.14 and Jackson 2.21.8; Vaadin 25.3.7 brings Jackson 3.1.8.
+      Remove each pin once the platform manages that version or a later one. Reachability was not
+      assessed per advisory. -->
+      <!-- Netty: CVE-2026-147423, CVE-2026-147431 (netty-codec-http2); CVE-2026-147420,
+      CVE-2026-147426, CVE-2026-147427 (netty-codec-http); CVE-2026-147404, CVE-2026-147405,
+      CVE-2026-147407 (netty-handler); CVE-2026-147409 (netty-buffer); CVE-2026-147402
+      (netty-codec-haproxy) -->
+      <dependency>
+        <groupId>io.netty</groupId>
+        <artifactId>netty-bom</artifactId>
+        <version>${netty.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+      <!-- Vert.x: GHSA-4566-rmj6-vx36, GHSA-qrvc-vq54-xxg3, GHSA-5f7g-7jmq-rxjc (vertx-core);
+      GHSA-hjx5-m97q-8jmf, GHSA-473h-46xq-76wx (vertx-web). Listed one by one, because the
+      vertx-dependencies BOM would also move slf4j, log4j, Guava and SnakeYAML. -->
+      <dependency>
+        <groupId>io.vertx</groupId>
+        <artifactId>vertx-auth-common</artifactId>
+        <version>${vertx.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>io.vertx</groupId>
+        <artifactId>vertx-bridge-common</artifactId>
+        <version>${vertx.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>io.vertx</groupId>
+        <artifactId>vertx-core</artifactId>
+        <version>${vertx.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>io.vertx</groupId>
+        <artifactId>vertx-uri-template</artifactId>
+        <version>${vertx.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>io.vertx</groupId>
+        <artifactId>vertx-web</artifactId>
+        <version>${vertx.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>io.vertx</groupId>
+        <artifactId>vertx-web-client</artifactId>
+        <version>${vertx.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>io.vertx</groupId>
+        <artifactId>vertx-web-common</artifactId>
+        <version>${vertx.version}</version>
+      </dependency>
+      <!-- PostgreSQL driver: CVE-2026-134841 to CVE-2026-134848 -->
+      <dependency>
+        <groupId>org.postgresql</groupId>
+        <artifactId>postgresql</artifactId>
+        <version>${postgresql.version}</version>
+      </dependency>
+      <!-- Jackson: CVE-2026-142546, CVE-2026-142547, CVE-2026-150521 (2 and 3); CVE-2026-142548
+      (2 only). Jackson 3 stays on 3.1.x, see .github/dependabot.yml. -->
+      <dependency>
+        <groupId>com.fasterxml.jackson</groupId>
+        <artifactId>jackson-bom</artifactId>
+        <version>${jackson2.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+      <dependency>
+        <groupId>tools.jackson</groupId>
+        <artifactId>jackson-bom</artifactId>
+        <version>${jackson3.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+
       <!-- Quarkus -->
       <dependency>
         <groupId>${quarkus.platform.group-id}</groupId>
