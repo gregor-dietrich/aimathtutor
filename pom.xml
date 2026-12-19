@@ -78,11 +78,11 @@
 
   <dependencyManagement>
     <dependencies>
-      <!-- Security pins. Declared before the Quarkus and Vaadin BOMs so that they win version
-      resolution. Quarkus 3.40.2.1, the newest 3.40.x, manages Netty 4.1.140.Final, Vert.x 4.5.36,
-      the PostgreSQL driver 42.7.14 and Jackson 2.21.8; Vaadin 25.3.7 brings Jackson 3.1.8.
-      Remove each pin once the platform manages that version or a later one. Reachability was not
-      assessed per advisory. -->
+      <!-- Security pins. The BOM imports stand before the Quarkus BOM: the first import wins.
+      Quarkus 3.40.2.1 manages Netty 4.1.140.Final, Vert.x 4.5.36, PostgreSQL driver 42.7.14 and
+      Jackson 2.21.8; Vaadin 25.3.7 brings Jackson 3.1.8. Each pin stays on the release line the
+      platform uses; remove it once the platform manages that version or a later one. Reachability
+      was not assessed per advisory. -->
       <!-- Netty: CVE-2026-147423, CVE-2026-147431 (netty-codec-http2); CVE-2026-147420,
       CVE-2026-147426, CVE-2026-147427 (netty-codec-http); CVE-2026-147404, CVE-2026-147405,
       CVE-2026-147407 (netty-handler); CVE-2026-147409 (netty-buffer); CVE-2026-147402
@@ -95,8 +95,8 @@
         <scope>import</scope>
       </dependency>
       <!-- Vert.x: GHSA-4566-rmj6-vx36, GHSA-qrvc-vq54-xxg3, GHSA-5f7g-7jmq-rxjc (vertx-core);
-      GHSA-hjx5-m97q-8jmf, GHSA-473h-46xq-76wx (vertx-web). Listed one by one, because the
-      vertx-dependencies BOM would also move slf4j, log4j, Guava and SnakeYAML. -->
+      GHSA-hjx5-m97q-8jmf, GHSA-473h-46xq-76wx (vertx-web). The runtime modules, listed one by
+      one, because the vertx-dependencies BOM would also move slf4j, log4j, Guava and SnakeYAML. -->
       <dependency>
         <groupId>io.vertx</groupId>
         <artifactId>vertx-auth-common</artifactId>
@@ -132,7 +132,9 @@
         <artifactId>vertx-web-common</artifactId>
         <version>${vertx.version}</version>
       </dependency>
-      <!-- PostgreSQL driver: CVE-2026-134841 to CVE-2026-134848 -->
+      <!-- PostgreSQL driver: CVE-2026-134841 to CVE-2026-134848, and without a CVE
+      GHSA-52f2-8qjr-7mw4, GHSA-5hpm-qxj5-h4ww, GHSA-79c7-9m5j-vqqv, GHSA-8f43-r57c-hghq,
+      GHSA-fpmr-jv7c-hwff and GHSA-fxh3-3646-629r -->
       <dependency>
         <groupId>org.postgresql</groupId>
         <artifactId>postgresql</artifactId>
