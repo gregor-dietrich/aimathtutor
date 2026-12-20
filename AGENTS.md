@@ -190,7 +190,10 @@ however.
   (`lint-devkitw` fails until it is copied), then re-run `make hooks`. Follow
   the upgrade notes in `.devkit/README.md` for every release the bump crosses.
   A bump that moves Vaadin's minor version runs ADR-2's guard
-  (`docs/decisions.md`). Dependabot cannot bump the pin, so bumps are by hand.
+  (`docs/decisions.md`). Dependabot cannot bump the pin; Renovate
+  (`renovate.json`) proposes each bump as one pull request moving
+  `devkit.toml` and the parent version; copying the new `devkitw`,
+  `make hooks` and the upgrade notes stay by hand on that pull request.
 - **Project values stay here:** `pom.xml` keeps overrides of the parent's
   properties (`jacoco.check.*`, `nullaway.annotated.packages`,
   `error-prone.extra.args`), `jvm.args`, the project's
