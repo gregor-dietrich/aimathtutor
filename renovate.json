@@ -1,0 +1,58 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": [
+    "Renovate proposes only the devkit bump: devkit.toml and the parent POM versions in one PR, read from devkit's GitHub mirror. Dependabot keeps the other updates.",
+    "Copying a changed devkitw, and the upgrade steps in .devkit/README.md, stay by hand on the bump's PR: the checks fail until they are done."
+  ],
+  "enabledManagers": [
+    "custom.regex"
+  ],
+  "minimumReleaseAge": "1 day",
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "devkit pin: the tag and the commit it peels to, in devkit.toml",
+      "managerFilePatterns": [
+        "/^devkit\\.toml$/"
+      ],
+      "matchStrings": [
+        "version = \"(?<currentValue>v[^\"]+)\"[^\\[]*?commit = \"(?<currentDigest>[0-9a-f]{40})\""
+      ],
+      "depNameTemplate": "devkit",
+      "packageNameTemplate": "gregor-dietrich/devkit",
+      "datasourceTemplate": "github-tags"
+    },
+    {
+      "customType": "regex",
+      "description": "devkit's parent POMs: their version is the tag without the leading v",
+      "managerFilePatterns": [
+        "/^(pom\\.xml)$/"
+      ],
+      "matchStrings": [
+        "<artifactId>devkit-(?:quarkus-|vaadin-)?parent</artifactId>\\s*<version>(?<currentValue>[^<]+)</version>"
+      ],
+      "depNameTemplate": "devkit-parent",
+      "extractVersionTemplate": "^v(?<version>.+)$",
+      "packageNameTemplate": "gregor-dietrich/devkit",
+      "datasourceTemplate": "github-tags"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "devkit.toml and the parent POM versions must move together, or every Maven target fails",
+      "matchDepNames": [
+        "devkit",
+        "devkit-parent"
+      ],
+      "groupName": "devkit"
+    },
+    {
+      "description": "A devkit release is proposed at once: devkit applies its own 24-hour rule to what it pins, and its tags are signed and verified by devkitw. Every other update waits the 1 day above.",
+      "matchDepNames": [
+        "devkit",
+        "devkit-parent"
+      ],
+      "minimumReleaseAge": null
+    }
+  ]
+}
