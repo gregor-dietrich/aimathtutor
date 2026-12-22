@@ -40,6 +40,9 @@ import com.vaadin.flow.component.select.Select;
 import com.vaadin.flow.component.textfield.IntegerField;
 import com.vaadin.flow.component.textfield.TextField;
 import com.vaadin.flow.data.renderer.ComponentRenderer;
+import com.vaadin.flow.dom.DomEvent;
+import com.vaadin.flow.internal.JacksonUtils;
+import com.vaadin.flow.internal.nodefeature.ElementListenerMap;
 import com.vaadin.flow.router.AfterNavigationEvent;
 import com.vaadin.flow.router.BeforeEnterEvent;
 import com.vaadin.flow.router.Location;
@@ -248,6 +251,26 @@ class AdminCommentsViewTest {
 
         assertEquals(List.of(), this.asked);
         this.notifications.verify(() -> NotificationUtil.showWarning(INVALID_FIELD_WARNING));
+    }
+
+    @Test
+    @DisplayName("emptying an unreadable flag count, which changes no value, drops the flag condition")
+    void testFilters_unreadableFlagsEmptied() {
+        this.navigate(Map.of());
+        final var flags = this.find(IntegerField.class, "Min Flags (0+)");
+        flags.setValue(2);
+        // The text became unreadable: the value goes, and the field is marked invalid first
+        flags.setInvalid(true);
+        flags.setManualValidation(true);
+        flags.setValue(null);
+        flags.setManualValidation(false);
+        this.asked.clear();
+
+        // What the browser sends when the unreadable text is deleted
+        flags.getElement().getNode().getFeature(ElementListenerMap.class)
+                .fireEvent(new DomEvent(flags.getElement(), "unparsable-change", JacksonUtils.createObjectNode()));
+
+        assertEquals(List.of(NO_CONDITION), this.asked);
     }
 
     @Test

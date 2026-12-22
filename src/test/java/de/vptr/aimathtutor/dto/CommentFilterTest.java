@@ -28,6 +28,6 @@ class CommentFilterTest {
     @Test
     @DisplayName("A padded text is trimmed")
     void testText_paddedIsTrimmed() {
-        assertEquals("two  words", withText("  two  words\n").text());
+        assertEquals("two  words", withText(" \u2003two  words\n").text());
     }
 }

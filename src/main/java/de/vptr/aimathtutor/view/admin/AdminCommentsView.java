@@ -250,6 +250,12 @@ public class AdminCommentsView extends AbstractAdminView {
         this.flagsFilterField.setValue(0);
         this.flagsFilterField.setWidth("150px");
         this.flagsFilterField.addValueChangeListener(ignored -> this.applyFilters());
+        // Emptying the field after a text it could not read changes no value; the field only becomes valid again
+        this.flagsFilterField.addValidationStatusChangeListener(event -> {
+            if (event.getNewStatus()) {
+                this.applyFilters();
+            }
+        });
 
         final var statusAndFlagsLayout = new HorizontalLayout(this.statusFilterSelect, this.flagsFilterField);
         statusAndFlagsLayout.setAlignItems(Alignment.END);

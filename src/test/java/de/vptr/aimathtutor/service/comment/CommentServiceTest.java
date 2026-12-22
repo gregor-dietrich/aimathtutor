@@ -889,7 +889,7 @@ class CommentServiceTest {
 
     @SuppressWarnings("NullAway")
     @Test
-    @DisplayName("createComment stores a visible comment")
+    @DisplayName("createComment returns a visible comment")
     @TestTransaction
     void testCreateComment_startsVisible() {
         final ExerciseViewDto exercise = this.createCommentableExercise();

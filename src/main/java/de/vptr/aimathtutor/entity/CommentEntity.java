@@ -76,7 +76,7 @@ public class CommentEntity extends BaseEntity {
     // NEW: Moderation support
     @Column(length = 20)
     @Enumerated(EnumType.STRING)
-    public CommentStatus status = CommentStatus.VISIBLE; // VISIBLE, HIDDEN, DELETED
+    public CommentStatus status = CommentStatus.VISIBLE;
 
     @Column(name = "flags_count")
     public int flagsCount = 0;
