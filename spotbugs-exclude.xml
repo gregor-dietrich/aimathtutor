@@ -208,11 +208,6 @@
   -->
   <Match>
     <Bug pattern="IMPROPER_UNICODE" />
-    <Class name="de.vptr.aimathtutor.dto.CommentDto$CommentStatus" />
-    <Method name="fromString" />
-  </Match>
-  <Match>
-    <Bug pattern="IMPROPER_UNICODE" />
     <Class name="de.vptr.aimathtutor.dto.OllamaResponseDto" />
     <Method name="isTruncated" />
   </Match>
