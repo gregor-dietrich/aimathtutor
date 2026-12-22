@@ -10,14 +10,14 @@ commit = "001b52129f886bccde80d365687a1d501633ad1a"
 [pins]
 first-party = ["docker.io/gregordietrich"]
 
-# Methods only tests call, kept because the tests need them. Anything else make lint lists is deleted.
+# Methods only tests reach, kept because the tests need them. Anything else make lint lists is deleted.
 [[java.unused-methods.accepted]]
 method = "de.vptr.aimathtutor.service.ai.AbstractProviderService#setClient(jakarta.ws.rs.client.Client)"
 reason = "Test seam: the provider tests replace the JAX-RS client, so no test calls a provider."
 
 [[java.unused-methods.accepted]]
 method = "de.vptr.aimathtutor.service.ai.AiConfigCache#clear()"
-reason = "Called only by AiConfigService#clearCache, the test seam below."
+reason = "Called by AiConfigService#clearCache, the test seam below."
 
 [[java.unused-methods.accepted]]
 method = "de.vptr.aimathtutor.service.ai.AiConfigService#clearCache()"

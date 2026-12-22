@@ -202,7 +202,7 @@ jobs:
       # key, so their runs skip this step and the job passes on CodeQL alone; the push to main after
       # the merge runs the audit. Reopen it (add the key to Dependabot's secrets) if such a push's
       # audit fails on a dependency a Dependabot pull request brought in.
-      - name: Run OWASP Dependency-Check
+      - name: Audit dependencies (OSV, OWASP dependency-check)
         if: env.HAS_NVD_KEY == 'true'
         run: make audit
         env:

@@ -83,10 +83,12 @@ however.
   code calls; a call from a test does not count. Delete it, with the tests that
   only call it. The few kept for tests are `[[java.unused-methods.accepted]]`
   entries in `devkit.toml`; a new entry is an exclusion, so it needs the
-  maintainer's approval.
+  maintainer's approval. Neither CI nor the git hooks run this check or the
+  tool-named annotation check, so run `make lint` before a push.
 - **Audit:** `make audit` checks the Maven dependencies against the OSV
   database, then runs the OWASP dependency-check (`NVD_API_KEY` from the
-  environment or gitignored `.env.build`). An advisory is accepted with a
+  environment or gitignored `.env.build`, not `.env`, which Compose hands to the
+  app container). An advisory is accepted with a
   `[[java.audit.accepted]]` entry in `devkit.toml`, one that only
   dependency-check reports in `dependency-check-suppression.xml`. It needs
   `github.com` and `osv-vulnerabilities.storage.googleapis.com`, and pnpm 10.5
@@ -215,7 +217,7 @@ however.
   `make hooks` and the upgrade notes stay by hand on that pull request.
 - **Project values stay here:** `pom.xml` keeps overrides of the parent's
   properties (`jacoco.check.*`, `nullaway.annotated.packages`,
-  `error-prone.extra.args`), `jvm.args`, the project's
+  `error-prone.extra.args`, `vaadin.react.enable`), `jvm.args`, the project's
   own plugin configuration (e.g. JaCoCo excludes) and any spelling the
   parent's license allowlist lacks (appended in an `add-third-party` execution
   with `combine.children="append"`). Beside it are
@@ -947,7 +949,7 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
 | Checkstyle        | `make lint`                                      | Google Java Style; shared config from devkit, project rules in `checkstyle-project.xml`; alone: `./mvnw checkstyle:check checkstyle:check@project`                 |
 | PMD               | `./mvnw initialize pmd:check`                    | Unused code, complexity, style rules                                                                                                                               |
 | CPD               | `./mvnw pmd:cpd-check`                           | Code duplication detection (DRY). Property `pmd-cpd.minTokens` (devkit parent default 65). CLI override: `-Dpmd-cpd.minTokens=60`. Tokens ≈ lines × 6.             |
-| OWASP dep-check   | `make audit`                                     | Bound to no phase; CI `security` job runs it. OSV, then dependency-check; fails on any finding. Needs pnpm 10.5+; `NVD_API_KEY` in env or gitignored `.env.build`  |
+| Audit             | `make audit`                                     | Bound to no phase; CI `security` job runs it. OSV, then dependency-check; fails on any finding. Needs pnpm 10.5+; `NVD_API_KEY` in env or gitignored `.env.build`  |
 | License allowlist | `./mvnw license:add-third-party@add-third-party` | Runs at `verify`; fails on a dependency whose license neither the parent's allowlist nor a `pom.xml` append names (`mvn verify` without `-q` lists each)           |
 | Base images       | `make check-base-images`                         | `JAVA_VERSION` matches each tag; the trust store passes the Docker rule. Needs Docker + buildx, `keytool`, network. Run by `make release`, path-filtered CI        |
 
@@ -1129,7 +1131,7 @@ JPA layer.
 - **`EncryptionService`** (`service/security/`): derives two sub-keys from
   master with the JDK's HKDF-SHA256 (`javax.crypto.KDF`), without a salt and
   with the label as info (`"encrypt"` → AES key, `"blind-index"` → HMAC key).
-  Changing any of these makes stored emails unreadable;
+  Changing any of these breaks reading or looking up stored emails;
   `EncryptionServiceKeyDerivationTest` pins the result. Provides `encrypt()`,
   `decrypt()`, and `generateBlindIndex()`.
 - **`EncryptedStringConverter`** (`entity/converter/`): JPA `AttributeConverter`
