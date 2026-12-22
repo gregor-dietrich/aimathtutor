@@ -2,7 +2,6 @@ package de.vptr.aimathtutor.repository;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -30,30 +29,6 @@ class CommentRepositoryTest {
 
     @Inject
     ExerciseRepository exerciseRepository;
-
-    @SuppressWarnings("NullAway")
-    @Test
-    @DisplayName("findByExerciseIdWithRelations should load relations")
-    @TestTransaction
-    void testFindByExerciseIdWithRelations_loadsRelations() {
-        final var user = this.userRepository.findByUsername("student1");
-        final var exercise = this.exerciseRepository.findAllOrdered().get(0);
-
-        final var comment = new CommentEntity();
-        comment.content = "Test content";
-        comment.user = user;
-        comment.exercise = exercise;
-        comment.publicId = UlidUtil.generate();
-        this.commentRepository.persist(comment);
-        this.commentRepository.flush();
-
-        final var found = this.commentRepository.findByExerciseIdWithRelations(exercise.id, 0, 100).stream()
-                .filter(c -> comment.publicId.equals(c.publicId)).findFirst();
-        assertTrue(found.isPresent());
-        assertNotNull(found.get().user);
-        assertNotNull(found.get().exercise);
-        assertEquals("student1", found.get().user.username);
-    }
 
     @SuppressWarnings("NullAway")
     @Test
@@ -160,8 +135,6 @@ class CommentRepositoryTest {
     @DisplayName("Null guard paths for optional and relation-loading methods")
     void testNullGuardPaths() {
         assertTrue(this.commentRepository.findByPublicId(null).isEmpty());
-        assertTrue(this.commentRepository.findByExerciseIdWithRelations(null, 0, 10).isEmpty());
-        assertTrue(this.commentRepository.findByUserIdWithRelations(null).isEmpty());
         assertTrue(this.commentRepository.findRepliesWithRelations(null).isEmpty());
         assertTrue(this.commentRepository.findRepliesWithRelations(List.of()).isEmpty());
         assertTrue(this.commentRepository.findNewestRepliesWithRelations(null, 1).isEmpty());

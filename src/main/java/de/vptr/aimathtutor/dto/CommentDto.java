@@ -30,26 +30,6 @@ public class CommentDto {
         public String toString() {
             return this.value;
         }
-
-        /**
-         * Converts a string value to the corresponding CommentStatus enum.
-         *
-         * @param value
-         *            the string value to convert
-         * @return the matching CommentStatus, or null if no match
-         */
-        @Nullable
-        public static CommentStatus fromString(final String value) {
-            if (value == null) {
-                return null;
-            }
-            for (final CommentStatus status : values()) {
-                if (status.value.equalsIgnoreCase(value)) {
-                    return status;
-                }
-            }
-            return null;
-        }
     }
 
     @Nullable

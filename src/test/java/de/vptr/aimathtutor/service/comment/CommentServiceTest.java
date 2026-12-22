@@ -12,7 +12,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -46,6 +45,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import de.vptr.aimathtutor.dto.CommentDto;
 import de.vptr.aimathtutor.dto.CommentDto.CommentStatus;
+import de.vptr.aimathtutor.dto.CommentFilter;
 import de.vptr.aimathtutor.dto.CommentThreadDto;
 import de.vptr.aimathtutor.dto.CommentViewDto;
 import de.vptr.aimathtutor.dto.ExerciseDto;
@@ -125,6 +125,10 @@ class CommentServiceTest {
     private CommentService as(final UserEntity actor) {
         when(this.authService.requireCurrentUser()).thenReturn(actor);
         return this.commentService;
+    }
+
+    private static CommentFilter onExercise(@Nullable final Long exerciseId, @Nullable final CommentStatus status) {
+        return new CommentFilter(null, null, null, null, exerciseId, status, 0);
     }
 
     private ExerciseEntity commentableExercise() {
@@ -330,7 +334,7 @@ class CommentServiceTest {
         dto.exercisePublicId = exercise.publicId;
         this.as(this.userRepository.findByUsername("student1")).createComment(dto);
 
-        final var comments = this.commentService.findByExerciseId(CREDENTIALS, exercise.id);
+        final var comments = this.commentService.findComments(CREDENTIALS, onExercise(exercise.id, null));
 
         assertEquals(1, comments.size());
         assertEquals("comment one", comments.get(0).content);
@@ -413,12 +417,33 @@ class CommentServiceTest {
 
         this.as(admin).moderateComment(created.publicId, "HIDE", "spam");
 
-        final var hidden = this.commentService.findByStatus(CREDENTIALS, CommentStatus.HIDDEN);
+        final var hidden = this.commentService.findComments(CREDENTIALS, onExercise(exercise.id, CommentStatus.HIDDEN));
         assertTrue(hidden.stream().anyMatch(c -> c.publicId.equals(created.publicId)));
         assertEquals(admin.publicId,
                 this.commentRepository.findByPublicId(created.publicId).orElseThrow().moderator.publicId);
         verify(this.permissionService).requireCommentAdd();
         verify(this.permissionService).requireCommentEdit();
+    }
+
+    @SuppressWarnings("NullAway")
+    @Test
+    @DisplayName("findComments returns hidden and deleted comments unless a status narrows it")
+    @TestTransaction
+    void testFindComments_statusNarrows() {
+        final var exercise = this.commentableExercise();
+        final var student = this.userRepository.findByUsername("student1");
+        final var now = LocalDateTime.now(ZoneId.systemDefault());
+        final var hidden =
+                this.persistComment(exercise, student, null, "hidden", CommentStatus.HIDDEN, now.minusMinutes(2));
+        final var deleted =
+                this.persistComment(exercise, student, null, "deleted", CommentStatus.DELETED, now.minusMinutes(1));
+
+        final var all = this.commentService.findComments(CREDENTIALS, onExercise(exercise.id, null));
+        final var onlyHidden =
+                this.commentService.findComments(CREDENTIALS, onExercise(exercise.id, CommentStatus.HIDDEN));
+
+        assertEquals(List.of(deleted.publicId, hidden.publicId), all.stream().map(c -> c.publicId).toList());
+        assertEquals(List.of(hidden.publicId), onlyHidden.stream().map(c -> c.publicId).toList());
     }
 
     @SuppressWarnings("NullAway")
@@ -864,85 +889,9 @@ class CommentServiceTest {
 
     @SuppressWarnings("NullAway")
     @Test
-    @DisplayName("findByUserId returns only comments by that user")
+    @DisplayName("createComment stores a visible comment")
     @TestTransaction
-    void testFindByUserId_filtered() {
-        final ExerciseViewDto exercise = this.createCommentableExercise();
-        final var student = this.userRepository.findByUsername("student1");
-        final var dto = new CommentDto();
-        dto.content = "my comment";
-        dto.exercisePublicId = exercise.publicId;
-        this.as(student).createComment(dto);
-
-        final var results = this.commentService.findByUserId(CREDENTIALS, student.id);
-        assertNotNull(results);
-        assertFalse(results.isEmpty());
-        assertTrue(results.stream().allMatch(c -> student.username.equals(c.username)),
-                "All comments should belong to student1");
-    }
-
-    @Test
-    @DisplayName("searchComments returns empty list for blank query")
-    @TestTransaction
-    void testSearchComments_blank() {
-        final var results = this.commentService.searchComments(CREDENTIALS, "");
-        assertNotNull(results);
-        assertTrue(results.isEmpty(), "Blank search should return empty list per service contract");
-    }
-
-    @SuppressWarnings("NullAway")
-    @Test
-    @DisplayName("searchComments finds content with a dotted capital I")
-    @TestTransaction
-    void testSearchComments_dottedCapitalI() {
-        final var dto = new CommentDto();
-        dto.content = "İstanbul";
-        dto.exercisePublicId = this.createCommentableExercise().publicId;
-        this.as(this.userRepository.findByUsername("student1")).createComment(dto);
-
-        final var results = this.commentService.searchComments(CREDENTIALS, "İstanbul");
-        assertTrue(results.stream().anyMatch(c -> "İstanbul".equals(c.content)));
-    }
-
-    @SuppressWarnings("NullAway")
-    @Test
-    @DisplayName("searchComments finds a comment by part of its content")
-    @TestTransaction
-    void testSearchComments_substring() {
-        final var part = UUID.randomUUID().toString();
-        final var content = "Before " + part + " after";
-        this.as(this.userRepository.findByUsername("student1")).createComment(this.commentDto(content));
-
-        final var results = this.commentService.searchComments(CREDENTIALS, part);
-        assertTrue(results.stream().anyMatch(c -> content.equals(c.content)));
-    }
-
-    @SuppressWarnings("NullAway")
-    @Test
-    @DisplayName("findFlaggedComments with minFlags=0 returns non-null list")
-    @TestTransaction
-    void testFindFlaggedComments_zeroMin() {
-        final ExerciseViewDto exercise = this.createCommentableExercise();
-        final var student = this.userRepository.findByUsername("student1");
-        final var dto = new CommentDto();
-        dto.content = "flaggable comment";
-        dto.exercisePublicId = exercise.publicId;
-        final CommentViewDto created = this.as(student).createComment(dto);
-
-        final var entity = this.commentRepository.findByPublicId(created.publicId).orElseThrow();
-        entity.flagsCount = 2;
-
-        final var results = this.commentService.findFlaggedComments(CREDENTIALS, 0);
-        assertNotNull(results);
-        assertTrue(results.stream().anyMatch(c -> created.publicId.equals(c.publicId)),
-                "Flagged comment should appear in results");
-    }
-
-    @SuppressWarnings("NullAway")
-    @Test
-    @DisplayName("findByStatus VISIBLE returns visible comments")
-    @TestTransaction
-    void testFindByStatus_visible() {
+    void testCreateComment_startsVisible() {
         final ExerciseViewDto exercise = this.createCommentableExercise();
         final var student = this.userRepository.findByUsername("student1");
         final var dto = new CommentDto();
@@ -950,28 +899,11 @@ class CommentServiceTest {
         dto.exercisePublicId = exercise.publicId;
         final CommentViewDto created = this.as(student).createComment(dto);
 
-        final var visible = this.commentService.findByStatus(CREDENTIALS, CommentStatus.VISIBLE);
+        final var visible =
+                this.commentService.findComments(CREDENTIALS, onExercise(exercise.id, CommentStatus.VISIBLE));
         assertNotNull(visible);
         assertTrue(visible.stream().anyMatch(c -> c.publicId.equals(created.publicId)),
                 "Newly created comment should have VISIBLE status");
-    }
-
-    @SuppressWarnings("NullAway")
-    @Test
-    @DisplayName("getAllComments returns non-null list that includes newly created comment")
-    @TestTransaction
-    void testGetAllComments() {
-        final ExerciseViewDto exercise = this.createCommentableExercise();
-        final var student = this.userRepository.findByUsername("student1");
-        final var dto = new CommentDto();
-        dto.content = "all comments test";
-        dto.exercisePublicId = exercise.publicId;
-        final CommentViewDto created = this.as(student).createComment(dto);
-
-        final var all = this.commentService.getAllComments(CREDENTIALS);
-        assertNotNull(all);
-        assertTrue(all.stream().anyMatch(c -> c.publicId.equals(created.publicId)),
-                "Newly created comment should appear in getAllComments");
     }
 
     @SuppressWarnings("NullAway")
@@ -1068,21 +1000,6 @@ class CommentServiceTest {
 
     @SuppressWarnings("NullAway")
     @Test
-    @DisplayName("findByDateRange returns empty list for null dates")
-    @TestTransaction
-    void testFindByDateRange_nullDates() {
-        assertTrue(this.commentService.findByDateRange(CREDENTIALS, null, null).isEmpty());
-    }
-
-    @Test
-    @DisplayName("findByDateRange returns empty list for invalid date strings")
-    @TestTransaction
-    void testFindByDateRange_invalidDates() {
-        assertTrue(this.commentService.findByDateRange(CREDENTIALS, "not-a-date", "also-not-a-date").isEmpty());
-    }
-
-    @SuppressWarnings("NullAway")
-    @Test
     @DisplayName("flagComment calls through to flagging service")
     @TestTransaction
     void testFlagComment() {
@@ -1101,32 +1018,6 @@ class CommentServiceTest {
         final var flagged = this.commentRepository.findByPublicId(created.publicId).orElseThrow();
         assertEquals(1, flagged.flagsCount);
         assertTrue(this.commentFlagRepository.hasUserFlaggedComment(flagged.id, otherStudent.id));
-    }
-
-    @SuppressWarnings("NullAway")
-    @Test
-    @DisplayName("searchComments(null) returns empty list")
-    void testSearchComments_null() {
-        assertTrue(this.commentService.searchComments(CREDENTIALS, null).isEmpty());
-    }
-
-    @SuppressWarnings("NullAway")
-    @Test
-    @DisplayName("findByDateRange returns results for valid date strings")
-    @TestTransaction
-    void testFindByDateRange_validDates() {
-        final var exercise = this.createCommentableExercise();
-        final var student = this.userRepository.findByUsername("student1");
-        final var dto = new CommentDto();
-        dto.content = "date range test";
-        dto.exercisePublicId = exercise.publicId;
-        this.as(student).createComment(dto);
-
-        final String today = LocalDate.now(ZoneId.systemDefault()).toString();
-        final String tomorrow = LocalDate.now(ZoneId.systemDefault()).plusDays(1).toString();
-        final var results = this.commentService.findByDateRange(CREDENTIALS, today, tomorrow);
-        assertNotNull(results);
-        assertFalse(results.isEmpty());
     }
 
     @SuppressWarnings("NullAway")
@@ -1175,7 +1066,7 @@ class CommentServiceTest {
         assertEquals("comment to keep", reloaded.content, "Comment content must be unchanged");
         assertEquals(CommentStatus.VISIBLE, reloaded.status, "Comment must be neither deleted nor hidden");
         assertEquals(0, reloaded.flagsCount, "Comment must not be flagged");
-        assertEquals(1, this.commentService.findByExerciseId(CREDENTIALS, exercise.id).size(),
+        assertEquals(1, this.commentService.findComments(CREDENTIALS, onExercise(exercise.id, null)).size(),
                 "No second comment may be stored");
     }
 

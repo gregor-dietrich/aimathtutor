@@ -59,13 +59,18 @@ class AbstractAdminViewTest {
 
     private AutoCloseable mocks;
 
+    /** Stubs a signed-in user who may view the administration, as every admin view requires. */
+    static void signInAdmin(final AuthService authService, final UserRankService userRankService) {
+        final var rank = new UserRankViewDto(new UserRankEntity());
+        rank.set(Permission.ADMIN_VIEW, true);
+        when(userRankService.getCurrentUserRank()).thenReturn(rank);
+        when(authService.isAuthenticated()).thenReturn(true);
+    }
+
     @BeforeEach
     void setUp() {
         this.mocks = MockitoAnnotations.openMocks(this);
-        final var rank = new UserRankViewDto(new UserRankEntity());
-        rank.set(Permission.ADMIN_VIEW, true);
-        when(this.userRankService.getCurrentUserRank()).thenReturn(rank);
-        when(this.authService.isAuthenticated()).thenReturn(true);
+        signInAdmin(this.authService, this.userRankService);
     }
 
     @AfterEach

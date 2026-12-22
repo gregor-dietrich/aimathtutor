@@ -24,15 +24,6 @@ import de.vptr.aimathtutor.dto.CommentDto.CommentStatus;
  * Entity representing comments on exercises.
  */
 @NamedQueries({ @NamedQuery(name = "Comment.findByPublicId", query = "FROM CommentEntity WHERE publicId = :id"),
-        @NamedQuery(name = "Comment.findAllWithRelations",
-                query = "SELECT c FROM CommentEntity c LEFT JOIN FETCH c.user LEFT JOIN FETCH c.exercise "
-                        + "ORDER BY c.created DESC, c.id DESC"),
-        @NamedQuery(name = "Comment.findByExerciseIdWithRelations",
-                query = "SELECT c FROM CommentEntity c LEFT JOIN FETCH c.user LEFT JOIN FETCH c.exercise "
-                        + "WHERE c.exercise.id = :e ORDER BY c.created DESC, c.id DESC"),
-        @NamedQuery(name = "Comment.findByUserIdWithRelations",
-                query = "SELECT c FROM CommentEntity c LEFT JOIN FETCH c.user LEFT JOIN FETCH c.exercise "
-                        + "WHERE c.user.id = :u ORDER BY c.created DESC"),
         @NamedQuery(name = "Comment.findRepliesWithRelations",
                 query = "SELECT c FROM CommentEntity c LEFT JOIN FETCH c.user LEFT JOIN FETCH c.exercise "
                         + "WHERE c.parentComment.id IN :p AND c.status = 'VISIBLE' ORDER BY c.created ASC, c.id ASC"),
@@ -47,17 +38,7 @@ import de.vptr.aimathtutor.dto.CommentDto.CommentStatus;
                         + "WHERE c.exercise.id = :e AND c.parentComment IS NULL AND (c.status = 'VISIBLE' "
                         + "OR (c.status = 'DELETED' AND EXISTS (SELECT 1 FROM CommentEntity r "
                         + "WHERE r.parentComment = c AND r.status = 'VISIBLE'))) "
-                        + "ORDER BY c.created DESC, c.id DESC"),
-        @NamedQuery(name = "Comment.searchByTerm",
-                query = "SELECT c FROM CommentEntity c LEFT JOIN FETCH c.user LEFT JOIN FETCH c.exercise "
-                        + "WHERE LOWER(c.content) LIKE LOWER(:s) ESCAPE '!' AND c.status != 'DELETED' "
-                        + "ORDER BY c.created DESC"),
-        @NamedQuery(name = "Comment.findByDateRange",
-                query = "FROM CommentEntity WHERE created BETWEEN :s AND :e ORDER BY created DESC"),
-        @NamedQuery(name = "Comment.findByStatus",
-                query = "FROM CommentEntity WHERE status = :st ORDER BY created DESC"),
-        @NamedQuery(name = "Comment.findFlaggedComments",
-                query = "FROM CommentEntity WHERE flagsCount >= :m AND status = 'VISIBLE' ORDER BY flagsCount DESC"), })
+                        + "ORDER BY c.created DESC, c.id DESC"), })
 @Entity
 @Table(name = "comments")
 public class CommentEntity extends BaseEntity {

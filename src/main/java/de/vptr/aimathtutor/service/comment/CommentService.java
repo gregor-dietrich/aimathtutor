@@ -1,10 +1,7 @@
 package de.vptr.aimathtutor.service.comment;
 
-import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.LocalTime;
 import java.time.ZoneId;
-import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -25,6 +22,7 @@ import org.jboss.logging.Logger;
 
 import de.vptr.aimathtutor.dto.CommentDto;
 import de.vptr.aimathtutor.dto.CommentDto.CommentStatus;
+import de.vptr.aimathtutor.dto.CommentFilter;
 import de.vptr.aimathtutor.dto.CommentThreadDto;
 import de.vptr.aimathtutor.dto.CommentViewDto;
 import de.vptr.aimathtutor.dto.SessionCredentials;
@@ -40,7 +38,6 @@ import de.vptr.aimathtutor.service.security.AuthService;
 import de.vptr.aimathtutor.service.security.PermissionService;
 import de.vptr.aimathtutor.util.AppConstants;
 import de.vptr.aimathtutor.util.LogUtil;
-import de.vptr.aimathtutor.util.SearchPatternUtil;
 import de.vptr.aimathtutor.util.StoredTextUtil;
 import de.vptr.aimathtutor.util.VisibleTextUtil;
 
@@ -52,6 +49,9 @@ import de.vptr.aimathtutor.util.VisibleTextUtil;
 public class CommentService {
 
     private static final Logger LOG = Logger.getLogger(CommentService.class);
+
+    /** The most comments {@link #findComments} returns. */
+    private static final int MAX_FILTERED_COMMENTS = 1000;
 
     @Inject
     Event<CommentCreatedEvent> commentCreatedEvent;
@@ -84,107 +84,24 @@ public class CommentService {
     AuthService authService;
 
     /**
-     * Retrieves all comments in the system with loaded relationships.
+     * Retrieves the comments that meet all conditions of the filter, at most 1000 of them.
      *
      * @param credentials
      *            the credentials of the calling session, captured on the UI thread
-     * @return a list of all {@link CommentViewDto}s with exercise, user, and parent data
+     * @param filter
+     *            the conditions; see {@link CommentFilter}
+     * @return the matching {@link CommentViewDto}s, newest first, or most flagged first when the filter asks for flags
      * @throws ValidationException
      *             if the session has ended
      * @throws PermissionDeniedException
      *             if the caller may not view the administration
      */
     @Transactional
-    public List<CommentViewDto> getAllComments(@Nullable final SessionCredentials credentials) {
-        return this.getAllComments(credentials, 0, 1000);
-    }
-
-    /**
-     * Retrieves comments with pagination.
-     *
-     * @param credentials
-     *            the credentials of the calling session, captured on the UI thread
-     * @param page
-     *            the page number (0-indexed)
-     * @param pageSize
-     *            the number of comments per page
-     * @return a paginated list of {@link CommentViewDto}s
-     * @throws ValidationException
-     *             if the session has ended
-     * @throws PermissionDeniedException
-     *             if the caller may not view the administration
-     */
-    @Transactional
-    public List<CommentViewDto> getAllComments(@Nullable final SessionCredentials credentials, final int page,
-            final int pageSize) {
+    public List<CommentViewDto> findComments(@Nullable final SessionCredentials credentials,
+            final CommentFilter filter) {
         this.permissionService.requireAdminView(credentials);
-        final List<CommentEntity> comments = this.commentRepository.findAllOrderedWithRelations(page, pageSize);
-        return comments.stream().map(CommentViewDto::new).collect(Collectors.toList());
-    }
-
-    /**
-     * Retrieves all top-level and threaded comments for a specific exercise.
-     *
-     * @param credentials
-     *            the credentials of the calling session, captured on the UI thread
-     * @param exerciseId
-     *            the exercise ID
-     * @return a list of {@link CommentViewDto}s in the exercise with loaded relationships
-     * @throws ValidationException
-     *             if the session has ended
-     * @throws PermissionDeniedException
-     *             if the caller may not view the administration
-     */
-    @Transactional
-    public List<CommentViewDto> findByExerciseId(@Nullable final SessionCredentials credentials,
-            final Long exerciseId) {
-        return this.findByExerciseId(credentials, exerciseId, 0, 1000);
-    }
-
-    /**
-     * Retrieves comments for a specific exercise with pagination.
-     *
-     * @param credentials
-     *            the credentials of the calling session, captured on the UI thread
-     * @param exerciseId
-     *            the exercise ID
-     * @param page
-     *            the page number (0-indexed)
-     * @param pageSize
-     *            the number of comments per page
-     * @return a paginated list of {@link CommentViewDto}s
-     * @throws ValidationException
-     *             if the session has ended
-     * @throws PermissionDeniedException
-     *             if the caller may not view the administration
-     */
-    @Transactional
-    public List<CommentViewDto> findByExerciseId(@Nullable final SessionCredentials credentials, final Long exerciseId,
-            final int page, final int pageSize) {
-        this.permissionService.requireAdminView(credentials);
-        final List<CommentEntity> comments =
-                this.commentRepository.findByExerciseIdWithRelations(exerciseId, page, pageSize);
-        return comments.stream().map(CommentViewDto::new).collect(Collectors.toList());
-    }
-
-    /**
-     * Retrieves all comments authored by a specific user.
-     *
-     * @param credentials
-     *            the credentials of the calling session, captured on the UI thread
-     * @param userId
-     *            the user ID
-     * @return a list of {@link CommentViewDto}s authored by the user with loaded relationships
-     * @throws ValidationException
-     *             if the session has ended
-     * @throws PermissionDeniedException
-     *             if the caller may not view the administration
-     */
-    @Transactional
-    public List<CommentViewDto> findByUserId(@Nullable final SessionCredentials credentials, final Long userId) {
-        this.permissionService.requireAdminView(credentials);
-        final List<CommentEntity> comments = this.commentRepository.findByUserIdWithRelations(userId);
-        return comments.stream().map(CommentViewDto::new).collect(Collectors.toList());
+        return this.commentRepository.findFiltered(filter, MAX_FILTERED_COMMENTS).stream().map(CommentViewDto::new)
+                .collect(Collectors.toList());
     }
 
     /**
@@ -534,105 +451,5 @@ public class CommentService {
         final UserEntity moderator = this.authService.requireCurrentUser();
         this.permissionService.requireCommentEdit();
         this.commentModerationService.moderateComment(commentPublicId, action, moderator, reason);
-    }
-
-    /**
-     * Searches comments by content using the provided query string (case-insensitive). Returns an empty list if query
-     * is null or blank to avoid loading full datasets.
-     *
-     * @param credentials
-     *            the credentials of the calling session, captured on the UI thread
-     * @param query
-     *            the search query string (content match)
-     * @return a list of matching {@link CommentViewDto}s
-     * @throws ValidationException
-     *             if the session has ended
-     * @throws PermissionDeniedException
-     *             if the caller may not view the administration
-     */
-    @Transactional
-    public List<CommentViewDto> searchComments(@Nullable final SessionCredentials credentials, final String query) {
-        this.permissionService.requireAdminView(credentials);
-        if (query == null || query.isBlank()) {
-            return List.of();
-        }
-        final var pattern = SearchPatternUtil.containsPattern(query.trim());
-        final List<CommentEntity> comments = this.commentRepository.search(pattern);
-        return comments.stream().map(CommentViewDto::new).collect(Collectors.toList());
-    }
-
-    /**
-     * Finds comments created within a date range (inclusive). Date strings are parsed as ISO-8601 dates. Returns an
-     * empty list if parsing fails or dates are null.
-     *
-     * @param credentials
-     *            the credentials of the calling session, captured on the UI thread
-     * @param startDate
-     *            the start date (ISO-8601 format: YYYY-MM-DD)
-     * @param endDate
-     *            the end date (ISO-8601 format: YYYY-MM-DD)
-     * @return a list of {@link CommentViewDto}s created within the date range
-     * @throws ValidationException
-     *             if the session has ended
-     * @throws PermissionDeniedException
-     *             if the caller may not view the administration
-     */
-    @Transactional
-    public List<CommentViewDto> findByDateRange(@Nullable final SessionCredentials credentials, final String startDate,
-            final String endDate) {
-        this.permissionService.requireAdminView(credentials);
-        if (startDate == null || endDate == null) {
-            return List.of();
-        }
-
-        try {
-            final LocalDate start = LocalDate.parse(startDate);
-            final LocalDate end = LocalDate.parse(endDate);
-
-            final LocalDateTime startDateTime = start.atStartOfDay();
-            final LocalDateTime endDateTime = end.atTime(LocalTime.MAX);
-
-            final List<CommentEntity> comments = this.commentRepository.findByDateRange(startDateTime, endDateTime);
-            return comments.stream().map(CommentViewDto::new).collect(Collectors.toList());
-        } catch (final DateTimeParseException e) {
-            LOG.warnf(e, "Invalid date range provided: startDate='%s', endDate='%s'", LogUtil.safe(startDate),
-                    LogUtil.safe(endDate));
-            return List.of();
-        }
-    }
-
-    /**
-     * Find comments by status (VISIBLE, HIDDEN, DELETED).
-     *
-     * @param credentials
-     *            the credentials of the calling session, captured on the UI thread
-     * @throws ValidationException
-     *             if the session has ended
-     * @throws PermissionDeniedException
-     *             if the caller may not view the administration
-     */
-    @Transactional
-    public List<CommentViewDto> findByStatus(@Nullable final SessionCredentials credentials,
-            final CommentStatus status) {
-        this.permissionService.requireAdminView(credentials);
-        final List<CommentEntity> comments = this.commentRepository.findByStatus(status);
-        return comments.stream().map(CommentViewDto::new).collect(Collectors.toList());
-    }
-
-    /**
-     * Find comments with N or more flags (for moderation).
-     *
-     * @param credentials
-     *            the credentials of the calling session, captured on the UI thread
-     * @throws ValidationException
-     *             if the session has ended
-     * @throws PermissionDeniedException
-     *             if the caller may not view the administration
-     */
-    @Transactional
-    public List<CommentViewDto> findFlaggedComments(@Nullable final SessionCredentials credentials,
-            final Integer minFlags) {
-        this.permissionService.requireAdminView(credentials);
-        return this.commentFlaggingService.findFlaggedComments(minFlags);
     }
 }

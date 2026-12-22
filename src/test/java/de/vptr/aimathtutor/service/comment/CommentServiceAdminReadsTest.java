@@ -4,19 +4,13 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 
-import java.util.function.Consumer;
-import java.util.stream.Stream;
-
 import jakarta.inject.Inject;
 import jakarta.validation.ValidationException;
 
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Named;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.MethodSource;
 
-import de.vptr.aimathtutor.dto.CommentDto.CommentStatus;
+import de.vptr.aimathtutor.dto.CommentFilter;
 import de.vptr.aimathtutor.dto.SessionCredentials;
 import de.vptr.aimathtutor.exception.PermissionDeniedException;
 import de.vptr.aimathtutor.service.security.PermissionService;
@@ -39,42 +33,26 @@ class CommentServiceAdminReadsTest {
     @InjectMock
     private PermissionService permissionService;
 
-    private static Named<Consumer<CommentService>> read(final String name, final Consumer<CommentService> call) {
-        return Named.of(name, call);
-    }
+    private static final CommentFilter EVERY_COMMENT = new CommentFilter(null, null, null, null, null, null, 0);
 
-    /** Every guarded admin read, called once. */
-    static Stream<Named<Consumer<CommentService>>> guardedReads() {
-        return Stream.of(read("getAllComments", s -> s.getAllComments(CREDENTIALS)),
-                read("getAllComments paged", s -> s.getAllComments(CREDENTIALS, 0, 10)),
-                read("searchComments", s -> s.searchComments(CREDENTIALS, "x")),
-                read("findByStatus", s -> s.findByStatus(CREDENTIALS, CommentStatus.VISIBLE)),
-                read("findByExerciseId", s -> s.findByExerciseId(CREDENTIALS, 1L)),
-                read("findByExerciseId paged", s -> s.findByExerciseId(CREDENTIALS, 1L, 0, 10)),
-                read("findByUserId", s -> s.findByUserId(CREDENTIALS, 1L)),
-                read("findByDateRange", s -> s.findByDateRange(CREDENTIALS, "2026-01-01", "2026-01-31")),
-                read("findFlaggedComments", s -> s.findFlaggedComments(CREDENTIALS, 0)));
-    }
-
-    @ParameterizedTest
-    @MethodSource("guardedReads")
-    @DisplayName("An admin comment read requires the administration view exactly once")
+    @Test
+    @DisplayName("The admin comment read requires the administration view exactly once")
     @TestTransaction
-    void shouldRequireAdminViewOnce(final Consumer<CommentService> call) {
-        call.accept(this.commentService);
+    void shouldRequireAdminViewOnce() {
+        this.commentService.findComments(CREDENTIALS, EVERY_COMMENT);
 
         verify(this.permissionService).requireAdminView(CREDENTIALS);
     }
 
-    @ParameterizedTest
-    @MethodSource("guardedReads")
-    @DisplayName("An admin comment read propagates the refusal")
+    @Test
+    @DisplayName("The admin comment read propagates the refusal")
     @TestTransaction
-    void shouldPropagateAdminViewRefusal(final Consumer<CommentService> call) {
+    void shouldPropagateAdminViewRefusal() {
         doThrow(new PermissionDeniedException("view the administration")).when(this.permissionService)
                 .requireAdminView(CREDENTIALS);
 
-        assertThrows(PermissionDeniedException.class, () -> call.accept(this.commentService));
+        assertThrows(PermissionDeniedException.class,
+                () -> this.commentService.findComments(CREDENTIALS, EVERY_COMMENT));
     }
 
     @Test
@@ -84,6 +62,6 @@ class CommentServiceAdminReadsTest {
         doThrow(new ValidationException(AppConstants.SESSION_ENDED_MESSAGE)).when(this.permissionService)
                 .requireAdminView(CREDENTIALS);
 
-        assertThrows(ValidationException.class, () -> this.commentService.findByExerciseId(CREDENTIALS, 1L));
+        assertThrows(ValidationException.class, () -> this.commentService.findComments(CREDENTIALS, EVERY_COMMENT));
     }
 }
