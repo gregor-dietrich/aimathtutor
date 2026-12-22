@@ -107,6 +107,9 @@ function initializeCanvas() {
 
         // Create canvas using gmath.Canvas with minimal toolbar
         var canvas = new window.gmath.Canvas(canvasElement, {
+            // Off: the library parses HTML dropped from another site in this page, where its script would run as the
+            // signed-in user, and it uploads dropped pictures to graspablemath.com.
+            accept_dropped_assets: false,
             use_fade_effects: true,
             use_property_effect: true,
             use_toolbar: true,
