@@ -150,6 +150,15 @@ however.
   Vaadin can't switch to a frozen install), then commit the regenerated
   manifest. `pnpm-lock.yaml` records no registry URL, so it does not depend on
   the registries a machine configures.
+- **Vaadin's React integration is off** (`vaadin.react.enable`, `false` in
+  `pom.xml`): the app has no React views, and the integration adds commercially
+  licensed `@vaadin` packages, Highcharts and native binaries to every frontend
+  install. Vaadin then navigates with `@vaadin/router`, and builds its own
+  bundles instead of using its prebuilt ones, which contain React. `react`
+  itself stays in the lockfile, as a peer dependency of Vaadin's build plugins.
+  Never set the property on one command line: a build with the other value
+  rewrites the manifest. Adding a React view, or a component built on
+  `ReactAdapterComponent`, means switching it on and accepting those packages.
 - **Minimum release age:** `pnpm-workspace.yaml` sets `minimumReleaseAge: 1440`
   (minutes) and excludes `@vaadin/*` (`minimumReleaseAgeExclude`): pnpm
   resolves no version published less than a day ago (devkit's 24-hour rule,
