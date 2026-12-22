@@ -24,9 +24,4 @@ public class FormDialog extends Dialog {
         this.setCloseOnEsc(true);
         this.setCloseOnOutsideClick(false);
     }
-
-    public FormDialog(final String width, final String height) {
-        this(width);
-        this.setHeight(height);
-    }
 }

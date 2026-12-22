@@ -1351,7 +1351,7 @@ class CommentServiceTest {
         final var stored = this.commentRepository.findByPublicId(created.getFirst().publicId).orElseThrow();
         assertEquals(1, this.eventRecorder.events().size());
         final var event = this.eventRecorder.events().get(0);
-        assertEquals(stored.exercise.id, event.getExerciseId());
+        assertEquals(stored.exercise.id, event.exerciseId());
     }
 
     /** Test-scope observer that records the events the service fires, in the firing thread and transaction. */

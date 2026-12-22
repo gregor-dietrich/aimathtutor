@@ -26,11 +26,6 @@ public class RefreshButton extends Button {
         this.addThemeVariants(variants);
     }
 
-    public RefreshButton(final ComponentEventListener<ClickEvent<Button>> refreshAction,
-            final ButtonVariant... variants) {
-        this(refreshAction, DEFAULT_TOOLTIP, variants);
-    }
-
     public RefreshButton(final ComponentEventListener<ClickEvent<Button>> refreshAction) {
         this(refreshAction, DEFAULT_TOOLTIP, ButtonVariant.PRIMARY);
     }

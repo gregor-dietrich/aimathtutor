@@ -18,7 +18,7 @@ public final class SearchFilterBar {
      * @param searchLayout
      *            the SearchLayout to augment
      * @param onDateFilter
-     *            callback invoked when date range changes
+     *            callback invoked when the filter button is clicked
      * @param onResetFilters
      *            callback invoked when reset button is clicked
      */

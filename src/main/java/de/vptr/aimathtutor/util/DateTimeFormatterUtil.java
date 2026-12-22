@@ -20,27 +20,28 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
 import io.quarkus.runtime.Startup;
 
 /**
- * Utility class for formatting dates and datetimes according to application configuration. Configurable via
+ * Formats datetimes in the configured pattern and provides the configured date pattern. Configurable via
  * application.properties properties.
  * <p>
  * Both patterns are checked when the application starts: a pattern that is invalid, that holds a field its value type
  * lacks (a zone or offset, or a time of day in the date format, which is for dates only), or whose pad width (p) a
  * value overflows, refuses startup. Such a field in an optional section is left out instead.
  * <p>
- * Both patterns, and the dates {@link RelativeTimeUtil} shows in the date pattern, print through
- * {@link #ofPattern(String)}: in English, whatever the server's locale.
+ * Both print through {@link #ofPattern(String)}, the dates in {@link RelativeTimeUtil}: in English, whatever the
+ * server's locale.
  */
 @Startup
 @ApplicationScoped
 public class DateTimeFormatterUtil {
 
     private static final String DEFAULT_DATE_FORMAT = "yyyy-MM-dd";
+    private static final String DEFAULT_DATETIME_FORMAT = "yyyy-MM-dd HH:mm:ss";
 
     @ConfigProperty(name = "app.date.format", defaultValue = DEFAULT_DATE_FORMAT)
     @Nullable
     String dateFormat;
 
-    @ConfigProperty(name = "app.datetime.format", defaultValue = "yyyy-MM-dd HH:mm:ss")
+    @ConfigProperty(name = "app.datetime.format", defaultValue = DEFAULT_DATETIME_FORMAT)
     @Nullable
     String dateTimeFormat;
 
@@ -54,10 +55,11 @@ public class DateTimeFormatterUtil {
         final var times = IntStream.range(0, 24).boxed()
                 .flatMap(hour -> Stream.of(LocalTime.of(hour, 0), LocalTime.of(hour, 59, 59, 999_999_999)));
         checkPattern("app.date.format", this.getDateFormat(), dates);
-        this.dateTimeFormatter = checkedFormatter("app.datetime.format",
-                this.dateTimeFormat != null ? this.dateTimeFormat : "yyyy-MM-dd HH:mm:ss",
-                Stream.concat(dates.stream().map(date -> date.atTime(LocalTime.MAX)),
-                        times.map(dates.getLast()::atTime)).toList());
+        final var dateTimePattern = this.dateTimeFormat != null ? this.dateTimeFormat : DEFAULT_DATETIME_FORMAT;
+        checkPattern("app.datetime.format", dateTimePattern, Stream
+                .concat(dates.stream().map(date -> date.atTime(LocalTime.MAX)), times.map(dates.getLast()::atTime))
+                .toList());
+        this.dateTimeFormatter = ofPattern(dateTimePattern);
     }
 
     /**
@@ -74,12 +76,6 @@ public class DateTimeFormatterUtil {
      */
     public static DateTimeFormatter ofPattern(final String pattern) {
         return DateTimeFormatter.ofPattern(pattern, Locale.ENGLISH);
-    }
-
-    private static DateTimeFormatter checkedFormatter(final String property, final String pattern,
-            final List<? extends TemporalAccessor> samples) {
-        checkPattern(property, pattern, samples);
-        return ofPattern(pattern);
     }
 
     private static void checkPattern(final String property, final String pattern,

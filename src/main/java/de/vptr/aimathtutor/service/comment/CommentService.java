@@ -240,7 +240,7 @@ public class CommentService {
         }
 
         // 6. Fire CDI event for real-time updates
-        this.fireCommentCreated(comment, exercise);
+        this.commentCreatedEvent.fire(new CommentCreatedEvent(Objects.requireNonNull(exercise.id)));
 
         LOG.debugf("Comment created successfully: commentId=%s, exercisePublicId=%s, authorId=%s",
                 LogUtil.safe(comment.id), LogUtil.safe(exercisePublicId), LogUtil.safe(authorId));
@@ -322,15 +322,6 @@ public class CommentService {
             throw new ValidationException(AppConstants.COMMENT_UNAVAILABLE_MESSAGE);
         }
         return head;
-    }
-
-    private void fireCommentCreated(final CommentEntity comment, final ExerciseEntity exercise) {
-        final Long exerciseId = exercise.id;
-        if (exerciseId != null) {
-            this.commentCreatedEvent.fire(new CommentCreatedEvent(exerciseId));
-        } else {
-            LOG.warnf("Comment created but missing exercise id for event: id=%s", comment.id);
-        }
     }
 
     /**

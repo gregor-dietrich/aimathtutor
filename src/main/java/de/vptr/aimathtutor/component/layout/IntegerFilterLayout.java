@@ -15,8 +15,6 @@ import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
  */
 public class IntegerFilterLayout extends HorizontalLayout {
 
-    private static final String DEFAULT_LABEL = "Filter";
-    private static final String DEFAULT_TOOLTIP = "Filter";
     private static final String DEFAULT_WIDTH = "150px";
 
     private final IntegerField integerField;
@@ -38,15 +36,6 @@ public class IntegerFilterLayout extends HorizontalLayout {
     public IntegerFilterLayout(final ComponentEventListener<ClickEvent<Button>> filterAction, final String tooltipText,
             final String fieldLabel) {
         this(filterAction, tooltipText, fieldLabel, DEFAULT_WIDTH);
-    }
-
-    public IntegerFilterLayout(final ComponentEventListener<ClickEvent<Button>> filterAction,
-            final String tooltipText) {
-        this(filterAction, tooltipText, DEFAULT_LABEL);
-    }
-
-    public IntegerFilterLayout(final ComponentEventListener<ClickEvent<Button>> filterAction) {
-        this(filterAction, DEFAULT_TOOLTIP);
     }
 
     /**

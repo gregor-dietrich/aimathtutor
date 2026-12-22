@@ -357,7 +357,7 @@ public class CommentsPanel extends VerticalLayout {
         super.onAttach(attachEvent);
         final var bridge = CDI.current().select(CommentCreatedEventBridge.class).get();
         final Consumer<CommentCreatedEvent> listener = event -> {
-            if (this.exerciseId.equals(event.getExerciseId())) {
+            if (this.exerciseId.equals(event.exerciseId())) {
                 this.getUI().ifPresent(ui -> {
                     final var _ = ui.access(this::refresh);
                 });

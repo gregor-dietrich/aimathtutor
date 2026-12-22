@@ -8,8 +8,7 @@ import de.vptr.aimathtutor.util.LogUtil;
 
 /**
  * Unified runtime exception thrown by AI provider services (OpenAI, Google, Ollama). Its message names the provider
- * and, for an HTTP failure, the status code, so callers can react uniformly without depending on provider-specific
- * exception hierarchies.
+ * and, for an HTTP failure, the status code.
  *
  * <p>
  * This base type represents a transient failure and is eligible for retry. Permanent failures are signalled with
@@ -21,7 +20,7 @@ public class ProviderException extends RuntimeException {
     private static final long serialVersionUID = 1L;
 
     /** Sentinel used when the failure did not originate from an HTTP response. */
-    public static final int NO_HTTP_STATUS = 0;
+    static final int NO_HTTP_STATUS = 0;
 
     /**
      * Build an exception backed by an HTTP failure. Client errors are permanent except for request timeouts (408) and
