@@ -2,7 +2,7 @@
 # devkitw: fetch the devkit commit pinned in ./devkit.toml into a per-user
 # cache, point ./.devkit at it and print its path. A project commits this file
 # verbatim; `make lint-devkitw` notices a copy older than the pin's.
-# devkitw revision 5
+# devkitw revision 6
 # Usage, from the project root: ./devkitw [path]
 set -eu
 
@@ -35,12 +35,29 @@ if [ -z "$url" ] || [ -z "$version" ]; then
 fi
 printf '%s\n' "$commit" | grep -qx '[0-9a-f]\{40\}' ||
   die "devkit.toml: commit must be 40 lowercase hex characters"
+# The form of a release tag: TAG_RE in scripts/lib/release_tag.sh.
+num='(0|[1-9][0-9]*)'
+printf '%s\n' "$version" |
+  LC_ALL=C grep -Eqx "v?$num\.$num\.$num(-?rc$num)?" ||
+  die "devkit.toml: version must be a release tag, like v1.2.3 or v1.2.3-rc1"
 [ -L .devkit ] || [ ! -e .devkit ] ||
   die ".devkit exists and is not a symlink; move it out of the way"
 
 root=${XDG_CACHE_HOME:-$HOME/.cache}/devkit
 case $root in /*) ;; *) die "cache root $root is not an absolute path" ;; esac
 dir=$root/$commit mark=.devkit-commit # the marker holds "<commit> <version>"
+
+# clean: remove this run's temp dirs: the fetch's (read-only once sealed) and
+# the new link's.
+tmp='' new=''
+clean() {
+  trap '' HUP INT TERM
+  [ -z "$new" ] || rm -rf "$new" 2>/dev/null || :
+  [ -z "$tmp" ] || chmod -R u+w "$tmp" 2>/dev/null || :
+  [ -z "$tmp" ] || rm -rf "$tmp"
+}
+trap clean EXIT
+trap 'exit 1' HUP INT TERM
 
 # g ARGS...: git in the temp dir, without hooks, credential helpers, prompts or
 # automatic maintenance (if detached, it stays a zombie where PID 1 does not
@@ -109,11 +126,6 @@ elif [ -z "$cached" ]; then
   # Never touch a calling git hook's repository (GIT_DIR, GIT_INDEX_FILE, ...).
   # shellcheck disable=SC2046
   unset $(git rev-parse --local-env-vars)
-  # ConnectTimeout bounds the connect and handshake; the keepalives drop a
-  # connection whose server stops answering. A live server whose git stalls,
-  # over ssh or (at 1000 bytes/s or more) over HTTPS, is bounded by $to alone.
-  : "${GIT_SSH_COMMAND:=ssh -o BatchMode=yes -o ConnectTimeout=10 \
-    -o ServerAliveInterval=10 -o ServerAliveCountMax=2}"
   # Where a timeout(1) is found, each git that g runs is stopped after 300
   # seconds. It counts only when PATH holds it no later than git's directory:
   # an earlier directory could replace git anyway, a later one gets to run
@@ -141,12 +153,22 @@ elif [ -z "$cached" ]; then
   done
   # Fail rather than prompt. GIT_TERMINAL_PROMPT=0 does not stop git asking an
   # askpass (GIT_ASKPASS, core.askPass, SSH_ASKPASS); an empty GIT_ASKPASS does.
-  export GIT_SSH_COMMAND GIT_TERMINAL_PROMPT=0 GIT_ASKPASS=
+  export GIT_TERMINAL_PROMPT=0 GIT_ASKPASS=
   mkdir -p "$root"
   tmp=$(mktemp -d "$root/.tmp.XXXXXX")
-  trap 'chmod -R u+w "$tmp" 2>/dev/null || :; rm -rf "$tmp"' EXIT
-  trap 'exit 1' HUP INT TERM
   g init -q
+  # The user's own ssh command stands: GIT_SSH_COMMAND, else core.sshCommand,
+  # else GIT_SSH, as git picks it; but where git would run an empty one, the
+  # default does. g reads core.sshCommand, so the project's .git/config, which
+  # the fetch does not read either, has no say. In the default, ConnectTimeout
+  # bounds the connect and handshake; the keepalives drop a connection whose
+  # server stops answering. A live server whose git stalls, over ssh or (at 1000
+  # bytes/s or more) over HTTPS, is bounded by $to alone.
+  [ -n "${GIT_SSH_COMMAND-}" ] || unset GIT_SSH_COMMAND
+  own=$(g config core.sshCommand) || own=${GIT_SSH-}
+  [ -n "${GIT_SSH_COMMAND-}$own" ] ||
+    export GIT_SSH_COMMAND="ssh -o BatchMode=yes -o ConnectTimeout=10 \
+      -o ServerAliveInterval=10 -o ServerAliveCountMax=2"
   vr=$tmp/.git/devkitw-
   # Fetch main too: anyone who can push a tag can put it on any commit, so the
   # commit must also be on main. The mirror stands in only for an unreachable
@@ -219,6 +241,20 @@ elif [ -z "$cached" ]; then
   fi
 fi >&2 # only the path may reach stdout: not git's, nor a hook's
 
-[ "$(readlink .devkit 2>/dev/null)" = "$dir" ] || ln -sfn "$dir" .devkit
+# Rename a new link over the old one, so that a parallel make always finds one:
+# ln -sfn, the fallback, removes the old link first on busybox and macOS. -T
+# (GNU, busybox) and -h (FreeBSD, macOS) keep mv from moving into the directory
+# the old link names. Without -f, busybox's mv asks at a terminal, since that
+# directory is read-only. Whether the new link is gone tells if it was renamed:
+# uutils' mv takes -h for --help and exits 0. Its own directory keeps its name
+# from meeting a file of the project's or another run's.
+if [ "$(readlink .devkit 2>/dev/null)" != "$dir" ]; then
+  new=$(mktemp -d .devkit.XXXXXX 2>/dev/null) ||
+    die "cannot create the .devkit link in $PWD"
+  ln -s "$dir" "$new/link"
+  mv -fT "$new/link" .devkit >/dev/null 2>&1 ||
+    mv -fh "$new/link" .devkit >/dev/null 2>&1 || :
+  [ ! -L "$new/link" ] || ln -sfn "$dir" .devkit
+fi
 
 printf '%s\n' "$dir"

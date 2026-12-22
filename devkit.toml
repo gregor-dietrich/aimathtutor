@@ -1,8 +1,8 @@
 [devkit]
 url = "ssh://git@git.vptr.de:222/gregor/devkit.git"
 mirror = "https://github.com/gregor-dietrich/devkit.git"
-version = "v0.14.1"
-commit = "a5d69478f3a5e8bb76beed02c0e06534c2199604"
+version = "v0.15.0"
+commit = "001b52129f886bccde80d365687a1d501633ad1a"
 
 [frontend.min-pins]
 react-router = "7.15.0"
@@ -10,3 +10,24 @@ react-router = "7.15.0"
 # The namespace make release publishes to; docker-compose.yml builds the app image (pull_policy: build) and tags it through ${REVISION}.
 [pins]
 first-party = ["docker.io/gregordietrich"]
+
+# Methods only tests call, kept because the tests need them. Anything else make lint lists is deleted.
+[[java.unused-methods.accepted]]
+method = "de.vptr.aimathtutor.service.ai.AbstractProviderService#setClient(jakarta.ws.rs.client.Client)"
+reason = "Test seam: the provider tests replace the JAX-RS client, so no test calls a provider."
+
+[[java.unused-methods.accepted]]
+method = "de.vptr.aimathtutor.service.ai.AiConfigCache#clear()"
+reason = "Called only by AiConfigService#clearCache, the test seam below."
+
+[[java.unused-methods.accepted]]
+method = "de.vptr.aimathtutor.service.ai.AiConfigService#clearCache()"
+reason = "Test seam: tests reset the configuration cache, which no production path clears as a whole."
+
+[[java.unused-methods.accepted]]
+method = "de.vptr.aimathtutor.service.ai.ProviderTestService#setHttpClient(java.net.http.HttpClient)"
+reason = "Test seam: the connection-test tests stub the HTTP client, so no test calls a provider endpoint."
+
+[[java.unused-methods.accepted]]
+method = "de.vptr.aimathtutor.service.security.RateLimitService#trackedUsers()"
+reason = "Test seam: shows that the cleanup drops stale entries, which no public result reveals."

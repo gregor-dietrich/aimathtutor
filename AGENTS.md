@@ -76,21 +76,31 @@ however.
 - **Lint:** `make lint` — runs `lint-repo` first (`lint-devkitw`, `lint-pins`,
   `lint-decisions`, `lint-secrets`, `lint-md`), then compilation (Error Prone &
   NullAway), spotless:check, checkstyle (shared and project rules), spotbugs,
-  PMD, CPD and the frontend pin check (minimums in `devkit.toml`
-  `[frontend.min-pins]`).
-- **Audit:** `make audit` runs the OWASP dependency-check (`NVD_API_KEY` from
-  the environment or gitignored `.env.build`). It needs pnpm 10.5 or later
-  on `PATH`: dependency-check runs `pnpm audit`, and older releases refuse a
-  `pnpm-workspace.yaml` without a `packages` key, which this one lacks. CI pins
-  a pnpm 11 release, which need not follow the one Vaadin runs.
+  PMD, CPD, the frontend pin check (minimums in `devkit.toml`
+  `[frontend.min-pins]`), the tool-named annotation check and the unused-method
+  check.
+- **Unused methods:** `make lint` fails on a non-private method no production
+  code calls; a call from a test does not count. Delete it, with the tests that
+  only call it. The few kept for tests are `[[java.unused-methods.accepted]]`
+  entries in `devkit.toml`; a new entry is an exclusion, so it needs the
+  maintainer's approval.
+- **Audit:** `make audit` checks the Maven dependencies against the OSV
+  database, then runs the OWASP dependency-check (`NVD_API_KEY` from the
+  environment or gitignored `.env.build`). An advisory is accepted with a
+  `[[java.audit.accepted]]` entry in `devkit.toml`, one that only
+  dependency-check reports in `dependency-check-suppression.xml`. It needs
+  `github.com` and `osv-vulnerabilities.storage.googleapis.com`, and pnpm 10.5
+  or later on `PATH`: dependency-check runs `pnpm audit`, and older releases
+  refuse a `pnpm-workspace.yaml` without a `packages` key, which this one lacks.
+  CI pins a pnpm 11 release, which need not follow the one Vaadin runs.
   - **Transitive frontend packages (accepted risk):** under pnpm,
     dependency-check matches only the packages `package.json` declares against
     the NVD, where under npm it matched every package `package-lock.json`
     locked. The packages they pull in are checked only by `pnpm audit`,
     against the npm registry's advisories, the source npm's audit used. devkit
-    tracks it (devkit issue 439). Reopen it if a vulnerability in a transitive
-    frontend package is found that `pnpm audit` missed, or once devkit's audit
-    matches `pnpm-lock.yaml`'s packages.
+    accepts it too (`.devkit/docs/contract.md`). Reopen it if a vulnerability in
+    a transitive frontend package is found that `pnpm audit` missed, or once
+    devkit's audit matches `pnpm-lock.yaml`'s packages.
 - **Production build:** Must pass `-Pproduction` for Vaadin `prepare-frontend` +
   `build-frontend`. CI: `make install` with `MAVEN_ARGS=-Pproduction`.
   The pinned Maven's launcher reads `MAVEN_ARGS`, so this works through
@@ -920,7 +930,7 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
 | Gate              | Command                                          | Notes                                                                                                                                                              |
 | ----------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Repository        | `make lint-repo`                                 | `lint-devkitw` + `lint-pins` + `lint-decisions` + `lint-secrets` (gitleaks) + `lint-md` (markdownlint); `make format-md` fixes Markdown; `make lint` runs it first |
-| Lint (all)        | `make lint`                                      | Runs lint-repo, then spotless:check + checkstyle + spotbugs + PMD + CPD + frontend pin check                                                                       |
+| Lint (all)        | `make lint`                                      | Runs lint-repo, then spotless:check + checkstyle + spotbugs + PMD + CPD + frontend pin check + tool-named annotations + unused methods                             |
 | Spotless          | `./mvnw spotless:check`                          | Enforces code formatting (runs at `verify` phase); use `make format` to fix                                                                                        |
 | Tests             | `make test`                                      | CI runs `make test` with `MAVEN_ARGS=-DskipITs=false` (unit + ITs); `make test` alone runs unit tests only                                                         |
 | Coverage          | `make coverage`                                  | Runs all tests (including ITs) and generates report                                                                                                                |
@@ -928,7 +938,7 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
 | Checkstyle        | `make lint`                                      | Google Java Style; shared config from devkit, project rules in `checkstyle-project.xml`; alone: `./mvnw checkstyle:check checkstyle:check@project`                 |
 | PMD               | `./mvnw initialize pmd:check`                    | Unused code, complexity, style rules                                                                                                                               |
 | CPD               | `./mvnw pmd:cpd-check`                           | Code duplication detection (DRY). Property `pmd-cpd.minTokens` (devkit parent default 65). CLI override: `-Dpmd-cpd.minTokens=60`. Tokens ≈ lines × 6.             |
-| OWASP dep-check   | `make audit`                                     | Bound to no phase; CI `security` job runs it. Fails on any finding, scored or not. Needs pnpm 10.5+; `NVD_API_KEY` in env or gitignored `.env.build` (not `.env`)  |
+| OWASP dep-check   | `make audit`                                     | Bound to no phase; CI `security` job runs it. OSV, then dependency-check; fails on any finding. Needs pnpm 10.5+; `NVD_API_KEY` in env or gitignored `.env.build`  |
 | License allowlist | `./mvnw license:add-third-party@add-third-party` | Runs at `verify`; fails on a dependency whose license neither the parent's allowlist nor a `pom.xml` append names (`mvn verify` without `-q` lists each)           |
 | Base images       | `make check-base-images`                         | `JAVA_VERSION` matches each tag; the trust store passes the Docker rule. Needs Docker + buildx, `keytool`, network. Run by `make release`, path-filtered CI        |
 
