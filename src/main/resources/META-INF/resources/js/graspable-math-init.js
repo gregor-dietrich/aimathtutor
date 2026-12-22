@@ -103,7 +103,8 @@ function initializeCanvas() {
         // The Content-Security-Policy (application.properties) blocks YouTube, GeoGebra and the Google login that
         // "save" and "load" need, so the buttons and menu entries that need them go. Options below do it for the
         // toolbar, the insert menu and the long-press menu (use_hold_menu). The help menu has none: take its video and
-        // its pages on saving and on Google Classroom out of the library's own list.
+        // its page on saving out of the library's own list, and its page on Google Classroom, which describes a share
+        // menu this canvas does not have.
         // Read from gmath 3.5.16: check all of this again when the version changes.
         var helpEntries = window.gmath.getHelpEntries();
         helpEntries.splice(0, helpEntries.length, ...helpEntries.filter(function (entry) {
