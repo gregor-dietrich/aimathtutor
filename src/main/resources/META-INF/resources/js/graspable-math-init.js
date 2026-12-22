@@ -96,6 +96,7 @@ function initializeCanvas() {
         // lets a page of another site put content on the canvas, and script in it would run as the signed-in user.
         // It has to be the default: the library ignores parse_url_options: false among the options passed below.
         window.gmath.SettingsType.get("Canvas").defaults.set("parse_url_options", false);
+        escapeFormulaEditorText();
 
         // Check if dark mode is active and set it BEFORE creating canvas
         var isDarkMode = document.documentElement.dataset.colorScheme === "dark";
@@ -125,6 +126,24 @@ function initializeCanvas() {
         console.error("[GM] Error creating canvas:", error);
         console.error("[GM] Error details:", error.stack);
     }
+}
+
+// The library's formula editor (MathQuill) puts the text parts of an expression into the page as HTML, so script in an
+// exercise's expression or in pasted text would run as the signed-in user. Escaping only works here: the library
+// reassembles expressions, which undoes a filter on what is loaded. Recheck this when the library version changes.
+function escapeFormulaEditorText() {
+    if (window.formulaEditorTextEscaped) {
+        return;
+    }
+    var field = window.MathQuill.getInterface(2).MathField(document.createElement("span"));
+    field.latex("\\text{a}");
+    var textBlock = Object.getPrototypeOf(field.__controller.root.ends[1]);
+    var unescapedHtml = textBlock.html;
+    textBlock.html = function () {
+        var text = this.textContents().replace(/&/g, "&amp;").replace(/</g, "&lt;");
+        return unescapedHtml.call({ id: this.id, textContents: function () { return text; } });
+    };
+    window.formulaEditorTextEscaped = true;
 }
 
 function initializeWithIframe() {
