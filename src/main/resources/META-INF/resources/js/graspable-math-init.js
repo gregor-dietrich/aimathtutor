@@ -100,12 +100,15 @@ function initializeCanvas() {
             window.gmath.setDarkTheme(true);
         }
 
-        // The Content-Security-Policy (application.properties) blocks YouTube and GeoGebra, so the menu entries that
-        // need them go. The help menu has no option for it: take them out of the library's own list. For the other
-        // two menus, insert_menu_items and use_hold_menu (the long-press menu) below name the entries that stay.
-        // Read from gmath 3.5.16: check all three again when the version changes.
+        // The Content-Security-Policy (application.properties) blocks YouTube, GeoGebra and the Google login that
+        // "save" and "load" need, so the buttons and menu entries that need them go. Options below do it for the
+        // toolbar, the insert menu and the long-press menu (use_hold_menu). The help menu has none: take its video and
+        // its pages on saving and on Google Classroom out of the library's own list.
+        // Read from gmath 3.5.16: check all of this again when the version changes.
         var helpEntries = window.gmath.getHelpEntries();
-        helpEntries.splice(0, helpEntries.length, ...helpEntries.filter(function (entry) { return !entry.video; }));
+        helpEntries.splice(0, helpEntries.length, ...helpEntries.filter(function (entry) {
+            return !entry.video && !/\/(login-system|gc-integration)\.html$/.test(entry.src);
+        }));
 
         // Create canvas using gmath.Canvas with minimal toolbar
         var canvas = new window.gmath.Canvas(canvasElement, {
@@ -114,6 +117,8 @@ function initializeCanvas() {
             use_toolbar: true,
             vertical_scroll: true,
             horizontal_scroll: false,
+            save_btn: false,
+            load_btn: false,
             insert_menu_items: { derivation: true, textbox: true, function: true },
             use_hold_menu: ["derivation", "textbox"],
             server: "https://graspablemath.com",
