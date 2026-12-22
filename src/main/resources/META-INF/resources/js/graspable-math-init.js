@@ -100,6 +100,12 @@ function initializeCanvas() {
             window.gmath.setDarkTheme(true);
         }
 
+        // The Content-Security-Policy (application.properties) blocks YouTube and GeoGebra, so the menu entries that
+        // need them go. The help menu has no option for it: take them out of the library's own list. For the other
+        // two menus, insert_menu_items and use_hold_menu (the long-press menu) below name the entries that stay.
+        var helpEntries = window.gmath.getHelpEntries();
+        helpEntries.splice(0, helpEntries.length, ...helpEntries.filter(function (entry) { return !entry.video; }));
+
         // Create canvas using gmath.Canvas with minimal toolbar
         var canvas = new window.gmath.Canvas(canvasElement, {
             use_fade_effects: true,
@@ -107,6 +113,8 @@ function initializeCanvas() {
             use_toolbar: true,
             vertical_scroll: true,
             horizontal_scroll: false,
+            insert_menu_items: { derivation: true, textbox: true, function: true },
+            use_hold_menu: ["derivation", "textbox"],
             server: "https://graspablemath.com",
         });
 
