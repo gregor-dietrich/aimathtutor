@@ -103,6 +103,7 @@ function initializeCanvas() {
         // The Content-Security-Policy (application.properties) blocks YouTube and GeoGebra, so the menu entries that
         // need them go. The help menu has no option for it: take them out of the library's own list. For the other
         // two menus, insert_menu_items and use_hold_menu (the long-press menu) below name the entries that stay.
+        // Read from gmath 3.5.16: check all three again when the version changes.
         var helpEntries = window.gmath.getHelpEntries();
         helpEntries.splice(0, helpEntries.length, ...helpEntries.filter(function (entry) { return !entry.video; }));
 
