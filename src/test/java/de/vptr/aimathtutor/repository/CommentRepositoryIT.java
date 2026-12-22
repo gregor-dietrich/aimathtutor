@@ -83,7 +83,7 @@ public class CommentRepositoryIT extends AbstractRepositoryIT {
         Assertions.assertTrue(this.commentRepository.findByPublicId(publicId).isEmpty());
     }
 
-    private CommentEntity persistComment(final ExerciseEntity exercise, final UserEntity author,
+    private CommentEntity persistComment(final ExerciseEntity exercise, @Nullable final UserEntity author,
             @Nullable final CommentEntity parent, final String content, final CommentStatus status,
             final LocalDateTime created) {
         final CommentEntity comment = new CommentEntity();
@@ -292,10 +292,11 @@ public class CommentRepositoryIT extends AbstractRepositoryIT {
         for (final CommentStatus status : CommentStatus.values()) {
             created.add(this.persistComment(exercise, author, null, status.name(), status, now).publicId);
         }
+        created.add(this.persistComment(exercise, null, null, "no author", CommentStatus.VISIBLE, now).publicId);
 
         final List<String> result = this.filtered(new CommentFilter(null, null, null, null, null, null, 0));
 
-        Assertions.assertTrue(result.containsAll(created), "visible, hidden and deleted comments");
+        Assertions.assertTrue(result.containsAll(created), "every status, and a comment whose author is gone");
     }
 
     @Test

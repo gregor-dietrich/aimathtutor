@@ -3,6 +3,7 @@ package de.vptr.aimathtutor.view.admin;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockConstruction;
 import static org.mockito.Mockito.mockStatic;
@@ -15,22 +16,22 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
-import java.util.stream.Stream;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
 import org.mockito.MockitoAnnotations;
 
-import com.vaadin.flow.component.ClickEvent;
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.ComponentEventListener;
-import com.vaadin.flow.component.ComponentUtil;
 import com.vaadin.flow.component.HasLabel;
+import com.vaadin.flow.component.HasValidation;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.confirmdialog.ConfirmDialog.ConfirmEvent;
 import com.vaadin.flow.component.datepicker.DatePicker;
@@ -47,10 +48,12 @@ import com.vaadin.flow.router.QueryParameters;
 import de.vptr.aimathtutor.component.button.DeleteButton;
 import de.vptr.aimathtutor.component.button.RefreshButton;
 import de.vptr.aimathtutor.component.dialog.ConfirmationDialog;
+import de.vptr.aimathtutor.component.layout.ComponentTrees;
 import de.vptr.aimathtutor.dto.CommentDto.CommentStatus;
 import de.vptr.aimathtutor.dto.CommentFilter;
 import de.vptr.aimathtutor.dto.CommentViewDto;
 import de.vptr.aimathtutor.dto.ExerciseViewDto;
+import de.vptr.aimathtutor.dto.SessionCredentials;
 import de.vptr.aimathtutor.entity.CommentEntity;
 import de.vptr.aimathtutor.entity.ExerciseEntity;
 import de.vptr.aimathtutor.service.ExerciseService;
@@ -64,6 +67,9 @@ import de.vptr.aimathtutor.util.NotificationUtil;
 class AdminCommentsViewTest {
 
     private static final CommentFilter NO_CONDITION = new CommentFilter(null, null, null, null, null, null, 0);
+    private static final SessionCredentials CREDENTIALS =
+            new SessionCredentials("admin-public-id", "stamp", "session-key");
+    private static final String INVALID_FIELD_WARNING = "Please check the filter fields for errors";
 
     @Mock
     private AuthService authService;
@@ -92,7 +98,8 @@ class AdminCommentsViewTest {
     void setUp() {
         this.mocks = MockitoAnnotations.openMocks(this);
         AbstractAdminViewTest.signInAdmin(this.authService, this.userRankService);
-        when(this.commentService.findComments(any(), any())).thenAnswer(invocation -> {
+        when(this.authService.currentSessionCredentials()).thenReturn(CREDENTIALS);
+        when(this.commentService.findComments(eq(CREDENTIALS), any())).thenAnswer(invocation -> {
             this.asked.add(invocation.getArgument(1));
             return List.of();
         });
@@ -120,12 +127,8 @@ class AdminCommentsViewTest {
         this.view.afterNavigation(mock(AfterNavigationEvent.class));
     }
 
-    private static Stream<Component> tree(final Component root) {
-        return Stream.concat(Stream.of(root), root.getChildren().flatMap(AdminCommentsViewTest::tree));
-    }
-
     private <T extends Component> T find(final Class<T> type, final String label) {
-        return tree(this.view).filter(type::isInstance).map(type::cast)
+        return ComponentTrees.descendants(this.view, type)
                 .filter(c -> c instanceof final HasLabel field && label.equals(field.getLabel())).findFirst()
                 .orElseThrow();
     }
@@ -135,18 +138,13 @@ class AdminCommentsViewTest {
         return this.find(Select.class, "Filter by Status");
     }
 
-    private static void click(final Button button) {
-        ComponentUtil.fireEvent(button, new ClickEvent<>(button));
-    }
-
     private void clickByName(final String name) {
-        click(tree(this.view).filter(Button.class::isInstance).map(Button.class::cast)
-                .filter(b -> name.equals(b.getElement().getAttribute("aria-label"))).findFirst().orElseThrow());
+        ComponentTrees.descendants(this.view, Button.class)
+                .filter(b -> name.equals(b.getElement().getAttribute("aria-label"))).findFirst().orElseThrow().click();
     }
 
     private void clickRefresh() {
-        click(tree(this.view).filter(RefreshButton.class::isInstance).map(Button.class::cast).findFirst()
-                .orElseThrow());
+        ComponentTrees.descendants(this.view, RefreshButton.class).findFirst().orElseThrow().click();
     }
 
     @Test
@@ -178,9 +176,15 @@ class AdminCommentsViewTest {
         this.navigate(Map.of());
         final var day = LocalDate.of(2026, 3, 10);
 
-        this.find(DatePicker.class, "End Date").setValue(day);
         this.find(IntegerField.class, "Filter by User").setValue(3);
+        this.clickByName("Enter User ID...");
+        assertEquals(new CommentFilter(null, null, null, 3L, null, null, 0), this.asked.getLast());
+
         this.find(IntegerField.class, "Filter by Exercise").setValue(4);
+        this.clickByName("Enter Exercise ID...");
+        assertEquals(new CommentFilter(null, null, null, 3L, 4L, null, 0), this.asked.getLast());
+
+        this.find(DatePicker.class, "End Date").setValue(day);
         this.find(IntegerField.class, "Min Flags (0+)").setValue(2);
         assertEquals(new CommentFilter(null, null, day, 3L, 4L, null, 2), this.asked.getLast());
 
@@ -228,7 +232,22 @@ class AdminCommentsViewTest {
         this.find(IntegerField.class, "Min Flags (0+)").setValue(-1);
 
         assertEquals(List.of(), this.asked);
-        this.notifications.verify(() -> NotificationUtil.showWarning("Please enter a valid minimum flag count"));
+        this.notifications.verify(() -> NotificationUtil.showWarning(INVALID_FIELD_WARNING));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "Start Date", "End Date", "Filter by User", "Filter by Exercise", "Min Flags (0+)" })
+    @DisplayName("a field whose text cannot be read loads nothing and warns")
+    void testFilters_unreadableFieldRefused(final String label) {
+        this.navigate(Map.of());
+        this.asked.clear();
+        // What the server sees of such a text: no value, and the field marked invalid
+        ((HasValidation) this.find(Component.class, label)).setInvalid(true);
+
+        this.clickRefresh();
+
+        assertEquals(List.of(), this.asked);
+        this.notifications.verify(() -> NotificationUtil.showWarning(INVALID_FIELD_WARNING));
     }
 
     @Test
@@ -255,18 +274,16 @@ class AdminCommentsViewTest {
         this.asked.clear();
         final var comment = new CommentViewDto(new CommentEntity());
         comment.publicId = "comment";
-        final Grid<CommentViewDto> grid =
-                tree(this.view).filter(Grid.class::isInstance).map(Grid.class::cast).findFirst().orElseThrow();
+        final Grid<CommentViewDto> grid = ComponentTrees.descendants(this.view, Grid.class).findFirst().orElseThrow();
         final var actions = ((ComponentRenderer<?, CommentViewDto>) grid.getColumns().getLast().getRenderer())
                 .createComponent(comment);
-        final var delete =
-                tree(actions).filter(DeleteButton.class::isInstance).map(Button.class::cast).findFirst().orElseThrow();
+        final var delete = ComponentTrees.descendants(actions, DeleteButton.class).findFirst().orElseThrow();
         final var confirmed = new ArrayList<ComponentEventListener<ConfirmEvent>>();
 
         // The confirmation dialog needs a UI to open; take its action instead
         try (var _ = mockConstruction(ConfirmationDialog.class,
                 (_, context) -> confirmed.add((ComponentEventListener<ConfirmEvent>) context.arguments().getFirst()))) {
-            click(delete);
+            delete.click();
         }
         confirmed.getFirst().onComponentEvent(mock(ConfirmEvent.class));
 
@@ -274,13 +291,31 @@ class AdminCommentsViewTest {
         assertEquals(List.of(new CommentFilter(null, null, null, null, null, CommentStatus.HIDDEN, 0)), this.asked);
     }
 
+    private static Optional<ExerciseViewDto> exercise42() {
+        final var exercise = new ExerciseViewDto(new ExerciseEntity());
+        exercise.id = 42L;
+        return Optional.of(exercise);
+    }
+
+    @Test
+    @DisplayName("an exercise found only after a later navigation does not filter that page")
+    void testExerciseParameter_lateLookupIgnored() {
+        when(this.exerciseService.findByPublicId("abc")).thenAnswer(_ -> {
+            this.navigate(Map.of());
+            return exercise42();
+        });
+
+        this.navigate(Map.of("exerciseId", "abc"));
+
+        assertNull(this.find(IntegerField.class, "Filter by Exercise").getValue());
+        assertEquals(List.of(NO_CONDITION), this.asked);
+    }
+
     @SuppressWarnings("NullAway")
     @Test
     @DisplayName("the exerciseId parameter fills the field and filters by it, until a navigation without it")
     void testExerciseParameter_filtersUntilGone() {
-        final var exercise = new ExerciseViewDto(new ExerciseEntity());
-        exercise.id = 42L;
-        when(this.exerciseService.findByPublicId("abc")).thenReturn(Optional.of(exercise));
+        when(this.exerciseService.findByPublicId("abc")).thenReturn(exercise42());
 
         this.navigate(Map.of("exerciseId", "abc"));
 

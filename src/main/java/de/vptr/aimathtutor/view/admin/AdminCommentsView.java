@@ -2,14 +2,13 @@ package de.vptr.aimathtutor.view.admin;
 
 import java.util.List;
 import java.util.Objects;
-import java.util.function.Consumer;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 import jakarta.annotation.Nullable;
 import jakarta.inject.Inject;
 
-import org.jboss.logging.Logger;
-
+import com.vaadin.flow.component.HasValidation;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.datepicker.DatePicker;
@@ -67,7 +66,6 @@ import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
         justification = "Vaadin lifecycle: fields are built before these methods run")
 public class AdminCommentsView extends AbstractAdminView {
 
-    private static final Logger LOG = Logger.getLogger(AdminCommentsView.class);
     private static final String LOAD_ERROR = "Failed to load comments. Please try again.";
 
     @Inject
@@ -106,8 +104,9 @@ public class AdminCommentsView extends AbstractAdminView {
     @Nullable
     private transient String queryExercisePublicId;
 
-    /** The filter that produced the grid's rows, loaded again after a write so the list keeps it. */
-    private CommentFilter appliedFilter = new CommentFilter(null, null, null, null, null, null, 0);
+    /** The last applied filter, loaded again after a write so the list keeps it. */
+    @Nullable
+    private CommentFilter appliedFilter;
 
     /**
      * Construct the admin comments view and initialize layout properties.
@@ -136,6 +135,9 @@ public class AdminCommentsView extends AbstractAdminView {
             return;
         }
         AsyncDataLoader.load(() -> this.exerciseService.findByPublicId(publicId), this, found -> {
+            if (!publicId.equals(this.queryExercisePublicId)) {
+                return; // a later navigation of this instance shows something else
+            }
             found.ifPresentOrElse(exercise -> this.exerciseIdField.setValue(Math.toIntExact(exercise.id)),
                     () -> NotificationUtil.showWarning("This exercise no longer exists."));
             this.applyFilters();
@@ -144,30 +146,33 @@ public class AdminCommentsView extends AbstractAdminView {
 
     /** Loads the comments that meet the conditions of all filled filter fields. */
     private void applyFilters() {
-        this.applyFilters(this::load);
+        if (this.readFilters()) {
+            this.reloadComments();
+        }
     }
 
     /**
-     * Reads the filter fields and, unless they are refused with a warning, hands their query to the loader.
+     * Takes the filter fields into the applied filter.
      *
-     * @param loader
-     *            runs the query and shows its result
+     * @return false if they are refused (warning shown); the applied filter then stays as it was
      */
-    private void applyFilters(final Consumer<Supplier<List<CommentViewDto>>> loader) {
+    private boolean readFilters() {
+        // A field whose text cannot be read has no value, as an empty one does, but is marked invalid
+        if (Stream.<HasValidation>of(this.startDatePicker, this.endDatePicker, this.userIdField, this.exerciseIdField,
+                this.flagsFilterField).anyMatch(HasValidation::isInvalid)) {
+            NotificationUtil.showWarning("Please check the filter fields for errors");
+            return false;
+        }
         final var startDate = this.startDatePicker.getValue();
         final var endDate = this.endDatePicker.getValue();
         if (!AdminFilterUtil.checkDateOrder(startDate, endDate)) {
-            return;
-        }
-        final int minFlags = Objects.requireNonNullElse(this.flagsFilterField.getValue(), 0);
-        if (minFlags < 0) {
-            NotificationUtil.showWarning("Please enter a valid minimum flag count");
-            return;
+            return false;
         }
 
         this.appliedFilter = new CommentFilter(this.searchField.getValue(), startDate, endDate, toId(this.userIdField),
-                toId(this.exerciseIdField), this.statusFilterSelect.getValue(), minFlags);
-        loader.accept(this.appliedQuery());
+                toId(this.exerciseIdField), this.statusFilterSelect.getValue(),
+                Objects.requireNonNullElse(this.flagsFilterField.getValue(), 0));
+        return true;
     }
 
     @Nullable
@@ -185,12 +190,7 @@ public class AdminCommentsView extends AbstractAdminView {
 
     /** Loads the last applied filter again, without reading the fields. */
     private void reloadComments() {
-        this.load(this.appliedQuery());
-    }
-
-    private void load(final Supplier<List<CommentViewDto>> query) {
-        LOG.info("Loading comments");
-        AsyncDataLoader.load(query, this, comments -> this.grid.setItems(comments), LOAD_ERROR);
+        AsyncDataLoader.load(this.appliedQuery(), this, comments -> this.grid.setItems(comments), LOAD_ERROR);
     }
 
     /**
@@ -234,7 +234,7 @@ public class AdminCommentsView extends AbstractAdminView {
                 new IntegerFilterLayout(ignored -> this.applyFilters(), "Enter Exercise ID...", "Filter by Exercise");
         this.exerciseIdField = exerciseFilterLayout.getIntegerField();
 
-        // Status filter (VISIBLE, HIDDEN, DELETED); empty lists every status
+        // Status filter; empty lists every status
         this.statusFilterSelect = new Select<>();
         this.statusFilterSelect.setLabel("Filter by Status");
         this.statusFilterSelect.setItems(CommentStatus.values());
@@ -318,7 +318,7 @@ public class AdminCommentsView extends AbstractAdminView {
 
     private static Span createStatusCell(final CommentViewDto comment) {
         final var status = comment.status;
-        final var statusSpan = new Span(status.getValue());
+        final var statusSpan = new Span(status.name());
         statusSpan.getStyle().set("font-weight", "600");
 
         // Color-code status
@@ -327,7 +327,7 @@ public class AdminCommentsView extends AbstractAdminView {
             case HIDDEN -> AppStyles.WARNING;
             case DELETED -> AppStyles.ERROR;
         });
-        statusSpan.getElement().setAttribute("aria-label", status.getValue());
+        statusSpan.getElement().setAttribute("aria-label", status.name());
 
         return statusSpan;
     }
@@ -434,8 +434,10 @@ public class AdminCommentsView extends AbstractAdminView {
     }
 
     private void searchComments() {
-        this.applyFilters(query -> this.loadSearch(this.searchButton, query, comments -> this.grid.setItems(comments),
-                LOAD_ERROR));
+        if (this.readFilters()) {
+            this.loadSearch(this.searchButton, this.appliedQuery(), comments -> this.grid.setItems(comments),
+                    LOAD_ERROR);
+        }
     }
 
     private void hideComment(final CommentViewDto comment) {

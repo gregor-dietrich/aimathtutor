@@ -37,7 +37,7 @@ public final class AdminFilterUtil {
     }
 
     /**
-     * Checks that a date range does not end before it starts; an open end is in order.
+     * Checks that a date range does not end before it starts; a missing date leaves that end open.
      *
      * @param startDate
      *            the first day, or null

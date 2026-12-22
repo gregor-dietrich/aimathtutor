@@ -899,11 +899,7 @@ class CommentServiceTest {
         dto.exercisePublicId = exercise.publicId;
         final CommentViewDto created = this.as(student).createComment(dto);
 
-        final var visible =
-                this.commentService.findComments(CREDENTIALS, onExercise(exercise.id, CommentStatus.VISIBLE));
-        assertNotNull(visible);
-        assertTrue(visible.stream().anyMatch(c -> c.publicId.equals(created.publicId)),
-                "Newly created comment should have VISIBLE status");
+        assertEquals(CommentStatus.VISIBLE, created.status);
     }
 
     @SuppressWarnings("NullAway")

@@ -27,13 +27,13 @@ class CommentServiceAdminReadsTest {
     private static final SessionCredentials CREDENTIALS =
             new SessionCredentials("admin-public-id", "stamp", "session-key");
 
+    private static final CommentFilter EVERY_COMMENT = new CommentFilter(null, null, null, null, null, null, 0);
+
     @Inject
     private CommentService commentService;
 
     @InjectMock
     private PermissionService permissionService;
-
-    private static final CommentFilter EVERY_COMMENT = new CommentFilter(null, null, null, null, null, null, 0);
 
     @Test
     @DisplayName("The admin comment read requires the administration view exactly once")

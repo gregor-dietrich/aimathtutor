@@ -84,7 +84,7 @@ public class CommentService {
     AuthService authService;
 
     /**
-     * Retrieves the comments that meet all conditions of the filter, at most 1000 of them.
+     * Retrieves the comments that meet all conditions of the filter, at most {@value #MAX_FILTERED_COMMENTS} of them.
      *
      * @param credentials
      *            the credentials of the calling session, captured on the UI thread

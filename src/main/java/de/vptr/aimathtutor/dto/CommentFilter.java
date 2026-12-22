@@ -31,6 +31,6 @@ public record CommentFilter(@Nullable String text, @Nullable LocalDate startDate
 
     /** Trims the text, and turns a blank one into null. */
     public CommentFilter {
-        text = text == null || text.isBlank() ? null : text.trim();
+        text = text == null || text.isBlank() ? null : text.strip();
     }
 }
