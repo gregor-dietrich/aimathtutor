@@ -10,7 +10,6 @@ import org.jboss.logging.Logger;
 import com.vaadin.flow.component.AttachEvent;
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.button.Button;
-import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.tabs.Tabs;
 import com.vaadin.flow.router.BeforeEnterEvent;
@@ -57,16 +56,6 @@ public class MainLayout extends VerticalLayout implements RouterLayout, BeforeEn
     @Nullable
     private TopBar topBar;
     private boolean initialized = false;
-
-    /**
-     * Get the shared top bar for views that need to add additional components
-     */
-    @SuppressFBWarnings(value = "EI_EXPOSE_REP",
-            justification = "Top bar is intended to be shared and extended by child views")
-    @Nullable
-    public HorizontalLayout getTopBar() {
-        return this.topBar;
-    }
 
     /**
      * Attaches event listener when layout is added to the UI tree. Updates logout button visibility based on

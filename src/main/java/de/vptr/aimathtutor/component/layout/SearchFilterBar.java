@@ -11,7 +11,6 @@ public final class SearchFilterBar {
 
     private final DatePicker startDatePicker;
     private final DatePicker endDatePicker;
-    private final Button resetButton;
 
     /**
      * Creates a date filter and reset button, attaching them to the given SearchLayout.
@@ -19,7 +18,7 @@ public final class SearchFilterBar {
      * @param searchLayout
      *            the SearchLayout to augment
      * @param onDateFilter
-     *            callback invoked when date range changes
+     *            callback invoked when the filter button is clicked
      * @param onResetFilters
      *            callback invoked when reset button is clicked
      */
@@ -29,9 +28,7 @@ public final class SearchFilterBar {
         this.startDatePicker = dateFilterLayout.getStartDatePicker();
         this.endDatePicker = dateFilterLayout.getEndDatePicker();
 
-        this.resetButton = new Button("Reset Filters", ignored -> onResetFilters.run());
-
-        searchLayout.add(dateFilterLayout, this.resetButton);
+        searchLayout.add(dateFilterLayout, new Button("Reset Filters", ignored -> onResetFilters.run()));
     }
 
     public DatePicker getStartDatePicker() {
@@ -40,9 +37,5 @@ public final class SearchFilterBar {
 
     public DatePicker getEndDatePicker() {
         return this.endDatePicker;
-    }
-
-    public Button getResetButton() {
-        return this.resetButton;
     }
 }

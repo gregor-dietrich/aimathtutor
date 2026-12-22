@@ -60,7 +60,8 @@ public abstract class AbstractJaxRsAiServiceTest extends AbstractAiServiceTest {
         when(this.mockResponse.getStatus()).thenReturn(status);
         when(this.mockResponse.readEntity(String.class)).thenReturn("Request rejected");
         final var failure = assertThrowsExactly(NonRetryableProviderException.class, request);
-        assertEquals(status, failure.getHttpStatus());
+        final var message = String.valueOf(failure.getMessage());
+        assertTrue(message.contains("(HTTP " + status + ")"), message);
     }
 
     /**

@@ -140,7 +140,7 @@ final class CommentThreadView extends Div {
 
     /** Content, on its own line below the header and the edited note. */
     private static Span createContent(final CommentViewDto comment) {
-        final Span content = new Span(CommentStatus.DELETED.equals(comment.status) ? "[deleted]"
+        final Span content = new Span(comment.status == CommentStatus.DELETED ? "[deleted]"
                 : Objects.requireNonNullElse(comment.content, ""));
         content.addClassName("comment-content");
         content.getStyle().set("display", "block").set("word-wrap", "break-word").set("white-space", "pre-wrap");
@@ -154,7 +154,7 @@ final class CommentThreadView extends Div {
 
         final String publicId = comment.publicId;
         // A deleted comment is only listed as the placeholder above its replies, so it offers no action
-        if (publicId == null || CommentStatus.DELETED.equals(comment.status)) {
+        if (publicId == null || comment.status == CommentStatus.DELETED) {
             return commentActions;
         }
         commentActions.add(new ReplyButton(e -> this.actions.reply(publicId)));

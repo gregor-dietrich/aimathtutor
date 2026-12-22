@@ -30,12 +30,16 @@ class DateTimeFormatterUtilStartupTest {
         return util;
     }
 
+    private static String formatDate(final DateTimeFormatterUtil util, final LocalDate date) {
+        return date.format(DateTimeFormatterUtil.ofPattern(util.getDateFormat()));
+    }
+
     @Test
     @DisplayName("null fields fall back to the defaults")
     void testInit_nullFields() {
         final var util = util(null, null);
         assertDoesNotThrow(util::init);
-        assertEquals("2025-06-15", util.formatDate(LocalDate.of(2025, 6, 15)));
+        assertEquals("2025-06-15", formatDate(util, LocalDate.of(2025, 6, 15)));
     }
 
     @Test
@@ -50,7 +54,7 @@ class DateTimeFormatterUtilStartupTest {
         final var util = util("EEEE d MMMM Y, 'week' w", "EEE d MMMM yyyy, h:mm B");
         final var printed = TestDefaultLocale.call(Locale.GERMANY, () -> {
             util.init();
-            return List.of(util.formatDate(LocalDate.of(2027, 1, 1)),
+            return List.of(formatDate(util, LocalDate.of(2027, 1, 1)),
                     util.formatDateTime(LocalDateTime.of(2025, 12, 4, 9, 30)));
         });
         assertEquals(List.of("Friday 1 January 2027, week 1", "Thu 4 December 2025, 9:30 in the morning"), printed);

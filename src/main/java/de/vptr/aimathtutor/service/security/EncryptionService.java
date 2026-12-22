@@ -11,11 +11,12 @@ import java.util.Locale;
 import javax.crypto.BadPaddingException;
 import javax.crypto.Cipher;
 import javax.crypto.IllegalBlockSizeException;
+import javax.crypto.KDF;
 import javax.crypto.Mac;
 import javax.crypto.NoSuchPaddingException;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
-import javax.crypto.spec.SecretKeySpec;
+import javax.crypto.spec.HKDFParameterSpec;
 
 import jakarta.annotation.Nullable;
 import jakarta.annotation.PostConstruct;
@@ -42,20 +43,20 @@ public class EncryptionService {
     private static final int GCM_TAG_BITS = 128;
     private static final String ENVELOPE_VERSION = "1";
     private static final String HMAC_SHA256 = "HmacSHA256";
+    private static final int SUB_KEY_BYTES = 32;
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
     @Inject
     EncryptionKeyManager keyManager;
 
     private SecretKey encryptionKey;
-    private byte[] blindIndexKeyBytes;
+    private SecretKey blindIndexKey;
 
     @PostConstruct
-    @SuppressWarnings("PMD.HardCodedCryptoKey") // false positive: labels are HKDF domain separators, not keys
     void init() {
         final byte[] master = this.keyManager.getMasterKey();
-        this.encryptionKey = new SecretKeySpec(deriveKey(master, "encrypt"), "AES");
-        this.blindIndexKeyBytes = deriveKey(master, "blind-index");
+        this.encryptionKey = deriveKey(master, "encrypt", "AES");
+        this.blindIndexKey = deriveKey(master, "blind-index", HMAC_SHA256);
         LOG.info("EncryptionService initialized");
     }
 
@@ -121,7 +122,7 @@ public class EncryptionService {
         }
         try {
             final Mac mac = Mac.getInstance(HMAC_SHA256);
-            mac.init(new SecretKeySpec(this.blindIndexKeyBytes, HMAC_SHA256));
+            mac.init(this.blindIndexKey);
             final byte[] hmac = mac.doFinal(plaintext.toLowerCase(Locale.ROOT).getBytes(StandardCharsets.UTF_8));
             return Base64.getEncoder().encodeToString(hmac);
         } catch (final NoSuchAlgorithmException | InvalidKeyException e) {
@@ -129,24 +130,15 @@ public class EncryptionService {
         }
     }
 
-    private static byte[] deriveKey(final byte[] master, final String label) {
+    /**
+     * Derives a sub-key with HKDF-SHA256 (RFC 5869) without a salt, the label as its info. Stored data depends on both:
+     * {@code EncryptionServiceKeyDerivationTest} pins the result.
+     */
+    private static SecretKey deriveKey(final byte[] master, final String label, final String algorithm) {
         try {
-            // HKDF-Extract(salt=0, IKM=master) -> PRK
-            // RFC 5869: if salt is not provided, it is set to a string of HashLen zeros.
-            final Mac mac = Mac.getInstance(HMAC_SHA256);
-            mac.init(new SecretKeySpec(new byte[32], HMAC_SHA256));
-            final byte[] prk = mac.doFinal(master);
-
-            // HKDF-Expand(PRK, info=label, L=32) -> OKM
-            // Since L=32 and HashLen=32, we only need one iteration (T(1)).
-            // T(1) = HMAC-SHA256(PRK, info | 0x01)
-            mac.init(new SecretKeySpec(prk, HMAC_SHA256));
-            final byte[] info = label.getBytes(StandardCharsets.UTF_8);
-            final byte[] infoWithCounter = new byte[info.length + 1];
-            System.arraycopy(info, 0, infoWithCounter, 0, info.length);
-            infoWithCounter[info.length] = 0x01;
-            return mac.doFinal(infoWithCounter);
-        } catch (final NoSuchAlgorithmException | InvalidKeyException e) {
+            return KDF.getInstance("HKDF-SHA256").deriveKey(algorithm, HKDFParameterSpec.ofExtract().addIKM(master)
+                    .thenExpand(label.getBytes(StandardCharsets.UTF_8), SUB_KEY_BYTES));
+        } catch (final NoSuchAlgorithmException | InvalidAlgorithmParameterException e) {
             throw new IllegalStateException("Key derivation (HKDF) failed for label: " + label, e);
         }
     }

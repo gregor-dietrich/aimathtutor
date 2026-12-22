@@ -45,20 +45,6 @@ public class UserGroupEntity extends BaseEntity {
     @Nullable
     public List<UserGroupMetaEntity> userGroupMetas;
 
-    // Helper method to get users in this group
-
-    /**
-     * Retrieves all users that are members of this group.
-     *
-     * @return a list of {@link UserEntity} objects that are members of this group
-     */
-    public List<UserEntity> getUsers() {
-        if (this.userGroupMetas == null) {
-            return List.of();
-        }
-        return this.userGroupMetas.stream().map(meta -> meta.user).toList();
-    }
-
     // Helper method to get user count in this group
 
     /**

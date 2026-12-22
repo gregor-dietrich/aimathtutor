@@ -19,8 +19,6 @@ import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 public class SearchLayout extends HorizontalLayout {
 
     private static final String DEFAULT_LABEL = "Search";
-    private static final String DEFAULT_PLACEHOLDER = "Search...";
-    private static final String DEFAULT_TOOLTIP = "Search";
     private static final String DEFAULT_WIDTH = "300px";
 
     private Button button;
@@ -90,16 +88,6 @@ public class SearchLayout extends HorizontalLayout {
             final ComponentEventListener<ClickEvent<Button>> searchAction, final String placeholderText,
             final String tooltipText) {
         this(listener, searchAction, placeholderText, tooltipText, DEFAULT_LABEL);
-    }
-
-    public SearchLayout(final HasValue.ValueChangeListener<ComponentValueChangeEvent<TextField, String>> listener,
-            final ComponentEventListener<ClickEvent<Button>> searchAction, final String placeholderText) {
-        this(listener, searchAction, placeholderText, DEFAULT_TOOLTIP);
-    }
-
-    public SearchLayout(final HasValue.ValueChangeListener<ComponentValueChangeEvent<TextField, String>> listener,
-            final ComponentEventListener<ClickEvent<Button>> searchAction) {
-        this(listener, searchAction, DEFAULT_PLACEHOLDER);
     }
 
     /**

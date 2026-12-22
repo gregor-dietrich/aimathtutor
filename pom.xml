@@ -7,7 +7,7 @@
   <parent>
     <groupId>de.vptr.devkit</groupId>
     <artifactId>devkit-vaadin-parent</artifactId>
-    <version>0.14.1</version>
+    <version>0.15.0</version>
     <relativePath>.devkit/java/vaadin/pom.xml</relativePath>
   </parent>
 
@@ -40,6 +40,10 @@
     <!-- The app's own dev-mode JVM flags, appended to the shared list of devkit's Quarkus
     parent (JvmArgsParityTest reads this property). -->
     <jvm.args>-Dio.netty.tryReflectionSetAccessible=true -Dio.netty.allocator.useCacheForAllThreads=false</jvm.args>
+
+    <!-- The app has no React views. Vaadin's React integration would add commercially licensed @vaadin
+    packages, Highcharts and native binaries to every frontend install. A change needs make regen-frontend. -->
+    <vaadin.react.enable>false</vaadin.react.enable>
 
     <!-- Other Dependencies & Plugins -->
     <line-awesome.version>2.1.0</line-awesome.version>

@@ -76,7 +76,7 @@ public class CommentRepositoryIT extends AbstractRepositoryIT {
         this.commentRepository.persist(hidden);
 
         final List<CommentEntity> result = this.commentRepository.findByStatus(CommentStatus.VISIBLE);
-        Assertions.assertTrue(result.stream().allMatch(c -> CommentStatus.VISIBLE.equals(c.status)),
+        Assertions.assertTrue(result.stream().allMatch(c -> c.status == CommentStatus.VISIBLE),
                 "All returned comments should be VISIBLE");
         Assertions.assertTrue(result.stream().anyMatch(c -> "Visible comment".equals(c.content)));
         Assertions.assertFalse(result.stream().anyMatch(c -> "Hidden comment".equals(c.content)));

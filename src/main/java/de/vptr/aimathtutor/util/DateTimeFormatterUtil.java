@@ -20,31 +20,31 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
 import io.quarkus.runtime.Startup;
 
 /**
- * Utility class for formatting dates and datetimes according to application configuration. Configurable via
+ * Formats datetimes in the configured pattern and provides the configured date pattern. Configurable via
  * application.properties properties.
  * <p>
  * Both patterns are checked when the application starts: a pattern that is invalid, that holds a field its value type
  * lacks (a zone or offset, or a time of day in the date format, which is for dates only), or whose pad width (p) a
  * value overflows, refuses startup. Such a field in an optional section is left out instead.
  * <p>
- * Both patterns, and the dates {@link RelativeTimeUtil} shows in the date pattern, print through
- * {@link #ofPattern(String)}: in English, whatever the server's locale.
+ * Both print through {@link #ofPattern(String)}, the dates in {@link RelativeTimeUtil}: in English, whatever the
+ * server's locale.
  */
 @Startup
 @ApplicationScoped
 public class DateTimeFormatterUtil {
 
     private static final String DEFAULT_DATE_FORMAT = "yyyy-MM-dd";
+    private static final String DEFAULT_DATETIME_FORMAT = "yyyy-MM-dd HH:mm:ss";
 
     @ConfigProperty(name = "app.date.format", defaultValue = DEFAULT_DATE_FORMAT)
     @Nullable
     String dateFormat;
 
-    @ConfigProperty(name = "app.datetime.format", defaultValue = "yyyy-MM-dd HH:mm:ss")
+    @ConfigProperty(name = "app.datetime.format", defaultValue = DEFAULT_DATETIME_FORMAT)
     @Nullable
     String dateTimeFormat;
 
-    private DateTimeFormatter dateFormatter;
     private DateTimeFormatter dateTimeFormatter;
 
     @PostConstruct
@@ -54,11 +54,12 @@ public class DateTimeFormatterUtil {
         final var dates = LocalDate.of(2000, 1, 1).datesUntil(LocalDate.of(2001, 1, 1)).toList();
         final var times = IntStream.range(0, 24).boxed()
                 .flatMap(hour -> Stream.of(LocalTime.of(hour, 0), LocalTime.of(hour, 59, 59, 999_999_999)));
-        this.dateFormatter = checkedFormatter("app.date.format", this.getDateFormat(), dates);
-        this.dateTimeFormatter = checkedFormatter("app.datetime.format",
-                this.dateTimeFormat != null ? this.dateTimeFormat : "yyyy-MM-dd HH:mm:ss",
-                Stream.concat(dates.stream().map(date -> date.atTime(LocalTime.MAX)),
-                        times.map(dates.getLast()::atTime)).toList());
+        checkPattern("app.date.format", this.getDateFormat(), dates);
+        final var dateTimePattern = this.dateTimeFormat != null ? this.dateTimeFormat : DEFAULT_DATETIME_FORMAT;
+        checkPattern("app.datetime.format", dateTimePattern, Stream
+                .concat(dates.stream().map(date -> date.atTime(LocalTime.MAX)), times.map(dates.getLast()::atTime))
+                .toList());
+        this.dateTimeFormatter = ofPattern(dateTimePattern);
     }
 
     /**
@@ -77,31 +78,15 @@ public class DateTimeFormatterUtil {
         return DateTimeFormatter.ofPattern(pattern, Locale.ENGLISH);
     }
 
-    private static DateTimeFormatter checkedFormatter(final String property, final String pattern,
+    private static void checkPattern(final String property, final String pattern,
             final List<? extends TemporalAccessor> samples) {
         try {
             final var formatter = ofPattern(pattern);
             final var out = new StringBuilder();
             samples.forEach(sample -> formatter.formatTo(sample, out));
-            return formatter;
         } catch (final IllegalArgumentException | DateTimeException e) {
             throw new IllegalStateException("Invalid %s '%s': %s".formatted(property, pattern, e.getMessage()), e);
         }
-    }
-
-    /**
-     * Format a LocalDate using the configured date format
-     *
-     * @param date
-     *            the LocalDate to format (may be null)
-     * @return formatted date string, or null if input is null
-     */
-    @Nullable
-    public String formatDate(final LocalDate date) {
-        if (date == null || this.dateFormatter == null) {
-            return null;
-        }
-        return date.format(this.dateFormatter);
     }
 
     /**
@@ -124,13 +109,5 @@ public class DateTimeFormatterUtil {
      */
     public String getDateFormat() {
         return this.dateFormat != null ? this.dateFormat : DEFAULT_DATE_FORMAT;
-    }
-
-    /**
-     * Get the configured datetime format pattern
-     */
-    @Nullable
-    public String getDateTimeFormat() {
-        return this.dateTimeFormat;
     }
 }

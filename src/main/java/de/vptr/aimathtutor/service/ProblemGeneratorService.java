@@ -141,9 +141,9 @@ public class ProblemGeneratorService {
         // Generate simple quadratic: x^2 = n (perfect square)
         final int sqrtMax = byDifficulty(difficulty, 5, 10, 15, 20);
         final int sqrtVal = random.nextInt(sqrtMax) + 1; // 1 to sqrtMax
-        final int nSquared = sqrtVal * sqrtVal;
+        final int square = sqrtVal * sqrtVal;
         problem.title = "Solve for x";
-        problem.initialExpression = String.format(Locale.ROOT, "x^2 = %d", nSquared);
+        problem.initialExpression = String.format(Locale.ROOT, "x^2 = %d", square);
         problem.targetExpression = String.format(Locale.ROOT, "x = ±%d", sqrtVal);
     }
 
@@ -199,27 +199,25 @@ public class ProblemGeneratorService {
             final DifficultyLevel difficulty) {
         // Generate simple system (substitution method)
         final int sysMax = byDifficulty(difficulty, 5, 10, 20, 30);
-        final int yVal = random.nextInt(sysMax) + 1;
-        final int xVal = random.nextInt(sysMax) + 1;
+        final int y = random.nextInt(sysMax) + 1;
+        final int x = random.nextInt(sysMax) + 1;
         final int coefX = random.nextInt(coefMax(difficulty)) + 1;
         problem.title = "Solve the system of equations";
-        problem.initialExpression =
-                String.format(Locale.ROOT, "y = %d; %dx + y = %d", yVal, coefX, coefX * xVal + yVal);
-        problem.targetExpression = String.format(Locale.ROOT, "x = %d; y = %d", xVal, yVal);
+        problem.initialExpression = String.format(Locale.ROOT, "y = %d; %dx + y = %d", y, coefX, coefX * x + y);
+        problem.targetExpression = String.format(Locale.ROOT, "x = %d; y = %d", x, y);
     }
 
     private static void fillInequalities(final GraspableProblemDto problem, final Random random,
             final DifficultyLevel difficulty) {
         final int constMax = constMax(difficulty);
         // Generate simple inequality: ax + b < c
-        final int aIneq = random.nextInt(coefMax(difficulty)) + 1;
-        final int bIneq = random.nextInt(constMax * 2 + 1) - constMax;
-        final int cIneq = random.nextInt(constMax * 4);
+        final int a = random.nextInt(coefMax(difficulty)) + 1;
+        final int b = random.nextInt(constMax * 2 + 1) - constMax;
+        final int c = random.nextInt(constMax * 4);
         problem.title = "Solve the inequality";
-        problem.initialExpression =
-                String.format(Locale.ROOT, "%dx %s %d < %d", aIneq, bIneq >= 0 ? "+" : "-", Math.abs(bIneq), cIneq);
-        final int numerator = cIneq - bIneq;
-        final int denominator = aIneq;
+        problem.initialExpression = String.format(Locale.ROOT, "%dx %s %d < %d", a, b >= 0 ? "+" : "-", Math.abs(b), c);
+        final int numerator = c - b;
+        final int denominator = a;
         final int gcd = BigInteger.valueOf(numerator).gcd(BigInteger.valueOf(denominator)).intValueExact();
         final int reducedNum = numerator / gcd;
         final int reducedDen = denominator / gcd;

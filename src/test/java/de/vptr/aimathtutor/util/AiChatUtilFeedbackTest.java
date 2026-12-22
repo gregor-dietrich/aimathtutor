@@ -1,6 +1,7 @@
 package de.vptr.aimathtutor.util;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -100,7 +101,7 @@ class AiChatUtilFeedbackTest {
         command.execute();
         final var logged = ArgumentCaptor.forClass(Throwable.class);
         verify(this.log).error(eq("Error getting AI feedback"), logged.capture());
-        assertTrue(logged.getValue() instanceof CompletionException, "the chain's wrapper is logged");
+        assertInstanceOf(CompletionException.class, logged.getValue(), "the chain's wrapper is logged");
         assertSame(boom, logged.getValue().getCause());
         verifyNoInteractions(this.display);
     }

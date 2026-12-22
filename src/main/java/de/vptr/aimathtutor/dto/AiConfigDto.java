@@ -3,19 +3,19 @@ package de.vptr.aimathtutor.dto;
 /**
  * Holds the type and category enums of an AI configuration entry.
  */
-public class AiConfigDto {
+public interface AiConfigDto {
 
     /**
      * Enumeration of configuration value types.
      */
-    public enum ConfigType {
+    enum ConfigType {
         STRING, INTEGER, DOUBLE, BOOLEAN, TEXT
     }
 
     /**
      * Enumeration of configuration categories.
      */
-    public enum ConfigCategory {
+    enum ConfigCategory {
         GENERAL, GOOGLE, OPENAI, OLLAMA, PROMPTS
     }
 }

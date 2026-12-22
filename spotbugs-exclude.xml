@@ -78,8 +78,8 @@
 
   <!--
     EI_EXPOSE_REP:
-    SearchFilterBar intentionally exposes its UI components (DatePicker, Button) so
-    parent views can attach listeners and styling. Standard Vaadin component pattern.
+    SearchFilterBar intentionally exposes its date pickers so parent views can read
+    and clear them. Standard Vaadin component pattern.
   -->
   <Match>
     <Bug pattern="EI_EXPOSE_REP" />

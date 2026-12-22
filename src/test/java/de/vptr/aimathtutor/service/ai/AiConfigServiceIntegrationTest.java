@@ -3,6 +3,7 @@ package de.vptr.aimathtutor.service.ai;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -142,7 +143,7 @@ class AiConfigServiceIntegrationTest {
                         List.of(new AiConfigUpdateDto("google.temperature", "5.0")),
                         this.credentialsFor(ADMIN_USERNAME)));
         assertNotNull(ex.getMessage());
-        assertTrue(ex.getCause() instanceof IllegalArgumentException);
+        assertInstanceOf(IllegalArgumentException.class, ex.getCause());
         assertEquals(ex.getCause().getMessage(), ex.getMessage());
     }
 
