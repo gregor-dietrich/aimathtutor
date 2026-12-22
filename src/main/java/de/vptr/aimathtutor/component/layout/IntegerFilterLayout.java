@@ -10,8 +10,8 @@ import de.vptr.aimathtutor.component.button.FilterButton;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 
 /**
- * Composite layout containing an integer input field and a filter button. Parent views can read the entered integer and
- * trigger the filter using the exposed button. Designed for compact numeric filters in list views.
+ * Composite layout containing an integer input field and a filter button. Parent views can read the entered integer.
+ * Designed for compact numeric filters in list views.
  */
 public class IntegerFilterLayout extends HorizontalLayout {
 
@@ -19,7 +19,6 @@ public class IntegerFilterLayout extends HorizontalLayout {
     private static final String DEFAULT_TOOLTIP = "Filter";
     private static final String DEFAULT_WIDTH = "150px";
 
-    private final Button button;
     private final IntegerField integerField;
 
     /**
@@ -33,9 +32,7 @@ public class IntegerFilterLayout extends HorizontalLayout {
         this.integerField = new IntegerField(fieldLabel);
         this.integerField.setWidth(fieldWidth);
 
-        this.button = new FilterButton(filterAction, tooltipText);
-
-        this.add(this.integerField, this.button);
+        this.add(this.integerField, new FilterButton(filterAction, tooltipText));
     }
 
     public IntegerFilterLayout(final ComponentEventListener<ClickEvent<Button>> filterAction, final String tooltipText,
@@ -50,17 +47,6 @@ public class IntegerFilterLayout extends HorizontalLayout {
 
     public IntegerFilterLayout(final ComponentEventListener<ClickEvent<Button>> filterAction) {
         this(filterAction, DEFAULT_TOOLTIP);
-    }
-
-    /**
-     * Return the internal filter button so callers can attach listeners or programmatically trigger the filter action.
-     *
-     * @return filter button contained in this layout
-     */
-    @SuppressFBWarnings(value = "EI_EXPOSE_REP",
-            justification = "Expose button intentionally for parent views to trigger filter actions")
-    public Button getButton() {
-        return this.button;
     }
 
     /**

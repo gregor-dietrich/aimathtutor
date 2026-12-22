@@ -22,25 +22,23 @@ class DateTimeFormatterUtilTest {
     @Inject
     DateTimeFormatterUtil util;
 
-    @SuppressWarnings("NullAway")
-    @Test
-    @DisplayName("formatDate returns null for null input")
-    void testFormatDate_null() {
-        assertNull(this.util.formatDate(null));
+    /** Prints a date as production does: in the configured date pattern. */
+    private String formatDate(final LocalDate date) {
+        return date.format(DateTimeFormatterUtil.ofPattern(this.util.getDateFormat()));
     }
 
     @Test
-    @DisplayName("formatDate returns non-null string for a valid date")
+    @DisplayName("the date pattern prints a non-blank string for a valid date")
     void testFormatDate_valid() {
-        final String result = this.util.formatDate(LocalDate.of(2025, 6, 15));
+        final String result = this.formatDate(LocalDate.of(2025, 6, 15));
         assertNotNull(result);
         assertFalse(result.isBlank());
     }
 
     @Test
-    @DisplayName("formatDate uses configured dd.MM.yyyy format")
+    @DisplayName("dates use the configured dd.MM.yyyy format")
     void testFormatDate_defaultFormat() {
-        final String result = this.util.formatDate(LocalDate.of(2025, 6, 15));
+        final String result = this.formatDate(LocalDate.of(2025, 6, 15));
         assertEquals("15.06.2025", result);
     }
 
@@ -74,19 +72,11 @@ class DateTimeFormatterUtilTest {
         assertFalse(format.isBlank());
     }
 
-    @Test
-    @DisplayName("getDateTimeFormat returns non-blank pattern")
-    void testGetDateTimeFormat() {
-        final String format = this.util.getDateTimeFormat();
-        assertNotNull(format);
-        assertFalse(format.isBlank());
-    }
-
     @SuppressWarnings("NullAway")
     @Test
-    @DisplayName("formatDate and formatDateTime outputs contain year component")
+    @DisplayName("date and datetime outputs contain year component")
     void testOutputsContainYear() {
-        final String date = this.util.formatDate(LocalDate.of(2025, 1, 1));
+        final String date = this.formatDate(LocalDate.of(2025, 1, 1));
         final String dateTime = this.util.formatDateTime(LocalDateTime.of(2025, 1, 1, 0, 0, 0));
         assertTrue(date.contains("2025"), "Formatted date should contain the year");
         assertTrue(dateTime.contains("2025"), "Formatted datetime should contain the year");

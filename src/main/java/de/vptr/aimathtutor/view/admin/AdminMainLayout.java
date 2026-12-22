@@ -33,7 +33,6 @@ import de.vptr.aimathtutor.util.AppStyles;
 import de.vptr.aimathtutor.util.LayoutNavigationUtil;
 import de.vptr.aimathtutor.view.LessonsView;
 import de.vptr.aimathtutor.view.LoginView;
-import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 
 /**
  * Main layout for the admin panel providing navigation, top bar, and content area. Implements authentication checks,
@@ -63,15 +62,6 @@ public class AdminMainLayout extends VerticalLayout implements RouterLayout, Bef
     private transient VerticalLayout sidebar;
     private transient VerticalLayout contentArea;
     private transient boolean initialized = false;
-
-    /**
-     * Get the shared top bar for views that need to add additional components
-     */
-    @SuppressFBWarnings(value = "EI_EXPOSE_REP",
-            justification = "Top bar is intentionally exposed for child views to append components")
-    public HorizontalLayout getTopBar() {
-        return this.topBar;
-    }
 
     /**
      * Shows the router-managed content in the content area of the admin layout. Removes previous content and appends

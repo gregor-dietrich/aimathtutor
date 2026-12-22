@@ -3,8 +3,6 @@ package de.vptr.aimathtutor.event;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.time.LocalDateTime;
-import java.time.ZoneId;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
@@ -32,7 +30,7 @@ class CommentCreatedEventBridgeTest {
     Event<CommentCreatedEvent> events;
 
     private static CommentCreatedEvent newEvent() {
-        return new CommentCreatedEvent(1L, 2L, 3L, "user", "content", LocalDateTime.now(ZoneId.systemDefault()));
+        return new CommentCreatedEvent(2L);
     }
 
     @Test

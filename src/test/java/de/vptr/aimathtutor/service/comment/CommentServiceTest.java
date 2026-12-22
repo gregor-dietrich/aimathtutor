@@ -1333,7 +1333,7 @@ class CommentServiceTest {
 
     @SuppressWarnings("NullAway")
     @Test
-    @DisplayName("createComment fires one CommentCreatedEvent describing the created comment")
+    @DisplayName("createComment fires one CommentCreatedEvent for the created comment's exercise")
     @TestTransaction
     void testCreateComment_firesEvent() {
         final var exercise = this.createCommentableExercise();
@@ -1351,12 +1351,7 @@ class CommentServiceTest {
         final var stored = this.commentRepository.findByPublicId(created.getFirst().publicId).orElseThrow();
         assertEquals(1, this.eventRecorder.events().size());
         final var event = this.eventRecorder.events().get(0);
-        assertEquals(stored.id, event.getCommentId());
         assertEquals(stored.exercise.id, event.getExerciseId());
-        assertEquals(student.id, event.getUserId());
-        assertEquals(student.username, event.getUsername());
-        assertEquals(dto.content, event.getContent());
-        assertEquals(stored.created, event.getCreatedAt());
     }
 
     /** Test-scope observer that records the events the service fires, in the firing thread and transaction. */

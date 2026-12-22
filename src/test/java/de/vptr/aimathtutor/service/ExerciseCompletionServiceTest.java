@@ -1,6 +1,7 @@
 package de.vptr.aimathtutor.service;
 
-import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -93,8 +94,7 @@ class ExerciseCompletionServiceTest {
         final ExerciseViewDto result = this.exerciseCompletionService.enrichWithCompletionData(exercise);
 
         assertNotNull(result);
-        assertTrue(Boolean.TRUE.equals(result.userCompleted),
-                "userCompleted should be true after completing a session");
+        assertEquals(true, result.userCompleted, "userCompleted should be true after completing a session");
         assertTrue(result.userCompletionCount != null && result.userCompletionCount >= 1,
                 "userCompletionCount should be at least 1");
     }
@@ -114,8 +114,7 @@ class ExerciseCompletionServiceTest {
         final ExerciseViewDto result = this.exerciseCompletionService.enrichWithCompletionData(exercise);
 
         assertNotNull(result);
-        assertFalse(Boolean.TRUE.equals(result.userCompleted),
-                "userCompleted should be false when session is not completed");
+        assertNotEquals(true, result.userCompleted, "userCompleted should be false when session is not completed");
     }
 
     @Test

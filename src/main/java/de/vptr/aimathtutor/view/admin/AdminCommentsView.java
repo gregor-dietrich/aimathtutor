@@ -293,13 +293,11 @@ public class AdminCommentsView extends AbstractAdminView {
         statusSpan.getStyle().set("font-weight", "600");
 
         // Color-code status
-        if (CommentStatus.VISIBLE.equals(status)) {
-            statusSpan.getStyle().set("color", AppStyles.SUCCESS);
-        } else if (CommentStatus.HIDDEN.equals(status)) {
-            statusSpan.getStyle().set("color", AppStyles.WARNING);
-        } else if (CommentStatus.DELETED.equals(status)) {
-            statusSpan.getStyle().set("color", AppStyles.ERROR);
-        }
+        statusSpan.getStyle().set("color", switch (status) {
+            case VISIBLE -> AppStyles.SUCCESS;
+            case HIDDEN -> AppStyles.WARNING;
+            case DELETED -> AppStyles.ERROR;
+        });
         statusSpan.getElement().setAttribute("aria-label", status.getValue());
 
         return statusSpan;
@@ -314,9 +312,9 @@ public class AdminCommentsView extends AbstractAdminView {
 
         // Hide/Show button (toggle moderation)
         final Button moderateButton;
-        if (CommentStatus.VISIBLE.equals(comment.status)) {
+        if (comment.status == CommentStatus.VISIBLE) {
             moderateButton = new HideButton(ignored -> this.hideComment(comment));
-        } else if (CommentStatus.HIDDEN.equals(comment.status)) {
+        } else if (comment.status == CommentStatus.HIDDEN) {
             moderateButton = new ShowButton(ignored -> this.showComment(comment));
         } else {
             // DELETED - offer restore option

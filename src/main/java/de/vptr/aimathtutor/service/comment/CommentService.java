@@ -240,7 +240,7 @@ public class CommentService {
         }
 
         // 6. Fire CDI event for real-time updates
-        this.fireCommentCreated(comment, exercise, author);
+        this.fireCommentCreated(comment, exercise);
 
         LOG.debugf("Comment created successfully: commentId=%s, exercisePublicId=%s, authorId=%s",
                 LogUtil.safe(comment.id), LogUtil.safe(exercisePublicId), LogUtil.safe(authorId));
@@ -324,22 +324,12 @@ public class CommentService {
         return head;
     }
 
-    private void fireCommentCreated(final CommentEntity comment, final ExerciseEntity exercise,
-            final UserEntity author) {
-        final Long commentId = comment.id;
+    private void fireCommentCreated(final CommentEntity comment, final ExerciseEntity exercise) {
         final Long exerciseId = exercise.id;
-        final Long userId = author.id;
-        final String username = author.username;
-        final String content = comment.content;
-        final LocalDateTime created = comment.created;
-
-        if (commentId != null && exerciseId != null && userId != null && username != null && content != null
-                && created != null) {
-            this.commentCreatedEvent
-                    .fire(new CommentCreatedEvent(commentId, exerciseId, userId, username, content, created));
+        if (exerciseId != null) {
+            this.commentCreatedEvent.fire(new CommentCreatedEvent(exerciseId));
         } else {
-            LOG.warnf("Comment created but missing mandatory fields for event: id=%s, exerciseId=%s, userId=%s",
-                    commentId, exerciseId, userId);
+            LOG.warnf("Comment created but missing exercise id for event: id=%s", comment.id);
         }
     }
 

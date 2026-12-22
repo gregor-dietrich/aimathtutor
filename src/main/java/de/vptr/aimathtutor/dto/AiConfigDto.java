@@ -3,7 +3,7 @@ package de.vptr.aimathtutor.dto;
 /**
  * Holds the type and category enums of an AI configuration entry.
  */
-public class AiConfigDto {
+public interface AiConfigDto {
 
     /**
      * Enumeration of configuration value types.

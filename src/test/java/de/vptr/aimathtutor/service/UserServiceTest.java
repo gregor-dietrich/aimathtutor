@@ -562,7 +562,7 @@ class UserServiceTest {
         final var updated = this.userRepository.findById(entity.id);
         assertNotNull(updated);
         assertTrue(updated.password.startsWith("$2"), "Password should still be a bcrypt hash");
-        assertFalse(originalHash.equals(updated.password), "Password hash should have changed");
+        assertNotEquals(originalHash, updated.password, "Password hash should have changed");
         assertTrue(this.passwordHashingService.verifyPassword(newPassword, updated.password),
                 "New password should verify against stored hash");
     }

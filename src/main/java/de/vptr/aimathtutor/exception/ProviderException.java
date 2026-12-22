@@ -7,9 +7,9 @@ import jakarta.annotation.Nullable;
 import de.vptr.aimathtutor.util.LogUtil;
 
 /**
- * Unified runtime exception thrown by AI provider services (OpenAI, Google, Ollama). Carries the provider name and an
- * optional HTTP status code so callers can react uniformly without depending on provider-specific exception
- * hierarchies.
+ * Unified runtime exception thrown by AI provider services (OpenAI, Google, Ollama). Its message names the provider
+ * and, for an HTTP failure, the status code, so callers can react uniformly without depending on provider-specific
+ * exception hierarchies.
  *
  * <p>
  * This base type represents a transient failure and is eligible for retry. Permanent failures are signalled with
@@ -22,9 +22,6 @@ public class ProviderException extends RuntimeException {
 
     /** Sentinel used when the failure did not originate from an HTTP response. */
     public static final int NO_HTTP_STATUS = 0;
-
-    private final String providerName;
-    private final int httpStatus;
 
     /**
      * Build an exception backed by an HTTP failure. Client errors are permanent except for request timeouts (408) and
@@ -48,8 +45,6 @@ public class ProviderException extends RuntimeException {
     protected ProviderException(final String providerName, final String message, final int httpStatus,
             @Nullable final Throwable cause) {
         super(formatMessage(providerName, message, httpStatus), cause);
-        this.providerName = providerName;
-        this.httpStatus = httpStatus;
     }
 
     private static String formatMessage(final String providerName, final String message, final int httpStatus) {
@@ -57,18 +52,5 @@ public class ProviderException extends RuntimeException {
             return providerName + " API error (HTTP " + httpStatus + "): " + LogUtil.safe(message);
         }
         return providerName + ": " + LogUtil.safe(message);
-    }
-
-    public String getProviderName() {
-        return this.providerName;
-    }
-
-    /**
-     * Returns the HTTP status carried by this failure.
-     *
-     * @return the HTTP status, or {@link #NO_HTTP_STATUS} if the failure did not originate from an HTTP response.
-     */
-    public int getHttpStatus() {
-        return this.httpStatus;
     }
 }

@@ -10,15 +10,13 @@ import de.vptr.aimathtutor.component.button.FilterButton;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 
 /**
- * Small composite layout containing two date pickers and a filter button. Parent views can read the selected dates and
- * trigger the filter action via the exposed button.
+ * Small composite layout containing two date pickers and a filter button. Parent views can read the selected dates.
  */
 public class DateFilterLayout extends HorizontalLayout {
 
     private static final String DEFAULT_TOOLTIP = "Filter by Date";
     private static final String DEFAULT_WIDTH = "150px";
 
-    private final Button button;
     private final DatePicker startDatePicker;
     private final DatePicker endDatePicker;
 
@@ -43,9 +41,7 @@ public class DateFilterLayout extends HorizontalLayout {
         this.endDatePicker = new DatePicker("End Date");
         this.endDatePicker.setWidth(fieldWidth);
 
-        this.button = new FilterButton(filterAction, tooltipText);
-
-        this.add(this.startDatePicker, this.endDatePicker, this.button);
+        this.add(this.startDatePicker, this.endDatePicker, new FilterButton(filterAction, tooltipText));
     }
 
     /**
@@ -62,17 +58,6 @@ public class DateFilterLayout extends HorizontalLayout {
 
     public DateFilterLayout(final ComponentEventListener<ClickEvent<Button>> filterAction) {
         this(filterAction, DEFAULT_TOOLTIP);
-    }
-
-    /**
-     * Get the internal filter button so callers can attach listeners or programmatically trigger the filter action.
-     *
-     * @return filter button contained in this layout
-     */
-    @SuppressFBWarnings(value = "EI_EXPOSE_REP",
-            justification = "This layout intentionally exposes internal components for composing into larger UIs")
-    public Button getButton() {
-        return this.button;
     }
 
     /**

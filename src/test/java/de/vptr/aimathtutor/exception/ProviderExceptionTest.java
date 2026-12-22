@@ -1,9 +1,7 @@
 package de.vptr.aimathtutor.exception;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -18,8 +16,6 @@ class ProviderExceptionTest {
     void testHttpFailurePermanent(final int status) {
         final var ex = ProviderException.httpFailure("TestProvider", status, "Request rejected");
         assertEquals(NonRetryableProviderException.class, ex.getClass());
-        assertEquals("TestProvider", ex.getProviderName());
-        assertEquals(status, ex.getHttpStatus());
         assertEquals("TestProvider API error (HTTP " + status + "): Request rejected", ex.getMessage());
         assertNull(ex.getCause());
     }
@@ -30,20 +26,16 @@ class ProviderExceptionTest {
     void testHttpFailureRetryable(final int status) {
         final var ex = ProviderException.httpFailure("TestProvider", status, "Try again later");
         assertEquals(ProviderException.class, ex.getClass());
-        assertEquals("TestProvider", ex.getProviderName());
-        assertEquals(status, ex.getHttpStatus());
         assertEquals("TestProvider API error (HTTP " + status + "): Try again later", ex.getMessage());
         assertNull(ex.getCause());
     }
 
     @Test
-    @DisplayName("transportFailure sets NO_HTTP_STATUS and wraps cause")
+    @DisplayName("transportFailure names no HTTP status and wraps cause")
     void testTransportFailure() {
         final var cause = new RuntimeException("network failure");
         final var ex = ProviderException.transportFailure("TestProvider", "Transport failed", cause);
         assertEquals(ProviderException.class, ex.getClass());
-        assertEquals("TestProvider", ex.getProviderName());
-        assertEquals(ProviderException.NO_HTTP_STATUS, ex.getHttpStatus());
         assertEquals(cause, ex.getCause());
         assertEquals("TestProvider: Transport failed", ex.getMessage());
     }
@@ -59,14 +51,10 @@ class ProviderExceptionTest {
     }
 
     @Test
-    @DisplayName("NonRetryableProviderException two-arg constructor sets fields correctly")
+    @DisplayName("NonRetryableProviderException two-arg constructor builds the message without a status")
     void testNonRetryable_twoArgs() {
         final var ex = new NonRetryableProviderException("MyProvider", "Key missing");
-        assertEquals("MyProvider", ex.getProviderName());
-        assertEquals(ProviderException.NO_HTTP_STATUS, ex.getHttpStatus());
-        final String msg = ex.getMessage();
-        assertNotNull(msg);
-        assertTrue(msg.contains("MyProvider"));
+        assertEquals("MyProvider: Key missing", ex.getMessage());
     }
 
     @Test
@@ -74,7 +62,7 @@ class ProviderExceptionTest {
     void testNonRetryable_threeArgs() {
         final var cause = new IllegalArgumentException("bad config");
         final var ex = new NonRetryableProviderException("MyProvider", "Config error", cause);
-        assertEquals("MyProvider", ex.getProviderName());
+        assertEquals("MyProvider: Config error", ex.getMessage());
         assertEquals(cause, ex.getCause());
     }
 }
