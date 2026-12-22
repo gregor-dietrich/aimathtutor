@@ -1108,8 +1108,11 @@ JPA layer.
   fails at the first read of an encrypted email, so no startup check compares
   the key against stored data.
 - **`EncryptionService`** (`service/security/`): derives two sub-keys from
-  master via `HMAC(master, label)` (`"encrypt"` → AES key, `"blind-index"` →
-  HMAC key). Provides `encrypt()`, `decrypt()`, and `generateBlindIndex()`.
+  master with the JDK's HKDF-SHA256 (`javax.crypto.KDF`), without a salt and
+  with the label as info (`"encrypt"` → AES key, `"blind-index"` → HMAC key).
+  Changing any of these makes stored emails unreadable;
+  `EncryptionServiceKeyDerivationTest` pins the result. Provides `encrypt()`,
+  `decrypt()`, and `generateBlindIndex()`.
 - **`EncryptedStringConverter`** (`entity/converter/`): JPA `AttributeConverter`
   that calls `EncryptionService` via
   `CDI.current().select(EncryptionService.class).get()`.
@@ -1139,12 +1142,6 @@ Encrypted columns cannot use SQL `LIKE`. Equality lookups use a companion
 - `email` column: `TEXT` (not `VARCHAR(255)`; encrypted envelope can reach ~380
   chars).
 - `email_blind_index`: `VARCHAR(44) UNIQUE`, indexed.
-
-### PMD suppression
-
-`EncryptionService.init()` carries `@SuppressWarnings("PMD.HardCodedCryptoKey")`
-— PMD false-positive on HKDF domain-separator strings (`"encrypt"`,
-`"blind-index"`). Suppression must stay as long as the derivation labels exist.
 
 ## AI Configuration
 
