@@ -767,7 +767,7 @@ public class AiConfigService {
      * Clears the configuration cache. A test seam: nothing in {@code src/main} calls it, and tests call it to reset the
      * cache, a private field that no live method clears.
      */
-    public void clearCache() {
+    void clearCache() {
         this.cache.clear();
         LOG.info("Configuration cache cleared");
     }
