@@ -92,6 +92,11 @@ function initializeCanvas() {
     }
 
     try {
+        // The library takes canvas settings from the page address (?options=) unless this default is off. One of them
+        // lets a page of another site put content on the canvas, and script in it would run as the signed-in user.
+        // It has to be the default: the library ignores parse_url_options: false among the options passed below.
+        window.gmath.SettingsType.get("Canvas").defaults.set("parse_url_options", false);
+
         // Check if dark mode is active and set it BEFORE creating canvas
         var isDarkMode = document.documentElement.dataset.colorScheme === "dark";
 
