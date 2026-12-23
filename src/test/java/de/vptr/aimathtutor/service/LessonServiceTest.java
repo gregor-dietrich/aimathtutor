@@ -219,6 +219,18 @@ class LessonServiceTest {
         this.assertAllLessonsHaveValidCollections();
     }
 
+    @Test
+    @DisplayName("getAllLessons returns every lesson, the newest first, however many there are")
+    @TestTransaction
+    void testGetAllLessons_unlimited() {
+        final var created = Stream.generate(() -> this.buildLesson("many")).limit(501).toList();
+        created.forEach(this.em::persist);
+
+        final var names = this.lessonService.getAllLessons().stream().map(lesson -> lesson.name).toList();
+
+        assertEquals(created.reversed().stream().map(lesson -> lesson.name).toList(), names.subList(0, 501));
+    }
+
     private void assertAllLessonsHaveValidCollections() {
         final var lessons = this.lessonService.getAllLessons();
         assertFalse(lessons.isEmpty());

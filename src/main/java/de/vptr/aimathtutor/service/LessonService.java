@@ -31,27 +31,13 @@ public class LessonService {
     PermissionService permissionService;
 
     /**
-     * Retrieves the first 500 lessons, ordered by descending ID.
+     * Retrieves every lesson, ordered by descending ID.
      *
-     * @return a list of at most 500 {@link LessonViewDto}s
+     * @return a list of all lessons as {@link LessonViewDto}s
      */
     @Transactional
     public List<LessonViewDto> getAllLessons() {
-        return this.getAllLessons(0, 500);
-    }
-
-    /**
-     * Retrieves lessons with pagination.
-     *
-     * @param page
-     *            the page number (0-indexed)
-     * @param pageSize
-     *            the number of lessons per page
-     * @return a paginated list of {@link LessonViewDto}s
-     */
-    @Transactional
-    public List<LessonViewDto> getAllLessons(final int page, final int pageSize) {
-        return this.lessonRepository.findAllOrdered(page, pageSize).stream().map(LessonViewDto::new).toList();
+        return this.lessonRepository.findAllOrdered().stream().map(LessonViewDto::new).toList();
     }
 
     /**
@@ -180,8 +166,8 @@ public class LessonService {
     }
 
     /**
-     * Searches lessons by name using the provided query string (case-insensitive). Returns the first 500 lessons if
-     * query is null or blank.
+     * Searches lessons by name using the provided query string (case-insensitive). Returns every lesson if query is
+     * null or blank.
      *
      * @param query
      *            the search query string (lesson name match)
