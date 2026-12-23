@@ -1,6 +1,6 @@
 /*
    Application stylesheet: the base-theme bridge, the shared classes named in AppStyles, and the
-   Graspable Math dark-mode overrides. See https://vaadin.com/docs/latest/styling for Vaadin styling.
+   Graspable Math styles. See https://vaadin.com/docs/latest/styling for Vaadin styling.
 */
 
 /*
@@ -173,14 +173,7 @@ html[data-color-scheme="dark"] {
     display: block;
 }
 
-/*
-   Graspable Math overrides. They key on html.gm-dark-theme, the class gmath puts on <html> itself,
-   not on html[data-color-scheme]: gmath 3.5.16 cannot switch from dark back to light and keeps
-   that class (see js/graspable-math-init.js), so the canvas, keyboard and help dialog stay dark
-   together until the next page load instead of leaving a dark canvas with a light keyboard.
-*/
-
-/* The class of the toolbar's icons, as Google's stylesheet for the font defines it (font: designs/fonts.css) */
+/* Icons of the Graspable Math toolbar, as Google's stylesheet for the font styles them (font: designs/fonts.css). */
 .material-icons {
     font-family: "Material Icons";
     font-weight: normal;
@@ -196,6 +189,13 @@ html[data-color-scheme="dark"] {
     font-feature-settings: "liga";
     -webkit-font-smoothing: antialiased;
 }
+
+/*
+   Graspable Math overrides. They key on html.gm-dark-theme, the class gmath puts on <html> itself,
+   not on html[data-color-scheme]: gmath 3.5.16 cannot switch from dark back to light and keeps
+   that class (see js/graspable-math-init.js), so the canvas, keyboard and help dialog stay dark
+   together until the next page load instead of leaving a dark canvas with a light keyboard.
+*/
 
 /* Graspable Math keyboard popup in dark mode */
 html.gm-dark-theme #gm-keyboard {

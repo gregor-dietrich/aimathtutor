@@ -405,10 +405,10 @@ public class ExerciseWorkspaceView extends HorizontalLayout implements BeforeEnt
     protected void onDetach(final DetachEvent detachEvent) {
         // Use detachEvent.getUI(), NOT getUI() — may return empty during detach.
         this.pendingAsyncFutures.cancelAll();
-        // Nullify the JS connector to prevent stale callbacks
+        // Ends the JS side of this view, so that nothing of it reaches the next one
         final var ui = detachEvent.getUI();
         if (ui != null) {
-            ui.getPage().executeJs("if (window.graspableViewConnector) { window.graspableViewConnector = null; }");
+            ui.getPage().executeJs("if (window.graspableMathUtils) { window.graspableMathUtils.leaveCanvas(); }");
         }
         super.onDetach(detachEvent);
     }
@@ -438,16 +438,8 @@ public class ExerciseWorkspaceView extends HorizontalLayout implements BeforeEnt
                 var checkAndInitialize = function() {
                   if (window.initializeGraspableMath) {
                     window.initializeGraspableMath();
-                    var loadProblemWhenReady = function() {
-                      if (window.graspableCanvas && window.graspableMathUtils) {
-                        console.log('[Exercise] Canvas ready, loading problem');
-                        window.graspableMathUtils.loadProblem($0, 100, 50);
-                      } else if (!window.graspableCanvasFailed) {
-                        console.log('[Exercise] Waiting for canvas...');
-                        setTimeout(loadProblemWhenReady, 200);
-                      }
-                    };
-                    setTimeout(loadProblemWhenReady, 500);
+                    window.currentProblemRequestId = null;
+                    window.graspableMathUtils.showProblem($1, $0, null);
                   } else {
                     initAttempts++;
                     if (initAttempts < maxInitAttempts) {
@@ -460,7 +452,7 @@ public class ExerciseWorkspaceView extends HorizontalLayout implements BeforeEnt
                   }
                 };
                 checkAndInitialize();
-                """, this.exercise.graspableInitialExpression);
+                """, this.exercise.graspableInitialExpression, this.graspableCanvas.getElement());
 
         GraspableMathConnector.register(this);
     }

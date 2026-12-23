@@ -5,6 +5,8 @@
 
 console.log("[GM] Script loaded");
 
+var graspableLibraryLoading = false;
+
 // Global initialization function
 window.initializeGraspableMath = function () {
     console.log("[GM] Starting initialization...");
@@ -46,6 +48,11 @@ window.initializeGraspableMath = function () {
 
     // Load Graspable Math library directly (not the inject script)
     if (!window.gmath) {
+        // A page left in the meantime may have asked for the library: its handlers act on the canvas element shown now
+        if (graspableLibraryLoading) {
+            return;
+        }
+        graspableLibraryLoading = true;
         console.log("[GM] Loading Graspable Math library (gmath)...");
 
         // Load the actual library script
@@ -55,10 +62,12 @@ window.initializeGraspableMath = function () {
         script.setAttribute("integrity", "sha384-9p+ZjtQL+J9FuUVrx2j7QCPyU5TLbgKDWBKEi+93X6oDIzNWbDUL7pz6grZIrFf4");
         script.setAttribute("crossorigin", "anonymous");
         script.onload = function () {
+            graspableLibraryLoading = false;
             console.log("[GM] Library loaded, initializing canvas...");
             setTimeout(initializeCanvas, 500);
         };
         script.onerror = function () {
+            graspableLibraryLoading = false;
             console.error("[GM] Failed to load library");
             showCanvasError();
         };
@@ -70,6 +79,9 @@ window.initializeGraspableMath = function () {
 };
 
 function initializeCanvas() {
+    if (window.graspableCanvas) {
+        return; // another page's call, waiting since the library loaded, has created it already
+    }
     console.log("[GM] Initializing canvas...");
 
     // The library exposes 'gmath' globally
@@ -119,12 +131,16 @@ function initializeCanvas() {
             return !entry.video && !/\/(login-system|gc-integration)\.html$/.test(entry.src);
         }));
 
+        // An earlier message may still be there: the library only adds its canvas
+        canvasElement.replaceChildren();
+
         // Create canvas using gmath.Canvas with minimal toolbar
         var canvas = new window.gmath.Canvas(canvasElement, {
             // Off: the library parses dropped HTML in this page, so script in HTML dragged from another site would run
             // as the signed-in user, and it uploads dropped picture files to graspablemath.com.
             accept_dropped_assets: false,
-            // Off: the canvas has nothing to save to, so the browser must not ask about unsaved work on leaving.
+            // Off on both pages by decision: the canvas has nothing to save to. A reload therefore drops free work on
+            // the math workspace without asking.
             ask_confirmation_on_closing: false,
             use_fade_effects: true,
             use_property_effect: true,
@@ -152,33 +168,31 @@ function initializeCanvas() {
 // exercise's expression or in pasted text would run as the signed-in user. Escaping only works here: the library
 // reassembles expressions, which undoes a filter on what is loaded. Recheck this when the library version changes.
 function escapeFormulaEditorText() {
-    if (window.formulaEditorTextEscaped) {
-        return;
-    }
     var field = window.MathQuill.getInterface(2).MathField(document.createElement("span"));
     field.latex("\\text{a}");
     var textBlock = Object.getPrototypeOf(field.__controller.root.ends[1]);
+    if (textBlock.escapesText) {
+        return;
+    }
     var unescapedHtml = textBlock.html;
     textBlock.html = function () {
         var text = this.textContents().replace(/&/g, "&amp;").replace(/</g, "&lt;");
         return unescapedHtml.call({ id: this.id, textContents: function () { return text; } });
     };
-    window.formulaEditorTextEscaped = true;
+    textBlock.escapesText = true;
 }
 
-// Says in place of the canvas that there is none. The flag ends the views' wait for a canvas to load a problem into.
+// Shows a message in place of the canvas. The flag ends showProblem's wait for one.
 function showCanvasError() {
-    window.graspableCanvasFailed = true;
-
     var canvasElement = document.getElementById("graspable-canvas");
     if (!canvasElement) {
         return;
     }
+    window.graspableCanvasFailed = true;
     var message = document.createElement("p");
     message.setAttribute("role", "alert");
-    message.style.padding = "1rem";
-    message.textContent =
-        "The math canvas could not be loaded. Check your internet connection, then reload the page.";
+    message.style.padding = "var(--vaadin-padding-m)";
+    message.textContent = "The math canvas could not be loaded. Reload the page to try again.";
     canvasElement.replaceChildren(message);
 }
 
@@ -206,23 +220,39 @@ window.graspableMathUtils = {
         console.log("[GM] Clearing canvas...");
         if (window.graspableCanvas) {
             try {
-                // Remove all elements from the canvas; a copy, because each removal shortens the library's own list
-                var elements = window.graspableCanvas.model.elements().slice();
-                console.log(
-                    "[GM] Found",
-                    elements.length,
-                    "elements to remove"
-                );
-
-                elements.forEach(function (element) {
-                    window.graspableCanvas.model.removeElement(element);
-                });
-
+                // An open formula editor would still change the old problem and report that. The reset also empties the
+                // undo history, so "undo" cannot bring an old problem back.
+                window.graspableCanvas.controller.closeKeyboard();
+                window.graspableCanvas.controller.reset();
                 console.log("[GM] Canvas cleared");
             } catch (error) {
                 console.error("[GM] Error clearing canvas:", error);
             }
         }
+    },
+
+    // Called by a page that is left, so that nothing of it reaches the next page.
+    leaveCanvas: function () {
+        window.graspableViewConnector = null;
+        this.clearCanvas();
+        window.graspableCanvas = null;
+        window.graspableCanvasFailed = false;
+    },
+
+    // Puts a problem onto the empty canvas as soon as there is one. The wait ends when the page was left, when another
+    // problem was asked for (requestId is no longer the current one), or when the canvas could not be loaded.
+    showProblem: function (canvasElement, equation, requestId) {
+        if (!canvasElement.isConnected || window.currentProblemRequestId !== requestId || window.graspableCanvasFailed) {
+            return;
+        }
+        if (!window.graspableCanvas) {
+            setTimeout(function () {
+                window.graspableMathUtils.showProblem(canvasElement, equation, requestId);
+            }, 200);
+            return;
+        }
+        this.clearCanvas();
+        this.loadProblem(equation, 100, 50);
     },
 
     loadProblem: function (equation, x, y) {

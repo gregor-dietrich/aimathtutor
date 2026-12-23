@@ -3,12 +3,12 @@
  * the Graspable Math toolbar.
  *
  * Each family's licence (OFL.txt, or LICENSE.txt for Material Icons) sits
- * beside its files in fonts/<family>/. The font
- * files are versioned by filename (font URLs get no cache-busting), so a new
- * upstream version is a new file name. URLs are relative to this file.
+ * beside its files in fonts/<family>/. The font files are versioned by
+ * filename (font URLs get no cache-busting), so a new upstream version is a
+ * new file name. URLs are relative to this file.
  * Families whose licence declares a Reserved Font Name (Andika, Orbitron)
  * ship the unmodified upstream file, since a subset would be a Modified
- * Version; the others ship Google's latin subset.
+ * Version; the other text fonts ship Google's latin subset.
  */
 
 /* https://fonts.gstatic.com/s/schibstedgrotesk/v7/Jqz55SSPQuCQF3t8uOwiUL-taUTtap9GayojdSFO.woff2
@@ -130,8 +130,7 @@
 }
 
 /* https://fonts.gstatic.com/s/materialicons/v145/flUhRq6tzZclQEJ-Vdg-IuiaDsNc.woff2
-     Google Fonts v145, unmodified. For the Graspable Math toolbar: the library asks Google for it, which the
-     Content-Security-Policy refuses. The class that uses it is .material-icons in styles.css. */
+     Google Fonts v145, unmodified. Used by .material-icons in styles.css. */
 @font-face {
     font-family: "Material Icons";
     font-style: normal;
