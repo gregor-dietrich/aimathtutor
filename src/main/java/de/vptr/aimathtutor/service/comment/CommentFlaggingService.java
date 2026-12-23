@@ -1,8 +1,6 @@
 package de.vptr.aimathtutor.service.comment;
 
-import java.util.List;
 import java.util.Objects;
-import java.util.stream.Collectors;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -12,7 +10,6 @@ import jakarta.validation.ValidationException;
 import org.jboss.logging.Logger;
 
 import de.vptr.aimathtutor.dto.CommentDto.CommentStatus;
-import de.vptr.aimathtutor.dto.CommentViewDto;
 import de.vptr.aimathtutor.entity.CommentEntity;
 import de.vptr.aimathtutor.entity.UserEntity;
 import de.vptr.aimathtutor.repository.CommentFlagRepository;
@@ -21,7 +18,7 @@ import de.vptr.aimathtutor.util.AppConstants;
 import de.vptr.aimathtutor.util.LogUtil;
 
 /**
- * Service for flagging comments and retrieving flagged comments.
+ * Service for flagging comments.
  */
 @ApplicationScoped
 public class CommentFlaggingService {
@@ -89,18 +86,5 @@ public class CommentFlaggingService {
         this.commentRepository.persist(comment);
         LOG.infof("Comment flagged: commentPublicId=%s, flaggerId=%s, newFlagCount=%s", LogUtil.safe(commentPublicId),
                 LogUtil.safe(flaggerId), comment.flagsCount);
-    }
-
-    /**
-     * Find comments with N or more flags (for moderation).
-     *
-     * @param minFlags
-     *            the minimum number of flags
-     * @return a list of flagged {@link CommentViewDto}s
-     */
-    @Transactional
-    List<CommentViewDto> findFlaggedComments(final Integer minFlags) {
-        final List<CommentEntity> comments = this.commentRepository.findFlaggedComments(minFlags);
-        return comments.stream().map(CommentViewDto::new).collect(Collectors.toList());
     }
 }

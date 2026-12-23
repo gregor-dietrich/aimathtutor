@@ -10,46 +10,9 @@ import de.vptr.aimathtutor.util.AppConstants;
  */
 public class CommentDto {
 
-    /**
-     * Enumeration of comment statuses. Maps to string values stored in the database and used in UI components.
-     */
+    /** The statuses of a comment. The database stores their names. */
     public enum CommentStatus {
-        VISIBLE("VISIBLE"), HIDDEN("HIDDEN"), DELETED("DELETED");
-
-        private final String value;
-
-        CommentStatus(final String value) {
-            this.value = value;
-        }
-
-        public String getValue() {
-            return this.value;
-        }
-
-        @Override
-        public String toString() {
-            return this.value;
-        }
-
-        /**
-         * Converts a string value to the corresponding CommentStatus enum.
-         *
-         * @param value
-         *            the string value to convert
-         * @return the matching CommentStatus, or null if no match
-         */
-        @Nullable
-        public static CommentStatus fromString(final String value) {
-            if (value == null) {
-                return null;
-            }
-            for (final CommentStatus status : values()) {
-                if (status.value.equalsIgnoreCase(value)) {
-                    return status;
-                }
-            }
-            return null;
-        }
+        VISIBLE, HIDDEN, DELETED
     }
 
     @Nullable

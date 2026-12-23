@@ -1,16 +1,23 @@
 package de.vptr.aimathtutor.repository;
 
-import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
 import jakarta.annotation.Nullable;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.Expression;
+import jakarta.persistence.criteria.JoinType;
+import jakarta.persistence.criteria.Order;
+import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Root;
 import jakarta.transaction.Transactional;
 
-import de.vptr.aimathtutor.dto.CommentDto.CommentStatus;
+import de.vptr.aimathtutor.dto.CommentFilter;
 import de.vptr.aimathtutor.entity.CommentEntity;
+import de.vptr.aimathtutor.util.SearchPatternUtil;
 
 /**
  * Repository for managing comment entities. Provides database access and query operations for comments including find
@@ -26,19 +33,65 @@ public class CommentRepository extends AbstractRepository {
     private static final int COMMENT_LOCK_KEY = 0x434D_4E54;
 
     /**
-     * Fetch comments with related user and exercise eagerly, using pagination.
+     * Retrieves the comments that meet all conditions of the filter, with their author and exercise loaded. They come
+     * newest first (ties: higher id first); when the filter asks for flags, the most flagged come first.
      *
-     * @param page
-     *            the page number (0-indexed)
-     * @param pageSize
-     *            the number of comments per page
-     * @return a paginated list of all {@link CommentEntity} objects with relations
+     * @param filter
+     *            the conditions; see {@link CommentFilter}
+     * @param maxResults
+     *            the most comments to return
+     * @return the matching comments
      */
-    public List<CommentEntity> findAllOrderedWithRelations(final int page, final int pageSize) {
-        final var q = this.em.createNamedQuery("Comment.findAllWithRelations", CommentEntity.class);
-        q.setFirstResult(page * pageSize);
-        q.setMaxResults(pageSize);
-        return q.getResultList();
+    public List<CommentEntity> findFiltered(final CommentFilter filter, final int maxResults) {
+        final var cb = this.em.getCriteriaBuilder();
+        final var query = cb.createQuery(CommentEntity.class);
+        final var root = query.from(CommentEntity.class);
+        root.fetch("user", JoinType.LEFT);
+        root.fetch("exercise", JoinType.LEFT);
+
+        final var pattern = cb.parameter(String.class);
+        final var order = new ArrayList<Order>(List.of(cb.desc(root.get("created")), cb.desc(root.get("id"))));
+        if (filter.minFlags() > 0) {
+            order.add(0, cb.desc(root.get("flagsCount")));
+        }
+
+        final var typed = this.em.createQuery(query.select(root)
+                .where(conditions(cb, root, filter, pattern).toArray(Predicate[]::new)).orderBy(order));
+        final var text = filter.text();
+        if (text != null) {
+            typed.setParameter(pattern, SearchPatternUtil.containsPattern(text));
+        }
+        return typed.setMaxResults(maxResults).getResultList();
+    }
+
+    /** One predicate per set component of the filter; a set text is matched against {@code pattern}. */
+    private static List<Predicate> conditions(final CriteriaBuilder cb, final Root<CommentEntity> root,
+            final CommentFilter filter, final Expression<String> pattern) {
+        final var conditions = new ArrayList<Predicate>();
+        if (filter.text() != null) {
+            conditions.add(cb.like(cb.lower(root.get("content")), cb.lower(pattern), SearchPatternUtil.ESCAPE_CHAR));
+        }
+        final var startDate = filter.startDate();
+        if (startDate != null) {
+            conditions.add(cb.greaterThanOrEqualTo(root.get("created"), startDate.atStartOfDay()));
+        }
+        final var endDate = filter.endDate();
+        if (endDate != null) {
+            conditions.add(cb.lessThan(root.get("created"), endDate.plusDays(1).atStartOfDay()));
+        }
+        if (filter.userId() != null) {
+            conditions.add(cb.equal(root.get("user").get("id"), filter.userId()));
+        }
+        if (filter.exerciseId() != null) {
+            conditions.add(cb.equal(root.get("exercise").get("id"), filter.exerciseId()));
+        }
+        if (filter.status() != null) {
+            conditions.add(cb.equal(root.get("status"), filter.status()));
+        }
+        if (filter.minFlags() > 0) {
+            conditions.add(cb.greaterThanOrEqualTo(root.get("flagsCount"), filter.minFlags()));
+        }
+        return conditions;
     }
 
     /**
@@ -56,45 +109,6 @@ public class CommentRepository extends AbstractRepository {
         q.setParameter("id", publicId);
         q.setMaxResults(1);
         return q.getResultStream().findFirst();
-    }
-
-    /**
-     * Retrieves comments for a specific exercise with related entities eagerly loaded, using pagination.
-     *
-     * @param exerciseId
-     *            the exercise ID to filter by
-     * @param page
-     *            the page number (0-indexed)
-     * @param pageSize
-     *            the number of comments per page
-     * @return a paginated list of {@link CommentEntity} objects with relations for the exercise
-     */
-    public List<CommentEntity> findByExerciseIdWithRelations(final Long exerciseId, final int page,
-            final int pageSize) {
-        if (exerciseId == null) {
-            return List.of();
-        }
-        final var q = this.em.createNamedQuery("Comment.findByExerciseIdWithRelations", CommentEntity.class);
-        q.setParameter("e", exerciseId);
-        q.setFirstResult(page * pageSize);
-        q.setMaxResults(pageSize);
-        return q.getResultList();
-    }
-
-    /**
-     * Retrieves all comments created by a specific user with related entities eagerly loaded.
-     *
-     * @param userId
-     *            the user ID to filter by
-     * @return a list of {@link CommentEntity} objects with relations created by the user
-     */
-    public List<CommentEntity> findByUserIdWithRelations(final Long userId) {
-        if (userId == null) {
-            return List.of();
-        }
-        final var q = this.em.createNamedQuery("Comment.findByUserIdWithRelations", CommentEntity.class);
-        q.setParameter("u", userId);
-        return q.getResultList();
     }
 
     /**
@@ -230,63 +244,6 @@ public class CommentRepository extends AbstractRepository {
         q.setParameter(1, userId);
         q.setParameter(2, days + " days");
         return ((Number) q.getSingleResult()).longValue();
-    }
-
-    /**
-     * Searches comments that are not deleted and whose content matches a {@code LIKE} pattern, case-insensitively
-     * (PostgreSQL lowers both), newest first, with their author, exercise and parent comment loaded.
-     *
-     * @param pattern
-     *            a {@code LIKE} pattern with {@code !} as its escape character, as
-     *            {@code SearchPatternUtil.containsPattern} builds it
-     * @return the matching comments
-     */
-    public List<CommentEntity> search(final String pattern) {
-        final var q = this.em.createNamedQuery("Comment.searchByTerm", CommentEntity.class);
-        q.setParameter("s", pattern);
-        return q.getResultList();
-    }
-
-    /**
-     * Retrieves comments within a specified date range.
-     *
-     * @param start
-     *            the start date and time (inclusive)
-     * @param end
-     *            the end date and time (inclusive)
-     * @return a list of {@link CommentEntity} objects created within the date range
-     */
-    public List<CommentEntity> findByDateRange(final LocalDateTime start, final LocalDateTime end) {
-        final var q = this.em.createNamedQuery("Comment.findByDateRange", CommentEntity.class);
-        q.setParameter("s", start);
-        q.setParameter("e", end);
-        return q.getResultList();
-    }
-
-    /**
-     * Retrieves comments with a specific status.
-     *
-     * @param status
-     *            the status to filter by
-     * @return a list of {@link CommentEntity} objects with the specified status
-     */
-    public List<CommentEntity> findByStatus(final CommentStatus status) {
-        final var q = this.em.createNamedQuery("Comment.findByStatus", CommentEntity.class);
-        q.setParameter("st", status);
-        return q.getResultList();
-    }
-
-    /**
-     * Retrieves comments that have been flagged by users, meeting a minimum flag count threshold.
-     *
-     * @param minFlags
-     *            the minimum number of flags a comment must have to be included in results
-     * @return a list of {@link CommentEntity} objects with at least the specified number of flags
-     */
-    public List<CommentEntity> findFlaggedComments(final Integer minFlags) {
-        final var q = this.em.createNamedQuery("Comment.findFlaggedComments", CommentEntity.class);
-        q.setParameter("m", minFlags);
-        return q.getResultList();
     }
 
     /**

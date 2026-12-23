@@ -3,6 +3,8 @@ package de.vptr.aimathtutor.util;
 import java.time.LocalDate;
 import java.util.Optional;
 
+import jakarta.annotation.Nullable;
+
 import com.vaadin.flow.component.datepicker.DatePicker;
 
 /**
@@ -31,12 +33,24 @@ public final class AdminFilterUtil {
             return Optional.empty();
         }
 
-        if (startDate.isAfter(endDate)) {
-            NotificationUtil.showWarning("Start date must not be after end date");
-            return Optional.empty();
-        }
+        return checkDateOrder(startDate, endDate) ? Optional.of(new DateRange(startDate, endDate)) : Optional.empty();
+    }
 
-        return Optional.of(new DateRange(startDate, endDate));
+    /**
+     * Checks that a date range does not end before it starts; a missing date leaves that end open.
+     *
+     * @param startDate
+     *            the first day, or null
+     * @param endDate
+     *            the last day, or null
+     * @return false if the start date is after the end date (warning shown)
+     */
+    public static boolean checkDateOrder(@Nullable final LocalDate startDate, @Nullable final LocalDate endDate) {
+        if (startDate != null && endDate != null && startDate.isAfter(endDate)) {
+            NotificationUtil.showWarning("Start date must not be after end date");
+            return false;
+        }
+        return true;
     }
 
     /**

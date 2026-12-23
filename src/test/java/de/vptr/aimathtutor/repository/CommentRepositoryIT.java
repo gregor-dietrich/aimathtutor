@@ -1,5 +1,6 @@
 package de.vptr.aimathtutor.repository;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -10,14 +11,15 @@ import jakarta.annotation.Nullable;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 
+import org.hibernate.Hibernate;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import de.vptr.aimathtutor.dto.CommentDto.CommentStatus;
+import de.vptr.aimathtutor.dto.CommentFilter;
 import de.vptr.aimathtutor.entity.CommentEntity;
 import de.vptr.aimathtutor.entity.ExerciseEntity;
 import de.vptr.aimathtutor.entity.UserEntity;
-import de.vptr.aimathtutor.util.SearchPatternUtil;
 import io.quarkus.test.TestTransaction;
 import io.quarkus.test.junit.QuarkusTest;
 
@@ -33,119 +35,11 @@ public class CommentRepositoryIT extends AbstractRepositoryIT {
     @Inject
     EntityManager entityManager;
 
-    @Test
-    @TestTransaction
-    public void testFindByExerciseIdWithRelations_eagerFetch() {
-        final UserEntity user = this.createUser("eager", "cmtuser_");
-        final ExerciseEntity ex = this.createExercise(user, "EagerExercise", "x + 1");
-
-        final CommentEntity comment = new CommentEntity();
-        comment.content = "Nice!";
-        comment.exercise = ex;
-        comment.user = user;
-        this.commentRepository.persist(comment);
-
-        final List<CommentEntity> comments =
-                this.commentRepository.findByExerciseIdWithRelations(Objects.requireNonNull(ex.id), 0, 10);
-        Assertions.assertFalse(comments.isEmpty());
-        final CommentEntity loaded = comments.get(0);
-        Assertions.assertNotNull(loaded.user);
-        Assertions.assertNotNull(loaded.exercise);
-        Assertions.assertEquals("cmtuser_eager", loaded.user.username);
-        Assertions.assertEquals("EagerExercise", loaded.exercise.title);
-    }
-
-    @Test
-    @TestTransaction
-    public void testFindByStatus_returnsOnlyVisible() {
-        final UserEntity user = this.createUser("status", "cmtuser_");
-        final ExerciseEntity ex = this.createExercise(user, "StatusExercise", "x + 1");
-
-        final CommentEntity visible = new CommentEntity();
-        visible.content = "Visible comment";
-        visible.exercise = ex;
-        visible.user = user;
-        visible.status = CommentStatus.VISIBLE;
-        this.commentRepository.persist(visible);
-
-        final CommentEntity hidden = new CommentEntity();
-        hidden.content = "Hidden comment";
-        hidden.exercise = ex;
-        hidden.user = user;
-        hidden.status = CommentStatus.HIDDEN;
-        this.commentRepository.persist(hidden);
-
-        final List<CommentEntity> result = this.commentRepository.findByStatus(CommentStatus.VISIBLE);
-        Assertions.assertTrue(result.stream().allMatch(c -> c.status == CommentStatus.VISIBLE),
-                "All returned comments should be VISIBLE");
-        Assertions.assertTrue(result.stream().anyMatch(c -> "Visible comment".equals(c.content)));
-        Assertions.assertFalse(result.stream().anyMatch(c -> "Hidden comment".equals(c.content)));
-    }
-
-    @Test
-    @TestTransaction
-    public void testFindFlaggedComments_returnsAboveThreshold() {
-        final UserEntity user = this.createUser("flag", "cmtuser_");
-        final ExerciseEntity ex = this.createExercise(user, "FlagExercise", "x + 1");
-
-        final CommentEntity flagged = new CommentEntity();
-        flagged.content = "Flagged comment";
-        flagged.exercise = ex;
-        flagged.user = user;
-        flagged.flagsCount = 3;
-        this.commentRepository.persist(flagged);
-
-        final CommentEntity clean = new CommentEntity();
-        clean.content = "Clean comment";
-        clean.exercise = ex;
-        clean.user = user;
-        clean.flagsCount = 0;
-        this.commentRepository.persist(clean);
-
-        final List<CommentEntity> result = this.commentRepository.findFlaggedComments(2);
-        Assertions.assertTrue(result.stream().anyMatch(c -> "Flagged comment".equals(c.content)),
-                "Flagged comment with 3 flags should appear when threshold is 2");
-        Assertions.assertFalse(result.stream().anyMatch(c -> "Clean comment".equals(c.content)),
-                "Clean comment should not appear");
-    }
-
-    @Test
-    @TestTransaction
-    public void testSearch_returnsMatchingComments() {
-        final UserEntity user = this.createUser("srch", "cmtuser_");
-        final ExerciseEntity ex = this.createExercise(user, "SearchExercise", "x + 1");
-
-        final CommentEntity comment = new CommentEntity();
-        comment.content = "UniqueSearchableContent_XYZ";
-        comment.exercise = ex;
-        comment.user = user;
-        this.commentRepository.persist(comment);
-
-        final List<CommentEntity> result =
-                this.commentRepository.search(SearchPatternUtil.containsPattern("SearchableContent"));
-        Assertions.assertFalse(result.isEmpty(), "Search should find the comment by part of its content");
-        Assertions.assertTrue(result.stream().anyMatch(c -> "UniqueSearchableContent_XYZ".equals(c.content)));
-    }
-
     @SuppressWarnings("NullAway")
     @Test
     @TestTransaction
     public void testFindByPublicId_nullReturnsEmpty() {
         Assertions.assertTrue(this.commentRepository.findByPublicId(null).isEmpty());
-    }
-
-    @SuppressWarnings("NullAway")
-    @Test
-    @TestTransaction
-    public void testFindByExerciseIdWithRelations_nullReturnsEmpty() {
-        Assertions.assertTrue(this.commentRepository.findByExerciseIdWithRelations(null, 0, 10).isEmpty());
-    }
-
-    @SuppressWarnings("NullAway")
-    @Test
-    @TestTransaction
-    public void testFindByUserIdWithRelations_nullReturnsEmpty() {
-        Assertions.assertTrue(this.commentRepository.findByUserIdWithRelations(null).isEmpty());
     }
 
     @Test
@@ -173,27 +67,11 @@ public class CommentRepositoryIT extends AbstractRepositoryIT {
 
     @Test
     @TestTransaction
-    public void testFindAllOrderedWithRelations_returnsComments() {
-        this.createComment("fallwr");
-        Assertions.assertFalse(this.commentRepository.findAllOrderedWithRelations(0, 10).isEmpty());
-    }
-
-    @Test
-    @TestTransaction
     public void testFindByPublicId_found() {
         final CommentEntity c = this.createComment("fpub");
         final var found = this.commentRepository.findByPublicId(Objects.requireNonNull(c.publicId));
         Assertions.assertTrue(found.isPresent());
         Assertions.assertEquals(c.publicId, found.get().publicId);
-    }
-
-    @Test
-    @TestTransaction
-    public void testFindByUserIdWithRelations_found() {
-        final CommentEntity c = this.createComment("fuidwr");
-        final Long userId = Objects.requireNonNull(Objects.requireNonNull(c.user).id);
-        final List<CommentEntity> result = this.commentRepository.findByUserIdWithRelations(userId);
-        Assertions.assertFalse(result.isEmpty());
     }
 
     @Test
@@ -205,7 +83,7 @@ public class CommentRepositoryIT extends AbstractRepositoryIT {
         Assertions.assertTrue(this.commentRepository.findByPublicId(publicId).isEmpty());
     }
 
-    private CommentEntity persistComment(final ExerciseEntity exercise, final UserEntity author,
+    private CommentEntity persistComment(final ExerciseEntity exercise, @Nullable final UserEntity author,
             @Nullable final CommentEntity parent, final String content, final CommentStatus status,
             final LocalDateTime created) {
         final CommentEntity comment = new CommentEntity();
@@ -374,16 +252,6 @@ public class CommentRepositoryIT extends AbstractRepositoryIT {
 
     @Test
     @TestTransaction
-    public void testFindByDateRange_returnsComments() {
-        this.createComment("daterange");
-        final LocalDateTime start = LocalDateTime.now(ZoneId.systemDefault()).minusDays(1);
-        final LocalDateTime end = LocalDateTime.now(ZoneId.systemDefault()).plusDays(1);
-        final List<CommentEntity> result = this.commentRepository.findByDateRange(start, end);
-        Assertions.assertFalse(result.isEmpty());
-    }
-
-    @Test
-    @TestTransaction
     public void testPersist_validComment() {
         final UserEntity user = this.createUser("perval", "cruser_");
         final ExerciseEntity ex = this.createExercise(user, "PersistEx", "y+2");
@@ -394,5 +262,170 @@ public class CommentRepositoryIT extends AbstractRepositoryIT {
         this.commentRepository.persist(c);
         Assertions.assertNotNull(c.id);
         Assertions.assertNotNull(c.publicId);
+    }
+
+    // Not on the entity: its flush would write the stale created over the one persistComment set
+    private void setFlags(@Nullable final Long commentId, final int flags) {
+        this.entityManager.createNativeQuery("UPDATE comments SET flags_count = ?1 WHERE id = ?2")
+                .setParameter(1, flags).setParameter(2, commentId).executeUpdate();
+    }
+
+    /** The public IDs {@code findFiltered} returns for the filter, in its order, without a limit that could bite. */
+    private List<String> filtered(final CommentFilter filter) {
+        return this.commentRepository.findFiltered(filter, Integer.MAX_VALUE).stream()
+                .map(c -> Objects.requireNonNull(c.publicId)).toList();
+    }
+
+    private static CommentFilter onExercise(final ExerciseEntity exercise, @Nullable final String text,
+            @Nullable final LocalDate start, @Nullable final LocalDate end, @Nullable final CommentStatus status,
+            final int minFlags) {
+        return new CommentFilter(text, start, end, null, exercise.id, status, minFlags);
+    }
+
+    @Test
+    @TestTransaction
+    public void testFindFiltered_emptyFilterReturnsEveryStatus() {
+        final UserEntity author = this.createUser("fltall", "cmtuser_");
+        final ExerciseEntity exercise = this.createExercise(author, "FilterAllExercise", "x + 1");
+        final LocalDateTime now = LocalDateTime.now(ZoneId.systemDefault());
+        final List<String> created = new ArrayList<>();
+        for (final CommentStatus status : CommentStatus.values()) {
+            created.add(this.persistComment(exercise, author, null, status.name(), status, now).publicId);
+        }
+        created.add(this.persistComment(exercise, null, null, "no author", CommentStatus.VISIBLE, now).publicId);
+
+        final List<String> result = this.filtered(new CommentFilter(null, null, null, null, null, null, 0));
+
+        Assertions.assertTrue(result.containsAll(created), "every status, and a comment whose author is gone");
+    }
+
+    @Test
+    @TestTransaction
+    public void testFindFiltered_textMatchesLiterallyAndIgnoresCase() {
+        final UserEntity author = this.createUser("flttext", "cmtuser_");
+        final ExerciseEntity exercise = this.createExercise(author, "FilterTextExercise", "x + 1");
+        final LocalDateTime now = LocalDateTime.now(ZoneId.systemDefault());
+        final String percent =
+                this.persistComment(exercise, author, null, "Scored 100% today", CommentStatus.VISIBLE, now).publicId;
+        this.persistComment(exercise, author, null, "Scored 1000 today", CommentStatus.VISIBLE, now);
+        final String dotted =
+                this.persistComment(exercise, author, null, "Trip to İzmir", CommentStatus.VISIBLE, now).publicId;
+
+        Assertions.assertEquals(List.of(percent),
+                this.filtered(onExercise(exercise, "sCORED 100%", null, null, null, 0)), "% is no wildcard");
+        Assertions.assertEquals(List.of(dotted), this.filtered(onExercise(exercise, "İZMIR", null, null, null, 0)),
+                "the database lower-cases both sides");
+    }
+
+    @Test
+    @TestTransaction
+    public void testFindFiltered_datesIncludeWholeDaysAndWorkAlone() {
+        final UserEntity author = this.createUser("fltdate", "cmtuser_");
+        final ExerciseEntity exercise = this.createExercise(author, "FilterDateExercise", "x + 1");
+        final LocalDate day = LocalDate.of(2020, 3, 10);
+        final String before = this.persistComment(exercise, author, null, "before", CommentStatus.VISIBLE,
+                day.atStartOfDay().minusSeconds(1)).publicId;
+        final String first = this.persistComment(exercise, author, null, "first", CommentStatus.VISIBLE,
+                day.atStartOfDay()).publicId;
+        final String last = this.persistComment(exercise, author, null, "last", CommentStatus.VISIBLE,
+                day.atTime(23, 59, 59)).publicId;
+        final String after = this.persistComment(exercise, author, null, "after", CommentStatus.VISIBLE,
+                day.plusDays(1).atStartOfDay()).publicId;
+
+        Assertions.assertEquals(List.of(after, last, first),
+                this.filtered(onExercise(exercise, null, day, null, null, 0)), "start only");
+        Assertions.assertEquals(List.of(last, first, before),
+                this.filtered(onExercise(exercise, null, null, day, null, 0)), "end only, that day included");
+    }
+
+    @Test
+    @TestTransaction
+    public void testFindFiltered_userAndExercise() {
+        final CommentEntity comment = this.createComment("fltown");
+        this.createComment("fltother");
+        final Long userId = Objects.requireNonNull(comment.user).id;
+        final Long exerciseId = Objects.requireNonNull(comment.exercise).id;
+
+        Assertions.assertEquals(List.of(comment.publicId),
+                this.filtered(new CommentFilter(null, null, null, userId, null, null, 0)));
+        Assertions.assertEquals(List.of(comment.publicId),
+                this.filtered(new CommentFilter(null, null, null, null, exerciseId, null, 0)));
+    }
+
+    @Test
+    @TestTransaction
+    public void testFindFiltered_statusAndMinFlags() {
+        final UserEntity author = this.createUser("fltstat", "cmtuser_");
+        final ExerciseEntity exercise = this.createExercise(author, "FilterStatusExercise", "x + 1");
+        final LocalDateTime now = LocalDateTime.now(ZoneId.systemDefault());
+        final CommentEntity visible =
+                this.persistComment(exercise, author, null, "visible", CommentStatus.VISIBLE, now.minusMinutes(2));
+        final CommentEntity hidden =
+                this.persistComment(exercise, author, null, "hidden", CommentStatus.HIDDEN, now.minusMinutes(1));
+        this.setFlags(visible.id, 1);
+        this.setFlags(hidden.id, 2);
+
+        Assertions.assertEquals(List.of(hidden.publicId),
+                this.filtered(onExercise(exercise, null, null, null, CommentStatus.HIDDEN, 0)));
+        Assertions.assertEquals(List.of(hidden.publicId),
+                this.filtered(onExercise(exercise, null, null, null, null, 2)), "flagged, whatever the status");
+        Assertions.assertEquals(List.of(hidden.publicId, visible.publicId),
+                this.filtered(onExercise(exercise, null, null, null, null, -1)), "no condition below 1");
+    }
+
+    @Test
+    @TestTransaction
+    public void testFindFiltered_conditionsApplyTogether() {
+        final UserEntity author = this.createUser("fltcomb", "cmtuser_");
+        final ExerciseEntity exercise = this.createExercise(author, "FilterCombinedExercise", "x + 1");
+        final LocalDate day = LocalDate.of(2020, 3, 10);
+        final LocalDateTime noon = day.atTime(12, 0);
+        final String match = this.persistComment(exercise, author, null, "needle", CommentStatus.HIDDEN, noon).publicId;
+        this.persistComment(exercise, author, null, "hay", CommentStatus.HIDDEN, noon);
+        this.persistComment(exercise, author, null, "needle", CommentStatus.VISIBLE, noon);
+        this.persistComment(exercise, author, null, "needle", CommentStatus.HIDDEN, noon.minusDays(1));
+
+        Assertions.assertEquals(List.of(match),
+                this.filtered(onExercise(exercise, "needle", day, null, CommentStatus.HIDDEN, 0)));
+    }
+
+    @Test
+    @TestTransaction
+    public void testFindFiltered_orderAndLimit() {
+        final UserEntity author = this.createUser("fltorder", "cmtuser_");
+        final ExerciseEntity exercise = this.createExercise(author, "FilterOrderExercise", "x + 1");
+        final LocalDateTime now = LocalDateTime.now(ZoneId.systemDefault()).minusHours(1);
+        final CommentEntity oldMostFlagged =
+                this.persistComment(exercise, author, null, "old", CommentStatus.VISIBLE, now.minusMinutes(9));
+        final CommentEntity tieLower =
+                this.persistComment(exercise, author, null, "tie lower", CommentStatus.VISIBLE, now);
+        final CommentEntity tieHigher =
+                this.persistComment(exercise, author, null, "tie higher", CommentStatus.VISIBLE, now);
+        this.setFlags(oldMostFlagged.id, 3);
+        this.setFlags(tieLower.id, 1);
+        this.setFlags(tieHigher.id, 1);
+
+        Assertions.assertEquals(List.of(tieHigher.publicId, tieLower.publicId, oldMostFlagged.publicId),
+                this.filtered(onExercise(exercise, null, null, null, null, 0)), "newest first, then higher id");
+        Assertions.assertEquals(List.of(oldMostFlagged.publicId, tieHigher.publicId, tieLower.publicId),
+                this.filtered(onExercise(exercise, null, null, null, null, 1)), "most flagged first");
+        Assertions.assertEquals(List.of(tieHigher.publicId, tieLower.publicId),
+                this.commentRepository.findFiltered(onExercise(exercise, null, null, null, null, 0), 2).stream()
+                        .map(c -> c.publicId).toList(),
+                "at most maxResults");
+    }
+
+    @Test
+    @TestTransaction
+    public void testFindFiltered_loadsUserAndExercise() {
+        final Long exerciseId = Objects.requireNonNull(this.createComment("fltfetch").exercise).id;
+        this.entityManager.flush();
+        this.entityManager.clear();
+
+        final CommentEntity loaded = this.commentRepository
+                .findFiltered(new CommentFilter(null, null, null, null, exerciseId, null, 0), 10).get(0);
+
+        Assertions.assertTrue(Hibernate.isInitialized(loaded.user));
+        Assertions.assertTrue(Hibernate.isInitialized(loaded.exercise));
     }
 }
