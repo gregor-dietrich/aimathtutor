@@ -2,6 +2,7 @@ package de.vptr.aimathtutor.service;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 import jakarta.annotation.Nullable;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -166,20 +167,15 @@ public class LessonService {
     }
 
     /**
-     * Searches lessons by name using the provided query string (case-insensitive). Returns every lesson if query is
-     * null or blank.
+     * Searches lessons by name using the provided query string (case-insensitive). A blank one matches every lesson.
      *
      * @param query
      *            the search query string (lesson name match)
-     * @return a list of matching {@link LessonViewDto}s
+     * @return the public IDs of the matching lessons
      */
     @Transactional
-    public List<LessonViewDto> searchLessons(final String query) {
-        if (query == null || query.isBlank()) {
-            return this.getAllLessons();
-        }
-        final List<LessonEntity> lessons = this.lessonRepository.search(query);
-        return lessons.stream().map(LessonViewDto::new).toList();
+    public Set<String> searchLessonIds(final String query) {
+        return Set.copyOf(this.lessonRepository.searchPublicIds(query));
     }
 
     private LessonEntity requireLessonFound(@Nullable final String publicId) {

@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockConstruction;
 import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.time.LocalDate;
@@ -15,6 +16,7 @@ import java.util.function.Supplier;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
 import org.mockito.MockitoAnnotations;
@@ -37,8 +39,10 @@ import com.vaadin.flow.router.Location;
 import com.vaadin.flow.router.QueryParameters;
 
 import de.vptr.aimathtutor.component.button.DeleteButton;
+import de.vptr.aimathtutor.component.button.EditButton;
 import de.vptr.aimathtutor.component.button.RefreshButton;
 import de.vptr.aimathtutor.component.dialog.ConfirmationDialog;
+import de.vptr.aimathtutor.component.dialog.FormDialog;
 import de.vptr.aimathtutor.component.layout.ComponentTrees;
 import de.vptr.aimathtutor.dto.SessionCredentials;
 import de.vptr.aimathtutor.service.UserRankService;
@@ -172,6 +176,28 @@ abstract class AdminListViewTestSupport {
             button.click();
         }
         confirmed.getFirst().onComponentEvent(mock(ConfirmEvent.class));
+    }
+
+    /**
+     * Navigates to the view and opens the edit dialog of a row.
+     *
+     * @param row
+     *            gives the row once the view shows its list
+     * @return the content of the dialog, which itself needs a UI to open
+     */
+    Component editDialog(final Supplier<?> row) {
+        final var content = ArgumentCaptor.forClass(Component.class);
+        try (var dialogs = mockConstruction(FormDialog.class)) {
+            this.navigate();
+            this.rowButton(row.get(), EditButton.class).click();
+            verify(dialogs.constructed().getFirst()).add(content.capture());
+        }
+        return content.getValue();
+    }
+
+    static void clickSave(final Component dialog) {
+        ComponentTrees.descendants(dialog, Button.class).filter(b -> "Save".equals(b.getText())).findFirst()
+                .orElseThrow().click();
     }
 
     /** Types the search text and sets both dates to the day. */

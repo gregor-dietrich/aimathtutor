@@ -7,7 +7,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
-import static org.mockito.Mockito.mockConstruction;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -28,8 +27,6 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 
-import com.vaadin.flow.component.Component;
-import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.checkbox.Checkbox;
 import com.vaadin.flow.component.combobox.ComboBox;
 import com.vaadin.flow.component.datepicker.DatePicker;
@@ -37,8 +34,6 @@ import com.vaadin.flow.component.textfield.IntegerField;
 import com.vaadin.flow.component.textfield.TextField;
 
 import de.vptr.aimathtutor.component.CutListNote;
-import de.vptr.aimathtutor.component.button.EditButton;
-import de.vptr.aimathtutor.component.dialog.FormDialog;
 import de.vptr.aimathtutor.component.layout.ComponentTrees;
 import de.vptr.aimathtutor.dto.ExerciseDto;
 import de.vptr.aimathtutor.dto.ExerciseFilter;
@@ -157,17 +152,10 @@ class AdminExercisesViewTest extends AbstractAdminListViewTest {
         row.content = "Content";
         row.lessonPublicId = "own";
         row.lessonName = "Own";
-        final var content = ArgumentCaptor.forClass(Component.class);
-        // The dialog needs a UI to open; take its content instead
-        try (var dialogs = mockConstruction(FormDialog.class)) {
-            this.navigate();
-            this.rowButton(row, EditButton.class).click();
-            verify(dialogs.constructed().getFirst()).add(content.capture());
-        }
-        edit.accept(ComponentTrees.descendants(content.getValue(), ComboBox.class)
+        final var dialog = this.editDialog(() -> row);
+        edit.accept(ComponentTrees.descendants(dialog, ComboBox.class)
                 .filter(field -> "Lesson".equals(field.getLabel())).findFirst().orElseThrow());
-        ComponentTrees.descendants(content.getValue(), Button.class).filter(b -> "Save".equals(b.getText())).findFirst()
-                .orElseThrow().click();
+        clickSave(dialog);
 
         final var saved = ArgumentCaptor.forClass(ExerciseDto.class);
         verify(this.exerciseService, atLeastOnce()).updateExercise(eq("edited"), saved.capture());

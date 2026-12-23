@@ -62,17 +62,13 @@ public class LessonRepository extends AbstractRepository {
      * Searches for lessons matching the given search term in their names.
      *
      * @param searchTerm
-     *            the search term to match against lesson names; if null or blank, returns all lessons ordered
-     * @return a list of {@link LessonEntity} objects matching the search term
+     *            the search term to match against lesson names; a blank one matches every lesson
+     * @return the public IDs of the matching lessons, in no defined order
      */
-    public List<LessonEntity> search(final String searchTerm) {
-        if (searchTerm == null || searchTerm.isBlank()) {
-            return this.findAllOrdered();
-        }
-        final var pattern = SearchPatternUtil.containsPattern(searchTerm.trim());
-        final TypedQuery<LessonEntity> q = this.em.createQuery(
-                "FROM LessonEntity WHERE LOWER(name) LIKE LOWER(:s) ESCAPE '!' ORDER BY id DESC", LessonEntity.class);
-        q.setParameter("s", pattern);
+    public List<String> searchPublicIds(final String searchTerm) {
+        final var q = this.em.createQuery(
+                "SELECT publicId FROM LessonEntity WHERE LOWER(name) LIKE LOWER(:s) ESCAPE '!'", String.class);
+        q.setParameter("s", SearchPatternUtil.containsPattern(searchTerm.trim()));
         return q.getResultList();
     }
 

@@ -81,29 +81,11 @@ public class LessonRepositoryIT {
     @Test
     @TestTransaction
     public void testSearch_byName_returnsMatchingLessons() {
-        this.createLesson("Linear Algebra");
-        final List<LessonEntity> results = this.lessonRepository.search("linear");
-        Assertions.assertFalse(results.isEmpty());
-        Assertions.assertTrue(results.stream().anyMatch(l -> "Linear Algebra".equals(l.name)));
-    }
+        final LessonEntity match = this.createLesson("Zqx Algebra");
+        this.createLesson("Geometry");
 
-    @Test
-    @TestTransaction
-    public void testSearch_newestFirst() {
-        final LessonEntity older = this.createLesson("Zqx older");
-        final LessonEntity newer = this.createLesson("Zqx newer");
-
-        Assertions.assertEquals(List.of(newer, older), this.lessonRepository.search("zqx"));
-    }
-
-    @Test
-    @TestTransaction
-    @SuppressWarnings("NullAway")
-    public void testSearch_nullReturnsAll() {
-        this.createLesson("Statistics");
-        final List<LessonEntity> baseline = this.lessonRepository.findAllOrdered();
-        final List<LessonEntity> results = this.lessonRepository.search(null);
-        Assertions.assertEquals(baseline.size(), results.size(), "search(null) must return all lessons");
+        Assertions.assertEquals(List.of(Objects.requireNonNull(match.publicId)),
+                this.lessonRepository.searchPublicIds("zqx"));
     }
 
     @Test
@@ -111,8 +93,8 @@ public class LessonRepositoryIT {
     public void testSearch_blankReturnsAll() {
         this.createLesson("Probability");
         final List<LessonEntity> baseline = this.lessonRepository.findAllOrdered();
-        final List<LessonEntity> results = this.lessonRepository.search("   ");
-        Assertions.assertEquals(baseline.size(), results.size(), "search(blank) must return all lessons");
+        final List<String> results = this.lessonRepository.searchPublicIds("   ");
+        Assertions.assertEquals(baseline.size(), results.size(), "a blank search must return all lessons");
     }
 
     @Test

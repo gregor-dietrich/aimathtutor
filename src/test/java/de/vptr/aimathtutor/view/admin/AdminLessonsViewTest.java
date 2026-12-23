@@ -6,6 +6,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Stream;
 
 import jakarta.annotation.Nullable;
@@ -13,6 +14,7 @@ import jakarta.annotation.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 
@@ -46,12 +48,13 @@ class AdminLessonsViewTest extends AbstractAdminListViewTest {
     @BeforeEach
     void setUp() {
         when(this.lessonService.getAllLessons()).thenReturn(List.of(this.parent, this.child, this.single));
-        when(this.lessonService.searchLessons("needle")).thenReturn(List.of(this.parent, this.single));
+        when(this.lessonService.searchLessonIds("needle")).thenReturn(Set.of("parent", "single"));
     }
 
     private static LessonViewDto lesson(final String publicId, @Nullable final String parentPublicId) {
         final var lesson = new LessonViewDto(new LessonEntity());
         lesson.publicId = publicId;
+        lesson.name = publicId;
         lesson.parentPublicId = parentPublicId;
         lesson.isRootLesson = parentPublicId == null;
         return lesson;
@@ -84,7 +87,7 @@ class AdminLessonsViewTest extends AbstractAdminListViewTest {
 
         search.setValue("typed since");
         when(this.lessonService.deleteLesson("single")).thenReturn(true);
-        when(this.lessonService.searchLessons("needle")).thenReturn(List.of(this.parent));
+        when(this.lessonService.searchLessonIds("needle")).thenReturn(Set.of("parent"));
         this.delete(this.single);
         assertEquals(List.of("parent"), this.shown());
 
@@ -93,10 +96,9 @@ class AdminLessonsViewTest extends AbstractAdminListViewTest {
     }
 
     @Test
-    @DisplayName("a match added after the full list was read is not shown, since its parent is missing there")
-    void testSearch_addedBetweenTheReads() {
-        when(this.lessonService.searchLessons("needle"))
-                .thenReturn(List.of(lesson("added", "added parent"), this.single));
+    @DisplayName("a match deleted before the full list was read is not shown")
+    void testSearch_deletedBetweenTheReads() {
+        when(this.lessonService.searchLessonIds("needle")).thenReturn(Set.of("deleted", "single"));
         this.navigate();
         this.find(TextField.class, "Search").setValue("needle");
         this.clickByName("Search Lessons");
@@ -114,5 +116,41 @@ class AdminLessonsViewTest extends AbstractAdminListViewTest {
         this.delete(this.parent);
 
         verify(this.lessonService, never()).deleteLesson("parent");
+    }
+
+    /** Searches, opens the only match in the dialog, saves it unchanged and returns the parent it was saved with. */
+    @SuppressWarnings({ "unchecked", "NullAway" })
+    @Nullable
+    private String parentSavedAfterSearch() {
+        clickSave(this.editDialog(() -> {
+            this.find(TextField.class, "Search").setValue("needle");
+            this.clickByName("Search Lessons");
+            return children((TreeDataProvider<LessonViewDto>) this.<LessonViewDto>grid().getDataProvider(), null)
+                    .findFirst().orElseThrow();
+        }));
+
+        final var saved = ArgumentCaptor.forClass(LessonEntity.class);
+        verify(this.lessonService).updateLesson(saved.capture());
+        return saved.getValue().parent == null ? null : saved.getValue().parent.publicId;
+    }
+
+    @Test
+    @DisplayName("a match keeps its parent on a save, although the parent is no match")
+    void testSave_parentOutsideTheMatches() {
+        when(this.lessonService.searchLessonIds("needle")).thenReturn(Set.of("child"));
+
+        assertEquals("parent", this.parentSavedAfterSearch());
+    }
+
+    @Test
+    @DisplayName("a match moved between the two reads of a search keeps its new parent on a save")
+    void testSave_movedBetweenTheReads() {
+        when(this.lessonService.searchLessonIds("needle")).thenAnswer(_ -> {
+            when(this.lessonService.getAllLessons())
+                    .thenReturn(List.of(this.parent, lesson("child", "single"), this.single));
+            return Set.of("child");
+        });
+
+        assertEquals("single", this.parentSavedAfterSearch());
     }
 }
