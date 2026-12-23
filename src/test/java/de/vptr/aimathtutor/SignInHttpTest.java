@@ -131,12 +131,11 @@ class SignInHttpTest {
                 browser.request("v-r=uidl&v-uiId=" + otherPage.uiId + "&" + HOLD).POST(BodyPublishers.ofString("{}")),
                 loginPage);
 
-        assertTrue(response.headers().allValues("Set-Cookie").isEmpty(), "the response must set no session cookie");
         assertTrue(JSON.readTree(response.body()).path("meta").path("sessionExpired").booleanValue(),
                 "the response must tell the other page that its session ended");
     }
 
-    /** Sends the request, signs in while the server holds it, and returns its response. */
+    /** Sends the request, signs in while the server holds it, and returns its response, which must set no cookie. */
     private HttpResponse<String> answerHeldDuringSignIn(final HttpRequest.Builder request, final Page loginPage)
             throws Exception {
         final var waiting = HTTP.sendAsync(request.build(), BodyHandlers.ofString());
@@ -146,7 +145,9 @@ class SignInHttpTest {
         } finally {
             this.hooks.releaseHeldRequest();
         }
-        return waiting.get(30, TimeUnit.SECONDS);
+        final var response = waiting.get(30, TimeUnit.SECONDS);
+        assertTrue(response.headers().allValues("Set-Cookie").isEmpty(), "the response must set no session cookie");
+        return response;
     }
 
     /**
@@ -173,9 +174,10 @@ class SignInHttpTest {
             });
         }
 
+        /** Waits longer than the requests' 30 s, so that a slow sign-in fails the test, not the held request. */
         private static void await(final Semaphore signal) throws IOException {
             try {
-                if (!signal.tryAcquire(20, TimeUnit.SECONDS)) {
+                if (!signal.tryAcquire(45, TimeUnit.SECONDS)) {
                     throw new IOException("Timed out waiting for the test");
                 }
             } catch (final InterruptedException e) {

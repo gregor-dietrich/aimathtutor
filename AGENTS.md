@@ -519,8 +519,9 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
     longer waits). Never close it without renewing the push ID (below): a
     browser still waiting for the next page reconnects after five seconds, and
     with a valid ID that blocks a server thread and leaves the user on the old
-    page (measured). When a devkit release brings Vaadin 25.4.1, measure again
-    and drop the closing if the second is gone; the rest of this list stays.
+    page (measured). When a devkit release brings Vaadin 25.4.1 or later,
+    measure again and drop the closing if the second is gone; the rest of this
+    list stays.
   - Keep `@Push` on a transport whose client requests go over XHR (the
     default), or nobody can sign in.
   - `reinitializeSession` is deprecated for removal and kept deliberately with
@@ -532,10 +533,10 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
     while it waited. `AppVaadinServlet` creates it in place of Vaadin's own;
     without either, a script on another origin of the same site could receive
     the signed-in page's updates.
-  - The servlet's service finds no page for a request whose servlet session
-    ended while it waited. Vaadin's own `findUI` opens a new servlet session for
-    it, whose cookie then replaces the signed-in one in the browser and leaves
-    the user signed out (measured).
+  - The servlet's service finds no page for an HTTP request whose servlet
+    session ended while it waited. Vaadin's own `findUI` opens a new servlet
+    session for it, whose cookie then replaces the signed-in one in the browser
+    and leaves the user signed out (measured).
 - **Theme-neutral styling:** the app runs on Lumo or Aura, so Java names no
   base-theme token or variant. Only `AppConfig` (which stylesheets load) and
   `ThemeService` (which base link a page keeps) name a theme, through the

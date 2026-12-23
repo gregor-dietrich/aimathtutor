@@ -17,8 +17,8 @@ import com.vaadin.quarkus.QuarkusVaadinServletService;
 import de.vptr.aimathtutor.service.security.AppVaadinSession;
 
 /**
- * The Vaadin servlet, registered in place of the extension's own so that every session is an {@link AppVaadinSession}.
- * The mapping and the settings are those the extension gives its own servlet.
+ * The Vaadin servlet, registered in place of the extension's own to run {@link AppVaadinService}. The mapping and the
+ * settings are those the extension gives its own servlet.
  */
 @WebServlet(urlPatterns = "/*", asyncSupported = true, loadOnStartup = 1)
 public class AppVaadinServlet extends QuarkusVaadinServlet {
@@ -50,9 +50,9 @@ public class AppVaadinServlet extends QuarkusVaadinServlet {
         }
 
         /**
-         * Finds the page a request belongs to, which is none if the request's servlet session ended while it waited, as
-         * at a sign-in. Vaadin would open a new servlet session for it, and the answer's cookie would replace the
-         * signed-in one in the browser (measured).
+         * Finds the page a request belongs to, which is none for an HTTP request whose servlet session ended while it
+         * waited, as at a sign-in. Vaadin would open a new servlet session for it, and the answer's cookie would
+         * replace the signed-in one in the browser (measured).
          */
         @Override
         @Nullable
