@@ -93,8 +93,17 @@ public class AdminLessonsView extends AbstractAdminView {
 
     private Supplier<Lessons> appliedQuery() {
         final var search = this.appliedSearch;
-        return () -> new Lessons(this.lessonService.getAllLessons(),
-                search.isEmpty() ? null : this.lessonService.searchLessons(search));
+        return () -> {
+            final var all = this.lessonService.getAllLessons();
+            if (search.isEmpty()) {
+                return new Lessons(all, null);
+            }
+            // The two reads can see different lessons. Matches taken from the full list have their parent in it, so
+            // the dialog can show it; a save without it would remove it.
+            final var found = this.lessonService.searchLessons(search).stream().map(LessonViewDto::getPublicId)
+                    .collect(Collectors.toSet());
+            return new Lessons(all, all.stream().filter(lesson -> found.contains(lesson.publicId)).toList());
+        };
     }
 
     private void showLessons(final Lessons lessons) {

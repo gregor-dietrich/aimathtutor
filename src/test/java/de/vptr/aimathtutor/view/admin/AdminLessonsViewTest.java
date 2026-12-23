@@ -93,6 +93,18 @@ class AdminLessonsViewTest extends AbstractAdminListViewTest {
     }
 
     @Test
+    @DisplayName("a match added after the full list was read is not shown, since its parent is missing there")
+    void testSearch_addedBetweenTheReads() {
+        when(this.lessonService.searchLessons("needle"))
+                .thenReturn(List.of(lesson("added", "added parent"), this.single));
+        this.navigate();
+        this.find(TextField.class, "Search").setValue("needle");
+        this.clickByName("Search Lessons");
+
+        assertEquals(List.of("single"), this.shown());
+    }
+
+    @Test
     @DisplayName("a matching lesson whose sub-lesson is no match is not deleted")
     void testDelete_subLessonOutsideTheMatches() {
         this.navigate();
