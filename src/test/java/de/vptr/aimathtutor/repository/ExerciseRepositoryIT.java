@@ -2,7 +2,6 @@ package de.vptr.aimathtutor.repository;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.ZoneId;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -66,7 +65,7 @@ public class ExerciseRepositoryIT {
 
     @Test
     @TestTransaction
-    public void testFindPublishedAndSearch() {
+    public void testFindPublished() {
         final UserEntity user = this.createUser("srch");
 
         final ExerciseEntity ex1 = new ExerciseEntity();
@@ -86,81 +85,6 @@ public class ExerciseRepositoryIT {
         final List<ExerciseEntity> published = this.exerciseRepository.findPublished();
         Assertions.assertTrue(published.stream().anyMatch(e -> "Quadratic".equals(e.title)));
         Assertions.assertFalse(published.stream().anyMatch(e -> "Linear".equals(e.title)));
-
-        final List<ExerciseEntity> search = this.exerciseRepository.search("quad");
-        Assertions.assertTrue(search.stream().anyMatch(e -> "Quadratic".equals(e.title)));
-    }
-
-    @Test
-    @TestTransaction
-    public void testFindByUserId_returnsUserExercises() {
-        final UserEntity user = this.createUser("byuid");
-
-        final ExerciseEntity ex = new ExerciseEntity();
-        ex.title = "UserExercise";
-        ex.content = "y + 3";
-        ex.user = user;
-        ex.published = true;
-        this.exerciseRepository.persist(ex);
-
-        final List<ExerciseEntity> result = this.exerciseRepository.findByUserId(Objects.requireNonNull(user.id));
-        Assertions.assertFalse(result.isEmpty());
-        Assertions.assertTrue(result.stream().anyMatch(e -> "UserExercise".equals(e.title)));
-    }
-
-    @Test
-    @TestTransaction
-    public void testFindByDateRange_includesRecentExercise() {
-        final UserEntity user = this.createUser("drng");
-
-        final ExerciseEntity ex = new ExerciseEntity();
-        ex.title = "DateRangeEx";
-        ex.content = "4z";
-        ex.user = user;
-        ex.published = true;
-        this.exerciseRepository.persist(ex);
-
-        final LocalDateTime start = LocalDateTime.now(ZoneId.systemDefault()).minusDays(1);
-        final LocalDateTime end = LocalDateTime.now(ZoneId.systemDefault()).plusDays(1);
-        final List<ExerciseEntity> result = this.exerciseRepository.findByDateRange(start, end);
-        Assertions.assertFalse(result.isEmpty());
-        Assertions.assertTrue(result.stream().anyMatch(e -> "DateRangeEx".equals(e.title)));
-    }
-
-    @Test
-    @TestTransaction
-    public void testSearch_blankQueryReturnsAll() {
-        final UserEntity user = this.createUser("blnk");
-
-        final ExerciseEntity ex = new ExerciseEntity();
-        ex.title = "BlankSearchEx";
-        ex.content = "5w";
-        ex.user = user;
-        ex.published = true;
-        this.exerciseRepository.persist(ex);
-
-        final List<ExerciseEntity> result = this.exerciseRepository.search("");
-        Assertions.assertFalse(result.isEmpty(), "Blank search should return all exercises");
-        Assertions.assertTrue(result.stream().anyMatch(e -> "BlankSearchEx".equals(e.title)),
-                "Blank search should include the test exercise");
-    }
-
-    @SuppressWarnings("NullAway")
-    @Test
-    @TestTransaction
-    public void testSearch_nullReturnsAll() {
-        final UserEntity user = this.createUser("nullsrch");
-        this.createExercise(user, "nullsrch");
-        final List<ExerciseEntity> result = this.exerciseRepository.search(null);
-        Assertions.assertFalse(result.isEmpty());
-    }
-
-    @Test
-    @TestTransaction
-    public void testFindAllOrdered_returnsResults() {
-        final UserEntity user = this.createUser("fall");
-        this.createExercise(user, "fall");
-        Assertions.assertFalse(this.exerciseRepository.findAllOrdered().isEmpty());
     }
 
     @Test

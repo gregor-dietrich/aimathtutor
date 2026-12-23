@@ -36,7 +36,7 @@ class CommentRepositoryTest {
     @TestTransaction
     void testCountByUserInLastSeconds() {
         final var user = this.userRepository.findByUsername("student1");
-        final var exercise = this.exerciseRepository.findAllOrdered().get(0);
+        final var exercise = this.exerciseRepository.findPublished().get(0);
 
         final long preCount = this.commentRepository.countByUserInLastSeconds(user.id, 60);
 
@@ -57,7 +57,7 @@ class CommentRepositoryTest {
     @TestTransaction
     void testCountByUserInLastDays() {
         final var user = this.userRepository.findByUsername("student1");
-        final var exercise = this.exerciseRepository.findAllOrdered().get(0);
+        final var exercise = this.exerciseRepository.findPublished().get(0);
 
         final long preCount = this.commentRepository.countByUserInLastDays(user.id, 1);
 
@@ -77,7 +77,7 @@ class CommentRepositoryTest {
     @DisplayName("findTopLevelByExercise should filter replies and status")
     @TestTransaction
     void testFindTopLevelByExercise() {
-        final var exercise = this.exerciseRepository.findAllOrdered().get(0);
+        final var exercise = this.exerciseRepository.findPublished().get(0);
 
         final var parent = new CommentEntity();
         parent.content = "Parent";
@@ -110,7 +110,7 @@ class CommentRepositoryTest {
     @DisplayName("deleteByPublicId should remove the comment")
     @TestTransaction
     void testDeleteByPublicId() {
-        final var exercise = this.exerciseRepository.findAllOrdered().get(0);
+        final var exercise = this.exerciseRepository.findPublished().get(0);
         final var comment = new CommentEntity();
         comment.content = "To be deleted";
         comment.exercise = exercise;

@@ -14,11 +14,13 @@ import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 
+import jakarta.annotation.Nullable;
 import jakarta.inject.Inject;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import de.vptr.aimathtutor.dto.ActivityFilter;
 import de.vptr.aimathtutor.dto.AiInteractionViewDto;
 import de.vptr.aimathtutor.dto.ExerciseViewDto;
 import de.vptr.aimathtutor.dto.SessionCredentials;
@@ -127,18 +129,24 @@ class AnalyticsServiceTest {
         return session;
     }
 
+    private List<String> sessionIds(@Nullable final String text) {
+        return this.analyticsService.getSessions(CREDENTIALS, new ActivityFilter(text, null, null)).stream()
+                .map(s -> s.sessionId).toList();
+    }
+
+    private List<StudentProgressSummaryDto> summaries(@Nullable final String text) {
+        return this.analyticsService.getProgressSummaries(CREDENTIALS, new ActivityFilter(text, null, null));
+    }
+
     @Test
     @TestTransaction
-    @DisplayName("getAllSessions returns a non-null list")
-    void testGetAllSessions() {
+    @DisplayName("getSessions without a condition lists a new session")
+    void testGetSessions() {
         final Long studentId = this.studentId();
         final Long exerciseId = this.createExercise();
         final String sessionId = this.createSessionFor(studentId, exerciseId);
 
-        final List<StudentSessionViewDto> sessions = this.analyticsService.getAllSessions(CREDENTIALS);
-        assertNotNull(sessions);
-        assertTrue(sessions.stream().anyMatch(s -> sessionId.equals(s.sessionId)),
-                "Seeded session should appear in the list");
+        assertTrue(this.sessionIds(null).contains(sessionId), "New session should appear in the list");
     }
 
     @SuppressWarnings("NullAway")
@@ -180,39 +188,6 @@ class AnalyticsServiceTest {
                 "Session with different user but same exercise should be excluded");
         assertFalse(sessions.stream().anyMatch(s -> otherSessionId.equals(s.sessionId)),
                 "Session from other student/exercise should not appear");
-    }
-
-    @Test
-    @TestTransaction
-    @DisplayName("getSessionsByDateRange with both bounds returns sessions within range")
-    void testGetSessionsByDateRange_bothBounds() {
-        final Long studentId = this.studentId();
-        final Long exerciseId = this.createExercise();
-        final String sessionId = this.createSessionFor(studentId, exerciseId);
-
-        final LocalDateTime start = LocalDateTime.now(ZoneId.systemDefault()).minusMinutes(1);
-        final LocalDateTime end = LocalDateTime.now(ZoneId.systemDefault()).plusMinutes(1);
-        final List<StudentSessionViewDto> sessions =
-                this.analyticsService.getSessionsByDateRange(CREDENTIALS, start, end);
-        assertNotNull(sessions);
-        assertTrue(sessions.stream().anyMatch(s -> sessionId.equals(s.sessionId)),
-                "Seeded session should be returned within the date range");
-    }
-
-    @SuppressWarnings("NullAway")
-    @Test
-    @TestTransaction
-    @DisplayName("getSessionsByDateRange with null bounds returns all sessions")
-    void testGetSessionsByDateRange_nullBounds() {
-        final Long studentId = this.studentId();
-        final Long exerciseId = this.createExercise();
-        final String sessionId = this.createSessionFor(studentId, exerciseId);
-
-        final List<StudentSessionViewDto> sessions =
-                this.analyticsService.getSessionsByDateRange(CREDENTIALS, null, null);
-        assertNotNull(sessions);
-        assertTrue(sessions.stream().anyMatch(s -> sessionId.equals(s.sessionId)),
-                "Seeded session should appear when bounds are null");
     }
 
     @Test
@@ -277,9 +252,9 @@ class AnalyticsServiceTest {
 
     @Test
     @TestTransaction
-    @DisplayName("getAllUsersProgressSummary returns at least one entry for seeded users")
-    void testGetAllUsersProgressSummary() {
-        final List<StudentProgressSummaryDto> summaries = this.analyticsService.getAllUsersProgressSummary(CREDENTIALS);
+    @DisplayName("getProgressSummaries without a condition returns entries for the seeded users")
+    void testGetProgressSummaries_noCondition() {
+        final List<StudentProgressSummaryDto> summaries = this.summaries(null);
         assertNotNull(summaries);
         assertFalse(summaries.isEmpty(), "Seeded users should produce at least one summary");
     }
@@ -349,85 +324,24 @@ class AnalyticsServiceTest {
         assertEquals(before + 1, after, "Adding one session with today's date should increase today count by 1");
     }
 
-    @Test
-    @TestTransaction
-    @DisplayName("searchSessions returns empty list for blank term")
-    void testSearchSessions_blank() {
-        final List<StudentSessionViewDto> results = this.analyticsService.searchSessions(CREDENTIALS, "");
-        assertNotNull(results);
-        assertTrue(results.isEmpty(), "Blank search term should return empty list");
-    }
-
-    @Test
-    @TestTransaction
-    @DisplayName("searchSessions returns empty list for nonsense term")
-    void testSearchSessions_noMatch() {
-        final List<StudentSessionViewDto> results =
-                this.analyticsService.searchSessions(CREDENTIALS, "zzz_no_match_xyz_999");
-        assertNotNull(results);
-        assertTrue(results.isEmpty());
-    }
-
     @SuppressWarnings("NullAway")
     @Test
     @TestTransaction
-    @DisplayName("searchSessions returns matching sessions by username")
-    void testSearchSessions_byUsername() {
-        final Long studentId = this.studentId();
-        final Long exerciseId = this.createExercise();
-        this.createSessionFor(studentId, exerciseId);
-
-        final var otherStudent = this.userRepository.findByUsername("student2");
-        assertNotNull(otherStudent, "Seeded student2 must exist");
-        final Long otherStudentId = otherStudent.id;
-        final Long otherExerciseId = this.createExercise();
-        this.createSessionFor(otherStudentId, otherExerciseId);
-
-        final List<StudentSessionViewDto> results = this.analyticsService.searchSessions(CREDENTIALS, "student1");
-        assertNotNull(results);
-        assertFalse(results.isEmpty(), "Search by username should find student1 sessions");
-        assertTrue(results.stream().allMatch(s -> "student1".equals(s.username)),
-                "Results should only contain sessions for student1");
-    }
-
-    @SuppressWarnings("NullAway")
-    @Test
-    @TestTransaction
-    @DisplayName("searchSessions finds a session by part of its student's username or of its exercise's title")
-    void testSearchSessions_substring() {
-        when(this.authService.requireCurrentUser()).thenReturn(this.userRepository.findByUsername("teacher"));
-        final var part = UUID.randomUUID().toString();
-        final var dto = TestExerciseFactory.exerciseDto("Before " + part + " after", "content " + UUID.randomUUID(),
-                true, false);
-        final String sessionId = this.createSessionFor(this.studentId(), this.exerciseService.createExercise(dto).id);
-
-        // Neither term occurs in the other field, so each finds the session through its own
-        for (final var term : List.of("tudent1", part)) {
-            final var found =
-                    this.analyticsService.searchSessions(CREDENTIALS, term).stream().map(s -> s.sessionId).toList();
-            assertTrue(found.contains(sessionId), term);
-        }
-    }
-
-    @SuppressWarnings("NullAway")
-    @Test
-    @TestTransaction
-    @DisplayName("searchSessions finds an exercise title with a dotted capital I")
-    void testSearchSessions_dottedCapitalI() {
+    @DisplayName("getSessions finds an exercise title with a dotted capital I")
+    void testGetSessions_dottedCapitalI() {
         when(this.authService.requireCurrentUser()).thenReturn(this.userRepository.findByUsername("teacher"));
         final var dto = TestExerciseFactory.exerciseDto("İstanbul", "content " + UUID.randomUUID(), true, false);
         final Long exerciseId = this.exerciseService.createExercise(dto).id;
         final String sessionId = this.createSessionFor(this.studentId(), exerciseId);
 
-        final List<StudentSessionViewDto> results = this.analyticsService.searchSessions(CREDENTIALS, "İstanbul");
-        assertTrue(results.stream().anyMatch(s -> sessionId.equals(s.sessionId)));
+        assertTrue(this.sessionIds("İstanbul").contains(sessionId));
     }
 
     @SuppressWarnings("NullAway")
     @Test
     @TestTransaction
-    @DisplayName("searchSessions finds a username with a dotted capital I, capitalised or lower-cased by Java")
-    void testSearchSessions_dottedCapitalIinUsername() {
+    @DisplayName("getSessions finds a username with a dotted capital I, capitalised or lower-cased by Java")
+    void testGetSessions_dottedCapitalIinUsername() {
         // Capital: a pre-4.0.3 account or SQL; lower-cased: what 4.0.3 to 4.x stored. Each is found by its own
         // username branch, and the exercise titles hold no such letter, so only the username can match.
         final var rank = this.userRepository.findByUsername("student1").rank;
@@ -444,9 +358,7 @@ class AnalyticsServiceTest {
             sessionIds.add(this.createSessionFor(user.id, this.createExercise()));
         }
 
-        final var found =
-                this.analyticsService.searchSessions(CREDENTIALS, capital).stream().map(s -> s.sessionId).toList();
-        assertTrue(found.containsAll(sessionIds), "both usernames' sessions");
+        assertTrue(this.sessionIds(capital).containsAll(sessionIds), "both usernames' sessions");
     }
 
     @SuppressWarnings("NullAway")
@@ -462,11 +374,11 @@ class AnalyticsServiceTest {
     @SuppressWarnings("NullAway")
     @Test
     @TestTransaction
-    @DisplayName("getUsersProgressSummaryBySearch gives a user with no sessions zero sessions and success rate")
-    void testGetUsersProgressSummaryBySearch_noSessions() {
+    @DisplayName("getProgressSummaries gives a user with no sessions zero sessions and success rate")
+    void testGetProgressSummaries_noSessions() {
         final var admin = this.userRepository.findByUsername("admin");
         assertNotNull(admin, "Seeded admin must exist");
-        final var summaries = this.analyticsService.getUsersProgressSummaryBySearch(CREDENTIALS, admin.username);
+        final var summaries = this.summaries(admin.username);
 
         final var summary = summaries.stream().filter(s -> admin.username.equals(s.username)).findFirst().orElseThrow();
         assertEquals(0, summary.totalSessions);
@@ -475,8 +387,8 @@ class AnalyticsServiceTest {
 
     @Test
     @TestTransaction
-    @DisplayName("getUsersProgressSummaryBySearch counts a new session once")
-    void testGetUsersProgressSummaryBySearch_withSession() {
+    @DisplayName("getProgressSummaries counts a new session once")
+    void testGetProgressSummaries_withSession() {
         final Long studentId = this.studentId();
         final int baselineTotal = this.studentSummary().totalSessions;
 
@@ -487,74 +399,7 @@ class AnalyticsServiceTest {
     }
 
     private StudentProgressSummaryDto studentSummary() {
-        return this.analyticsService.getUsersProgressSummaryBySearch(CREDENTIALS, "student1").stream()
-                .filter(s -> "student1".equals(s.username)).findFirst().orElseThrow();
-    }
-
-    @Test
-    @TestTransaction
-    @DisplayName("getUsersProgressSummaryBySearch returns all for blank term")
-    void testGetUsersProgressSummaryBySearch_blank() {
-        final List<StudentProgressSummaryDto> summaries =
-                this.analyticsService.getUsersProgressSummaryBySearch(CREDENTIALS, "");
-        assertNotNull(summaries);
-        assertFalse(summaries.isEmpty(),
-                "Blank search lists every user through the private findAllUsersProgressSummary helper");
-    }
-
-    @Test
-    @TestTransaction
-    @DisplayName("getUsersProgressSummaryBySearch returns matching entries")
-    void testGetUsersProgressSummaryBySearch_match() {
-        final List<StudentProgressSummaryDto> summaries =
-                this.analyticsService.getUsersProgressSummaryBySearch(CREDENTIALS, "admin");
-        assertNotNull(summaries);
-        assertFalse(summaries.isEmpty(), "admin user should match");
-        assertTrue(summaries.stream().anyMatch(s -> "admin".equals(s.username)));
-    }
-
-    @Test
-    @TestTransaction
-    @DisplayName("getUsersProgressSummaryBySearch returns empty for no match")
-    void testGetUsersProgressSummaryBySearch_noMatch() {
-        final List<StudentProgressSummaryDto> summaries =
-                this.analyticsService.getUsersProgressSummaryBySearch(CREDENTIALS, "zzz_nobody_xyz");
-        assertNotNull(summaries);
-        assertTrue(summaries.isEmpty());
-    }
-
-    @SuppressWarnings("NullAway")
-    @Test
-    @TestTransaction
-    @DisplayName("getSessionsByDateRange with only startDate returns sessions after that date")
-    void testGetSessionsByDateRange_onlyStart() {
-        final Long studentId = this.studentId();
-        final Long exerciseId = this.createExercise();
-        final String sessionId = this.createSessionFor(studentId, exerciseId);
-
-        final LocalDateTime start = LocalDateTime.now(ZoneId.systemDefault()).minusMinutes(1);
-        final List<StudentSessionViewDto> sessions =
-                this.analyticsService.getSessionsByDateRange(CREDENTIALS, start, null);
-        assertNotNull(sessions);
-        assertTrue(sessions.stream().anyMatch(s -> sessionId.equals(s.sessionId)),
-                "Session should appear when filtering with only start date");
-    }
-
-    @SuppressWarnings("NullAway")
-    @Test
-    @TestTransaction
-    @DisplayName("getSessionsByDateRange with only endDate returns sessions before that date")
-    void testGetSessionsByDateRange_onlyEnd() {
-        final Long studentId = this.studentId();
-        final Long exerciseId = this.createExercise();
-        final String sessionId = this.createSessionFor(studentId, exerciseId);
-
-        final LocalDateTime end = LocalDateTime.now(ZoneId.systemDefault()).plusMinutes(1);
-        final List<StudentSessionViewDto> sessions =
-                this.analyticsService.getSessionsByDateRange(CREDENTIALS, null, end);
-        assertNotNull(sessions);
-        assertTrue(sessions.stream().anyMatch(s -> sessionId.equals(s.sessionId)),
-                "Session should appear when filtering with only end date");
+        return this.summaries("student1").stream().filter(s -> "student1".equals(s.username)).findFirst().orElseThrow();
     }
 
     @Test
@@ -631,31 +476,6 @@ class AnalyticsServiceTest {
             assertTrue(top.get(0).completedSessions >= top.get(1).completedSessions,
                     "Should be sorted descending by completed sessions");
         }
-    }
-
-    @Test
-    @TestTransaction
-    @DisplayName("getUsersProgressSummaryByDateRange includes users active in range and excludes those outside")
-    void testGetUsersProgressSummaryByDateRange() {
-        final Long studentId = this.studentId();
-        final Long exerciseId = this.createExercise();
-        final var session = this.createAndPersistSession(studentId, exerciseId);
-        session.startTime = LocalDateTime.now(ZoneId.systemDefault());
-
-        final LocalDateTime start = LocalDateTime.now(ZoneId.systemDefault()).minusMinutes(1);
-        final LocalDateTime end = LocalDateTime.now(ZoneId.systemDefault()).plusMinutes(1);
-        final var summaries = this.analyticsService.getUsersProgressSummaryByDateRange(CREDENTIALS, start, end);
-        assertNotNull(summaries);
-        assertTrue(summaries.stream().anyMatch(s -> "student1".equals(s.username)),
-                "student1 should appear in the date range summary");
-
-        final LocalDateTime pastStart = LocalDateTime.now(ZoneId.systemDefault()).minusHours(2);
-        final LocalDateTime pastEnd = LocalDateTime.now(ZoneId.systemDefault()).minusHours(1);
-        final var pastSummaries =
-                this.analyticsService.getUsersProgressSummaryByDateRange(CREDENTIALS, pastStart, pastEnd);
-        assertNotNull(pastSummaries);
-        assertFalse(pastSummaries.stream().anyMatch(s -> "student1".equals(s.username) && s.totalSessions > 0),
-                "student1 should not appear active in an old range with no sessions");
     }
 
     @Test

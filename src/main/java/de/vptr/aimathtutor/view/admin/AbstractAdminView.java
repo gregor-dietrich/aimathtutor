@@ -62,6 +62,9 @@ public abstract class AbstractAdminView extends VerticalLayout implements Before
     @Nullable
     protected transient UserRankViewDto callerRank;
 
+    /** How many loads of the view's list have started; see {@link #ifLatest}. */
+    private int listLoads;
+
     /**
      * The permissions the signed-in user's rank holds, which cap what a view offers; empty before {@link #callerRank}
      * is loaded or if they have no rank, so a view offers nothing it cannot confirm.
@@ -215,6 +218,25 @@ public abstract class AbstractAdminView extends VerticalLayout implements Before
         }
         NotificationUtil.showError("Please check the form for errors");
         return false;
+    }
+
+    /**
+     * Wraps the display of the view's list, so that a result is dropped once a later load of the list has started. Call
+     * it when a load starts.
+     *
+     * @param <T>
+     *            the result type
+     * @param show
+     *            shows a result
+     * @return the callback for the load
+     */
+    protected <T> Consumer<T> ifLatest(final Consumer<T> show) {
+        final var load = ++this.listLoads;
+        return result -> {
+            if (load == this.listLoads) {
+                show.accept(result);
+            }
+        };
     }
 
     /**

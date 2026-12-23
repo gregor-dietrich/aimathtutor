@@ -1,8 +1,5 @@
 package de.vptr.aimathtutor.service;
 
-import java.time.LocalDate;
-import java.time.LocalTime;
-import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -80,44 +77,6 @@ public class ExerciseService {
     }
 
     /**
-     * Retrieves the first 500 exercises ordered by creation/modification date.
-     *
-     * @param credentials
-     *            the credentials of the calling session, captured on the UI thread
-     * @return a list of at most 500 {@link ExerciseViewDto}s
-     * @throws ValidationException
-     *             if the session has ended
-     * @throws PermissionDeniedException
-     *             if the caller may not view the administration
-     */
-    @Transactional
-    public List<ExerciseViewDto> getAllExercises(@Nullable final SessionCredentials credentials) {
-        return this.getAllExercises(credentials, 0, 500);
-    }
-
-    /**
-     * Retrieves exercises with pagination.
-     *
-     * @param credentials
-     *            the credentials of the calling session, captured on the UI thread
-     * @param page
-     *            the page number (0-indexed)
-     * @param pageSize
-     *            the number of exercises per page
-     * @return a paginated list of all {@link ExerciseViewDto} in the system
-     * @throws ValidationException
-     *             if the session has ended
-     * @throws PermissionDeniedException
-     *             if the caller may not view the administration
-     */
-    @Transactional
-    public List<ExerciseViewDto> getAllExercises(@Nullable final SessionCredentials credentials, final int page,
-            final int pageSize) {
-        this.permissionService.requireAdminView(credentials);
-        return this.exerciseRepository.findAllOrdered(page, pageSize).stream().map(ExerciseViewDto::new).toList();
-    }
-
-    /**
      * Retrieves a single exercise by its public ID with user completion tracking.
      *
      * @param publicId
@@ -128,42 +87,6 @@ public class ExerciseService {
     public Optional<ExerciseViewDto> findByPublicId(final String publicId) {
         return this.exerciseRepository.findByPublicId(publicId)
                 .map(entity -> this.exerciseCompletionService.enrichWithCompletionData(new ExerciseViewDto(entity)));
-    }
-
-    /**
-     * Retrieves all published exercises.
-     *
-     * @param credentials
-     *            the credentials of the calling session, captured on the UI thread
-     * @return a list of published {@link ExerciseViewDto}s
-     * @throws ValidationException
-     *             if the session has ended
-     * @throws PermissionDeniedException
-     *             if the caller may not view the administration
-     */
-    @Transactional
-    public List<ExerciseViewDto> findPublishedExercises(@Nullable final SessionCredentials credentials) {
-        this.permissionService.requireAdminView(credentials);
-        return this.exerciseRepository.findPublished().stream().map(ExerciseViewDto::new).toList();
-    }
-
-    /**
-     * Retrieves all exercises created by a specific user.
-     *
-     * @param credentials
-     *            the credentials of the calling session, captured on the UI thread
-     * @param userId
-     *            the user ID
-     * @return a list of {@link ExerciseViewDto}s authored by the user
-     * @throws ValidationException
-     *             if the session has ended
-     * @throws PermissionDeniedException
-     *             if the caller may not view the administration
-     */
-    @Transactional
-    public List<ExerciseViewDto> findByUserId(@Nullable final SessionCredentials credentials, final Long userId) {
-        this.permissionService.requireAdminView(credentials);
-        return this.exerciseRepository.findByUserId(userId).stream().map(ExerciseViewDto::new).toList();
     }
 
     /**
@@ -283,64 +206,6 @@ public class ExerciseService {
     public boolean deleteExercise(final String publicId) {
         this.permissionService.requireExerciseDelete();
         return this.exerciseRepository.deleteByPublicId(publicId);
-    }
-
-    /**
-     * Searches exercises by title and content using the provided query string. Returns the first 500 exercises if query
-     * is null or blank.
-     *
-     * @param credentials
-     *            the credentials of the calling session, captured on the UI thread
-     * @param query
-     *            the search query string (title/content match)
-     * @return a list of matching {@link ExerciseViewDto}s
-     * @throws ValidationException
-     *             if the session has ended
-     * @throws PermissionDeniedException
-     *             if the caller may not view the administration
-     */
-    @Transactional
-    public List<ExerciseViewDto> searchExercises(@Nullable final SessionCredentials credentials, final String query) {
-        this.permissionService.requireAdminView(credentials);
-        return this.exerciseRepository.search(query).stream().map(ExerciseViewDto::new).toList();
-    }
-
-    /**
-     * Finds exercises created within a date range (inclusive). Date strings are parsed as ISO-8601 dates. Returns an
-     * empty list if parsing fails or dates are null.
-     *
-     * @param credentials
-     *            the credentials of the calling session, captured on the UI thread
-     * @param startDate
-     *            the start date (ISO-8601 format: YYYY-MM-DD)
-     * @param endDate
-     *            the end date (ISO-8601 format: YYYY-MM-DD)
-     * @return a list of {@link ExerciseViewDto}s created within the date range
-     * @throws ValidationException
-     *             if the session has ended
-     * @throws PermissionDeniedException
-     *             if the caller may not view the administration
-     */
-    @Transactional
-    public List<ExerciseViewDto> findByDateRange(@Nullable final SessionCredentials credentials, final String startDate,
-            final String endDate) {
-        this.permissionService.requireAdminView(credentials);
-        if (startDate == null || endDate == null) {
-            return List.of();
-        }
-
-        try {
-            final var start = LocalDate.parse(startDate);
-            final var end = LocalDate.parse(endDate);
-
-            final var startDateTime = start.atStartOfDay();
-            final var endDateTime = end.atTime(LocalTime.MAX);
-
-            final List<ExerciseEntity> exercises = this.exerciseRepository.findByDateRange(startDateTime, endDateTime);
-            return exercises.stream().map(ExerciseViewDto::new).toList();
-        } catch (final DateTimeParseException e) {
-            return List.of();
-        }
     }
 
     /** Refuses a title or content that displays as blank, and any of the five stored texts that hold U+0000. */

@@ -3,6 +3,7 @@ package de.vptr.aimathtutor.view.admin;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Supplier;
 
 import jakarta.annotation.Nullable;
 import jakarta.inject.Inject;
@@ -35,6 +36,7 @@ import com.vaadin.flow.function.SerializablePredicate;
 import com.vaadin.flow.router.QueryParameters;
 import com.vaadin.flow.router.Route;
 
+import de.vptr.aimathtutor.component.CutListNote;
 import de.vptr.aimathtutor.component.button.CommentButton;
 import de.vptr.aimathtutor.component.button.CreateButton;
 import de.vptr.aimathtutor.component.button.DeleteButton;
@@ -46,8 +48,10 @@ import de.vptr.aimathtutor.component.layout.IntegerFilterLayout;
 import de.vptr.aimathtutor.component.layout.SearchLayout;
 import de.vptr.aimathtutor.dto.ExerciseDto;
 import de.vptr.aimathtutor.dto.ExerciseDto.DifficultyLevel;
+import de.vptr.aimathtutor.dto.ExerciseFilter;
 import de.vptr.aimathtutor.dto.ExerciseViewDto;
 import de.vptr.aimathtutor.dto.LessonViewDto;
+import de.vptr.aimathtutor.dto.LimitedList;
 import de.vptr.aimathtutor.service.ExerciseService;
 import de.vptr.aimathtutor.service.LessonService;
 import de.vptr.aimathtutor.util.AdminFilterUtil;
@@ -68,6 +72,8 @@ public class AdminExercisesView extends AbstractAdminView {
 
     private static final Logger LOG = Logger.getLogger(AdminExercisesView.class);
 
+    private static final String LOAD_ERROR = "Failed to load exercises. Please try again.";
+
     @Inject
     private transient ExerciseService exerciseService;
 
@@ -80,7 +86,8 @@ public class AdminExercisesView extends AbstractAdminView {
     private Grid<ExerciseViewDto> grid;
     private TextField searchField;
     private Button searchButton;
-    private Button showPublishedButton;
+    private Checkbox publishedOnlyBox;
+    private CutListNote cutListNote;
     private DatePicker startDatePicker;
     private DatePicker endDatePicker;
     private IntegerField userIdField;
@@ -89,6 +96,10 @@ public class AdminExercisesView extends AbstractAdminView {
     private transient Binder<ExerciseDto> binder;
     private transient ExerciseDto currentExercise;
     private transient List<LessonViewDto> availableLessons;
+
+    /** The last applied filter, loaded again after a write so the list keeps it. */
+    @Nullable
+    private ExerciseFilter appliedFilter;
 
     /**
      * Constructs the AdminExercisesView with full size and padding.
@@ -102,25 +113,52 @@ public class AdminExercisesView extends AbstractAdminView {
     @Override
     protected void loadData() {
         this.loadLessons();
-        this.loadExercises();
+        this.applyFilters();
     }
 
-    private void loadExercises() {
-        LOG.info("Loading exercises");
-        final var credentials = this.authService.currentSessionCredentials();
-        AsyncDataLoader.load(() -> this.exerciseService.getAllExercises(credentials), this, exercises -> {
-            LOG.infof("Successfully loaded %s exercises", exercises.size());
-            this.grid.setItems(exercises);
-        }, "Failed to load exercises. Please try again.");
+    /** Loads the exercises that meet the conditions of all filled filter fields. */
+    private void applyFilters() {
+        if (this.readFilters()) {
+            this.reloadExercises();
+        }
     }
 
-    private void loadPublishedExercises() {
-        LOG.info("Loading published exercises");
+    /**
+     * Takes the filter fields into the applied filter.
+     *
+     * @return false if they are refused (warning shown); the applied filter then stays as it was
+     */
+    private boolean readFilters() {
+        if (!AdminFilterUtil.checkReadable(this.startDatePicker, this.endDatePicker, this.userIdField)) {
+            return false;
+        }
+        final var startDate = this.startDatePicker.getValue();
+        final var endDate = this.endDatePicker.getValue();
+        if (!AdminFilterUtil.checkDateOrder(startDate, endDate)) {
+            return false;
+        }
+
+        final var userId = this.userIdField.getValue();
+        this.appliedFilter = new ExerciseFilter(this.searchField.getValue(), startDate, endDate,
+                userId == null ? null : userId.longValue(), this.publishedOnlyBox.getValue());
+        return true;
+    }
+
+    /** The query of the last applied filter. Call it on the UI thread: it captures the session's credentials. */
+    private Supplier<LimitedList<ExerciseViewDto>> appliedQuery() {
+        final var filter = this.appliedFilter;
         final var credentials = this.authService.currentSessionCredentials();
-        AsyncDataLoader.load(() -> this.exerciseService.findPublishedExercises(credentials), this, exercises -> {
-            LOG.infof("Successfully loaded %s published exercises", exercises.size());
-            this.grid.setItems(exercises);
-        }, "Failed to load published exercises. Please try again.");
+        return () -> this.exerciseService.findExercises(credentials, filter);
+    }
+
+    private void showExercises(final LimitedList<ExerciseViewDto> exercises) {
+        this.grid.setItems(exercises.items());
+        this.cutListNote.update(exercises);
+    }
+
+    /** Loads the last applied filter again, without reading the fields. */
+    private void reloadExercises() {
+        AsyncDataLoader.load(this.appliedQuery(), this, this.ifLatest(this::showExercises), LOAD_ERROR);
     }
 
     private void loadLessons() {
@@ -143,10 +181,11 @@ public class AdminExercisesView extends AbstractAdminView {
         final var header = new H2("Exercises");
         final var searchLayout = this.createSearchLayout();
         final var buttonLayout = this.createButtonLayout();
+        this.cutListNote = new CutListNote("exercises");
         this.createGrid();
         this.exerciseDialog = new FormDialog();
 
-        this.add(header, searchLayout, buttonLayout, this.grid);
+        this.add(header, searchLayout, buttonLayout, this.cutListNote, this.grid);
     }
 
     /**
@@ -155,28 +194,25 @@ public class AdminExercisesView extends AbstractAdminView {
      * @return the search layout
      */
     private HorizontalLayout createSearchLayout() {
-        final var searchLayout = new SearchLayout(e -> {
-            if (e.getValue() == null || e.getValue().isBlank()) {
-                this.loadExercises();
-            }
-        }, ignored -> this.searchExercise(), "Search by title or content...", "Search Exercises");
+        final var searchLayout = new SearchLayout(this::applyFilters, ignored -> this.searchExercises(),
+                "Search by title or content...", "Search Exercises");
 
         this.searchButton = searchLayout.getButton();
         this.searchField = searchLayout.getTextfield();
 
-        this.showPublishedButton = new Button("Show Published Only", ignored -> this.loadPublishedExercises());
+        this.publishedOnlyBox = new Checkbox("Published only", ignored -> this.applyFilters());
 
         // Date range filter
-        final var dateFilterLayout = new DateFilterLayout(ignored -> this.filterByDateRange());
+        final var dateFilterLayout = new DateFilterLayout(ignored -> this.applyFilters());
         this.startDatePicker = dateFilterLayout.getStartDatePicker();
         this.endDatePicker = dateFilterLayout.getEndDatePicker();
 
         // User ID filter
         final var userFilterLayout =
-                new IntegerFilterLayout(ignored -> this.filterByUser(), "Enter User ID...", "Filter by User");
+                new IntegerFilterLayout(ignored -> this.applyFilters(), "Enter User ID...", "Filter by User");
         this.userIdField = userFilterLayout.getIntegerField();
 
-        searchLayout.add(this.showPublishedButton, dateFilterLayout, userFilterLayout);
+        searchLayout.add(this.publishedOnlyBox, dateFilterLayout, userFilterLayout);
         return searchLayout;
     }
 
@@ -190,7 +226,7 @@ public class AdminExercisesView extends AbstractAdminView {
         layout.setSpacing(true);
 
         final var createButton = new CreateButton(ignored -> this.openExerciseDialog(null));
-        final var refreshButton = new RefreshButton(ignored -> this.loadExercises());
+        final var refreshButton = new RefreshButton(ignored -> this.applyFilters());
 
         layout.add(createButton, refreshButton);
         return layout;
@@ -461,7 +497,7 @@ public class AdminExercisesView extends AbstractAdminView {
             }
             this.exerciseDialog.close();
             // Refresh exercises and lessons so computed columns (exercise counts) update
-            this.loadExercises();
+            this.reloadExercises();
             this.loadLessons();
         }, "Failed to save exercise.");
     }
@@ -476,7 +512,7 @@ public class AdminExercisesView extends AbstractAdminView {
         ServiceRejectionUtil.runWrite(() -> {
             if (this.exerciseService.deleteExercise(exercise.publicId)) {
                 NotificationUtil.showSuccess("Exercise deleted successfully");
-                this.loadExercises();
+                this.reloadExercises();
                 this.loadLessons();
             } else {
                 NotificationUtil.showError("Failed to delete exercise");
@@ -484,48 +520,9 @@ public class AdminExercisesView extends AbstractAdminView {
         }, "Failed to delete exercise.");
     }
 
-    /**
-     * Search for exercises using the current search query and update the grid.
-     */
-    private void searchExercise() {
-        final String query = this.searchField.getValue();
-        if (query == null || query.isBlank()) {
-            NotificationUtil.showWarning("Please enter a search query");
-            return;
+    private void searchExercises() {
+        if (this.readFilters()) {
+            this.loadSearch(this.searchButton, this.appliedQuery(), this.ifLatest(this::showExercises), LOAD_ERROR);
         }
-        final var credentials = this.authService.currentSessionCredentials();
-        this.loadSearch(this.searchButton, () -> this.exerciseService.searchExercises(credentials, query.trim()),
-                exercises -> this.grid.setItems(exercises),
-                "An error occurred while searching exercises. Please try again.");
-    }
-
-    /**
-     * Filter the exercises by the selected date range.
-     */
-    private void filterByDateRange() {
-        final var range = AdminFilterUtil.validateDateRange(this.startDatePicker, this.endDatePicker);
-        if (range.isEmpty()) {
-            return;
-        }
-
-        final var credentials = this.authService.currentSessionCredentials();
-        AsyncDataLoader.load(
-                () -> this.exerciseService.findByDateRange(credentials, range.get().start().toString(),
-                        range.get().end().toString()),
-                this, exercises -> this.grid.setItems(exercises),
-                "An error occurred while filtering exercises. Please try again.");
-    }
-
-    private void filterByUser() {
-        final var userId = this.userIdField.getValue();
-        if (userId == null) {
-            NotificationUtil.showWarning("Please enter a user ID");
-            return;
-        }
-
-        final var credentials = this.authService.currentSessionCredentials();
-        AsyncDataLoader.load(() -> this.exerciseService.findByUserId(credentials, userId.longValue()), this,
-                exercises -> this.grid.setItems(exercises),
-                "An error occurred while filtering exercises. Please try again.");
     }
 }

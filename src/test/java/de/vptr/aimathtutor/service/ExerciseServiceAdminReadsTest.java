@@ -56,13 +56,8 @@ class ExerciseServiceAdminReadsTest {
 
     /** Every guarded admin read, called once. */
     static Stream<Named<Consumer<ExerciseService>>> guardedReads() {
-        return Stream.of(read("getAllExercises", s -> s.getAllExercises(CREDENTIALS)),
-                read("getAllExercises paged", s -> s.getAllExercises(CREDENTIALS, 0, 10)),
-                read("searchExercises", s -> s.searchExercises(CREDENTIALS, "x")),
-                read("findByDateRange", s -> s.findByDateRange(CREDENTIALS, "2024-01-01", "2024-01-02")),
-                read("findByUserId", s -> s.findByUserId(CREDENTIALS, 1L)),
-                read("findPublishedExercises", s -> s.findPublishedExercises(CREDENTIALS)), read("findExercises",
-                        s -> s.findExercises(CREDENTIALS, new ExerciseFilter(null, null, null, null, false))));
+        return Stream.of(read("findExercises",
+                s -> s.findExercises(CREDENTIALS, new ExerciseFilter(null, null, null, null, false))));
     }
 
     @ParameterizedTest
@@ -103,40 +98,13 @@ class ExerciseServiceAdminReadsTest {
     }
 
     @Test
-    @DisplayName("A blank search requires the administration view once, though it lists every exercise")
-    @TestTransaction
-    void shouldRequireAdminViewOnceForBlankSearch() {
-        this.exerciseService.searchExercises(CREDENTIALS, "");
-
-        verify(this.permissionService).requireAdminView(CREDENTIALS);
-    }
-
-    @SuppressWarnings("NullAway")
-    @Test
-    @DisplayName("A date range with null dates requires the administration view once")
-    @TestTransaction
-    void shouldRequireAdminViewOnceForNullDateRange() {
-        this.exerciseService.findByDateRange(CREDENTIALS, null, null);
-
-        verify(this.permissionService).requireAdminView(CREDENTIALS);
-    }
-
-    @Test
-    @DisplayName("A date range that cannot be parsed requires the administration view once")
-    @TestTransaction
-    void shouldRequireAdminViewOnceForUnparsableDateRange() {
-        this.exerciseService.findByDateRange(CREDENTIALS, "not-a-date", "also-not-a-date");
-
-        verify(this.permissionService).requireAdminView(CREDENTIALS);
-    }
-
-    @Test
     @DisplayName("A session that ended refuses the exercise read")
     @TestTransaction
     void shouldRefuseExerciseReadOfEndedSession() {
         doThrow(new ValidationException(AppConstants.SESSION_ENDED_MESSAGE)).when(this.permissionService)
                 .requireAdminView(CREDENTIALS);
 
-        assertThrows(ValidationException.class, () -> this.exerciseService.findByUserId(CREDENTIALS, 1L));
+        assertThrows(ValidationException.class, () -> this.exerciseService.findExercises(CREDENTIALS,
+                new ExerciseFilter(null, null, null, null, false)));
     }
 }

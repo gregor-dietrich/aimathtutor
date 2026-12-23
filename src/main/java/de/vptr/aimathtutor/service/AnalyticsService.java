@@ -128,24 +128,6 @@ public class AnalyticsService {
     }
 
     /**
-     * Get all student sessions
-     *
-     * @param credentials
-     *            the credentials of the calling session, captured on the UI thread
-     * @throws ValidationException
-     *             if the session has ended
-     * @throws PermissionDeniedException
-     *             if the caller may not view the administration
-     */
-    @Transactional
-    public List<StudentSessionViewDto> getAllSessions(@Nullable final SessionCredentials credentials) {
-        this.permissionService.requireAdminView(credentials);
-        LOG.trace("Getting all student sessions");
-        final List<StudentSessionEntity> sessions = this.studentSessionRepository.findAll();
-        return sessions.stream().map(StudentSessionViewDto::new).toList();
-    }
-
-    /**
      * Get sessions by user and exercise ID Efficient single-database query for filtering sessions by both user and
      * exercise
      */
@@ -156,38 +138,6 @@ public class AnalyticsService {
         // Use repository single-query filter
         final List<StudentSessionEntity> sessions =
                 this.studentSessionRepository.findByUserIdAndExerciseId(userId, exerciseId);
-        return sessions.stream().map(StudentSessionViewDto::new).toList();
-    }
-
-    /**
-     * Get sessions within a date range. Either bound may be null for an open-ended range.
-     *
-     * @param credentials
-     *            the credentials of the calling session, captured on the UI thread
-     * @param startDate
-     *            the inclusive lower bound, or null
-     * @param endDate
-     *            the inclusive upper bound, or null
-     * @throws ValidationException
-     *             if the session has ended
-     * @throws PermissionDeniedException
-     *             if the caller may not view the administration
-     */
-    @Transactional
-    public List<StudentSessionViewDto> getSessionsByDateRange(@Nullable final SessionCredentials credentials,
-            final LocalDateTime startDate, final LocalDateTime endDate) {
-        this.permissionService.requireAdminView(credentials);
-        LOG.tracef("Getting sessions between %s and %s", LogUtil.safe(startDate), LogUtil.safe(endDate));
-        final List<StudentSessionEntity> sessions;
-        if (startDate != null && endDate != null) {
-            sessions = this.studentSessionRepository.findByStartTimeBetween(startDate, endDate);
-        } else if (startDate != null) {
-            sessions = this.studentSessionRepository.findByStartTimeAfter(startDate);
-        } else if (endDate != null) {
-            sessions = this.studentSessionRepository.findByStartTimeBefore(endDate);
-        } else {
-            sessions = this.studentSessionRepository.findAll();
-        }
         return sessions.stream().map(StudentSessionViewDto::new).toList();
     }
 
@@ -237,39 +187,6 @@ public class AnalyticsService {
         final List<AiInteractionEntity> interactions =
                 this.aiInteractionRepository.findBySessionId(sessionId, page, pageSize);
         return interactions.stream().map(AiInteractionViewDto::new).toList();
-    }
-
-    /**
-     * Get progress summaries for all users Refactored to avoid N+1 queries by fetching all sessions once and grouping
-     * by user
-     *
-     * @param credentials
-     *            the credentials of the calling session, captured on the UI thread
-     * @throws ValidationException
-     *             if the session has ended
-     * @throws PermissionDeniedException
-     *             if the caller may not view the administration
-     */
-    @Transactional
-    public List<StudentProgressSummaryDto> getAllUsersProgressSummary(@Nullable final SessionCredentials credentials) {
-        this.permissionService.requireAdminView(credentials);
-        return this.findAllUsersProgressSummary();
-    }
-
-    private List<StudentProgressSummaryDto> findAllUsersProgressSummary() {
-        LOG.trace("Getting progress summary for all users");
-
-        // Fetch all users
-        final List<UserEntity> users = this.userRepository.findAll();
-        if (users.isEmpty()) {
-            return List.of();
-        }
-
-        // Fetch all sessions in a single query
-        final List<StudentSessionEntity> allSessions = this.studentSessionRepository.findAll();
-
-        // Build progress summaries for each user
-        return this.buildProgressSummaries(users, allSessions);
     }
 
     private List<StudentProgressSummaryDto> buildProgressSummaries(final List<UserEntity> users,
@@ -363,31 +280,6 @@ public class AnalyticsService {
     }
 
     /**
-     * Search sessions by student username or exercise title
-     *
-     * @param credentials
-     *            the credentials of the calling session, captured on the UI thread
-     * @param searchTerm
-     *            the search term
-     * @throws ValidationException
-     *             if the session has ended
-     * @throws PermissionDeniedException
-     *             if the caller may not view the administration
-     */
-    @Transactional
-    public List<StudentSessionViewDto> searchSessions(@Nullable final SessionCredentials credentials,
-            final String searchTerm) {
-        this.permissionService.requireAdminView(credentials);
-        LOG.tracef("Searching sessions for term: %s", LogUtil.safe(searchTerm));
-        if (searchTerm == null || searchTerm.isBlank()) {
-            return List.of();
-        }
-        final List<StudentSessionEntity> sessions =
-                this.studentSessionRepository.searchByUserOrExerciseTerm(searchTerm.trim());
-        return sessions.stream().map(StudentSessionViewDto::new).toList();
-    }
-
-    /**
      * Get all sessions for a user grouped by exercise ID. Used for batch-loading completion data to avoid N+1 queries.
      */
     @Transactional
@@ -399,84 +291,6 @@ public class AnalyticsService {
         final List<StudentSessionEntity> sessions = this.studentSessionRepository.findByUserId(userId);
         return sessions.stream().map(StudentSessionViewDto::new)
                 .collect(Collectors.groupingBy(s -> s.exercisePublicId != null ? s.exercisePublicId : ""));
-    }
-
-    /**
-     * Get progress summaries for users whose last activity falls within a date range. Full session history is used for
-     * each user so totals remain consistent with other summaries.
-     *
-     * @param credentials
-     *            the credentials of the calling session, captured on the UI thread
-     * @param startDate
-     *            the start of the range
-     * @param endDate
-     *            the end of the range
-     * @throws ValidationException
-     *             if the session has ended
-     * @throws PermissionDeniedException
-     *             if the caller may not view the administration
-     */
-    @Transactional
-    public List<StudentProgressSummaryDto> getUsersProgressSummaryByDateRange(
-            @Nullable final SessionCredentials credentials, final LocalDateTime startDate,
-            final LocalDateTime endDate) {
-        this.permissionService.requireAdminView(credentials);
-        LOG.tracef("Getting progress summaries between %s and %s", LogUtil.safe(startDate), LogUtil.safe(endDate));
-
-        final List<StudentSessionEntity> rangeSessions =
-                this.studentSessionRepository.findByStartTimeBetween(startDate, endDate);
-        if (rangeSessions.isEmpty()) {
-            return List.of();
-        }
-
-        final Map<Long, List<StudentSessionEntity>> sessionsByUser =
-                rangeSessions.stream().filter(session -> session.user != null)
-                        .collect(Collectors.groupingBy(session -> Objects.requireNonNull(session.user).id));
-
-        final List<Long> userIds = sessionsByUser.keySet().stream().toList();
-        final List<StudentSessionEntity> allUserSessions = this.studentSessionRepository.findByUserIdIn(userIds);
-        final Map<Long, List<StudentSessionEntity>> allSessionsByUser =
-                allUserSessions.stream().filter(session -> session.user != null)
-                        .collect(Collectors.groupingBy(session -> Objects.requireNonNull(session.user).id));
-
-        return sessionsByUser.entrySet().stream().map(entry -> {
-            final UserEntity user = Objects.requireNonNull(entry.getValue().getFirst().user);
-            return this.computeProgressSummary(user, allSessionsByUser.getOrDefault(entry.getKey(), List.of()));
-        }).toList();
-    }
-
-    /**
-     * Get progress summaries for the users whose username contains the search term, or whose email address is the term
-     * when it contains {@code @}.
-     *
-     * @param credentials
-     *            the credentials of the calling session, captured on the UI thread
-     * @param searchTerm
-     *            the raw search term: part of a username, or a whole email address
-     * @throws ValidationException
-     *             if the session has ended
-     * @throws PermissionDeniedException
-     *             if the caller may not view the administration
-     */
-    @Transactional
-    public List<StudentProgressSummaryDto>
-            getUsersProgressSummaryBySearch(@Nullable final SessionCredentials credentials, final String searchTerm) {
-        this.permissionService.requireAdminView(credentials);
-        LOG.tracef("Getting progress summaries for user search with query length: %s",
-                searchTerm == null ? 0 : searchTerm.length());
-        if (searchTerm == null || searchTerm.isBlank()) {
-            return this.findAllUsersProgressSummary();
-        }
-
-        // The repository takes the RAW term and builds the LIKE pattern (or email lookup) itself.
-        final List<UserEntity> users = this.userRepository.search(searchTerm.trim());
-        if (users.isEmpty()) {
-            return List.of();
-        }
-
-        final List<Long> userIds = users.stream().map(u -> u.id).toList();
-        final List<StudentSessionEntity> userSessions = this.studentSessionRepository.findByUserIdIn(userIds);
-        return this.buildProgressSummaries(users, userSessions);
     }
 
     /**

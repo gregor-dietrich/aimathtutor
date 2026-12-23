@@ -36,24 +36,6 @@ public class StudentSessionRepositoryIT extends AbstractRepositoryIT {
 
     @Test
     @TestTransaction
-    public void testSearchByUserOrExerciseTerm_returnsMatchingSession() {
-        final UserEntity user = this.createUser("srch", "sessuser_");
-        final ExerciseEntity ex = this.createExercise(user, "SearchableExercise", "x + 2");
-
-        final StudentSessionEntity session = new StudentSessionEntity();
-        session.sessionId = "sess-srch-" + UUID.randomUUID();
-        session.user = user;
-        session.exercise = ex;
-        session.startTime = LocalDateTime.now(ZoneId.systemDefault());
-        this.sessionRepository.persist(session);
-
-        final List<StudentSessionEntity> found = this.sessionRepository.searchByUserOrExerciseTerm("sessuser_srch");
-        Assertions.assertFalse(found.isEmpty());
-        Assertions.assertTrue(found.stream().anyMatch(s -> Objects.equals(s.sessionId, session.sessionId)));
-    }
-
-    @Test
-    @TestTransaction
     public void testCountActiveStudentsSince_includesRecentSession() {
         final UserEntity user = this.createUser("cnt", "sessuser_");
         final ExerciseEntity ex = this.createExercise(user, "CountExercise", "x + 2");
@@ -140,13 +122,6 @@ public class StudentSessionRepositoryIT extends AbstractRepositoryIT {
 
     @Test
     @TestTransaction
-    public void testFindAll_returnsResults() {
-        this.createSession("fall");
-        Assertions.assertFalse(this.sessionRepository.findAll().isEmpty());
-    }
-
-    @Test
-    @TestTransaction
     public void testFindByUserIdAndExerciseId_found() {
         final StudentSessionEntity s = this.createSession("fuidex");
         final Long uid = Objects.requireNonNull(Objects.requireNonNull(s.user).id);
@@ -159,36 +134,6 @@ public class StudentSessionRepositoryIT extends AbstractRepositoryIT {
     @TestTransaction
     public void testFindByUserIdAndExerciseId_nullUserId() {
         Assertions.assertTrue(this.sessionRepository.findByUserIdAndExerciseId(null, 1L).isEmpty());
-    }
-
-    @Test
-    @TestTransaction
-    public void testFindByStartTimeAfter_found() {
-        this.createSession("fstafter");
-        final LocalDateTime yesterday = LocalDateTime.now(ZoneId.systemDefault()).minusDays(1);
-        Assertions.assertFalse(this.sessionRepository.findByStartTimeAfter(yesterday).isEmpty());
-    }
-
-    @SuppressWarnings("NullAway")
-    @Test
-    @TestTransaction
-    public void testFindByStartTimeAfter_null() {
-        Assertions.assertTrue(this.sessionRepository.findByStartTimeAfter(null).isEmpty());
-    }
-
-    @Test
-    @TestTransaction
-    public void testFindByStartTimeBefore_found() {
-        this.createSession("fstbefore");
-        final LocalDateTime tomorrow = LocalDateTime.now(ZoneId.systemDefault()).plusDays(1);
-        Assertions.assertFalse(this.sessionRepository.findByStartTimeBefore(tomorrow).isEmpty());
-    }
-
-    @SuppressWarnings("NullAway")
-    @Test
-    @TestTransaction
-    public void testFindByStartTimeBefore_null() {
-        Assertions.assertTrue(this.sessionRepository.findByStartTimeBefore(null).isEmpty());
     }
 
     @Test
@@ -211,22 +156,6 @@ public class StudentSessionRepositoryIT extends AbstractRepositoryIT {
     @TestTransaction
     public void testFindByUserIdIn_empty() {
         Assertions.assertTrue(this.sessionRepository.findByUserIdIn(List.of()).isEmpty());
-    }
-
-    @Test
-    @TestTransaction
-    public void testFindByStartTimeBetween_found() {
-        this.createSession("fstbetween");
-        final LocalDateTime now = LocalDateTime.now(ZoneId.systemDefault());
-        final List<StudentSessionEntity> result = this.sessionRepository.findByStartTimeBetween(now.minusDays(1), now);
-        Assertions.assertFalse(result.isEmpty());
-    }
-
-    @SuppressWarnings("NullAway")
-    @Test
-    @TestTransaction
-    public void testFindByStartTimeBetween_null() {
-        Assertions.assertTrue(this.sessionRepository.findByStartTimeBetween(null, null).isEmpty());
     }
 
     @Test
@@ -305,18 +234,6 @@ public class StudentSessionRepositoryIT extends AbstractRepositoryIT {
     @TestTransaction
     public void testFindCompletedSessionsByExercise_returnsList() {
         Assertions.assertNotNull(this.sessionRepository.findCompletedSessionsByExercise());
-    }
-
-    @Test
-    @TestTransaction
-    public void testSearchByUserOrExerciseTerm_null() {
-        Assertions.assertTrue(this.sessionRepository.searchByUserOrExerciseTerm(null).isEmpty());
-    }
-
-    @Test
-    @TestTransaction
-    public void testSearchByUserOrExerciseTerm_empty() {
-        Assertions.assertTrue(this.sessionRepository.searchByUserOrExerciseTerm("").isEmpty());
     }
 
     @SuppressWarnings("NullAway")

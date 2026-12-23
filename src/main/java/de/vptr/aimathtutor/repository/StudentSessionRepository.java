@@ -126,15 +126,6 @@ public class StudentSessionRepository extends AbstractRepository {
     }
 
     /**
-     * List all student sessions ordered by id descending with relations eagerly loaded.
-     *
-     * @return list of all student sessions
-     */
-    public List<StudentSessionEntity> findAll() {
-        return this.listNamed("StudentSession.findAllWithRelations", StudentSessionEntity.class);
-    }
-
-    /**
      * Find sessions by user and exercise in a single DB query with relations eagerly loaded.
      */
     public List<StudentSessionEntity> findByUserIdAndExerciseId(@Nullable final Long userId,
@@ -146,40 +137,6 @@ public class StudentSessionRepository extends AbstractRepository {
                 StudentSessionEntity.class);
         q.setParameter("u", userId);
         q.setParameter("e", exerciseId);
-        return q.getResultList();
-    }
-
-    /**
-     * Find sessions that started at or after the provided time with relations eagerly loaded.
-     *
-     * @param time
-     *            lower bound start time (inclusive)
-     * @return list of sessions starting at or after time, or empty list on null input
-     */
-    public List<StudentSessionEntity> findByStartTimeAfter(final LocalDateTime time) {
-        if (time == null) {
-            return List.of();
-        }
-        final var q = this.em.createNamedQuery("StudentSession.findByStartTimeAfterWithRelations",
-                StudentSessionEntity.class);
-        q.setParameter("t", time);
-        return q.getResultList();
-    }
-
-    /**
-     * Find sessions that started before or at the provided time with relations eagerly loaded.
-     *
-     * @param time
-     *            upper bound start time (inclusive)
-     * @return list of sessions starting before or at time, or empty list on null input
-     */
-    public List<StudentSessionEntity> findByStartTimeBefore(final LocalDateTime time) {
-        if (time == null) {
-            return List.of();
-        }
-        final var q = this.em.createNamedQuery("StudentSession.findByStartTimeBeforeWithRelations",
-                StudentSessionEntity.class);
-        q.setParameter("e", time);
         return q.getResultList();
     }
 
@@ -197,26 +154,6 @@ public class StudentSessionRepository extends AbstractRepository {
         final var q =
                 this.em.createNamedQuery("StudentSession.findByUserIdInWithRelations", StudentSessionEntity.class);
         q.setParameter("ids", userIds);
-        return q.getResultList();
-    }
-
-    /**
-     * Find sessions with start times between the provided range with relations eagerly loaded.
-     *
-     * @param start
-     *            inclusive range start
-     * @param end
-     *            inclusive range end
-     * @return list of sessions in range or empty list on null inputs
-     */
-    public List<StudentSessionEntity> findByStartTimeBetween(final LocalDateTime start, final LocalDateTime end) {
-        if (start == null || end == null) {
-            return List.of();
-        }
-        final var q = this.em.createNamedQuery("StudentSession.findByStartTimeBetweenWithRelations",
-                StudentSessionEntity.class);
-        q.setParameter("s", start);
-        q.setParameter("e", end);
         return q.getResultList();
     }
 
@@ -244,26 +181,6 @@ public class StudentSessionRepository extends AbstractRepository {
     public long countAll() {
         final var q = this.em.createNamedQuery("StudentSession.countAll", Long.class);
         return q.getSingleResult();
-    }
-
-    /**
-     * Search sessions whose student's username or exercise title contains a term, case-insensitively, with relations
-     * eagerly loaded.
-     *
-     * @param term
-     *            the trimmed search term, matched literally (its {@code LIKE} metacharacters are escaped)
-     * @return matching sessions or empty list if term is null/blank
-     */
-    public List<StudentSessionEntity> searchByUserOrExerciseTerm(@Nullable final String term) {
-        if (term == null || term.isBlank()) {
-            return List.of();
-        }
-        final var q = this.em.createNamedQuery("StudentSession.searchByUserOrExerciseWithRelations",
-                StudentSessionEntity.class);
-        q.setParameter("p", SearchPatternUtil.containsPattern(term));
-        // Usernames are also matched in Java's lower case, as UserRepository.search explains
-        q.setParameter("j", SearchPatternUtil.containsPattern(term.toLowerCase(Locale.ROOT)));
-        return q.getResultList();
     }
 
     /**

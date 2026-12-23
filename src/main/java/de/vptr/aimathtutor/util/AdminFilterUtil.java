@@ -2,12 +2,10 @@ package de.vptr.aimathtutor.util;
 
 import java.time.LocalDate;
 import java.util.Arrays;
-import java.util.Optional;
 
 import jakarta.annotation.Nullable;
 
 import com.vaadin.flow.component.HasValidation;
-import com.vaadin.flow.component.datepicker.DatePicker;
 
 /**
  * Utilities for admin view filter operations.
@@ -34,27 +32,6 @@ public final class AdminFilterUtil {
     }
 
     /**
-     * Validates date range pickers and returns the selected range if valid.
-     *
-     * @param startPicker
-     *            the start date picker
-     * @param endPicker
-     *            the end date picker
-     * @return the validated date range, or empty if validation failed (warning shown)
-     */
-    public static Optional<DateRange> validateDateRange(final DatePicker startPicker, final DatePicker endPicker) {
-        final LocalDate startDate = startPicker.getValue();
-        final LocalDate endDate = endPicker.getValue();
-
-        if (startDate == null || endDate == null) {
-            NotificationUtil.showWarning("Please select both start and end dates");
-            return Optional.empty();
-        }
-
-        return checkDateOrder(startDate, endDate) ? Optional.of(new DateRange(startDate, endDate)) : Optional.empty();
-    }
-
-    /**
      * Checks that a date range does not end before it starts; a missing date leaves that end open.
      *
      * @param startDate
@@ -69,11 +46,5 @@ public final class AdminFilterUtil {
             return false;
         }
         return true;
-    }
-
-    /**
-     * Immutable holder for a validated date range.
-     */
-    public record DateRange(LocalDate start, LocalDate end) {
     }
 }

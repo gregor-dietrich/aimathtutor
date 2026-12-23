@@ -7,8 +7,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -26,6 +24,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mockito;
 
 import de.vptr.aimathtutor.dto.ExerciseDto;
+import de.vptr.aimathtutor.dto.ExerciseFilter;
 import de.vptr.aimathtutor.dto.ExerciseViewDto;
 import de.vptr.aimathtutor.dto.LessonViewDto;
 import de.vptr.aimathtutor.dto.SessionCredentials;
@@ -176,20 +175,6 @@ class ExerciseServiceTest {
         assertTrue(created.published);
     }
 
-    @SuppressWarnings("NullAway")
-    @Test
-    @DisplayName("Should find only published exercises")
-    @TestTransaction
-    void shouldFindPublishedExercisesOnly() {
-        final ExerciseViewDto pub = this.exerciseService.createExercise(TestExerciseFactory.exerciseDto(true));
-        final ExerciseViewDto draft = this.exerciseService.createExercise(TestExerciseFactory.exerciseDto(false));
-
-        final var published = this.exerciseService.findPublishedExercises(CREDENTIALS);
-
-        assertTrue(published.stream().anyMatch(e -> e.publicId.equals(pub.publicId)));
-        assertFalse(published.stream().anyMatch(e -> e.publicId.equals(draft.publicId)));
-    }
-
     @Test
     @DisplayName("Should attach exercise to lesson")
     @TestTransaction
@@ -204,20 +189,6 @@ class ExerciseServiceTest {
         final ExerciseViewDto created = this.exerciseService.createExercise(dto);
 
         assertEquals(lesson.publicId, created.lessonPublicId);
-    }
-
-    @SuppressWarnings("NullAway")
-    @Test
-    @DisplayName("Should find exercises by user id")
-    @TestTransaction
-    void shouldFindExercisesByUserId() {
-        final var teacher = this.userRepository.findByUsername("teacher");
-        assertNotNull(teacher, "Seeded teacher user should exist");
-        final ExerciseViewDto created = this.exerciseService.createExercise(TestExerciseFactory.exerciseDto(true));
-
-        final var byUser = this.exerciseService.findByUserId(CREDENTIALS, teacher.id);
-
-        assertTrue(byUser.stream().anyMatch(e -> e.publicId.equals(created.publicId)));
     }
 
     @SuppressWarnings("NullAway")
@@ -254,36 +225,11 @@ class ExerciseServiceTest {
         assertTrue(updated.commentable);
     }
 
-    @Test
-    @DisplayName("searchExercises with blank query returns all exercises")
-    @TestTransaction
-    void testSearchExercises_blank() {
-        this.exerciseService.createExercise(TestExerciseFactory.exerciseDto(true));
-        final var results = this.exerciseService.searchExercises(CREDENTIALS, "");
-        assertNotNull(results);
-        assertFalse(results.isEmpty(), "Blank query should return all exercises");
-    }
-
-    @Test
-    @DisplayName("searchExercises with matching term returns results")
-    @TestTransaction
-    void testSearchExercises_match() {
-        final ExerciseDto dto = TestExerciseFactory.exerciseDto(true);
-        final String uniqueTitle = "UniqueSearchableTitle_" + UUID.randomUUID().toString().substring(0, 8);
-        dto.title = uniqueTitle;
-        this.exerciseService.createExercise(dto);
-
-        final var results = this.exerciseService.searchExercises(CREDENTIALS, uniqueTitle);
-        assertNotNull(results);
-        assertFalse(results.isEmpty());
-        assertTrue(results.stream().anyMatch(e -> uniqueTitle.equals(e.title)));
-    }
-
     @SuppressWarnings("NullAway")
     @Test
-    @DisplayName("searchExercises finds a title or content with a dotted capital I")
+    @DisplayName("findExercises finds a title or content with a dotted capital I")
     @TestTransaction
-    void testSearchExercises_dottedCapitalI() {
+    void testFindExercises_dottedCapitalI() {
         final ExerciseDto byTitle = TestExerciseFactory.exerciseDto(true);
         byTitle.title = "İstanbul";
         this.exerciseService.createExercise(byTitle);
@@ -292,18 +238,10 @@ class ExerciseServiceTest {
         final var contentTitle = byContent.title;
         this.exerciseService.createExercise(byContent);
 
-        final var results = this.exerciseService.searchExercises(CREDENTIALS, "İstanbul");
+        final var results = this.exerciseService
+                .findExercises(CREDENTIALS, new ExerciseFilter("İstanbul", null, null, null, false)).items();
         assertTrue(results.stream().anyMatch(e -> "İstanbul".equals(e.title)), "title clause");
         assertTrue(results.stream().anyMatch(e -> contentTitle.equals(e.title)), "content clause");
-    }
-
-    @Test
-    @DisplayName("searchExercises with non-matching term returns empty list")
-    @TestTransaction
-    void testSearchExercises_noMatch() {
-        final var results = this.exerciseService.searchExercises(CREDENTIALS, "zzz_nonexistent_xyz_9999");
-        assertNotNull(results);
-        assertTrue(results.isEmpty());
     }
 
     @Test
@@ -314,29 +252,6 @@ class ExerciseServiceTest {
         assertNotNull(teacher, "Seeded teacher user should exist");
         final var map = this.exerciseService.findPublishedExercisesByLessonMap(teacher.id);
         assertNotNull(map);
-    }
-
-    @SuppressWarnings("NullAway")
-    @Test
-    @DisplayName("findByDateRange with null dates returns empty list")
-    @TestTransaction
-    void testFindByDateRange_nullDates() {
-        final var results = this.exerciseService.findByDateRange(CREDENTIALS, null, null);
-        assertNotNull(results);
-        assertTrue(results.isEmpty());
-    }
-
-    @SuppressWarnings("NullAway")
-    @Test
-    @DisplayName("findByDateRange with today's range includes recently created exercise")
-    @TestTransaction
-    void testFindByDateRange_today() {
-        final ExerciseViewDto created = this.exerciseService.createExercise(TestExerciseFactory.exerciseDto(true));
-        final String today = LocalDate.now(ZoneId.systemDefault()).toString();
-        final var results = this.exerciseService.findByDateRange(CREDENTIALS, today, today);
-        assertNotNull(results);
-        assertTrue(results.stream().anyMatch(e -> created.publicId.equals(e.publicId)),
-                "Exercise created today should be in today's date range");
     }
 
     @Test
@@ -370,25 +285,6 @@ class ExerciseServiceTest {
         update.graspableTargetExpression = null;
 
         assertThrows(ValidationException.class, () -> this.exerciseService.updateExercise(created.publicId, update));
-    }
-
-    @Test
-    @DisplayName("findByDateRange with invalid date format returns empty list")
-    @TestTransaction
-    void findByDateRange_invalidFormat_returnsEmpty() {
-        final var results = this.exerciseService.findByDateRange(CREDENTIALS, "not-a-date", "also-not-a-date");
-        assertNotNull(results);
-        assertTrue(results.isEmpty());
-    }
-
-    @SuppressWarnings("NullAway")
-    @Test
-    @DisplayName("findByDateRange with null endDate returns empty list")
-    @TestTransaction
-    void testFindByDateRange_nullEndDate_returnsEmpty() {
-        final var results = this.exerciseService.findByDateRange(CREDENTIALS, "2024-01-01", null);
-        assertNotNull(results);
-        assertTrue(results.isEmpty());
     }
 
     @Test

@@ -91,6 +91,27 @@ public class SearchLayout extends HorizontalLayout {
     }
 
     /**
+     * Create the search row of a filtered list.
+     *
+     * @param onCleared
+     *            run when the search text is cleared
+     * @param searchAction
+     *            click listener for the search button, also run by Enter
+     * @param placeholderText
+     *            placeholder text shown in the text field
+     * @param tooltipText
+     *            tooltip text for the button
+     */
+    public SearchLayout(final Runnable onCleared, final ComponentEventListener<ClickEvent<Button>> searchAction,
+            final String placeholderText, final String tooltipText) {
+        this(event -> {
+            if (event.getValue() == null || event.getValue().isBlank()) {
+                onCleared.run();
+            }
+        }, searchAction, placeholderText, tooltipText);
+    }
+
+    /**
      * Return the internal search button. Useful to trigger a search from the parent view or to attach additional
      * listeners.
      *
