@@ -4,7 +4,6 @@ import java.util.Objects;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
-import java.util.function.BiConsumer;
 
 import jakarta.annotation.Nullable;
 import jakarta.inject.Inject;
@@ -181,8 +180,9 @@ public class MathWorkspaceView extends HorizontalLayout implements BeforeEnterOb
     protected void onAttach(final AttachEvent attachEvent) {
         super.onAttach(attachEvent);
 
-        // Initialize Graspable Math widget
-        this.initializeGraspableMath();
+        GraspableMathConnector.start(this);
+        // The page opens with a generated problem.
+        this.generateNewProblem();
     }
 
     @Override
@@ -192,79 +192,21 @@ public class MathWorkspaceView extends HorizontalLayout implements BeforeEnterOb
             this.pendingProblemFuture.cancel(true);
         }
         this.pendingAsyncFutures.cancelAll();
-        // Nullify the JS connector to prevent stale callbacks
-        final var ui = detachEvent.getUI();
-        if (ui != null) {
-            ui.getPage().executeJs("if (window.graspableViewConnector) { window.graspableViewConnector = null; }");
-        }
+        GraspableMathConnector.leave(detachEvent.getUI());
         super.onDetach(detachEvent);
     }
 
     /**
-     * Initializes the Graspable Math JavaScript widget. This method loads the external JavaScript file and initializes
-     * the canvas.
+     * Makes a problem the current one and shows it on the canvas as soon as that is ready, unless it was replaced or
+     * the canvas reset by then. Without a target, its completion is not checked.
      */
-    private void initializeGraspableMath() {
-        final var ui = this.getUI().orElse(null);
-        if (ui == null) {
-            return;
-        }
-        // Load the external JavaScript file
-        ui.getPage().addJavaScript("/js/graspable-math-init.js");
+    private void showProblem(@Nullable final String expression, @Nullable final String target, final long requestId) {
+        GraspableMathConnector.showProblem(Objects.requireNonNull(this.graspableCanvas), expression, requestId);
 
-        // Wait a bit for the script to load, then call the initialization function
-        ui.getPage().executeJs("""
-                    setTimeout(function() {
-                        if (window.initializeGraspableMath) {
-                            window.initializeGraspableMath();
-                        } else {
-                            console.error('[GM] Initialization function not found');
-                        }
-                    }, 100);
-                """);
-
-        GraspableMathConnector.register(this);
-
-        // Auto-load a problem after canvas initialization
-        this.loadInitialProblem();
-    }
-
-    /**
-     * Loads an initial problem automatically when the view is first opened.
-     */
-    private void loadInitialProblem() {
-        this.chatPanel.addMessage(ChatMessageDto.system("Generating problem..."));
-        this.requestNewProblem((problem, requestId) -> {
-            // Wait for canvas to be ready, then load the problem
-            this.getUI().ifPresent(ui -> ui.getPage().executeJs("""
-                    window.currentProblemRequestId = $1;
-                    setTimeout(function() {
-                      var loadProblemWhenReady = function() {
-                        if (window.currentProblemRequestId !== $1) {
-                          console.log('[GM] Stale problem request skipped');
-                          return;
-                        }
-                        if (window.graspableCanvas && window.graspableMathUtils) {
-                          console.log('[GM] Canvas ready, loading initial problem');
-                          window.graspableMathUtils.loadProblem($0, 100, 50);
-                        } else {
-                          console.log('[GM] Waiting for canvas...');
-                          setTimeout(loadProblemWhenReady, 200);
-                        }
-                      };
-                      loadProblemWhenReady();
-                    }, 500);
-                    """, problem.initialExpression, requestId));
-
-            // Store initial expression and target for completion checking
-            this.currentExpression = problem.initialExpression;
-            this.initialExpression = problem.initialExpression;
-            this.targetExpression = problem.targetExpression;
-            this.problemSolved = false;
-
-            // Add message about the loaded problem
-            this.chatPanel.addMessage(ChatMessageDto.system("Problem loaded: " + problem.title));
-        });
+        this.currentExpression = expression;
+        this.initialExpression = expression;
+        this.targetExpression = target;
+        this.problemSolved = false;
     }
 
     /**
@@ -479,71 +421,24 @@ public class MathWorkspaceView extends HorizontalLayout implements BeforeEnterOb
      */
     private void loadCustomProblem(final String browserExpression) {
         final var expression = StoredTextUtil.cutBrowserText(browserExpression);
+        this.invalidatePendingGeneration();
+        this.showProblem(expression, null, this.problemRequestId);
+        this.chatPanel.addMessage(ChatMessageDto.system("Custom problem: " + expression));
+    }
+
+    /**
+     * Generates a problem and shows it: cancels a pending request, increments the request ID counter, calls the AI
+     * service, and handles staleness checks on success and error.
+     */
+    private void generateNewProblem() {
+        this.chatPanel.addMessage(ChatMessageDto.system("Generating problem..."));
         final var ui = this.getUI().orElse(null);
         if (ui == null) {
             return;
         }
 
         this.invalidatePendingGeneration();
-
-        ui.getPage().executeJs("""
-                window.currentProblemRequestId = $1;
-                if (window.graspableMathUtils) {
-                  window.graspableMathUtils.clearCanvas();
-                  window.graspableMathUtils.loadProblem($0, 100, 50);
-                }
-                """, expression, this.problemRequestId);
-
-        // Store expression
-        this.currentExpression = expression;
-        this.initialExpression = expression;
-        this.targetExpression = null;
-        this.problemSolved = false;
-
-        this.chatPanel.addMessage(ChatMessageDto.system("Custom problem loaded: " + expression));
-    }
-
-    private void generateNewProblem() {
-        this.chatPanel.addMessage(ChatMessageDto.system("Generating problem..."));
-        this.requestNewProblem((problem, requestId) -> {
-            // Load problem into Graspable Math using the utility function
-            this.getUI().ifPresent(ui -> ui.getPage().executeJs("""
-                    window.currentProblemRequestId = $1;
-                    if (window.graspableMathUtils) {
-                      window.graspableMathUtils.clearCanvas();
-                      window.graspableMathUtils.loadProblem($0, 100, 50);
-                    }
-                    """, problem.initialExpression, requestId));
-
-            // Store initial expression and target
-            this.currentExpression = problem.initialExpression;
-            this.initialExpression = problem.initialExpression;
-            this.targetExpression = problem.targetExpression;
-            this.problemSolved = false;
-
-            this.chatPanel.addMessage(ChatMessageDto.system("New problem loaded: " + problem.title));
-        });
-    }
-
-    /**
-     * Common async problem generation pattern: cancels pending requests, increments the request ID counter, calls the
-     * AI service, and handles staleness checks on success and error.
-     *
-     * @param onLoadProblem
-     *            callback invoked on the UI thread with the generated problem and request ID
-     */
-    private void requestNewProblem(final BiConsumer<GraspableProblemDto, Long> onLoadProblem) {
-        final var ui = this.getUI().orElse(null);
-        if (ui == null) {
-            return;
-        }
-
-        // Cancel any previous pending generation
-        if (this.pendingProblemFuture != null && !this.pendingProblemFuture.isDone()) {
-            this.pendingProblemFuture.cancel(true);
-        }
-
-        final long requestId = ++this.problemRequestId;
+        final long requestId = this.problemRequestId;
         final var rootFuture =
                 this.aiTutorService.generateProblemAsync(DifficultyLevel.INTERMEDIATE, this.selectedCategory);
         this.pendingProblemFuture = rootFuture;
@@ -552,7 +447,8 @@ public class MathWorkspaceView extends HorizontalLayout implements BeforeEnterOb
                 if (requestId != this.problemRequestId) {
                     return;
                 }
-                onLoadProblem.accept(problem, requestId);
+                this.showProblem(problem.initialExpression, problem.targetExpression, requestId);
+                this.chatPanel.addMessage(ChatMessageDto.system("New problem: " + problem.title));
             });
         }).exceptionally(ex -> {
             final Throwable cause = ex instanceof CompletionException ? ex.getCause() : ex;

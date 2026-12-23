@@ -1,6 +1,6 @@
 /*
    Application stylesheet: the base-theme bridge, the shared classes named in AppStyles, and the
-   Graspable Math dark-mode overrides. See https://vaadin.com/docs/latest/styling for Vaadin styling.
+   Graspable Math styles. See https://vaadin.com/docs/latest/styling for Vaadin styling.
 */
 
 /*
@@ -171,6 +171,23 @@ html[data-color-scheme="dark"] {
     cursor: pointer;
     width: 100%;
     display: block;
+}
+
+/* Icons of the Graspable Math toolbar, as Google's stylesheet for the font styles them (font: designs/fonts.css). */
+.material-icons {
+    font-family: "Material Icons";
+    font-weight: normal;
+    font-style: normal;
+    font-size: 24px;
+    line-height: 1;
+    letter-spacing: normal;
+    text-transform: none;
+    display: inline-block;
+    white-space: nowrap;
+    word-wrap: normal;
+    direction: ltr;
+    font-feature-settings: "liga";
+    -webkit-font-smoothing: antialiased;
 }
 
 /*

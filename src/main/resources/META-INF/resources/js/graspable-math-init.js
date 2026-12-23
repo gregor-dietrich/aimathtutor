@@ -5,9 +5,13 @@
 
 console.log("[GM] Script loaded");
 
+var graspableLibraryLoading = false;
+var graspableCanvasFailed = false;
+
 // Global initialization function
 window.initializeGraspableMath = function () {
     console.log("[GM] Starting initialization...");
+    graspableCanvasFailed = false;
 
     // Check if canvas element exists in DOM
     var canvasElement = document.getElementById("graspable-canvas");
@@ -29,22 +33,13 @@ window.initializeGraspableMath = function () {
     loadCss("https://graspablemath.com/shared/fonts/fonts.css");
     loadCss("https://graspablemath.com/shared/css/canvas.css");
 
-    // If canvas already exists, clear it and reinitialize
-    if (window.graspableCanvas) {
-        console.log(
-            "[GM] Canvas already exists, clearing for reinitialization..."
-        );
-        try {
-            // Clear the old canvas
-            window.graspableCanvas = null;
-            canvasElement.innerHTML = "";
-        } catch (e) {
-            console.error("[GM] Error clearing old canvas:", e);
-        }
-    }
-
     // Load Graspable Math library directly (not the inject script)
     if (!window.gmath) {
+        // A page left in the meantime may have asked for the library: its handlers act on the canvas element shown now
+        if (graspableLibraryLoading) {
+            return;
+        }
+        graspableLibraryLoading = true;
         console.log("[GM] Loading Graspable Math library (gmath)...");
 
         // Load the actual library script
@@ -54,12 +49,14 @@ window.initializeGraspableMath = function () {
         script.setAttribute("integrity", "sha384-9p+ZjtQL+J9FuUVrx2j7QCPyU5TLbgKDWBKEi+93X6oDIzNWbDUL7pz6grZIrFf4");
         script.setAttribute("crossorigin", "anonymous");
         script.onload = function () {
+            graspableLibraryLoading = false;
             console.log("[GM] Library loaded, initializing canvas...");
             setTimeout(initializeCanvas, 500);
         };
         script.onerror = function () {
+            graspableLibraryLoading = false;
             console.error("[GM] Failed to load library");
-            initializeWithIframe();
+            showCanvasError();
         };
         document.head.appendChild(script);
     } else {
@@ -69,11 +66,15 @@ window.initializeGraspableMath = function () {
 };
 
 function initializeCanvas() {
+    if (window.graspableCanvas || graspableCanvasFailed) {
+        return; // another page's pending call has created the canvas, or failed to, already
+    }
     console.log("[GM] Initializing canvas...");
 
     // The library exposes 'gmath' globally
     if (!window.gmath) {
         console.error("[GM] gmath not found!");
+        showCanvasError();
         return;
     }
 
@@ -87,7 +88,7 @@ function initializeCanvas() {
 
     var canvasElement = document.getElementById("graspable-canvas");
     if (!canvasElement) {
-        console.error("[GM] Canvas element not found!");
+        console.log("[GM] No canvas element: the page was left");
         return;
     }
 
@@ -122,6 +123,9 @@ function initializeCanvas() {
             // Off: the library parses dropped HTML in this page, so script in HTML dragged from another site would run
             // as the signed-in user, and it uploads dropped picture files to graspablemath.com.
             accept_dropped_assets: false,
+            // Off on both pages by decision: the canvas has nothing to save to. A reload therefore drops free work on
+            // the math workspace without asking.
+            ask_confirmation_on_closing: false,
             use_fade_effects: true,
             use_property_effect: true,
             use_toolbar: true,
@@ -140,52 +144,41 @@ function initializeCanvas() {
     } catch (error) {
         console.error("[GM] Error creating canvas:", error);
         console.error("[GM] Error details:", error.stack);
+        showCanvasError();
     }
 }
 
 // The library's formula editor (MathQuill) puts the text parts of an expression into the page as HTML, so script in an
 // exercise's expression or in pasted text would run as the signed-in user. Escaping only works here: the library
 // reassembles expressions, which undoes a filter on what is loaded. Recheck this when the library version changes.
+// The mark is on the library's own class, so a library that is loaded again is escaped again.
 function escapeFormulaEditorText() {
-    if (window.formulaEditorTextEscaped) {
-        return;
-    }
     var field = window.MathQuill.getInterface(2).MathField(document.createElement("span"));
     field.latex("\\text{a}");
     var textBlock = Object.getPrototypeOf(field.__controller.root.ends[1]);
+    if (textBlock.escapesText) {
+        return;
+    }
     var unescapedHtml = textBlock.html;
     textBlock.html = function () {
         var text = this.textContents().replace(/&/g, "&amp;").replace(/</g, "&lt;");
         return unescapedHtml.call({ id: this.id, textContents: function () { return text; } });
     };
-    window.formulaEditorTextEscaped = true;
+    textBlock.escapesText = true;
 }
 
-function initializeWithIframe() {
-    console.log("[GM] Using iframe fallback...");
-
+// Shows a message in place of the canvas. The flag ends showProblem's wait for one.
+function showCanvasError() {
     var canvasElement = document.getElementById("graspable-canvas");
     if (!canvasElement) {
-        console.error("[GM] Canvas element not found!");
         return;
     }
-
-    // Clear any existing content
-    canvasElement.innerHTML = "";
-
-    // Create iframe with Graspable Math widget
-    var iframe = document.createElement("iframe");
-    iframe.style.width = "100%";
-    iframe.style.height = "100%";
-    iframe.style.border = "none";
-    iframe.src = "https://graspablemath.com/canvas?load=_5fa7c8bcb9ba7";
-
-    canvasElement.appendChild(iframe);
-
-    console.log("[GM] Iframe created");
-
-    // Store reference
-    window.graspableCanvas = { type: "iframe", iframe: iframe };
+    graspableCanvasFailed = true;
+    var message = document.createElement("p");
+    message.setAttribute("role", "alert");
+    message.style.padding = "var(--vaadin-padding-m)";
+    message.textContent = "The math canvas could not be loaded. Reload the page to try again.";
+    canvasElement.replaceChildren(message);
 }
 
 function handleGraspableEvent(event) {
@@ -212,18 +205,15 @@ window.graspableMathUtils = {
         console.log("[GM] Clearing canvas...");
         if (window.graspableCanvas) {
             try {
-                // Remove all elements from the canvas
-                var elements = window.graspableCanvas.model.elements();
-                console.log(
-                    "[GM] Found",
-                    elements.length,
-                    "elements to remove"
-                );
-
-                elements.forEach(function (element) {
-                    window.graspableCanvas.model.removeElement(element);
+                // A term still held in a drag or an open formula editor would change the old problem and report that,
+                // and an equation held by its handle would be copied onto the cleared canvas. The reset also empties the
+                // undo history, so "undo" cannot bring an old problem back.
+                window.graspableCanvas.model.dls().forEach(function (derivation) {
+                    derivation.abortDerivationUserInteractions();
+                    derivation.rows.forEach(function (row) { row.dragend(); });
                 });
-
+                window.graspableCanvas.controller.closeKeyboard();
+                window.graspableCanvas.controller.reset();
                 console.log("[GM] Canvas cleared");
             } catch (error) {
                 console.error("[GM] Error clearing canvas:", error);
@@ -231,19 +221,50 @@ window.graspableMathUtils = {
         }
     },
 
-    loadProblem: function (equation, x, y) {
-        console.log("[GM] Loading problem:", equation, "at", x, y);
+    // Called by a page that is left, so that nothing of it reaches the next page.
+    leaveCanvas: function () {
+        window.graspableViewConnector = null;
+        this.clearCanvas();
+        window.graspableCanvas = null;
+    },
+
+    // Makes requestId the current problem, and empties the canvas and puts the problem onto it as soon as there is one.
+    // The wait ends when the page was left, when the problem was replaced or the canvas reset (requestId is no longer
+    // the current one), or when the canvas could not be loaded.
+    showProblem: function (canvasElement, equation, requestId) {
+        // Set once, before the wait: setting it again during the wait would make a replaced problem current again.
+        window.currentProblemRequestId = requestId;
+        var utils = this;
         if (!window.graspableCanvas) {
-            console.error("[GM] Canvas not initialized");
-            return;
+            console.log("[GM] Waiting for the canvas to show the problem");
         }
+        (function showWhenReady() {
+            var reason = !canvasElement.isConnected ? "page left"
+                : window.currentProblemRequestId !== requestId ? "replaced or reset"
+                : graspableCanvasFailed ? "canvas could not be loaded"
+                : null;
+            if (reason) {
+                console.log("[GM] Not showing the problem:", reason);
+                return;
+            }
+            if (!window.graspableCanvas) {
+                setTimeout(showWhenReady, 200);
+                return;
+            }
+            utils.clearCanvas();
+            utils.loadProblem(equation);
+        }());
+    },
+
+    loadProblem: function (equation) {
+        console.log("[GM] Loading problem:", equation);
 
         try {
             // Split equation by semicolon to handle multiple equations (e.g., systems of equations)
             var equations = equation.split(';').map(function(eq) { return eq.trim(); }).filter(function(eq) { return eq.length > 0; });
             console.log("[GM] Split into", equations.length, "equation(s):", equations);
 
-            var startY = y || 50;
+            var startY = 50;
             var spacing = 80; // Vertical spacing between equations
 
             // Create a derivation for each equation
@@ -255,7 +276,7 @@ window.graspableMathUtils = {
                     "derivation",
                     {
                         eq: eq,
-                        pos: { x: x || 100, y: currentY },
+                        pos: { x: 100, y: currentY },
                         font_size: 40,
                     }
                 );

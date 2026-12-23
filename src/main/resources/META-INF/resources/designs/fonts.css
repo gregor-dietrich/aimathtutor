@@ -1,12 +1,14 @@
 /*
- * Self-hosted web fonts for the user-selectable designs.
+ * Self-hosted web fonts for the user-selectable designs, and the icon font of
+ * the Graspable Math toolbar.
  *
- * Each family's OFL.txt sits beside its files in fonts/<family>/. The font
- * files are versioned by filename (font URLs get no cache-busting), so a new
- * upstream version is a new file name. URLs are relative to this file.
+ * Each family's licence (OFL.txt, or LICENSE.txt for Material Icons) sits
+ * beside its files in fonts/<family>/. The font files are versioned by
+ * filename (font URLs get no cache-busting), so a new upstream version is a
+ * new file name. URLs are relative to this file.
  * Families whose licence declares a Reserved Font Name (Andika, Orbitron)
  * ship the unmodified upstream file, since a subset would be a Modified
- * Version; the others ship Google's latin subset.
+ * Version; the other text fonts ship Google's latin subset.
  */
 
 /* https://fonts.gstatic.com/s/schibstedgrotesk/v7/Jqz55SSPQuCQF3t8uOwiUL-taUTtap9GayojdSFO.woff2
@@ -125,4 +127,13 @@
     font-display: swap;
     src: url("fonts/kalam/kalam-v18-700.woff2") format("woff2");
     unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* https://fonts.gstatic.com/s/materialicons/v145/flUhRq6tzZclQEJ-Vdg-IuiaDsNc.woff2
+     Google Fonts v145, unmodified. Used by .material-icons in styles.css. */
+@font-face {
+    font-family: "Material Icons";
+    font-style: normal;
+    font-weight: 400;
+    src: url("fonts/material-icons/material-icons-v145.woff2") format("woff2");
 }

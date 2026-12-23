@@ -405,11 +405,7 @@ public class ExerciseWorkspaceView extends HorizontalLayout implements BeforeEnt
     protected void onDetach(final DetachEvent detachEvent) {
         // Use detachEvent.getUI(), NOT getUI() — may return empty during detach.
         this.pendingAsyncFutures.cancelAll();
-        // Nullify the JS connector to prevent stale callbacks
-        final var ui = detachEvent.getUI();
-        if (ui != null) {
-            ui.getPage().executeJs("if (window.graspableViewConnector) { window.graspableViewConnector = null; }");
-        }
+        GraspableMathConnector.leave(detachEvent.getUI());
         super.onDetach(detachEvent);
     }
 
@@ -423,46 +419,9 @@ public class ExerciseWorkspaceView extends HorizontalLayout implements BeforeEnt
             return;
         }
 
-        final var ui = this.getUI().orElse(null);
-        if (ui == null) {
-            return;
-        }
-
-        // Load the external JavaScript file
-        ui.getPage().addJavaScript("/js/graspable-math-init.js");
-
-        // Initialize canvas and load problem once ready
-        ui.getPage().executeJs("""
-                var initAttempts = 0;
-                var maxInitAttempts = 50;
-                var checkAndInitialize = function() {
-                  if (window.initializeGraspableMath) {
-                    window.initializeGraspableMath();
-                    var loadProblemWhenReady = function() {
-                      if (window.graspableCanvas && window.graspableMathUtils) {
-                        console.log('[Exercise] Canvas ready, loading problem');
-                        window.graspableMathUtils.loadProblem($0, 100, 50);
-                      } else {
-                        console.log('[Exercise] Waiting for canvas...');
-                        setTimeout(loadProblemWhenReady, 200);
-                      }
-                    };
-                    setTimeout(loadProblemWhenReady, 500);
-                  } else {
-                    initAttempts++;
-                    if (initAttempts < maxInitAttempts) {
-                      console.log('[Exercise] Waiting for initializeGraspableMath... attempt ' + initAttempts);
-                      setTimeout(checkAndInitialize, 100);
-                    } else {
-                      console.error('[Exercise] Graspable Math initialization function not found '
-                        + 'after ' + maxInitAttempts + ' attempts');
-                    }
-                  }
-                };
-                checkAndInitialize();
-                """, this.exercise.graspableInitialExpression);
-
-        GraspableMathConnector.register(this);
+        GraspableMathConnector.start(this);
+        GraspableMathConnector.showProblem(Objects.requireNonNull(this.graspableCanvas),
+                this.exercise.graspableInitialExpression, null);
     }
 
     /**

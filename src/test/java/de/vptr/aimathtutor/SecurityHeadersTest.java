@@ -42,10 +42,9 @@ class SecurityHeadersTest {
                 Arguments.of("Content-Security-Policy",
                         "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net "
                                 + "https://graspablemath.com; style-src 'self' 'unsafe-inline' "
-                                + "https://cdn.jsdelivr.net https://graspablemath.com https://fonts.googleapis.com; "
-                                + "font-src 'self' data: https://cdn.jsdelivr.net https://graspablemath.com "
-                                + "https://fonts.gstatic.com; connect-src 'self' https://graspablemath.com; "
-                                + "frame-src https://graspablemath.com; "
+                                + "https://cdn.jsdelivr.net https://graspablemath.com; "
+                                + "font-src 'self' data: https://cdn.jsdelivr.net https://graspablemath.com; "
+                                + "connect-src 'self' https://graspablemath.com; frame-src 'none'; "
                                 + "img-src 'self' data: https://graspablemath.com; object-src 'none'; "
                                 + "base-uri 'self'; frame-ancestors 'none';"),
                 Arguments.of("X-Frame-Options", "DENY"), Arguments.of("X-Content-Type-Options", "nosniff"),

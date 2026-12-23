@@ -23,7 +23,7 @@ public class ChatMessageDto {
         QUESTION, // User asking a question
         FEEDBACK, // AI providing automatic feedback on an action
         ANSWER, // AI answering a direct question
-        SYSTEM // System messages (e.g., "Problem loaded")
+        SYSTEM // System messages (e.g., "New problem: ...")
     }
 
     public Sender sender;
