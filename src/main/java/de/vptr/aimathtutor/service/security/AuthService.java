@@ -32,8 +32,10 @@ import org.jboss.logging.Logger;
 
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.server.VaadinRequest;
+import com.vaadin.flow.server.VaadinService;
 import com.vaadin.flow.server.VaadinServletRequest;
 import com.vaadin.flow.server.VaadinSession;
+import com.vaadin.flow.shared.communication.PushMode;
 
 import de.vptr.aimathtutor.dto.Appearance;
 import de.vptr.aimathtutor.dto.AuthResultDto;
@@ -407,18 +409,29 @@ public class AuthService {
     }
 
     /**
-     * Changes the servlet session's ID, which defeats session fixation, and closes the session's other pages.
-     * {@code changeSessionId()} keeps the same session object, so a page opened under the old ID would otherwise carry
-     * over into the signed-in (or signed-out) session. A UI closed during a request is removed from the session at the
-     * request's end, which also disconnects its push connection.
+     * Replaces the servlet session, which defeats session fixation, and closes the session's other pages. Replacing it
+     * ends the old session, so a request opened under the old ID and still waiting on the session lock cannot carry on
+     * into the signed-in (or signed-out) session. {@code changeSessionId()} only renames the session and leaves that
+     * request in it (measured: a concurrent request then reads the signed-in page). Push is switched off on the current
+     * page first, because ending the session would otherwise let a dropped push connection block the server for about a
+     * minute.
+     *
+     * <p>
+     * {@code VaadinService.reinitializeSession} is deprecated for removal and used deliberately, because
+     * {@code changeSessionId()} does not end the old session. Once Vaadin removes the method, whatever replaces it must
+     * still end the old servlet session (see the "Session at sign-in" rule in {@code AGENTS.md}).
      */
+    @SuppressWarnings("removal")
     private static void renewSession(@Nullable final VaadinSession session) {
         final var request = VaadinServletRequest.getCurrent();
+        final var current = UI.getCurrent();
+        if (current != null) {
+            current.getPushConfiguration().setPushMode(PushMode.DISABLED);
+        }
         if (request != null) {
-            request.changeSessionId();
+            VaadinService.reinitializeSession(request);
         }
         if (session != null) {
-            final var current = UI.getCurrent();
             for (final var ui : List.copyOf(session.getUIs())) {
                 if (!ui.equals(current)) {
                     ui.close();
@@ -428,7 +441,7 @@ public class AuthService {
     }
 
     /**
-     * Clears the session's sign-in attributes, regenerates its ID and closes the session's other pages.
+     * Clears the session's sign-in attributes, replaces the servlet session and closes the session's other pages.
      */
     public void logout() {
         LOG.trace("Logging out user");

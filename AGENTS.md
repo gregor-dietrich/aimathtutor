@@ -505,6 +505,18 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
   the load stops checking the session.
 - **@Push:** Enabled globally on `AppConfig`. Views do not need their own
   `@Push`.
+- **Session at sign-in:** the click on Login, and logout, replace the servlet
+  session (`AuthService.renewSession` → `VaadinService.reinitializeSession`)
+  instead of renaming it, and close the session's other pages. Replacing it
+  ends the old session, so a request already waiting on it cannot carry on
+  into the signed-in session; `changeSessionId()` only renames the session and
+  leaves that gap (measured: a concurrent request then reads the signed-in
+  page). Push is switched off on the current page first (`PushMode.DISABLED`),
+  or ending the session could let a dropped push connection block the server.
+  Keep `@Push` on a transport whose client requests go over XHR (the default),
+  or nobody can sign in. `reinitializeSession` is deprecated for removal and
+  kept deliberately with `@SuppressWarnings("removal")`; once Vaadin removes
+  it, whatever replaces it must still end the old servlet session.
 - **Theme-neutral styling:** the app runs on Lumo or Aura, so Java names no
   base-theme token or variant. Only `AppConfig` (which stylesheets load) and
   `ThemeService` (which base link a page keeps) name a theme, through the
