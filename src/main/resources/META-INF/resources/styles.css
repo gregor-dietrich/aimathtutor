@@ -180,6 +180,23 @@ html[data-color-scheme="dark"] {
    together until the next page load instead of leaving a dark canvas with a light keyboard.
 */
 
+/* The class of the toolbar's icons, as Google's stylesheet for the font defines it (font: designs/fonts.css) */
+.material-icons {
+    font-family: "Material Icons";
+    font-weight: normal;
+    font-style: normal;
+    font-size: 24px;
+    line-height: 1;
+    letter-spacing: normal;
+    text-transform: none;
+    display: inline-block;
+    white-space: nowrap;
+    word-wrap: normal;
+    direction: ltr;
+    font-feature-settings: "liga";
+    -webkit-font-smoothing: antialiased;
+}
+
 /* Graspable Math keyboard popup in dark mode */
 html.gm-dark-theme #gm-keyboard {
     background-color: #2a2a2a !important;

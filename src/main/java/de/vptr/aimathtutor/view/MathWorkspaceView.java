@@ -247,7 +247,7 @@ public class MathWorkspaceView extends HorizontalLayout implements BeforeEnterOb
                         if (window.graspableCanvas && window.graspableMathUtils) {
                           console.log('[GM] Canvas ready, loading initial problem');
                           window.graspableMathUtils.loadProblem($0, 100, 50);
-                        } else {
+                        } else if (!window.graspableCanvasFailed) {
                           console.log('[GM] Waiting for canvas...');
                           setTimeout(loadProblemWhenReady, 200);
                         }

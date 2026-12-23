@@ -442,7 +442,7 @@ public class ExerciseWorkspaceView extends HorizontalLayout implements BeforeEnt
                       if (window.graspableCanvas && window.graspableMathUtils) {
                         console.log('[Exercise] Canvas ready, loading problem');
                         window.graspableMathUtils.loadProblem($0, 100, 50);
-                      } else {
+                      } else if (!window.graspableCanvasFailed) {
                         console.log('[Exercise] Waiting for canvas...');
                         setTimeout(loadProblemWhenReady, 200);
                       }

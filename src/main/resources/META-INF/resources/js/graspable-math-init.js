@@ -8,6 +8,7 @@ console.log("[GM] Script loaded");
 // Global initialization function
 window.initializeGraspableMath = function () {
     console.log("[GM] Starting initialization...");
+    window.graspableCanvasFailed = false;
 
     // Check if canvas element exists in DOM
     var canvasElement = document.getElementById("graspable-canvas");
@@ -59,7 +60,7 @@ window.initializeGraspableMath = function () {
         };
         script.onerror = function () {
             console.error("[GM] Failed to load library");
-            initializeWithIframe();
+            showCanvasError();
         };
         document.head.appendChild(script);
     } else {
@@ -74,6 +75,7 @@ function initializeCanvas() {
     // The library exposes 'gmath' globally
     if (!window.gmath) {
         console.error("[GM] gmath not found!");
+        showCanvasError();
         return;
     }
 
@@ -122,6 +124,8 @@ function initializeCanvas() {
             // Off: the library parses dropped HTML in this page, so script in HTML dragged from another site would run
             // as the signed-in user, and it uploads dropped picture files to graspablemath.com.
             accept_dropped_assets: false,
+            // Off: the canvas has nothing to save to, so the browser must not ask about unsaved work on leaving.
+            ask_confirmation_on_closing: false,
             use_fade_effects: true,
             use_property_effect: true,
             use_toolbar: true,
@@ -140,6 +144,7 @@ function initializeCanvas() {
     } catch (error) {
         console.error("[GM] Error creating canvas:", error);
         console.error("[GM] Error details:", error.stack);
+        showCanvasError();
     }
 }
 
@@ -161,31 +166,20 @@ function escapeFormulaEditorText() {
     window.formulaEditorTextEscaped = true;
 }
 
-function initializeWithIframe() {
-    console.log("[GM] Using iframe fallback...");
+// Says in place of the canvas that there is none. The flag ends the views' wait for a canvas to load a problem into.
+function showCanvasError() {
+    window.graspableCanvasFailed = true;
 
     var canvasElement = document.getElementById("graspable-canvas");
     if (!canvasElement) {
-        console.error("[GM] Canvas element not found!");
         return;
     }
-
-    // Clear any existing content
-    canvasElement.innerHTML = "";
-
-    // Create iframe with Graspable Math widget
-    var iframe = document.createElement("iframe");
-    iframe.style.width = "100%";
-    iframe.style.height = "100%";
-    iframe.style.border = "none";
-    iframe.src = "https://graspablemath.com/canvas?load=_5fa7c8bcb9ba7";
-
-    canvasElement.appendChild(iframe);
-
-    console.log("[GM] Iframe created");
-
-    // Store reference
-    window.graspableCanvas = { type: "iframe", iframe: iframe };
+    var message = document.createElement("p");
+    message.setAttribute("role", "alert");
+    message.style.padding = "1rem";
+    message.textContent =
+        "The math canvas could not be loaded. Check your internet connection, then reload the page.";
+    canvasElement.replaceChildren(message);
 }
 
 function handleGraspableEvent(event) {
@@ -212,8 +206,8 @@ window.graspableMathUtils = {
         console.log("[GM] Clearing canvas...");
         if (window.graspableCanvas) {
             try {
-                // Remove all elements from the canvas
-                var elements = window.graspableCanvas.model.elements();
+                // Remove all elements from the canvas; a copy, because each removal shortens the library's own list
+                var elements = window.graspableCanvas.model.elements().slice();
                 console.log(
                     "[GM] Found",
                     elements.length,

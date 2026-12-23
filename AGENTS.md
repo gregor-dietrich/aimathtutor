@@ -246,14 +246,14 @@ however.
     `shared/css/canvas.css`) without: their URLs are unversioned, so a hash
     would break whenever they change.
   - The script points the library's `resource_path` and server at that
-    origin, falls back to an iframe of its canvas page there when the library
-    fails to load, and the Content-Security-Policy admits scripts, styles,
-    fonts, frames and connections from it, so the workspace rests on that site
-    either way.
+    origin, and the Content-Security-Policy admits scripts, styles, fonts,
+    images and connections from it, so the workspace rests on that site either
+    way. When the library fails to load, the script shows a message in place
+    of the canvas.
   - Reopen it if graspablemath.com serves the stylesheets under versioned URLs
     (add integrity hashes), or once nothing else of the workspace loads from
-    that origin: the library, its `resource_path` assets, its server and the
-    fallback iframe. Self-hosting the library alone leaves the rest there.
+    that origin: the library, its `resource_path` assets and its server.
+    Self-hosting the library alone leaves the rest there.
 - **Appearance:** each user's design and colour mode are `users.design` and
   `users.color_mode` (`Appearance.Design`/`ColorMode`, stored as enum names).
   - `AuthService` loads them into the session at login and clears them with the
