@@ -108,11 +108,9 @@ public class AnalyticsService {
         final var matching = text == null ? this.userRepository.findAll() : this.userRepository.search(text);
         final var users = filter.startDate() == null && filter.endDate() == null ? matching
                 : this.keepActiveBetween(matching, filter.startDate(), filter.endDate());
-        if (users.isEmpty()) {
-            return List.of();
-        }
-        final var userIds = users.stream().map(user -> user.id).toList();
-        return this.buildProgressSummaries(users, this.studentSessionRepository.findByUserIdIn(userIds));
+        final var everyUser = text == null && filter.startDate() == null && filter.endDate() == null;
+        return this.buildProgressSummaries(users, everyUser ? this.studentSessionRepository.findFiltered(filter)
+                : this.studentSessionRepository.findByUserIdIn(users.stream().map(user -> user.id).toList()));
     }
 
     /** The users with a session that started in the range, in their given order. */

@@ -129,18 +129,15 @@ public class AdminExercisesView extends AbstractAdminView {
      * @return false if they are refused (warning shown); the applied filter then stays as it was
      */
     private boolean readFilters() {
-        if (!AdminFilterUtil.checkReadable(this.startDatePicker, this.endDatePicker, this.userIdField)) {
-            return false;
-        }
-        final var startDate = this.startDatePicker.getValue();
-        final var endDate = this.endDatePicker.getValue();
-        if (!AdminFilterUtil.checkDateOrder(startDate, endDate)) {
+        if (!AdminFilterUtil.checkReadable(this.startDatePicker, this.endDatePicker, this.userIdField)
+                || !AdminFilterUtil.checkDateOrder(this.startDatePicker, this.endDatePicker)) {
             return false;
         }
 
         final var userId = this.userIdField.getValue();
-        this.appliedFilter = new ExerciseFilter(this.searchField.getValue(), startDate, endDate,
-                userId == null ? null : userId.longValue(), this.publishedOnlyBox.getValue());
+        this.appliedFilter = new ExerciseFilter(this.searchField.getValue(), this.startDatePicker.getValue(),
+                this.endDatePicker.getValue(), userId == null ? null : userId.longValue(),
+                this.publishedOnlyBox.getValue());
         return true;
     }
 
@@ -208,8 +205,7 @@ public class AdminExercisesView extends AbstractAdminView {
         this.endDatePicker = dateFilterLayout.getEndDatePicker();
 
         // User ID filter
-        final var userFilterLayout =
-                new IntegerFilterLayout(ignored -> this.applyFilters(), "Enter User ID...", "Filter by User");
+        final var userFilterLayout = new IntegerFilterLayout(ignored -> this.applyFilters(), "Filter by User");
         this.userIdField = userFilterLayout.getIntegerField();
 
         searchLayout.add(this.publishedOnlyBox, dateFilterLayout, userFilterLayout);
@@ -436,8 +432,10 @@ public class AdminExercisesView extends AbstractAdminView {
     }
 
     private void bindLessonField(final ComboBox<LessonViewDto> lessonField) {
-        // Convert between LessonViewDto and lessonPublicId
-        this.binder.bind(lessonField, this::lessonOf, AdminExercisesView::applyLesson);
+        // Convert between LessonViewDto and lessonPublicId; a lesson the picker cannot show stays until one is picked
+        final var notShown = this.lessonOf(this.currentExercise) == null ? this.currentExercise.lessonPublicId : null;
+        this.binder.bind(lessonField, this::lessonOf,
+                (exercise, value) -> exercise.lessonPublicId = value == null ? notShown : value.getPublicId());
     }
 
     @Nullable
@@ -447,10 +445,6 @@ public class AdminExercisesView extends AbstractAdminView {
                     .filter(cat -> Objects.equals(cat.getPublicId(), exercise.lessonPublicId)).findFirst().orElse(null);
         }
         return null;
-    }
-
-    private static void applyLesson(final ExerciseDto exercise, @Nullable final LessonViewDto value) {
-        exercise.lessonPublicId = value != null ? value.getPublicId() : null;
     }
 
     private static TextArea createGraspableTextArea(final String label, final String placeholder, final String height,
@@ -522,7 +516,7 @@ public class AdminExercisesView extends AbstractAdminView {
 
     private void searchExercises() {
         if (this.readFilters()) {
-            this.loadSearch(this.searchButton, this.appliedQuery(), this.ifLatest(this::showExercises), LOAD_ERROR);
+            this.loadSearch(this.searchButton, this.appliedQuery(), this::showExercises, LOAD_ERROR);
         }
     }
 }

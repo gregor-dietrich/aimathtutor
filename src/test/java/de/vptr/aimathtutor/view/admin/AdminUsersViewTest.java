@@ -8,6 +8,7 @@ import static org.mockito.Mockito.when;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -16,10 +17,8 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 
 import com.vaadin.flow.component.textfield.TextField;
-import com.vaadin.flow.data.renderer.ComponentRenderer;
 
 import de.vptr.aimathtutor.component.button.DeleteButton;
-import de.vptr.aimathtutor.component.layout.ComponentTrees;
 import de.vptr.aimathtutor.dto.UserRankViewDto;
 import de.vptr.aimathtutor.dto.UserViewDto;
 import de.vptr.aimathtutor.entity.UserEntity;
@@ -79,7 +78,7 @@ class AdminUsersViewTest extends AbstractAdminListViewTest {
         assertEquals(List.of("", "needle", "needle", "needle", ""), this.asked);
     }
 
-    @SuppressWarnings({ "unchecked", "NullAway" })
+    @SuppressWarnings("NullAway")
     @Test
     @DisplayName("the ranks of a load overtaken by a search still apply to the rows of the search")
     void testRanksOfOutdatedLoadApplied() {
@@ -95,12 +94,12 @@ class AdminUsersViewTest extends AbstractAdminListViewTest {
         this.found = List.of(match);
         this.clickByName("Search Users");
         this.found = List.of();
+        final var rendered = new AtomicBoolean();
+        this.grid().getDataProvider().addDataProviderListener(_ -> rendered.set(true));
         this.held.getFirst().run();
 
         assertEquals(List.of(match), this.rows());
-        final var actions =
-                ((ComponentRenderer<?, UserViewDto>) this.<UserViewDto>grid().getColumns().getLast().getRenderer())
-                        .createComponent(match);
-        assertTrue(ComponentTrees.descendants(actions, DeleteButton.class).findFirst().orElseThrow().isEnabled());
+        assertTrue(rendered.get(), "the rows shown before the ranks arrived are rendered again");
+        assertTrue(this.rowButton(match, DeleteButton.class).isEnabled());
     }
 }

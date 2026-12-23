@@ -43,6 +43,18 @@ abstract class AbstractActivityViewTest extends AbstractAdminListViewTest {
     }
 
     @Test
+    @DisplayName("the search button is disabled while its search runs")
+    void testSearch_buttonDisabledMeanwhile() {
+        this.navigate();
+        this.holdResults = true;
+        this.clickByName(this.searchTooltip());
+        assertFalse(this.buttonByName(this.searchTooltip()).isEnabled());
+
+        this.held.getFirst().run();
+        assertTrue(this.buttonByName(this.searchTooltip()).isEnabled());
+    }
+
+    @Test
     @DisplayName("a date works alone, and Refresh keeps the filters")
     void testFilters_dateAloneAndRefresh() {
         this.navigate();

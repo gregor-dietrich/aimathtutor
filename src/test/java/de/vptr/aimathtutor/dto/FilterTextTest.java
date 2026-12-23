@@ -13,7 +13,7 @@ import org.junit.jupiter.api.Named;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
-/** The text component of the admin filter records; {@code CommentFilterTest} covers the comment one. */
+/** The text component of the admin filter records. */
 class FilterTextTest {
 
     /** Puts a text into a filter and reads it back. */
@@ -26,7 +26,8 @@ class FilterTextTest {
     static Stream<Named<TextOf>> filters() {
         return Stream.of(Named.of("ExerciseFilter", text -> new ExerciseFilter(text, null, null, null, false).text()),
                 Named.of("ActivityFilter", text -> new ActivityFilter(text, null, null).text()),
-                Named.of("UserGroupFilter", text -> new UserGroupFilter(text, null).name()));
+                Named.of("UserGroupFilter", text -> new UserGroupFilter(text, null).name()),
+                Named.of("CommentFilter", text -> new CommentFilter(text, null, null, null, null, null, 0).text()));
     }
 
     @ParameterizedTest

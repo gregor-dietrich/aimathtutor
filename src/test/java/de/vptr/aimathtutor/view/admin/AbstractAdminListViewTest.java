@@ -123,10 +123,14 @@ abstract class AbstractAdminListViewTest {
         return ComponentTrees.descendants(this.view(), type).findFirst().orElseThrow();
     }
 
-    /** Clicks the icon button with this accessible name. */
+    /** The icon button with this accessible name. */
+    Button buttonByName(final String name) {
+        return ComponentTrees.descendants(this.view(), Button.class)
+                .filter(b -> name.equals(b.getElement().getAttribute("aria-label"))).findFirst().orElseThrow();
+    }
+
     void clickByName(final String name) {
-        ComponentTrees.descendants(this.view(), Button.class)
-                .filter(b -> name.equals(b.getElement().getAttribute("aria-label"))).findFirst().orElseThrow().click();
+        this.buttonByName(name).click();
     }
 
     /** Clicks the button with this text. */
@@ -148,12 +152,18 @@ abstract class AbstractAdminListViewTest {
         return this.<T>grid().getListDataView().getItems().toList();
     }
 
-    /** Confirms the deletion of a row through the delete button of its action column, the last one. */
-    @SuppressWarnings({ "unchecked", "NullAway" })
-    <T> void delete(final T row) {
+    /** The button of this type in a row's action column, the last one. */
+    @SuppressWarnings("unchecked")
+    <T, B extends Button> B rowButton(final T row, final Class<B> type) {
         final var actions =
                 ((ComponentRenderer<?, T>) this.<T>grid().getColumns().getLast().getRenderer()).createComponent(row);
-        final var button = ComponentTrees.descendants(actions, DeleteButton.class).findFirst().orElseThrow();
+        return ComponentTrees.descendants(actions, type).findFirst().orElseThrow();
+    }
+
+    /** Confirms the deletion of a row through its delete button. */
+    @SuppressWarnings({ "unchecked", "NullAway" })
+    <T> void delete(final T row) {
+        final var button = this.rowButton(row, DeleteButton.class);
         final var confirmed = new ArrayList<ComponentEventListener<ConfirmEvent>>();
 
         // The confirmation dialog needs a UI to open; take its action instead

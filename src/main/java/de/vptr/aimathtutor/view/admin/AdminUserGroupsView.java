@@ -126,14 +126,10 @@ public class AdminUserGroupsView extends AbstractAdminView {
         return () -> this.groupService.findGroups(credentials, filter);
     }
 
-    private void showGroups(final List<UserGroupViewDto> groups) {
-        this.grid.setItems(groups);
-    }
-
     /** Loads the last applied filter again, without reading the fields. */
     private void reloadGroups() {
         LOG.info("Starting async group loading");
-        AsyncDataLoader.load(this.appliedQuery(), this, this.ifLatest(this::showGroups), LOAD_ERROR);
+        AsyncDataLoader.load(this.appliedQuery(), this, this.ifLatest(this.grid::setItems), LOAD_ERROR);
     }
 
     /**
@@ -166,6 +162,7 @@ public class AdminUserGroupsView extends AbstractAdminView {
         userFilterLayout.setSpacing(true);
         final var userPublicIdInput = new TextField();
         userPublicIdInput.setPlaceholder("Enter User Public ID...");
+        userPublicIdInput.setAriaLabel("User Public ID");
         userPublicIdInput.setWidth("200px");
         userPublicIdInput.setPattern("^[0-7][0-9A-HJKMNP-TV-Z]{25}$");
         userPublicIdInput.setErrorMessage("Invalid ULID format");
@@ -288,7 +285,7 @@ public class AdminUserGroupsView extends AbstractAdminView {
 
     private void searchGroups() {
         if (this.readFilters()) {
-            this.loadSearch(this.searchButton, this.appliedQuery(), this.ifLatest(this::showGroups), LOAD_ERROR);
+            this.loadSearch(this.searchButton, this.appliedQuery(), this.grid::setItems, LOAD_ERROR);
         }
     }
 
@@ -370,8 +367,11 @@ public class AdminUserGroupsView extends AbstractAdminView {
                     .filter(user -> !memberPublicIds.contains(user.publicId)).toList();
             return new GroupMembers(members, available);
         }, this, result -> {
-            this.userGrid.setItems(result.members());
-            this.availableUsersCombo.setItems(result.available());
+            // The dialog may show another group by now
+            if (Objects.equals(groupPublicId, this.selectedGroup.publicId)) {
+                this.userGrid.setItems(result.members());
+                this.availableUsersCombo.setItems(result.available());
+            }
             afterLoad.run();
         }, "Failed to load group members. Please try again.");
     }

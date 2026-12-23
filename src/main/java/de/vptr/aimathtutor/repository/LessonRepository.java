@@ -87,8 +87,8 @@ public class LessonRepository extends AbstractRepository {
             return this.findAllOrdered();
         }
         final var pattern = SearchPatternUtil.containsPattern(searchTerm.trim());
-        final TypedQuery<LessonEntity> q = this.em
-                .createQuery("FROM LessonEntity WHERE LOWER(name) LIKE LOWER(:s) ESCAPE '!'", LessonEntity.class);
+        final TypedQuery<LessonEntity> q = this.em.createQuery(
+                "FROM LessonEntity WHERE LOWER(name) LIKE LOWER(:s) ESCAPE '!' ORDER BY id DESC", LessonEntity.class);
         q.setParameter("s", pattern);
         return q.getResultList();
     }

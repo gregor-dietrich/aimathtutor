@@ -58,6 +58,7 @@ import de.vptr.aimathtutor.view.UserSettingsView;
 @SuppressWarnings("NullAway")
 public class AdminUsersView extends AbstractAdminView {
     private static final Logger LOG = Logger.getLogger(AdminUsersView.class);
+    private static final String LOAD_ERROR = "Failed to load users. Please try again.";
 
     @Inject
     private transient UserService userService;
@@ -120,8 +121,7 @@ public class AdminUsersView extends AbstractAdminView {
     /** Loads the users of the applied search again, without reading the field. */
     private void reloadUsers() {
         LOG.info("Starting async user loading");
-        AsyncDataLoader.load(this.appliedQuery(), this, this.ifLatest(this::showUsers),
-                "Failed to load users. Please try again.");
+        AsyncDataLoader.load(this.appliedQuery(), this, this.ifLatest(this::showUsers), LOAD_ERROR);
     }
 
     /** The page's data: every rank, for the rank picker and the rows' ceiling, and the users of the applied search. */
@@ -145,7 +145,7 @@ public class AdminUsersView extends AbstractAdminView {
                     show.accept(result.users());
                     // A later load may have shown its rows before these ranks arrived
                     this.grid.getDataProvider().refreshAll();
-                }, "Failed to load users. Please try again.");
+                }, LOAD_ERROR);
     }
 
     /**
@@ -514,7 +514,6 @@ public class AdminUsersView extends AbstractAdminView {
 
     private void searchUsers() {
         this.appliedSearch = this.searchField.getValue();
-        this.loadSearch(this.searchButton, this.appliedQuery(), this.ifLatest(this::showUsers),
-                "An error occurred while searching users. Please try again.");
+        this.loadSearch(this.searchButton, this.appliedQuery(), this::showUsers, LOAD_ERROR);
     }
 }

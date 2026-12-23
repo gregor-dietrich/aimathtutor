@@ -240,8 +240,9 @@ public abstract class AbstractAdminView extends VerticalLayout implements Before
     }
 
     /**
-     * Runs a search through {@link AsyncDataLoader}, with the search button disabled and labelled "Searching..." until
-     * the search succeeds or fails, then restores the button's own label.
+     * Runs a search of the view's list through {@link AsyncDataLoader}, with the search button disabled and labelled
+     * "Searching..." until the search succeeds or fails, then restores the button's own label. A result is dropped once
+     * a later load of the list has started; see {@link #ifLatest}.
      *
      * @param <T>
      *            the search result type
@@ -263,9 +264,10 @@ public abstract class AbstractAdminView extends VerticalLayout implements Before
             searchButton.setEnabled(true);
             searchButton.setText(label);
         };
+        final var show = this.ifLatest(onSuccess);
         AsyncDataLoader.load(search, this, result -> {
             reset.run();
-            onSuccess.accept(result);
+            show.accept(result);
         }, reset, errorMessage);
     }
 }

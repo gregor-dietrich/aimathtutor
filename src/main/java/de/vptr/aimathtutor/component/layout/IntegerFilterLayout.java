@@ -15,27 +15,24 @@ import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
  */
 public class IntegerFilterLayout extends HorizontalLayout {
 
-    private static final String DEFAULT_WIDTH = "150px";
-
     private final IntegerField integerField;
 
     /**
-     * Constructs an IntegerFilterLayout with the specified parameters.
+     * Constructs an IntegerFilterLayout.
+     *
+     * @param filterAction
+     *            the action to perform when the filter button is clicked
+     * @param label
+     *            the label of the field, also the tooltip of the button
      */
-    public IntegerFilterLayout(final ComponentEventListener<ClickEvent<Button>> filterAction, final String tooltipText,
-            final String fieldLabel, final String fieldWidth) {
+    public IntegerFilterLayout(final ComponentEventListener<ClickEvent<Button>> filterAction, final String label) {
         this.setAlignItems(Alignment.END);
         this.setSpacing(true);
 
-        this.integerField = new IntegerField(fieldLabel);
-        this.integerField.setWidth(fieldWidth);
+        this.integerField = new IntegerField(label);
+        this.integerField.setWidth("150px");
 
-        this.add(this.integerField, new FilterButton(filterAction, tooltipText));
-    }
-
-    public IntegerFilterLayout(final ComponentEventListener<ClickEvent<Button>> filterAction, final String tooltipText,
-            final String fieldLabel) {
-        this(filterAction, tooltipText, fieldLabel, DEFAULT_WIDTH);
+        this.add(this.integerField, new FilterButton(filterAction, label));
     }
 
     /**

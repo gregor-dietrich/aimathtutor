@@ -48,6 +48,7 @@ import de.vptr.aimathtutor.util.NotificationUtil;
 class AdminCommentsViewTest extends AbstractAdminListViewTest {
 
     private static final CommentFilter NO_CONDITION = new CommentFilter(null, null, null, null, null, null, 0);
+
     @Mock
     private CommentService commentService;
 
@@ -85,7 +86,7 @@ class AdminCommentsViewTest extends AbstractAdminListViewTest {
     @Test
     @DisplayName("the first load asks for no condition, and the status filter starts empty")
     void testLoadData_noCondition() {
-        this.navigate(Map.of());
+        this.navigate();
 
         assertNull(this.statusSelect().getValue());
         assertEquals(List.of(NO_CONDITION), this.asked);
@@ -94,7 +95,7 @@ class AdminCommentsViewTest extends AbstractAdminListViewTest {
     @Test
     @DisplayName("a chosen status and a search text apply together, and clearing the status keeps the text")
     void testFilters_applyTogether() {
-        this.navigate(Map.of());
+        this.navigate();
 
         this.find(TextField.class, "Search").setValue("needle");
         this.statusSelect().setValue(CommentStatus.HIDDEN);
@@ -108,15 +109,15 @@ class AdminCommentsViewTest extends AbstractAdminListViewTest {
     @Test
     @DisplayName("every field reaches the filter, and a date works alone")
     void testFilters_everyField() {
-        this.navigate(Map.of());
+        this.navigate();
         final var day = LocalDate.of(2026, 3, 10);
 
         this.find(IntegerField.class, "Filter by User").setValue(3);
-        this.clickByName("Enter User ID...");
+        this.clickByName("Filter by User");
         assertEquals(new CommentFilter(null, null, null, 3L, null, null, 0), this.asked.getLast());
 
         this.find(IntegerField.class, "Filter by Exercise").setValue(4);
-        this.clickByName("Enter Exercise ID...");
+        this.clickByName("Filter by Exercise");
         assertEquals(new CommentFilter(null, null, null, 3L, 4L, null, 0), this.asked.getLast());
 
         this.find(DatePicker.class, "End Date").setValue(day);
@@ -133,7 +134,7 @@ class AdminCommentsViewTest extends AbstractAdminListViewTest {
     @Test
     @DisplayName("the search button and clearing the search text apply the fields")
     void testSearch_buttonAndClear() {
-        this.navigate(Map.of());
+        this.navigate();
         this.statusSelect().setValue(CommentStatus.DELETED);
         final var search = this.find(TextField.class, "Search");
 
@@ -149,7 +150,7 @@ class AdminCommentsViewTest extends AbstractAdminListViewTest {
     @Test
     @DisplayName("Refresh keeps the filters")
     void testRefresh_keepsFilters() {
-        this.navigate(Map.of());
+        this.navigate();
         this.statusSelect().setValue(CommentStatus.HIDDEN);
         this.asked.clear();
 
@@ -161,7 +162,7 @@ class AdminCommentsViewTest extends AbstractAdminListViewTest {
     @Test
     @DisplayName("Refresh applies the fields as they are, also a value typed since the last filter")
     void testRefresh_appliesTypedValue() {
-        this.navigate(Map.of());
+        this.navigate();
         this.statusSelect().setValue(CommentStatus.HIDDEN);
         this.find(IntegerField.class, "Filter by User").setValue(3);
         this.asked.clear();
@@ -174,7 +175,7 @@ class AdminCommentsViewTest extends AbstractAdminListViewTest {
     @Test
     @DisplayName("a negative flag count loads nothing and warns")
     void testFilters_negativeFlagsRefused() {
-        this.navigate(Map.of());
+        this.navigate();
         this.asked.clear();
 
         this.find(IntegerField.class, "Min Flags (0+)").setValue(-1);
@@ -187,7 +188,7 @@ class AdminCommentsViewTest extends AbstractAdminListViewTest {
     @ValueSource(strings = { "Start Date", "End Date", "Filter by User", "Filter by Exercise", "Min Flags (0+)" })
     @DisplayName("a field whose text cannot be read loads nothing and warns")
     void testFilters_unreadableFieldRefused(final String label) {
-        this.navigate(Map.of());
+        this.navigate();
         this.asked.clear();
         // What the server sees of such a text: no value, and the field marked invalid
         ((HasValidation) this.find(Component.class, label)).setInvalid(true);
@@ -201,7 +202,7 @@ class AdminCommentsViewTest extends AbstractAdminListViewTest {
     @Test
     @DisplayName("emptying an unreadable flag count, which changes no value, drops the flag condition")
     void testFilters_unreadableFlagsEmptied() {
-        this.navigate(Map.of());
+        this.navigate();
         final var flags = this.find(IntegerField.class, "Min Flags (0+)");
         flags.setValue(2);
         // The text became unreadable: the value goes, and the field is marked invalid first
@@ -221,7 +222,7 @@ class AdminCommentsViewTest extends AbstractAdminListViewTest {
     @Test
     @DisplayName("a start date after the end date loads nothing and warns")
     void testFilters_reversedDatesRefused() {
-        this.navigate(Map.of());
+        this.navigate();
         this.asked.clear();
         this.find(DatePicker.class, "Start Date").setValue(LocalDate.of(2026, 3, 11));
         this.find(DatePicker.class, "End Date").setValue(LocalDate.of(2026, 3, 10));
@@ -235,7 +236,7 @@ class AdminCommentsViewTest extends AbstractAdminListViewTest {
     @Test
     @DisplayName("a write reloads with the last applied filter, not with a value typed since")
     void testDelete_reloadsWithAppliedFilter() {
-        this.navigate(Map.of());
+        this.navigate();
         this.statusSelect().setValue(CommentStatus.HIDDEN);
         this.find(IntegerField.class, "Filter by User").setValue(3);
         this.asked.clear();
@@ -276,7 +277,7 @@ class AdminCommentsViewTest extends AbstractAdminListViewTest {
     @DisplayName("an exercise found only after a later navigation does not filter that page")
     void testExerciseParameter_lateLookupIgnored() {
         when(this.exerciseService.findByPublicId("abc")).thenAnswer(_ -> {
-            this.navigate(Map.of());
+            this.navigate();
             return exercise42();
         });
 
@@ -291,7 +292,7 @@ class AdminCommentsViewTest extends AbstractAdminListViewTest {
     void testExerciseParameter_idEnteredMeanwhileKept() {
         when(this.exerciseService.findByPublicId("abc")).thenAnswer(_ -> {
             this.find(IntegerField.class, "Filter by Exercise").setValue(7);
-            this.clickByName("Enter Exercise ID...");
+            this.clickByName("Filter by Exercise");
             return exercise42();
         });
 
@@ -312,7 +313,7 @@ class AdminCommentsViewTest extends AbstractAdminListViewTest {
         assertEquals(42, this.find(IntegerField.class, "Filter by Exercise").getValue());
         assertEquals(List.of(new CommentFilter(null, null, null, null, 42L, null, 0)), this.asked);
 
-        this.navigate(Map.of());
+        this.navigate();
 
         assertNull(this.find(IntegerField.class, "Filter by Exercise").getValue());
         assertEquals(NO_CONDITION, this.asked.getLast());

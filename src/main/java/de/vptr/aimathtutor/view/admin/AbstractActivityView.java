@@ -2,6 +2,7 @@ package de.vptr.aimathtutor.view.admin;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Supplier;
 
 import jakarta.annotation.Nullable;
 import jakarta.inject.Inject;
@@ -93,7 +94,8 @@ public abstract class AbstractActivityView<T> extends AbstractAdminView {
     protected void buildUi() {
         this.removeAll();
 
-        final var filters = new ActivityFilterLayout(this.searchPlaceholder, this.searchTooltip, this::applyFilters);
+        final var filters = new ActivityFilterLayout(this.searchPlaceholder, this.searchTooltip, this::searchActivity,
+                this::applyFilters);
         final var rows = this.createGrid();
         rows.addThemeVariants(GridVariant.ROW_STRIPES);
         rows.setSizeFull();
@@ -106,12 +108,26 @@ public abstract class AbstractActivityView<T> extends AbstractAdminView {
 
     /** Loads what meets the conditions of all filled filter fields. */
     private void applyFilters() {
-        final var filter = Objects.requireNonNull(this.filterLayout).readFilter();
-        if (filter == null) {
-            return;
+        final var query = this.readQuery();
+        if (query != null) {
+            AsyncDataLoader.load(query, this, this.ifLatest(Objects.requireNonNull(this.grid)::setItems),
+                    this.loadError);
         }
+    }
+
+    private void searchActivity() {
+        final var query = this.readQuery();
+        if (query != null) {
+            this.loadSearch(Objects.requireNonNull(this.filterLayout).getButton(), query,
+                    Objects.requireNonNull(this.grid)::setItems, this.loadError);
+        }
+    }
+
+    /** The query for the filled filter fields, or null if they are refused (warning shown). */
+    @Nullable
+    private Supplier<List<T>> readQuery() {
+        final var filter = Objects.requireNonNull(this.filterLayout).readFilter();
         final var credentials = this.authService.currentSessionCredentials();
-        AsyncDataLoader.load(() -> this.query(credentials, filter), this,
-                this.ifLatest(Objects.requireNonNull(this.grid)::setItems), this.loadError);
+        return filter == null ? null : () -> this.query(credentials, filter);
     }
 }

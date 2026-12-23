@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mockConstruction;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.time.LocalDate;
@@ -14,9 +16,11 @@ import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 
+import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.checkbox.Checkbox;
 import com.vaadin.flow.component.datepicker.DatePicker;
@@ -24,7 +28,10 @@ import com.vaadin.flow.component.textfield.IntegerField;
 import com.vaadin.flow.component.textfield.TextField;
 
 import de.vptr.aimathtutor.component.CutListNote;
+import de.vptr.aimathtutor.component.button.EditButton;
+import de.vptr.aimathtutor.component.dialog.FormDialog;
 import de.vptr.aimathtutor.component.layout.ComponentTrees;
+import de.vptr.aimathtutor.dto.ExerciseDto;
 import de.vptr.aimathtutor.dto.ExerciseFilter;
 import de.vptr.aimathtutor.dto.ExerciseViewDto;
 import de.vptr.aimathtutor.dto.LimitedList;
@@ -88,7 +95,7 @@ class AdminExercisesViewTest extends AbstractAdminListViewTest {
 
         this.clickByName("Search Exercises");
         this.clickByName("Filter by Date");
-        this.clickByName("Enter User ID...");
+        this.clickByName("Filter by User");
         assertEquals(List.of(all, all, all), this.asked.subList(2, 5));
     }
 
@@ -130,6 +137,30 @@ class AdminExercisesViewTest extends AbstractAdminListViewTest {
         assertEquals(List.of(new ExerciseFilter(null, null, null, null, true)), this.asked);
     }
 
+    @SuppressWarnings("NullAway")
+    @Test
+    @DisplayName("saving an exercise keeps a lesson that the picker cannot show")
+    void testSave_keepsLessonMissingFromPicker() {
+        final var row = exercise("edited");
+        row.title = "Title";
+        row.content = "Content";
+        row.lessonPublicId = "lesson";
+        final var form = ArgumentCaptor.forClass(Component.class);
+        // The dialog needs a UI to open; take its form instead
+        try (var dialogs = mockConstruction(FormDialog.class)) {
+            this.navigate();
+            this.rowButton(row, EditButton.class).click();
+            verify(dialogs.constructed().getFirst()).add(form.capture());
+        }
+
+        ComponentTrees.descendants(form.getValue(), Button.class).filter(b -> "Save".equals(b.getText())).findFirst()
+                .orElseThrow().click();
+
+        final var saved = ArgumentCaptor.forClass(ExerciseDto.class);
+        verify(this.exerciseService).updateExercise(eq("edited"), saved.capture());
+        assertEquals("lesson", saved.getValue().lessonPublicId);
+    }
+
     @Test
     @DisplayName("the note shows for a cut list only")
     void testCutNote() {
@@ -148,9 +179,7 @@ class AdminExercisesViewTest extends AbstractAdminListViewTest {
     @DisplayName("a result that arrives after a later load is dropped, and the search button restored")
     void testOutdatedResultDropped() {
         this.navigate();
-        final var search = ComponentTrees.descendants(this.view, Button.class)
-                .filter(b -> "Search Exercises".equals(b.getElement().getAttribute("aria-label"))).findFirst()
-                .orElseThrow();
+        final var search = this.buttonByName("Search Exercises");
         this.find(TextField.class, "Search").setValue("needle");
         this.found = new LimitedList<>(List.of(exercise("old")), true);
         this.holdResults = true;

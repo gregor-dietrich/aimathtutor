@@ -48,6 +48,7 @@ import de.vptr.aimathtutor.util.ServiceRejectionUtil;
 public class AdminUserRanksView extends AbstractAdminView {
 
     private static final Logger LOG = Logger.getLogger(AdminUserRanksView.class);
+    private static final String LOAD_ERROR = "Failed to load ranks. Please try again.";
 
     private Grid<UserRankViewDto> grid;
     private TextField searchField;
@@ -86,15 +87,10 @@ public class AdminUserRanksView extends AbstractAdminView {
         return () -> this.userRankService.searchRanks(credentials, search);
     }
 
-    private void showRanks(final List<UserRankViewDto> ranks) {
-        this.grid.setItems(ranks);
-    }
-
     /** Loads the ranks of the applied search again, without reading the field. */
     private void reloadRanks() {
         LOG.info("Starting async rank loading");
-        AsyncDataLoader.load(this.appliedQuery(), this, this.ifLatest(this::showRanks),
-                "Failed to load ranks. Please try again.");
+        AsyncDataLoader.load(this.appliedQuery(), this, this.ifLatest(this.grid::setItems), LOAD_ERROR);
     }
 
     /**
@@ -321,7 +317,6 @@ public class AdminUserRanksView extends AbstractAdminView {
 
     private void searchRanks() {
         this.appliedSearch = this.searchField.getValue();
-        this.loadSearch(this.searchButton, this.appliedQuery(), this.ifLatest(this::showRanks),
-                "Failed to search ranks. Please try again.");
+        this.loadSearch(this.searchButton, this.appliedQuery(), this.grid::setItems, LOAD_ERROR);
     }
 }

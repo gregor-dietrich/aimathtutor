@@ -52,6 +52,7 @@ import de.vptr.aimathtutor.util.ServiceRejectionUtil;
 @SuppressWarnings("NullAway")
 public class AdminLessonsView extends AbstractAdminView {
     private static final Logger LOG = Logger.getLogger(AdminLessonsView.class);
+    private static final String LOAD_ERROR = "Failed to load lessons. Please try again.";
 
     @Inject
     private transient LessonService lessonService;
@@ -109,8 +110,7 @@ public class AdminLessonsView extends AbstractAdminView {
     /** Loads the lessons again with the applied search, without reading the field. */
     private void reloadLessons() {
         LOG.info("Loading lessons");
-        AsyncDataLoader.load(this.appliedQuery(), this, this.ifLatest(this::showLessons),
-                "Failed to load lessons. Please try again.");
+        AsyncDataLoader.load(this.appliedQuery(), this, this.ifLatest(this::showLessons), LOAD_ERROR);
     }
 
     /**
@@ -419,7 +419,6 @@ public class AdminLessonsView extends AbstractAdminView {
 
     private void searchLessons() {
         this.appliedSearch = this.searchField.getValue().trim();
-        this.loadSearch(this.searchButton, this.appliedQuery(), this.ifLatest(this::showLessons),
-                "An error occurred while searching lessons. Please try again.");
+        this.loadSearch(this.searchButton, this.appliedQuery(), this::showLessons, LOAD_ERROR);
     }
 }

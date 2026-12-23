@@ -89,6 +89,15 @@ public class LessonRepositoryIT {
 
     @Test
     @TestTransaction
+    public void testSearch_newestFirst() {
+        final LessonEntity older = this.createLesson("Zqx older");
+        final LessonEntity newer = this.createLesson("Zqx newer");
+
+        Assertions.assertEquals(List.of(newer, older), this.lessonRepository.search("zqx"));
+    }
+
+    @Test
+    @TestTransaction
     @SuppressWarnings("NullAway")
     public void testSearch_nullReturnsAll() {
         this.createLesson("Statistics");

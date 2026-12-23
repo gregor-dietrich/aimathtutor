@@ -23,11 +23,14 @@ public final class ActivityFilterLayout extends SearchLayout {
      *            the placeholder of the search field
      * @param searchTooltip
      *            the tooltip of the search button
+     * @param onSearch
+     *            run by the search button and Enter
      * @param onApply
-     *            run whenever the filters shall be applied
+     *            run by every other control that applies the filters
      */
-    public ActivityFilterLayout(final String placeholder, final String searchTooltip, final Runnable onApply) {
-        super(onApply, ignored -> onApply.run(), placeholder, searchTooltip);
+    public ActivityFilterLayout(final String placeholder, final String searchTooltip, final Runnable onSearch,
+            final Runnable onApply) {
+        super(onApply, ignored -> onSearch.run(), placeholder, searchTooltip);
 
         final var dateFilterLayout = new DateFilterLayout(ignored -> onApply.run());
         this.startDatePicker = dateFilterLayout.getStartDatePicker();
@@ -43,13 +46,11 @@ public final class ActivityFilterLayout extends SearchLayout {
      */
     @Nullable
     public ActivityFilter readFilter() {
-        if (!AdminFilterUtil.checkReadable(this.startDatePicker, this.endDatePicker)) {
-            return null;
-        }
-        final var startDate = this.startDatePicker.getValue();
-        final var endDate = this.endDatePicker.getValue();
-        return AdminFilterUtil.checkDateOrder(startDate, endDate)
-                ? new ActivityFilter(this.getTextfield().getValue(), startDate, endDate) : null;
+        return AdminFilterUtil.checkReadable(this.startDatePicker, this.endDatePicker)
+                && AdminFilterUtil.checkDateOrder(this.startDatePicker, this.endDatePicker)
+                        ? new ActivityFilter(this.getTextfield().getValue(), this.startDatePicker.getValue(),
+                                this.endDatePicker.getValue())
+                        : null;
     }
 
     private void reset(final Runnable onApply) {

@@ -1,11 +1,9 @@
 package de.vptr.aimathtutor.util;
 
-import java.time.LocalDate;
 import java.util.Arrays;
 
-import jakarta.annotation.Nullable;
-
 import com.vaadin.flow.component.HasValidation;
+import com.vaadin.flow.component.datepicker.DatePicker;
 
 /**
  * Utilities for admin view filter operations.
@@ -32,15 +30,17 @@ public final class AdminFilterUtil {
     }
 
     /**
-     * Checks that a date range does not end before it starts; a missing date leaves that end open.
+     * Checks that a date range does not end before it starts; an empty picker leaves that end open.
      *
-     * @param startDate
-     *            the first day, or null
-     * @param endDate
-     *            the last day, or null
+     * @param startDatePicker
+     *            holds the first day
+     * @param endDatePicker
+     *            holds the last day
      * @return false if the start date is after the end date (warning shown)
      */
-    public static boolean checkDateOrder(@Nullable final LocalDate startDate, @Nullable final LocalDate endDate) {
+    public static boolean checkDateOrder(final DatePicker startDatePicker, final DatePicker endDatePicker) {
+        final var startDate = startDatePicker.getValue();
+        final var endDate = endDatePicker.getValue();
         if (startDate != null && endDate != null && startDate.isAfter(endDate)) {
             NotificationUtil.showWarning("Start date must not be after end date");
             return false;

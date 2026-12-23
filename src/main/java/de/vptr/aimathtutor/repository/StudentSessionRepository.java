@@ -60,9 +60,8 @@ public class StudentSessionRepository extends AbstractRepository {
             final ActivityFilter filter, final Expression<String> pattern, final Expression<String> javaPattern) {
         final var conditions = new ArrayList<Predicate>();
         if (filter.text() != null) {
-            // Explicit left joins: navigating the path would join inner and drop rows before the OR applies
-            final var username = cb.lower(root.join("user", JoinType.LEFT).get("username"));
-            final var title = cb.lower(root.join("exercise", JoinType.LEFT).get("title"));
+            final var username = cb.lower(root.get("user").get("username"));
+            final var title = cb.lower(root.get("exercise").get("title"));
             conditions.add(cb.or(cb.like(username, cb.lower(pattern), SearchPatternUtil.ESCAPE_CHAR),
                     cb.like(username, javaPattern, SearchPatternUtil.ESCAPE_CHAR),
                     cb.like(title, cb.lower(pattern), SearchPatternUtil.ESCAPE_CHAR)));

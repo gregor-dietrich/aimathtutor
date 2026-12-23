@@ -162,18 +162,14 @@ public class AdminCommentsView extends AbstractAdminView {
      */
     private boolean readFilters() {
         if (!AdminFilterUtil.checkReadable(this.startDatePicker, this.endDatePicker, this.userIdField,
-                this.exerciseIdField, this.flagsFilterField)) {
-            return false;
-        }
-        final var startDate = this.startDatePicker.getValue();
-        final var endDate = this.endDatePicker.getValue();
-        if (!AdminFilterUtil.checkDateOrder(startDate, endDate)) {
+                this.exerciseIdField, this.flagsFilterField)
+                || !AdminFilterUtil.checkDateOrder(this.startDatePicker, this.endDatePicker)) {
             return false;
         }
 
-        this.appliedFilter = new CommentFilter(this.searchField.getValue(), startDate, endDate, toId(this.userIdField),
-                toId(this.exerciseIdField), this.statusFilterSelect.getValue(),
-                Objects.requireNonNullElse(this.flagsFilterField.getValue(), 0));
+        this.appliedFilter = new CommentFilter(this.searchField.getValue(), this.startDatePicker.getValue(),
+                this.endDatePicker.getValue(), toId(this.userIdField), toId(this.exerciseIdField),
+                this.statusFilterSelect.getValue(), Objects.requireNonNullElse(this.flagsFilterField.getValue(), 0));
         return true;
     }
 
@@ -230,13 +226,11 @@ public class AdminCommentsView extends AbstractAdminView {
         this.endDatePicker = dateFilterLayout.getEndDatePicker();
 
         // User ID filter
-        final var userFilterLayout =
-                new IntegerFilterLayout(ignored -> this.applyFilters(), "Enter User ID...", "Filter by User");
+        final var userFilterLayout = new IntegerFilterLayout(ignored -> this.applyFilters(), "Filter by User");
         this.userIdField = userFilterLayout.getIntegerField();
 
         // Exercise ID filter
-        final var exerciseFilterLayout =
-                new IntegerFilterLayout(ignored -> this.applyFilters(), "Enter Exercise ID...", "Filter by Exercise");
+        final var exerciseFilterLayout = new IntegerFilterLayout(ignored -> this.applyFilters(), "Filter by Exercise");
         this.exerciseIdField = exerciseFilterLayout.getIntegerField();
 
         // Status filter; empty lists every status
@@ -446,7 +440,7 @@ public class AdminCommentsView extends AbstractAdminView {
 
     private void searchComments() {
         if (this.readFilters()) {
-            this.loadSearch(this.searchButton, this.appliedQuery(), this.ifLatest(this::showComments), LOAD_ERROR);
+            this.loadSearch(this.searchButton, this.appliedQuery(), this::showComments, LOAD_ERROR);
         }
     }
 

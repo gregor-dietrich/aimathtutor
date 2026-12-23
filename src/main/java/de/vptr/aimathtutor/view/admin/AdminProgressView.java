@@ -27,7 +27,7 @@ public class AdminProgressView extends AbstractActivityView<StudentProgressSumma
      */
     public AdminProgressView() {
         super("Student Progress", "Search by username or full email...", "Search Students",
-                "Failed to load progress data");
+                "Failed to load progress data. Please try again.");
     }
 
     @Override

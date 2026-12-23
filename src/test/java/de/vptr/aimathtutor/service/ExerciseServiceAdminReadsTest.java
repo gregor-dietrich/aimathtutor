@@ -8,18 +8,14 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
 import java.util.Collections;
-import java.util.function.Consumer;
-import java.util.stream.Stream;
 
 import jakarta.inject.Inject;
 import jakarta.validation.ValidationException;
 
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Named;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import org.junit.jupiter.params.provider.MethodSource;
 
 import de.vptr.aimathtutor.dto.ExerciseFilter;
 import de.vptr.aimathtutor.dto.SessionCredentials;
@@ -40,6 +36,7 @@ class ExerciseServiceAdminReadsTest {
     // (the guard itself is tested in PermissionServiceTest)
     private static final SessionCredentials CREDENTIALS =
             new SessionCredentials("admin-public-id", "stamp", "session-key");
+    private static final ExerciseFilter NO_CONDITION = new ExerciseFilter(null, null, null, null, false);
 
     @Inject
     private ExerciseService exerciseService;
@@ -50,35 +47,24 @@ class ExerciseServiceAdminReadsTest {
     @InjectSpy
     private ExerciseRepository exerciseRepository;
 
-    private static Named<Consumer<ExerciseService>> read(final String name, final Consumer<ExerciseService> call) {
-        return Named.of(name, call);
-    }
-
-    /** Every guarded admin read, called once. */
-    static Stream<Named<Consumer<ExerciseService>>> guardedReads() {
-        return Stream.of(read("findExercises",
-                s -> s.findExercises(CREDENTIALS, new ExerciseFilter(null, null, null, null, false))));
-    }
-
-    @ParameterizedTest
-    @MethodSource("guardedReads")
+    @Test
     @DisplayName("An admin exercise read requires the administration view exactly once")
     @TestTransaction
-    void shouldRequireAdminViewOnce(final Consumer<ExerciseService> call) {
-        call.accept(this.exerciseService);
+    void shouldRequireAdminViewOnce() {
+        this.exerciseService.findExercises(CREDENTIALS, NO_CONDITION);
 
         verify(this.permissionService).requireAdminView(CREDENTIALS);
     }
 
-    @ParameterizedTest
-    @MethodSource("guardedReads")
+    @Test
     @DisplayName("An admin exercise read propagates the refusal before it queries exercises")
     @TestTransaction
-    void shouldPropagateAdminViewRefusal(final Consumer<ExerciseService> call) {
+    void shouldPropagateAdminViewRefusal() {
         doThrow(new PermissionDeniedException("view the administration")).when(this.permissionService)
                 .requireAdminView(CREDENTIALS);
 
-        assertThrows(PermissionDeniedException.class, () -> call.accept(this.exerciseService));
+        assertThrows(PermissionDeniedException.class,
+                () -> this.exerciseService.findExercises(CREDENTIALS, NO_CONDITION));
         verifyNoInteractions(this.exerciseRepository);
     }
 
@@ -87,11 +73,10 @@ class ExerciseServiceAdminReadsTest {
     @DisplayName("The filtered exercise read keeps 500 exercises and reports whether more matched")
     @TestTransaction
     void shouldCutFilteredExercisesAtLimit(final int matches, final boolean cut) {
-        final var filter = new ExerciseFilter(null, null, null, null, false);
-        doReturn(Collections.nCopies(matches, new ExerciseEntity())).when(this.exerciseRepository).findFiltered(filter,
-                501);
+        doReturn(Collections.nCopies(matches, new ExerciseEntity())).when(this.exerciseRepository)
+                .findFiltered(NO_CONDITION, 501);
 
-        final var found = this.exerciseService.findExercises(CREDENTIALS, filter);
+        final var found = this.exerciseService.findExercises(CREDENTIALS, NO_CONDITION);
 
         assertEquals(500, found.items().size());
         assertEquals(cut, found.cut());
@@ -104,7 +89,6 @@ class ExerciseServiceAdminReadsTest {
         doThrow(new ValidationException(AppConstants.SESSION_ENDED_MESSAGE)).when(this.permissionService)
                 .requireAdminView(CREDENTIALS);
 
-        assertThrows(ValidationException.class, () -> this.exerciseService.findExercises(CREDENTIALS,
-                new ExerciseFilter(null, null, null, null, false)));
+        assertThrows(ValidationException.class, () -> this.exerciseService.findExercises(CREDENTIALS, NO_CONDITION));
     }
 }

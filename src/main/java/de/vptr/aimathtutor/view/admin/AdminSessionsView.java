@@ -28,7 +28,8 @@ public class AdminSessionsView extends AbstractActivityView<StudentSessionViewDt
      * Constructs the AdminSessionsView.
      */
     public AdminSessionsView() {
-        super("Student Sessions", "Search by student or exercise...", "Search Sessions", "Failed to load sessions");
+        super("Student Sessions", "Search by student or exercise...", "Search Sessions",
+                "Failed to load sessions. Please try again.");
     }
 
     @Override

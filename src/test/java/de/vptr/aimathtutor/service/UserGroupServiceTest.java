@@ -390,16 +390,16 @@ class UserGroupServiceTest {
     @Test
     @DisplayName("A group listing requires the administration view once")
     @TestTransaction
-    void shouldRequireAdminViewForGroupReads() {
+    void shouldRequireAdminViewForGroupRead() {
         this.userGroupService.findGroups(CREDENTIALS, new UserGroupFilter(null, null));
 
-        verify(this.permissionService, Mockito.times(1)).requireAdminView(CREDENTIALS);
+        verify(this.permissionService).requireAdminView(CREDENTIALS);
     }
 
     @Test
     @DisplayName("A group listing propagates the refusal and returns no data")
     @TestTransaction
-    void shouldRefuseGroupReadsWithoutAdminView() {
+    void shouldRefuseGroupReadWithoutAdminView() {
         Mockito.doThrow(new PermissionDeniedException("view the administration")).when(this.permissionService)
                 .requireAdminView(CREDENTIALS);
 

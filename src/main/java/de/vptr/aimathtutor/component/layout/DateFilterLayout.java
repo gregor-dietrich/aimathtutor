@@ -14,8 +14,7 @@ import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
  */
 public class DateFilterLayout extends HorizontalLayout {
 
-    private static final String DEFAULT_TOOLTIP = "Filter by Date";
-    private static final String DEFAULT_WIDTH = "150px";
+    private static final String FIELD_WIDTH = "150px";
 
     private final DatePicker startDatePicker;
     private final DatePicker endDatePicker;
@@ -25,39 +24,18 @@ public class DateFilterLayout extends HorizontalLayout {
      *
      * @param filterAction
      *            the action to perform when the filter button is clicked
-     * @param tooltipText
-     *            the tooltip text for the button
-     * @param fieldWidth
-     *            the width of the date picker fields
      */
-    public DateFilterLayout(final ComponentEventListener<ClickEvent<Button>> filterAction, final String tooltipText,
-            final String fieldWidth) {
+    public DateFilterLayout(final ComponentEventListener<ClickEvent<Button>> filterAction) {
         this.setAlignItems(Alignment.END);
         this.setSpacing(true);
 
         this.startDatePicker = new DatePicker("Start Date");
-        this.startDatePicker.setWidth(fieldWidth);
+        this.startDatePicker.setWidth(FIELD_WIDTH);
 
         this.endDatePicker = new DatePicker("End Date");
-        this.endDatePicker.setWidth(fieldWidth);
+        this.endDatePicker.setWidth(FIELD_WIDTH);
 
-        this.add(this.startDatePicker, this.endDatePicker, new FilterButton(filterAction, tooltipText));
-    }
-
-    /**
-     * Construct a date filter layout with custom tooltip and field size.
-     *
-     * @param filterAction
-     *            listener invoked when the filter button is pressed
-     * @param tooltipText
-     *            tooltip for the filter button
-     */
-    public DateFilterLayout(final ComponentEventListener<ClickEvent<Button>> filterAction, final String tooltipText) {
-        this(filterAction, tooltipText, DEFAULT_WIDTH);
-    }
-
-    public DateFilterLayout(final ComponentEventListener<ClickEvent<Button>> filterAction) {
-        this(filterAction, DEFAULT_TOOLTIP);
+        this.add(this.startDatePicker, this.endDatePicker, new FilterButton(filterAction, "Filter by Date"));
     }
 
     /**

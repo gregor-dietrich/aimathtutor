@@ -16,6 +16,7 @@ import org.junit.jupiter.api.Test;
 
 import de.vptr.aimathtutor.dto.ExerciseFilter;
 import de.vptr.aimathtutor.entity.ExerciseEntity;
+import de.vptr.aimathtutor.entity.LessonEntity;
 import de.vptr.aimathtutor.entity.UserEntity;
 import de.vptr.aimathtutor.entity.UserRankEntity;
 import io.quarkus.test.TestTransaction;
@@ -146,7 +147,7 @@ public class ExerciseRepositoryIT {
         Assertions.assertFalse(this.exerciseRepository.deleteByPublicId("nonexistent"));
     }
 
-    private ExerciseEntity persistExercise(final UserEntity user, final String title, final String content,
+    private ExerciseEntity persistExercise(@Nullable final UserEntity user, final String title, final String content,
             final boolean published, final LocalDateTime created) {
         final ExerciseEntity exercise = new ExerciseEntity();
         exercise.title = title;
@@ -180,9 +181,10 @@ public class ExerciseRepositoryIT {
         final String own = this.persistExercise(author, "zqxtitle", "x", false, created).publicId;
         final String other =
                 this.persistExercise(this.createUser("fltalone2"), "other", "zqxcontent", true, created).publicId;
+        final String authorGone = this.persistExercise(null, "author gone", "x", false, created).publicId;
 
-        Assertions.assertTrue(
-                this.filtered(new ExerciseFilter(null, null, null, null, false)).containsAll(List.of(own, other)));
+        Assertions.assertTrue(this.filtered(new ExerciseFilter(null, null, null, null, false))
+                .containsAll(List.of(own, other, authorGone)));
         Assertions.assertEquals(List.of(own), this.filtered(new ExerciseFilter("ZQXTITLE", null, null, null, false)),
                 "title");
         Assertions.assertEquals(List.of(other),
@@ -246,14 +248,20 @@ public class ExerciseRepositoryIT {
         final UserEntity author = this.createUser("fltorder");
         final LocalDateTime now = LocalDateTime.of(2001, 3, 10, 12, 0);
         final String tieLower = this.persistExercise(author, "tie lower", "x", true, now).publicId;
-        final String tieHigher = this.persistExercise(author, "tie higher", "x", true, now).publicId;
+        final ExerciseEntity withLesson = this.persistExercise(author, "tie higher", "x", true, now);
+        withLesson.lesson = new LessonEntity();
+        withLesson.lesson.name = "fltorder";
+        this.entityManager.persist(withLesson.lesson);
+        final String tieHigher = withLesson.publicId;
         final String oldest = this.persistExercise(author, "old", "x", true, now.minusDays(1)).publicId;
         final ExerciseFilter filter = byAuthor(author, null, null, null, false);
 
         Assertions.assertEquals(List.of(tieHigher, tieLower, oldest), this.filtered(filter), "newest, then higher id");
+        this.entityManager.flush();
         this.entityManager.clear();
         final List<ExerciseEntity> limited = this.exerciseRepository.findFiltered(filter, 2);
         Assertions.assertEquals(List.of(tieHigher, tieLower), limited.stream().map(e -> e.publicId).toList());
         Assertions.assertTrue(Hibernate.isInitialized(limited.getFirst().user));
+        Assertions.assertTrue(Hibernate.isInitialized(Objects.requireNonNull(limited.getFirst().lesson)));
     }
 }
