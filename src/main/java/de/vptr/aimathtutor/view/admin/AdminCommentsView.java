@@ -138,8 +138,11 @@ public class AdminCommentsView extends AbstractAdminView {
             if (!publicId.equals(this.queryExercisePublicId)) {
                 return; // a later navigation of this instance shows something else
             }
-            found.ifPresentOrElse(exercise -> this.exerciseIdField.setValue(Math.toIntExact(exercise.id)),
-                    () -> NotificationUtil.showWarning("This exercise no longer exists."));
+            found.ifPresentOrElse(exercise -> {
+                if (this.exerciseIdField.isEmpty()) { // an ID entered while the lookup ran stays
+                    this.exerciseIdField.setValue(Math.toIntExact(exercise.id));
+                }
+            }, () -> NotificationUtil.showWarning("This exercise no longer exists."));
             this.applyFilters();
         }, LOAD_ERROR);
     }

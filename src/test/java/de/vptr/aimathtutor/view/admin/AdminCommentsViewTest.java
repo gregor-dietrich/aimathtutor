@@ -227,6 +227,19 @@ class AdminCommentsViewTest {
     }
 
     @Test
+    @DisplayName("Refresh applies the fields as they are, also a value typed since the last filter")
+    void testRefresh_appliesTypedValue() {
+        this.navigate(Map.of());
+        this.statusSelect().setValue(CommentStatus.HIDDEN);
+        this.find(IntegerField.class, "Filter by User").setValue(3);
+        this.asked.clear();
+
+        this.clickRefresh();
+
+        assertEquals(List.of(new CommentFilter(null, null, null, 3L, null, CommentStatus.HIDDEN, 0)), this.asked);
+    }
+
+    @Test
     @DisplayName("a negative flag count loads nothing and warns")
     void testFilters_negativeFlagsRefused() {
         this.navigate(Map.of());
@@ -332,6 +345,21 @@ class AdminCommentsViewTest {
 
         assertNull(this.find(IntegerField.class, "Filter by Exercise").getValue());
         assertEquals(List.of(NO_CONDITION), this.asked);
+    }
+
+    @Test
+    @DisplayName("an exercise ID entered while the lookup runs is kept")
+    void testExerciseParameter_idEnteredMeanwhileKept() {
+        when(this.exerciseService.findByPublicId("abc")).thenAnswer(_ -> {
+            this.find(IntegerField.class, "Filter by Exercise").setValue(7);
+            this.clickByName("Enter Exercise ID...");
+            return exercise42();
+        });
+
+        this.navigate(Map.of("exerciseId", "abc"));
+
+        assertEquals(7, this.find(IntegerField.class, "Filter by Exercise").getValue());
+        assertEquals(new CommentFilter(null, null, null, null, 7L, null, 0), this.asked.getLast());
     }
 
     @SuppressWarnings("NullAway")
