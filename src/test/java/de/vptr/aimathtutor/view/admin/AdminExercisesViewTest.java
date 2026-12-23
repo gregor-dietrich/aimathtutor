@@ -2,9 +2,11 @@ package de.vptr.aimathtutor.view.admin;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mockConstruction;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -12,10 +14,16 @@ import static org.mockito.Mockito.when;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
+import java.util.stream.Stream;
+
+import jakarta.annotation.Nullable;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -23,6 +31,7 @@ import org.mockito.Mock;
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.checkbox.Checkbox;
+import com.vaadin.flow.component.combobox.ComboBox;
 import com.vaadin.flow.component.datepicker.DatePicker;
 import com.vaadin.flow.component.textfield.IntegerField;
 import com.vaadin.flow.component.textfield.TextField;
@@ -34,8 +43,10 @@ import de.vptr.aimathtutor.component.layout.ComponentTrees;
 import de.vptr.aimathtutor.dto.ExerciseDto;
 import de.vptr.aimathtutor.dto.ExerciseFilter;
 import de.vptr.aimathtutor.dto.ExerciseViewDto;
+import de.vptr.aimathtutor.dto.LessonViewDto;
 import de.vptr.aimathtutor.dto.LimitedList;
 import de.vptr.aimathtutor.entity.ExerciseEntity;
+import de.vptr.aimathtutor.entity.LessonEntity;
 import de.vptr.aimathtutor.service.ExerciseService;
 import de.vptr.aimathtutor.service.LessonService;
 
@@ -88,7 +99,7 @@ class AdminExercisesViewTest extends AbstractAdminListViewTest {
         assertEquals(List.of(NO_CONDITION), this.asked);
 
         this.fillSearchAndDates("needle", DAY);
-        this.find(IntegerField.class, "Filter by User").setValue(3);
+        this.find(IntegerField.class, "User ID").setValue(3);
         this.find(Checkbox.class, "Published only").setValue(true);
         final var all = new ExerciseFilter("needle", DAY, DAY, 3L, true);
         assertEquals(all, this.asked.getLast());
@@ -128,7 +139,7 @@ class AdminExercisesViewTest extends AbstractAdminListViewTest {
     void testDelete_reloadsWithAppliedFilter() {
         this.navigate();
         this.find(Checkbox.class, "Published only").setValue(true);
-        this.find(IntegerField.class, "Filter by User").setValue(3);
+        this.find(IntegerField.class, "User ID").setValue(3);
         this.asked.clear();
         when(this.exerciseService.deleteExercise("gone")).thenReturn(true);
 
@@ -137,28 +148,48 @@ class AdminExercisesViewTest extends AbstractAdminListViewTest {
         assertEquals(List.of(new ExerciseFilter(null, null, null, null, true)), this.asked);
     }
 
-    @SuppressWarnings("NullAway")
-    @Test
-    @DisplayName("saving an exercise keeps a lesson that the picker cannot show")
-    void testSave_keepsLessonMissingFromPicker() {
+    /** Edits an exercise of the lesson "own" in the dialog, saves it and returns the lesson ID it was saved with. */
+    @SuppressWarnings({ "unchecked", "NullAway" })
+    @Nullable
+    private String savedLesson(final Consumer<ComboBox<LessonViewDto>> edit) {
         final var row = exercise("edited");
         row.title = "Title";
         row.content = "Content";
-        row.lessonPublicId = "lesson";
-        final var form = ArgumentCaptor.forClass(Component.class);
-        // The dialog needs a UI to open; take its form instead
+        row.lessonPublicId = "own";
+        row.lessonName = "Own";
+        final var content = ArgumentCaptor.forClass(Component.class);
+        // The dialog needs a UI to open; take its content instead
         try (var dialogs = mockConstruction(FormDialog.class)) {
             this.navigate();
             this.rowButton(row, EditButton.class).click();
-            verify(dialogs.constructed().getFirst()).add(form.capture());
+            verify(dialogs.constructed().getFirst()).add(content.capture());
         }
-
-        ComponentTrees.descendants(form.getValue(), Button.class).filter(b -> "Save".equals(b.getText())).findFirst()
+        edit.accept(ComponentTrees.descendants(content.getValue(), ComboBox.class)
+                .filter(field -> "Lesson".equals(field.getLabel())).findFirst().orElseThrow());
+        ComponentTrees.descendants(content.getValue(), Button.class).filter(b -> "Save".equals(b.getText())).findFirst()
                 .orElseThrow().click();
 
         final var saved = ArgumentCaptor.forClass(ExerciseDto.class);
-        verify(this.exerciseService).updateExercise(eq("edited"), saved.capture());
-        assertEquals("lesson", saved.getValue().lessonPublicId);
+        verify(this.exerciseService, atLeastOnce()).updateExercise(eq("edited"), saved.capture());
+        return saved.getValue().lessonPublicId;
+    }
+
+    @SuppressWarnings("NullAway")
+    @ParameterizedTest
+    @ValueSource(booleans = { true, false })
+    @DisplayName("the dialog shows and keeps the exercise's lesson, also one missing among the loaded ones")
+    void testSave_lesson(final boolean ownLoaded) {
+        final var lessons = Stream.of("own", "other").filter(id -> ownLoaded || !"own".equals(id)).map(id -> {
+            final var lesson = new LessonViewDto(new LessonEntity());
+            lesson.publicId = id;
+            lesson.name = "own".equals(id) ? "Own" : "Other";
+            return lesson;
+        }).toList();
+        when(this.lessonService.getAllLessons()).thenReturn(lessons);
+
+        assertEquals("own", this.savedLesson(field -> assertEquals("Own", field.getValue().name)));
+        assertEquals("other", this.savedLesson(field -> field.setValue(lessons.getLast())));
+        assertNull(this.savedLesson(ComboBox::clear));
     }
 
     @Test

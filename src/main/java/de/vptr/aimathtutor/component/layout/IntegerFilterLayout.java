@@ -22,17 +22,20 @@ public class IntegerFilterLayout extends HorizontalLayout {
      *
      * @param filterAction
      *            the action to perform when the filter button is clicked
-     * @param label
-     *            the label of the field, also the tooltip of the button
+     * @param fieldLabel
+     *            the label of the field
+     * @param tooltipText
+     *            the tooltip of the button
      */
-    public IntegerFilterLayout(final ComponentEventListener<ClickEvent<Button>> filterAction, final String label) {
+    public IntegerFilterLayout(final ComponentEventListener<ClickEvent<Button>> filterAction, final String fieldLabel,
+            final String tooltipText) {
         this.setAlignItems(Alignment.END);
         this.setSpacing(true);
 
-        this.integerField = new IntegerField(label);
+        this.integerField = new IntegerField(fieldLabel);
         this.integerField.setWidth("150px");
 
-        this.add(this.integerField, new FilterButton(filterAction, label));
+        this.add(this.integerField, new FilterButton(filterAction, tooltipText));
     }
 
     /**

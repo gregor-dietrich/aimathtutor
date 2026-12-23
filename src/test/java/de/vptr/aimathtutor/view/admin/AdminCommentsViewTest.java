@@ -112,11 +112,11 @@ class AdminCommentsViewTest extends AbstractAdminListViewTest {
         this.navigate();
         final var day = LocalDate.of(2026, 3, 10);
 
-        this.find(IntegerField.class, "Filter by User").setValue(3);
+        this.find(IntegerField.class, "User ID").setValue(3);
         this.clickByName("Filter by User");
         assertEquals(new CommentFilter(null, null, null, 3L, null, null, 0), this.asked.getLast());
 
-        this.find(IntegerField.class, "Filter by Exercise").setValue(4);
+        this.find(IntegerField.class, "Exercise ID").setValue(4);
         this.clickByName("Filter by Exercise");
         assertEquals(new CommentFilter(null, null, null, 3L, 4L, null, 0), this.asked.getLast());
 
@@ -164,7 +164,7 @@ class AdminCommentsViewTest extends AbstractAdminListViewTest {
     void testRefresh_appliesTypedValue() {
         this.navigate();
         this.statusSelect().setValue(CommentStatus.HIDDEN);
-        this.find(IntegerField.class, "Filter by User").setValue(3);
+        this.find(IntegerField.class, "User ID").setValue(3);
         this.asked.clear();
 
         this.clickRefresh();
@@ -185,7 +185,7 @@ class AdminCommentsViewTest extends AbstractAdminListViewTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = { "Start Date", "End Date", "Filter by User", "Filter by Exercise", "Min Flags (0+)" })
+    @ValueSource(strings = { "Start Date", "End Date", "User ID", "Exercise ID", "Min Flags (0+)" })
     @DisplayName("a field whose text cannot be read loads nothing and warns")
     void testFilters_unreadableFieldRefused(final String label) {
         this.navigate();
@@ -238,7 +238,7 @@ class AdminCommentsViewTest extends AbstractAdminListViewTest {
     void testDelete_reloadsWithAppliedFilter() {
         this.navigate();
         this.statusSelect().setValue(CommentStatus.HIDDEN);
-        this.find(IntegerField.class, "Filter by User").setValue(3);
+        this.find(IntegerField.class, "User ID").setValue(3);
         this.asked.clear();
 
         this.delete(comment("comment"));
@@ -283,7 +283,7 @@ class AdminCommentsViewTest extends AbstractAdminListViewTest {
 
         this.navigate(Map.of("exerciseId", "abc"));
 
-        assertNull(this.find(IntegerField.class, "Filter by Exercise").getValue());
+        assertNull(this.find(IntegerField.class, "Exercise ID").getValue());
         assertEquals(List.of(NO_CONDITION), this.asked);
     }
 
@@ -291,14 +291,14 @@ class AdminCommentsViewTest extends AbstractAdminListViewTest {
     @DisplayName("an exercise ID entered while the lookup runs is kept")
     void testExerciseParameter_idEnteredMeanwhileKept() {
         when(this.exerciseService.findByPublicId("abc")).thenAnswer(_ -> {
-            this.find(IntegerField.class, "Filter by Exercise").setValue(7);
+            this.find(IntegerField.class, "Exercise ID").setValue(7);
             this.clickByName("Filter by Exercise");
             return exercise42();
         });
 
         this.navigate(Map.of("exerciseId", "abc"));
 
-        assertEquals(7, this.find(IntegerField.class, "Filter by Exercise").getValue());
+        assertEquals(7, this.find(IntegerField.class, "Exercise ID").getValue());
         assertEquals(new CommentFilter(null, null, null, null, 7L, null, 0), this.asked.getLast());
     }
 
@@ -310,12 +310,12 @@ class AdminCommentsViewTest extends AbstractAdminListViewTest {
 
         this.navigate(Map.of("exerciseId", "abc"));
 
-        assertEquals(42, this.find(IntegerField.class, "Filter by Exercise").getValue());
+        assertEquals(42, this.find(IntegerField.class, "Exercise ID").getValue());
         assertEquals(List.of(new CommentFilter(null, null, null, null, 42L, null, 0)), this.asked);
 
         this.navigate();
 
-        assertNull(this.find(IntegerField.class, "Filter by Exercise").getValue());
+        assertNull(this.find(IntegerField.class, "Exercise ID").getValue());
         assertEquals(NO_CONDITION, this.asked.getLast());
     }
 
@@ -327,7 +327,7 @@ class AdminCommentsViewTest extends AbstractAdminListViewTest {
         this.navigate(Map.of("exerciseId", "gone"));
 
         assertEquals(List.of(NO_CONDITION), this.asked);
-        assertNull(this.find(IntegerField.class, "Filter by Exercise").getValue());
+        assertNull(this.find(IntegerField.class, "Exercise ID").getValue());
         this.notifications.verify(() -> NotificationUtil.showWarning("This exercise no longer exists."));
     }
 }

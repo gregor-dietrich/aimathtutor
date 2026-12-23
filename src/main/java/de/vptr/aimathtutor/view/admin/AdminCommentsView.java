@@ -226,11 +226,13 @@ public class AdminCommentsView extends AbstractAdminView {
         this.endDatePicker = dateFilterLayout.getEndDatePicker();
 
         // User ID filter
-        final var userFilterLayout = new IntegerFilterLayout(ignored -> this.applyFilters(), "Filter by User");
+        final var userFilterLayout =
+                new IntegerFilterLayout(ignored -> this.applyFilters(), "User ID", "Filter by User");
         this.userIdField = userFilterLayout.getIntegerField();
 
         // Exercise ID filter
-        final var exerciseFilterLayout = new IntegerFilterLayout(ignored -> this.applyFilters(), "Filter by Exercise");
+        final var exerciseFilterLayout =
+                new IntegerFilterLayout(ignored -> this.applyFilters(), "Exercise ID", "Filter by Exercise");
         this.exerciseIdField = exerciseFilterLayout.getIntegerField();
 
         // Status filter; empty lists every status

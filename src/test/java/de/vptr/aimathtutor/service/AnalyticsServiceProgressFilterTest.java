@@ -110,6 +110,12 @@ class AnalyticsServiceProgressFilterTest {
         assertEquals(List.of(1, 2), combined.stream().map(s -> s.totalSessions).toList(),
                 "totals include sessions outside the range");
 
+        final var everyone =
+                this.analyticsService.getProgressSummaries(CREDENTIALS, new ActivityFilter(null, null, null));
+        assertEquals(List.of(1, 1, 2), everyone.stream()
+                .filter(s -> Objects.requireNonNull(s.username).startsWith(prefix)).map(s -> s.totalSessions).toList(),
+                "no condition");
+
         assertEquals(inRange, this.usernames(new ActivityFilter(null, DAY, DAY)), "dates alone");
         assertEquals(List.of(prefix + "_idle", prefix + "_newer", prefix + "_older"),
                 this.usernames(new ActivityFilter(prefix, null, null)), "text alone");

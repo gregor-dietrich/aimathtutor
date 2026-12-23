@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 import jakarta.annotation.Nullable;
 import jakarta.inject.Inject;
@@ -52,6 +53,7 @@ import de.vptr.aimathtutor.dto.ExerciseFilter;
 import de.vptr.aimathtutor.dto.ExerciseViewDto;
 import de.vptr.aimathtutor.dto.LessonViewDto;
 import de.vptr.aimathtutor.dto.LimitedList;
+import de.vptr.aimathtutor.entity.LessonEntity;
 import de.vptr.aimathtutor.service.ExerciseService;
 import de.vptr.aimathtutor.service.LessonService;
 import de.vptr.aimathtutor.util.AdminFilterUtil;
@@ -205,7 +207,8 @@ public class AdminExercisesView extends AbstractAdminView {
         this.endDatePicker = dateFilterLayout.getEndDatePicker();
 
         // User ID filter
-        final var userFilterLayout = new IntegerFilterLayout(ignored -> this.applyFilters(), "Filter by User");
+        final var userFilterLayout =
+                new IntegerFilterLayout(ignored -> this.applyFilters(), "User ID", "Filter by User");
         this.userIdField = userFilterLayout.getIntegerField();
 
         searchLayout.add(this.publishedOnlyBox, dateFilterLayout, userFilterLayout);
@@ -332,7 +335,6 @@ public class AdminExercisesView extends AbstractAdminView {
 
         // Lesson dropdown
         final var lessonField = new ComboBox<LessonViewDto>("Lesson");
-        lessonField.setItems(this.availableLessons != null ? this.availableLessons : List.of());
         lessonField.setItemLabelGenerator(LessonViewDto::getName);
         lessonField.setPlaceholder("(none)");
         lessonField.setClearButtonVisible(true);
@@ -350,7 +352,7 @@ public class AdminExercisesView extends AbstractAdminView {
         this.binder.bind(commentableField, exercise1 -> exercise1.commentable,
                 (exercise1, value) -> exercise1.commentable = value);
 
-        this.bindLessonField(lessonField);
+        this.bindLessonField(lessonField, this.lessonsFor(exercise));
 
         // Graspable Math fields
         final var graspableEnabledField = new Checkbox("Enable Graspable Math");
@@ -431,20 +433,26 @@ public class AdminExercisesView extends AbstractAdminView {
         this.exerciseDialog.open();
     }
 
-    private void bindLessonField(final ComboBox<LessonViewDto> lessonField) {
-        // Convert between LessonViewDto and lessonPublicId; a lesson the picker cannot show stays until one is picked
-        final var notShown = this.lessonOf(this.currentExercise) == null ? this.currentExercise.lessonPublicId : null;
-        this.binder.bind(lessonField, this::lessonOf,
-                (exercise, value) -> exercise.lessonPublicId = value == null ? notShown : value.getPublicId());
+    /** The lessons to choose from: the loaded ones and the exercise's own, which may be missing among them. */
+    private List<LessonViewDto> lessonsFor(@Nullable final ExerciseViewDto exercise) {
+        final var loaded = this.availableLessons != null ? this.availableLessons : List.<LessonViewDto>of();
+        if (exercise == null || exercise.lessonPublicId == null
+                || loaded.stream().anyMatch(lesson -> Objects.equals(lesson.publicId, exercise.lessonPublicId))) {
+            return loaded;
+        }
+        final var own = new LessonEntity();
+        own.publicId = exercise.lessonPublicId;
+        own.name = exercise.lessonName;
+        return Stream.concat(Stream.of(new LessonViewDto(own)), loaded.stream()).toList();
     }
 
-    @Nullable
-    private LessonViewDto lessonOf(final ExerciseDto exercise) {
-        if (exercise.lessonPublicId != null && this.availableLessons != null) {
-            return this.availableLessons.stream()
-                    .filter(cat -> Objects.equals(cat.getPublicId(), exercise.lessonPublicId)).findFirst().orElse(null);
-        }
-        return null;
+    private void bindLessonField(final ComboBox<LessonViewDto> lessonField, final List<LessonViewDto> lessons) {
+        lessonField.setItems(lessons);
+        // Convert between LessonViewDto and lessonPublicId
+        this.binder.bind(lessonField,
+                exercise -> lessons.stream().filter(lesson -> Objects.equals(lesson.publicId, exercise.lessonPublicId))
+                        .findFirst().orElse(null),
+                (exercise, lesson) -> exercise.lessonPublicId = lesson == null ? null : lesson.publicId);
     }
 
     private static TextArea createGraspableTextArea(final String label, final String placeholder, final String height,

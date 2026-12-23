@@ -106,11 +106,12 @@ public class AnalyticsService {
         this.permissionService.requireAdminView(credentials);
         final var text = filter.text();
         final var matching = text == null ? this.userRepository.findAll() : this.userRepository.search(text);
-        final var users = filter.startDate() == null && filter.endDate() == null ? matching
-                : this.keepActiveBetween(matching, filter.startDate(), filter.endDate());
-        final var everyUser = text == null && filter.startDate() == null && filter.endDate() == null;
-        return this.buildProgressSummaries(users, everyUser ? this.studentSessionRepository.findFiltered(filter)
-                : this.studentSessionRepository.findByUserIdIn(users.stream().map(user -> user.id).toList()));
+        final var noDates = filter.startDate() == null && filter.endDate() == null;
+        final var users = noDates ? matching : this.keepActiveBetween(matching, filter.startDate(), filter.endDate());
+        // Every user's sessions are read as such: a list of all IDs would bind one parameter per user
+        return this.buildProgressSummaries(users,
+                text == null && noDates ? this.studentSessionRepository.findFiltered(filter)
+                        : this.studentSessionRepository.findByUserIdIn(users.stream().map(user -> user.id).toList()));
     }
 
     /** The users with a session that started in the range, in their given order. */

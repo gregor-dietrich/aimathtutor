@@ -20,6 +20,8 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 
 import com.vaadin.flow.component.Component;
+import com.vaadin.flow.component.button.Button;
+import com.vaadin.flow.component.combobox.ComboBox;
 import com.vaadin.flow.component.grid.Grid;
 import com.vaadin.flow.component.textfield.TextField;
 
@@ -100,28 +102,39 @@ class AdminUserGroupsViewTest extends AbstractAdminListViewTest {
                 this.asked);
     }
 
-    @SuppressWarnings("NullAway")
+    @SuppressWarnings({ "unchecked", "NullAway" })
     @Test
-    @DisplayName("members that arrive after another group's dialog has opened are dropped")
+    @DisplayName("members that arrive after another group's dialog has opened are dropped, the groups still reload")
     void testMembers_ofEarlierDialogDropped() {
-        when(this.groupService.getUsersInGroup(CREDENTIALS, "first"))
-                .thenReturn(List.of(new UserViewDto(new UserEntity())));
-        when(this.userService.getAllUsers(CREDENTIALS)).thenReturn(List.of());
+        final var member = new UserViewDto(new UserEntity());
+        member.publicId = "member";
+        final var candidate = new UserViewDto(new UserEntity());
+        candidate.publicId = "candidate";
+        when(this.groupService.getUsersInGroup(CREDENTIALS, "first")).thenReturn(List.of(member));
+        when(this.userService.getAllUsers(CREDENTIALS)).thenReturn(List.of(candidate));
         final var content = ArgumentCaptor.forClass(Component.class);
         // The dialog needs a UI to open; take its content instead
         try (var dialogs = mockConstruction(FormDialog.class)) {
             this.navigate();
-            this.holdResults = true;
             this.rowButton(group("first"), ManageUsersButton.class).click();
+            final var dialog = dialogs.constructed().getLast();
+            verify(dialog).add(content.capture());
+            this.holdResults = true;
+            ComponentTrees.descendants(content.getValue(), ComboBox.class).findFirst().orElseThrow()
+                    .setValue(candidate);
+            ComponentTrees.descendants(content.getValue(), Button.class).filter(b -> "Add User".equals(b.getText()))
+                    .findFirst().orElseThrow().click();
             this.rowButton(group("second"), ManageUsersButton.class).click();
-            verify(dialogs.constructed().getLast(), times(2)).add(content.capture());
+            verify(dialog, times(2)).add(content.capture());
         }
+        this.asked.clear();
 
-        this.held.getLast().run();
-        this.held.getFirst().run();
+        this.held.get(1).run();
+        this.held.get(0).run();
 
         final var members = ComponentTrees.descendants(content.getValue(), Grid.class).findFirst().orElseThrow();
         assertEquals(0, members.getListDataView().getItemCount());
+        assertEquals(1, this.asked.size(), "the member counts of the groups");
     }
 
     @Test
