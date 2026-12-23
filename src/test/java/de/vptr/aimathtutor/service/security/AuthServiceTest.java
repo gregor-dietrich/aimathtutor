@@ -154,7 +154,7 @@ class AuthServiceTest {
     }
 
     @Test
-    @DisplayName("a sign-in closes push, replaces the session, renews the push ID, then closes the other pages")
+    @DisplayName("a sign-in closes push, renews the push ID, replaces the session, then closes the other pages")
     void successfulSignInReplacesTheSession() {
         final var mockReq = mock(VaadinServletRequest.class);
         when(mockReq.getRemoteAddr()).thenReturn(AuthServiceLoginThrottleTest.randomDocumentationIpv6());
@@ -296,7 +296,7 @@ class AuthServiceTest {
     }
 
     @Test
-    @DisplayName("logout clears and replaces the session, renews the push ID and closes the other pages")
+    @DisplayName("logout clears the session, renews the push ID, replaces the session and closes the other pages")
     void testLogout_withSession() {
         final var mockReq = mock(VaadinServletRequest.class);
         final var mockSess = mock(AppVaadinSession.class);
@@ -342,14 +342,14 @@ class AuthServiceTest {
             return page;
         }
 
-        /** Push is closed while the old servlet session still exists, and the push ID changes with the session. */
+        /** Push is closed and the push ID renewed while the old servlet session still exists. */
         @SuppressWarnings("removal")
         void verifyRenewal(final InOrder order, final VaadinStatics statics, final VaadinServletRequest request,
                 final AppVaadinSession session) {
             order.verify(this.push).setPushMode(PushMode.DISABLED);
             order.verify(this.internals).setPushConnection(null);
-            order.verify(statics.service(), () -> VaadinService.reinitializeSession(request));
             order.verify(session).renewPushId();
+            order.verify(statics.service(), () -> VaadinService.reinitializeSession(request));
         }
     }
 

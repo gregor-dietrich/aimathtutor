@@ -329,7 +329,7 @@ class AuthServiceFailurePathsTest {
     @SuppressWarnings("removal")
     void failureWhileCompletingLoginReportsUnavailable() {
         final var user = this.persistUser();
-        final var session = mock(VaadinSession.class);
+        final var session = mock(AppVaadinSession.class);
         try (MockedStatic<VaadinRequest> mockedRequest = mockStatic(VaadinRequest.class);
                 MockedStatic<VaadinSession> mockedSession = mockStatic(VaadinSession.class);
                 MockedStatic<VaadinService> mockedService = mockStatic(VaadinService.class)) {
@@ -345,6 +345,7 @@ class AuthServiceFailurePathsTest {
             assertEquals(AuthResultDto.Status.BACKEND_UNAVAILABLE, result.getStatus());
             assertEquals(UNAVAILABLE, result.getMessage());
         }
+        verify(session).renewPushId();
         verify(session, never()).setAttribute(AuthServiceTest.AUTHENTICATED_KEY, true);
         verify(session, never()).setAttribute(eq(AppConstants.SESSION_KEY_USER_PUBLIC_ID), any());
     }

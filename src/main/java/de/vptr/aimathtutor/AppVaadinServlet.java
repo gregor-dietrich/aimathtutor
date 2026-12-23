@@ -1,9 +1,11 @@
 package de.vptr.aimathtutor;
 
+import jakarta.annotation.Nullable;
 import jakarta.enterprise.inject.spi.BeanManager;
 import jakarta.inject.Inject;
 import jakarta.servlet.annotation.WebServlet;
 
+import com.vaadin.flow.component.UI;
 import com.vaadin.flow.function.DeploymentConfiguration;
 import com.vaadin.flow.server.ServiceException;
 import com.vaadin.flow.server.VaadinRequest;
@@ -32,7 +34,9 @@ public class AppVaadinServlet extends QuarkusVaadinServlet {
         return service;
     }
 
-    /** The extension's service, apart from the class of its sessions. */
+    /**
+     * The extension's service, apart from the class of its sessions and the lookup of a page after its session ended.
+     */
     private static final class AppVaadinService extends QuarkusVaadinServletService {
 
         AppVaadinService(final AppVaadinServlet servlet, final DeploymentConfiguration configuration,
@@ -43,6 +47,21 @@ public class AppVaadinServlet extends QuarkusVaadinServlet {
         @Override
         protected VaadinSession createVaadinSession(final VaadinRequest request) {
             return new AppVaadinSession(this);
+        }
+
+        /**
+         * Finds the page a request belongs to, which is none if the request's servlet session ended while it waited, as
+         * at a sign-in. Vaadin would open a new servlet session for it, and the answer's cookie would replace the
+         * signed-in one in the browser (measured).
+         */
+        @Override
+        @Nullable
+        public UI findUI(final VaadinRequest request) {
+            if (request.getWrappedSession(false) == null) {
+                UI.setCurrent(null);
+                return null;
+            }
+            return super.findUI(request);
         }
     }
 }

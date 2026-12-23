@@ -47,13 +47,14 @@ public class AppVaadinSession extends VaadinSession {
      * <p>
      * The current page's push connection is closed first, while its servlet session still exists. The server would not
      * notice the browser closing it afterwards, and the old page's unload would then wait a second for it, holding the
-     * session lock while the next page loads (measured, with another push connection open in the application). Push has
-     * to be off for that, or the next push would find no connection.
+     * session lock while the next page loads (measured with Vaadin 25.4.0 and another push connection open in the
+     * application). Push has to be off for that, or the next push would find no connection.
      *
      * <p>
      * Closing it needs the new push ID as well. The browser reconnects after five seconds if the next page has not
      * loaded by then; with the old ID Vaadin only tells it to reload, while with a valid one it blocks a server thread
-     * and leaves the user on the old page (measured).
+     * and leaves the user on the old page (measured). The ID is renewed before the session is replaced, so that a
+     * failed replacement does not leave the old one valid.
      *
      * <p>
      * {@code VaadinService.reinitializeSession} is deprecated for removal and used deliberately, because
@@ -68,11 +69,11 @@ public class AppVaadinSession extends VaadinSession {
             current.getPushConfiguration().setPushMode(PushMode.DISABLED);
             current.getInternals().setPushConnection(null);
         }
-        if (request != null) {
-            VaadinService.reinitializeSession(request);
-        }
         if (session instanceof final AppVaadinSession own) {
             own.renewPushId();
+        }
+        if (request != null) {
+            VaadinService.reinitializeSession(request);
         }
         if (session != null) {
             for (final var ui : List.copyOf(session.getUIs())) {
@@ -107,8 +108,9 @@ public class AppVaadinSession extends VaadinSession {
     public void addUI(final UI ui) {
         final var request = VaadinRequest.getCurrent();
         if (request != null) {
-            final var servletSession = request.getWrappedSession(false);
-            if (servletSession == null || !servletSession.getId().equals(this.getSession().getId())) {
+            final var requested = request.getWrappedSession(false);
+            final var own = this.getSession();
+            if (requested == null || own == null || !requested.getId().equals(own.getId())) {
                 throw new IllegalStateException("The session of this request ended while the request waited");
             }
         }

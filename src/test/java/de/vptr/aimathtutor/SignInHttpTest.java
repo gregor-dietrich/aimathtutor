@@ -9,11 +9,13 @@ import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
+import java.net.http.HttpRequest.BodyPublishers;
+import java.net.http.HttpResponse;
 import java.net.http.HttpResponse.BodyHandlers;
 import java.time.Duration;
 import java.util.List;
 import java.util.Objects;
-import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
 import java.util.stream.StreamSupport;
@@ -40,8 +42,9 @@ import io.quarkus.test.junit.QuarkusTest;
 
 /**
  * Signs in with the requests Vaadin's client sends and pins what signing in does to the session: it gets a new ID, the
- * old servlet session ends, the push ID is renewed, the other pages close, and a request that was already waiting for a
- * new page gets none. No assertion prints a session ID, push ID or security key.
+ * old servlet session ends, the push ID is renewed and the other pages close. A request that was already waiting gets
+ * no new page, and its answer leaves the session cookie alone. No assertion prints a session ID, push ID or security
+ * key.
  */
 @QuarkusTest
 @Timeout(60)
@@ -110,19 +113,40 @@ class SignInHttpTest {
         final var browser = new Browser(this.root, "");
         final var loginPage = browser.open("login");
 
-        final var waiting =
-                HTTP.sendAsync(browser.request("v-r=init&location=&" + HOLD).build(), BodyHandlers.ofString());
+        final var response = this.answerHeldDuringSignIn(browser.request("v-r=init&location=&" + HOLD), loginPage);
+
+        assertEquals(500, response.statusCode());
+        assertFalse(response.body().contains(SECURITY_KEY), "the response must hold no security key");
+        assertFalse(response.body().contains(ApplicationConstants.UIDL_PUSH_ID), "the response must hold no push ID");
+    }
+
+    @Test
+    @DisplayName("Another page's request that was waiting during the sign-in does not replace the session cookie")
+    void testWaitingRequestKeepsSessionCookie() throws Exception {
+        final var browser = new Browser(this.root, "");
+        final var loginPage = browser.open("login");
+        final var otherPage = browser.open("login");
+
+        final var response = this.answerHeldDuringSignIn(
+                browser.request("v-r=uidl&v-uiId=" + otherPage.uiId + "&" + HOLD).POST(BodyPublishers.ofString("{}")),
+                loginPage);
+
+        assertTrue(response.headers().allValues("Set-Cookie").isEmpty(), "the response must set no session cookie");
+        assertTrue(JSON.readTree(response.body()).path("meta").path("sessionExpired").booleanValue(),
+                "the response must tell the other page that its session ended");
+    }
+
+    /** Sends the request, signs in while the server holds it, and returns its response. */
+    private HttpResponse<String> answerHeldDuringSignIn(final HttpRequest.Builder request, final Page loginPage)
+            throws Exception {
+        final var waiting = HTTP.sendAsync(request.build(), BodyHandlers.ofString());
         try {
             this.hooks.awaitHeldRequest();
             loginPage.signIn();
         } finally {
             this.hooks.releaseHeldRequest();
         }
-        final var response = waiting.get(30, TimeUnit.SECONDS);
-
-        assertEquals(500, response.statusCode());
-        assertFalse(response.body().contains(SECURITY_KEY), "the response must hold no security key");
-        assertFalse(response.body().contains(ApplicationConstants.UIDL_PUSH_ID), "the response must hold no push ID");
+        return waiting.get(30, TimeUnit.SECONDS);
     }
 
     /**
@@ -132,8 +156,8 @@ class SignInHttpTest {
     @ApplicationScoped
     static class SessionHooks {
 
-        private final CountDownLatch arrived = new CountDownLatch(1);
-        private final CountDownLatch goOn = new CountDownLatch(1);
+        private final Semaphore arrived = new Semaphore(0);
+        private final Semaphore goOn = new Semaphore(0);
 
         @Nullable
         private volatile WrappedSession servletSession;
@@ -142,16 +166,16 @@ class SignInHttpTest {
             event.getSource().addSessionInitListener(init -> this.servletSession = init.getSession().getSession());
             event.addRequestHandler((session, request, response) -> {
                 if (request.getParameter(HOLD) != null) {
-                    this.arrived.countDown();
+                    this.arrived.release();
                     await(this.goOn);
                 }
                 return false;
             });
         }
 
-        private static void await(final CountDownLatch latch) throws IOException {
+        private static void await(final Semaphore signal) throws IOException {
             try {
-                if (!latch.await(20, TimeUnit.SECONDS)) {
+                if (!signal.tryAcquire(20, TimeUnit.SECONDS)) {
                     throw new IOException("Timed out waiting for the test");
                 }
             } catch (final InterruptedException e) {
@@ -169,7 +193,7 @@ class SignInHttpTest {
         }
 
         void releaseHeldRequest() {
-            this.goOn.countDown();
+            this.goOn.release();
         }
     }
 
@@ -258,7 +282,7 @@ class SignInHttpTest {
             message.putArray("rpc").addAll(List.of(invocations));
             final var body = this.browser.send(this.browser.request("v-r=uidl&v-uiId=" + this.uiId)
                     .header("Content-Type", "application/json; charset=UTF-8")
-                    .POST(HttpRequest.BodyPublishers.ofString(message.toString())));
+                    .POST(BodyPublishers.ofString(message.toString())));
             final var answer = JSON.readTree(body);
             this.syncId = answer.path("syncId").intValue();
             this.clientId = answer.path("clientId").intValue();
