@@ -19,6 +19,7 @@ import jakarta.validation.ValidationException;
 
 import org.jboss.logging.Logger;
 
+import de.vptr.aimathtutor.dto.ActivityFilter;
 import de.vptr.aimathtutor.dto.AiInteractionViewDto;
 import de.vptr.aimathtutor.dto.DashboardTrendDto;
 import de.vptr.aimathtutor.dto.SessionCredentials;
@@ -64,6 +65,67 @@ public class AnalyticsService {
 
     @Inject
     PermissionService permissionService;
+
+    /**
+     * Get the sessions that meet all conditions of the filter, newest start first.
+     *
+     * @param credentials
+     *            the credentials of the calling session, captured on the UI thread
+     * @param filter
+     *            the conditions; a set text is matched against the student's username and the exercise title
+     * @throws ValidationException
+     *             if the session has ended
+     * @throws PermissionDeniedException
+     *             if the caller may not view the administration
+     */
+    @Transactional
+    public List<StudentSessionViewDto> getSessions(@Nullable final SessionCredentials credentials,
+            final ActivityFilter filter) {
+        this.permissionService.requireAdminView(credentials);
+        return this.studentSessionRepository.findFiltered(filter).stream().map(StudentSessionViewDto::new).toList();
+    }
+
+    /**
+     * Get the progress summaries of the users that meet all conditions of the filter. A text matches users as
+     * {@code UserRepository.search} does; with a start or end date only users with a session that started in that range
+     * remain. The totals always cover a user's whole session history.
+     *
+     * @param credentials
+     *            the credentials of the calling session, captured on the UI thread
+     * @param filter
+     *            the conditions; see {@link ActivityFilter}
+     * @return the summaries, newest user first
+     * @throws ValidationException
+     *             if the session has ended
+     * @throws PermissionDeniedException
+     *             if the caller may not view the administration
+     */
+    @Transactional
+    public List<StudentProgressSummaryDto> getProgressSummaries(@Nullable final SessionCredentials credentials,
+            final ActivityFilter filter) {
+        this.permissionService.requireAdminView(credentials);
+        final var text = filter.text();
+        final var matching = text == null ? this.userRepository.findAll() : this.userRepository.search(text);
+        final var users = filter.startDate() == null && filter.endDate() == null ? matching
+                : this.keepActiveBetween(matching, filter.startDate(), filter.endDate());
+        if (users.isEmpty()) {
+            return List.of();
+        }
+        final var userIds = users.stream().map(user -> user.id).toList();
+        return this.buildProgressSummaries(users, this.studentSessionRepository.findByUserIdIn(userIds));
+    }
+
+    /** The users with a session that started in the range, in their given order. */
+    private List<UserEntity> keepActiveBetween(final List<UserEntity> users, @Nullable final LocalDate startDate,
+            @Nullable final LocalDate endDate) {
+        if (users.isEmpty()) {
+            return users;
+        }
+        final var activeIds = this.studentSessionRepository.findFiltered(new ActivityFilter(null, startDate, endDate))
+                .stream().map(session -> session.user).filter(Objects::nonNull).map(user -> user.id)
+                .collect(Collectors.toSet());
+        return users.stream().filter(user -> activeIds.contains(user.id)).toList();
+    }
 
     /**
      * Get all student sessions

@@ -3,12 +3,10 @@ package de.vptr.aimathtutor.view.admin;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Supplier;
-import java.util.stream.Stream;
 
 import jakarta.annotation.Nullable;
 import jakarta.inject.Inject;
 
-import com.vaadin.flow.component.HasValidation;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.datepicker.DatePicker;
@@ -160,10 +158,8 @@ public class AdminCommentsView extends AbstractAdminView {
      * @return false if they are refused (warning shown); the applied filter then stays as it was
      */
     private boolean readFilters() {
-        // A field whose text cannot be read has no value, as an empty one does, but is marked invalid
-        if (Stream.<HasValidation>of(this.startDatePicker, this.endDatePicker, this.userIdField, this.exerciseIdField,
-                this.flagsFilterField).anyMatch(HasValidation::isInvalid)) {
-            NotificationUtil.showWarning("Please check the filter fields for errors");
+        if (!AdminFilterUtil.checkReadable(this.startDatePicker, this.endDatePicker, this.userIdField,
+                this.exerciseIdField, this.flagsFilterField)) {
             return false;
         }
         final var startDate = this.startDatePicker.getValue();
@@ -188,7 +184,7 @@ public class AdminCommentsView extends AbstractAdminView {
     private Supplier<List<CommentViewDto>> appliedQuery() {
         final var filter = this.appliedFilter;
         final var credentials = this.authService.currentSessionCredentials();
-        return () -> this.commentService.findComments(credentials, filter);
+        return () -> this.commentService.findComments(credentials, filter).items();
     }
 
     /** Loads the last applied filter again, without reading the fields. */

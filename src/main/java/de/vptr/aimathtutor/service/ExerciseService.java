@@ -17,7 +17,9 @@ import jakarta.validation.Valid;
 import jakarta.validation.ValidationException;
 
 import de.vptr.aimathtutor.dto.ExerciseDto;
+import de.vptr.aimathtutor.dto.ExerciseFilter;
 import de.vptr.aimathtutor.dto.ExerciseViewDto;
+import de.vptr.aimathtutor.dto.LimitedList;
 import de.vptr.aimathtutor.dto.SessionCredentials;
 import de.vptr.aimathtutor.entity.ExerciseEntity;
 import de.vptr.aimathtutor.entity.LessonEntity;
@@ -38,6 +40,9 @@ import de.vptr.aimathtutor.util.VisibleTextUtil;
 @ApplicationScoped
 public class ExerciseService {
 
+    /** The most exercises {@link #findExercises} returns. */
+    private static final int MAX_FILTERED_EXERCISES = 500;
+
     @Inject
     ExerciseCompletionService exerciseCompletionService;
 
@@ -52,6 +57,27 @@ public class ExerciseService {
 
     @Inject
     AuthService authService;
+
+    /**
+     * Retrieves the exercises that meet all conditions of the filter, at most {@value #MAX_FILTERED_EXERCISES} of them.
+     *
+     * @param credentials
+     *            the credentials of the calling session, captured on the UI thread
+     * @param filter
+     *            the conditions; see {@link ExerciseFilter}
+     * @return the matching {@link ExerciseViewDto}s, newest first, marked as cut when more matched
+     * @throws ValidationException
+     *             if the session has ended
+     * @throws PermissionDeniedException
+     *             if the caller may not view the administration
+     */
+    @Transactional
+    public LimitedList<ExerciseViewDto> findExercises(@Nullable final SessionCredentials credentials,
+            final ExerciseFilter filter) {
+        this.permissionService.requireAdminView(credentials);
+        return LimitedList.of(this.exerciseRepository.findFiltered(filter, MAX_FILTERED_EXERCISES + 1).stream()
+                .map(ExerciseViewDto::new).toList(), MAX_FILTERED_EXERCISES);
+    }
 
     /**
      * Retrieves the first 500 exercises ordered by creation/modification date.

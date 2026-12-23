@@ -20,6 +20,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
+import de.vptr.aimathtutor.dto.ActivityFilter;
 import de.vptr.aimathtutor.dto.SessionCredentials;
 import de.vptr.aimathtutor.exception.PermissionDeniedException;
 import de.vptr.aimathtutor.service.security.PermissionService;
@@ -61,7 +62,10 @@ class AnalyticsServiceAdminReadsTest {
                         s -> s.getUsersProgressSummaryByDateRange(CREDENTIALS, start, end)),
                 read("getUsersProgressSummaryBySearch", s -> s.getUsersProgressSummaryBySearch(CREDENTIALS, "x")),
                 read("getRecentSessions", s -> s.getRecentSessions(CREDENTIALS, 5)),
-                read("getTopStudentsByCompletion", s -> s.getTopStudentsByCompletion(CREDENTIALS, 5)));
+                read("getTopStudentsByCompletion", s -> s.getTopStudentsByCompletion(CREDENTIALS, 5)),
+                read("getSessions", s -> s.getSessions(CREDENTIALS, new ActivityFilter(null, null, null))),
+                read("getProgressSummaries",
+                        s -> s.getProgressSummaries(CREDENTIALS, new ActivityFilter(null, null, null))));
     }
 
     @ParameterizedTest

@@ -1,12 +1,17 @@
 package de.vptr.aimathtutor.repository;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.persistence.criteria.Predicate;
 import jakarta.transaction.Transactional;
 
+import de.vptr.aimathtutor.dto.UserGroupFilter;
 import de.vptr.aimathtutor.entity.UserGroupEntity;
+import de.vptr.aimathtutor.entity.UserGroupMetaEntity;
+import de.vptr.aimathtutor.util.SearchPatternUtil;
 
 /**
  * Repository for managing user group entities. Provides database access and query operations for user groups including
@@ -22,6 +27,42 @@ public class UserGroupRepository extends AbstractRepository {
      */
     public List<UserGroupEntity> findAll() {
         return this.listNamed("UserGroup.findAll", UserGroupEntity.class);
+    }
+
+    /**
+     * Retrieves the user groups that meet all conditions of the filter, newest first (ties: higher id first).
+     *
+     * @param filter
+     *            the conditions; see {@link UserGroupFilter}
+     * @return the matching groups, each once
+     */
+    public List<UserGroupEntity> findFiltered(final UserGroupFilter filter) {
+        final var cb = this.em.getCriteriaBuilder();
+        final var query = cb.createQuery(UserGroupEntity.class);
+        final var root = query.from(UserGroupEntity.class);
+        final var conditions = new ArrayList<Predicate>();
+
+        final var pattern = cb.parameter(String.class);
+        final var name = filter.name();
+        if (name != null) {
+            conditions.add(cb.like(cb.lower(root.get("name")), cb.lower(pattern), SearchPatternUtil.ESCAPE_CHAR));
+        }
+        final var userPublicId = filter.userPublicId();
+        if (userPublicId != null) {
+            // A subquery, not a join, so that a group appears once
+            final var memberOf = query.subquery(Long.class);
+            final var meta = memberOf.from(UserGroupMetaEntity.class);
+            memberOf.select(meta.get("group").get("id"))
+                    .where(cb.equal(meta.get("user").get("publicId"), userPublicId));
+            conditions.add(root.get("id").in(memberOf));
+        }
+
+        final var typed = this.em.createQuery(query.select(root).where(conditions.toArray(Predicate[]::new))
+                .orderBy(cb.desc(root.get("created")), cb.desc(root.get("id"))));
+        if (name != null) {
+            typed.setParameter(pattern, SearchPatternUtil.containsPattern(name));
+        }
+        return typed.getResultList();
     }
 
     /**

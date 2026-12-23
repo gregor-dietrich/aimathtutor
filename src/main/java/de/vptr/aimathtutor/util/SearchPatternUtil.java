@@ -1,5 +1,7 @@
 package de.vptr.aimathtutor.util;
 
+import jakarta.annotation.Nullable;
+
 /**
  * Helpers for building safe SQL {@code LIKE} patterns from user-supplied search terms. Escapes the {@code LIKE}
  * wildcard metacharacters ({@code %} and {@code _}) so they are matched literally rather than acting as wildcards.
@@ -15,7 +17,8 @@ package de.vptr.aimathtutor.util;
  * Java and PostgreSQL lower-case some letters differently (a dotted capital I becomes "i" plus a combining dot in Java,
  * a plain "i" in PostgreSQL). The exception is usernames: accounts stored by 4.0.3 to 4.x hold Java's lower case of the
  * typed name, so usernames are also compared with the pattern of the Java-lowercased term
- * ({@code UserRepository.search}, {@code StudentSessionRepository.searchByUserOrExerciseTerm}).
+ * ({@code UserRepository.search}, {@code StudentSessionRepository.searchByUserOrExerciseTerm},
+ * {@code StudentSessionRepository.findFiltered}).
  * </p>
  *
  * <p>
@@ -32,6 +35,18 @@ public final class SearchPatternUtil {
 
     private SearchPatternUtil() {
         // Utility class
+    }
+
+    /**
+     * Trims a search term, and turns a blank one into null.
+     *
+     * @param text
+     *            the term as entered, or null
+     * @return the stripped term, or null
+     */
+    @Nullable
+    public static String trimToNull(@Nullable final String text) {
+        return text == null || text.isBlank() ? null : text.strip();
     }
 
     /**

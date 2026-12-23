@@ -25,6 +25,7 @@ import de.vptr.aimathtutor.dto.CommentDto.CommentStatus;
 import de.vptr.aimathtutor.dto.CommentFilter;
 import de.vptr.aimathtutor.dto.CommentThreadDto;
 import de.vptr.aimathtutor.dto.CommentViewDto;
+import de.vptr.aimathtutor.dto.LimitedList;
 import de.vptr.aimathtutor.dto.SessionCredentials;
 import de.vptr.aimathtutor.entity.CommentEntity;
 import de.vptr.aimathtutor.entity.ExerciseEntity;
@@ -90,18 +91,19 @@ public class CommentService {
      *            the credentials of the calling session, captured on the UI thread
      * @param filter
      *            the conditions; see {@link CommentFilter}
-     * @return the matching {@link CommentViewDto}s, newest first, or most flagged first when the filter asks for flags
+     * @return the matching {@link CommentViewDto}s, newest first, or most flagged first when the filter asks for flags,
+     *         marked as cut when more matched
      * @throws ValidationException
      *             if the session has ended
      * @throws PermissionDeniedException
      *             if the caller may not view the administration
      */
     @Transactional
-    public List<CommentViewDto> findComments(@Nullable final SessionCredentials credentials,
+    public LimitedList<CommentViewDto> findComments(@Nullable final SessionCredentials credentials,
             final CommentFilter filter) {
         this.permissionService.requireAdminView(credentials);
-        return this.commentRepository.findFiltered(filter, MAX_FILTERED_COMMENTS).stream().map(CommentViewDto::new)
-                .collect(Collectors.toList());
+        return LimitedList.of(this.commentRepository.findFiltered(filter, MAX_FILTERED_COMMENTS + 1).stream()
+                .map(CommentViewDto::new).toList(), MAX_FILTERED_COMMENTS);
     }
 
     /**

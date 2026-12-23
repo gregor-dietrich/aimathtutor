@@ -15,6 +15,7 @@ import org.hibernate.exception.ConstraintViolationException.ConstraintKind;
 
 import de.vptr.aimathtutor.dto.SessionCredentials;
 import de.vptr.aimathtutor.dto.UserGroupDto;
+import de.vptr.aimathtutor.dto.UserGroupFilter;
 import de.vptr.aimathtutor.dto.UserGroupViewDto;
 import de.vptr.aimathtutor.dto.UserViewDto;
 import de.vptr.aimathtutor.entity.UserEntity;
@@ -69,6 +70,26 @@ public class UserGroupService {
 
     private List<UserGroupViewDto> findAllGroups() {
         return this.userGroupRepository.findAll().stream().map(UserGroupViewDto::new).toList();
+    }
+
+    /**
+     * Retrieves the groups that meet all conditions of the filter.
+     *
+     * @param credentials
+     *            the credentials of the calling session, captured on the UI thread
+     * @param filter
+     *            the conditions; see {@link UserGroupFilter}
+     * @return the matching {@link UserGroupViewDto}s, newest first
+     * @throws ValidationException
+     *             if the session has ended
+     * @throws PermissionDeniedException
+     *             if the caller may not view the administration
+     */
+    @Transactional
+    public List<UserGroupViewDto> findGroups(@Nullable final SessionCredentials credentials,
+            final UserGroupFilter filter) {
+        this.permissionService.requireAdminView(credentials);
+        return this.userGroupRepository.findFiltered(filter).stream().map(UserGroupViewDto::new).toList();
     }
 
     /**

@@ -1,13 +1,20 @@
 package de.vptr.aimathtutor.repository;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
 import jakarta.annotation.Nullable;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.Expression;
+import jakarta.persistence.criteria.JoinType;
+import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Root;
 import jakarta.transaction.Transactional;
 
+import de.vptr.aimathtutor.dto.ActivityFilter;
 import de.vptr.aimathtutor.entity.StudentSessionEntity;
 import de.vptr.aimathtutor.util.SearchPatternUtil;
 
@@ -17,6 +24,52 @@ import de.vptr.aimathtutor.util.SearchPatternUtil;
  */
 @ApplicationScoped
 public class StudentSessionRepository extends AbstractRepository {
+
+    /**
+     * Find the sessions that meet all conditions of the filter, with user and exercise loaded, newest start first
+     * (ties: higher public ID first).
+     *
+     * @param filter
+     *            the conditions; a set text must occur in the student's username or in the exercise title, ignoring
+     *            case
+     * @return the matching sessions
+     */
+    public List<StudentSessionEntity> findFiltered(final ActivityFilter filter) {
+        final var cb = this.em.getCriteriaBuilder();
+        final var query = cb.createQuery(StudentSessionEntity.class);
+        final var root = query.from(StudentSessionEntity.class);
+        root.fetch("user", JoinType.LEFT);
+        root.fetch("exercise", JoinType.LEFT);
+
+        final var pattern = cb.parameter(String.class);
+        final var javaPattern = cb.parameter(String.class);
+        final var typed = this.em.createQuery(
+                query.select(root).where(conditions(cb, root, filter, pattern, javaPattern).toArray(Predicate[]::new))
+                        .orderBy(cb.desc(root.get("startTime")), cb.desc(root.get("publicId"))));
+        final var text = filter.text();
+        if (text != null) {
+            typed.setParameter(pattern, SearchPatternUtil.containsPattern(text));
+            // Usernames are also matched in Java's lower case, as UserRepository.search explains
+            typed.setParameter(javaPattern, SearchPatternUtil.containsPattern(text.toLowerCase(Locale.ROOT)));
+        }
+        return typed.getResultList();
+    }
+
+    /** One predicate per set component of the filter; a set text is matched against the two patterns. */
+    private static List<Predicate> conditions(final CriteriaBuilder cb, final Root<StudentSessionEntity> root,
+            final ActivityFilter filter, final Expression<String> pattern, final Expression<String> javaPattern) {
+        final var conditions = new ArrayList<Predicate>();
+        if (filter.text() != null) {
+            // Explicit left joins: navigating the path would join inner and drop rows before the OR applies
+            final var username = cb.lower(root.join("user", JoinType.LEFT).get("username"));
+            final var title = cb.lower(root.join("exercise", JoinType.LEFT).get("title"));
+            conditions.add(cb.or(cb.like(username, cb.lower(pattern), SearchPatternUtil.ESCAPE_CHAR),
+                    cb.like(username, javaPattern, SearchPatternUtil.ESCAPE_CHAR),
+                    cb.like(title, cb.lower(pattern), SearchPatternUtil.ESCAPE_CHAR)));
+        }
+        conditions.addAll(dayRange(cb, root.get("startTime"), filter.startDate(), filter.endDate()));
+        return conditions;
+    }
 
     /**
      * Find a student session by its external session id.

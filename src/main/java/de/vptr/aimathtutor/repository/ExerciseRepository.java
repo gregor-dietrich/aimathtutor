@@ -6,8 +6,11 @@ import java.util.Optional;
 
 import jakarta.annotation.Nullable;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.persistence.criteria.JoinType;
+import jakarta.persistence.criteria.Predicate;
 import jakarta.transaction.Transactional;
 
+import de.vptr.aimathtutor.dto.ExerciseFilter;
 import de.vptr.aimathtutor.entity.ExerciseEntity;
 import de.vptr.aimathtutor.util.SearchPatternUtil;
 
@@ -17,6 +20,46 @@ import de.vptr.aimathtutor.util.SearchPatternUtil;
  */
 @ApplicationScoped
 public class ExerciseRepository extends AbstractRepository {
+
+    /**
+     * Retrieves the exercises that meet all conditions of the filter, with their author and lesson loaded, newest first
+     * (ties: higher id first).
+     *
+     * @param filter
+     *            the conditions; see {@link ExerciseFilter}
+     * @param maxResults
+     *            the most exercises to return
+     * @return the matching exercises
+     */
+    public List<ExerciseEntity> findFiltered(final ExerciseFilter filter, final int maxResults) {
+        final var cb = this.em.getCriteriaBuilder();
+        final var query = cb.createQuery(ExerciseEntity.class);
+        final var root = query.from(ExerciseEntity.class);
+        root.fetch("user", JoinType.LEFT);
+        root.fetch("lesson", JoinType.LEFT);
+
+        final var conditions = dayRange(cb, root.get("created"), filter.startDate(), filter.endDate());
+        final var pattern = cb.parameter(String.class);
+        final var text = filter.text();
+        if (text != null) {
+            final var lowered = cb.lower(pattern);
+            conditions.add(cb.or(cb.like(cb.lower(root.get("title")), lowered, SearchPatternUtil.ESCAPE_CHAR),
+                    cb.like(cb.lower(root.get("content")), lowered, SearchPatternUtil.ESCAPE_CHAR)));
+        }
+        if (filter.userId() != null) {
+            conditions.add(cb.equal(root.get("user").get("id"), filter.userId()));
+        }
+        if (filter.publishedOnly()) {
+            conditions.add(cb.isTrue(root.get("published")));
+        }
+
+        final var typed = this.em.createQuery(query.select(root).where(conditions.toArray(Predicate[]::new))
+                .orderBy(cb.desc(root.get("created")), cb.desc(root.get("id"))));
+        if (text != null) {
+            typed.setParameter(pattern, SearchPatternUtil.containsPattern(text));
+        }
+        return typed.setMaxResults(maxResults).getResultList();
+    }
 
     /**
      * Retrieves the first 500 exercises from the database in a defined order.

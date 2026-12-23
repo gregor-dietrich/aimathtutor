@@ -1,10 +1,13 @@
 package de.vptr.aimathtutor.service;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
+import java.util.Collections;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 
@@ -15,9 +18,12 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Named;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
+import de.vptr.aimathtutor.dto.ExerciseFilter;
 import de.vptr.aimathtutor.dto.SessionCredentials;
+import de.vptr.aimathtutor.entity.ExerciseEntity;
 import de.vptr.aimathtutor.exception.PermissionDeniedException;
 import de.vptr.aimathtutor.repository.ExerciseRepository;
 import de.vptr.aimathtutor.service.security.PermissionService;
@@ -55,7 +61,8 @@ class ExerciseServiceAdminReadsTest {
                 read("searchExercises", s -> s.searchExercises(CREDENTIALS, "x")),
                 read("findByDateRange", s -> s.findByDateRange(CREDENTIALS, "2024-01-01", "2024-01-02")),
                 read("findByUserId", s -> s.findByUserId(CREDENTIALS, 1L)),
-                read("findPublishedExercises", s -> s.findPublishedExercises(CREDENTIALS)));
+                read("findPublishedExercises", s -> s.findPublishedExercises(CREDENTIALS)), read("findExercises",
+                        s -> s.findExercises(CREDENTIALS, new ExerciseFilter(null, null, null, null, false))));
     }
 
     @ParameterizedTest
@@ -78,6 +85,21 @@ class ExerciseServiceAdminReadsTest {
 
         assertThrows(PermissionDeniedException.class, () -> call.accept(this.exerciseService));
         verifyNoInteractions(this.exerciseRepository);
+    }
+
+    @ParameterizedTest
+    @CsvSource({ "500, false", "501, true" })
+    @DisplayName("The filtered exercise read keeps 500 exercises and reports whether more matched")
+    @TestTransaction
+    void shouldCutFilteredExercisesAtLimit(final int matches, final boolean cut) {
+        final var filter = new ExerciseFilter(null, null, null, null, false);
+        doReturn(Collections.nCopies(matches, new ExerciseEntity())).when(this.exerciseRepository).findFiltered(filter,
+                501);
+
+        final var found = this.exerciseService.findExercises(CREDENTIALS, filter);
+
+        assertEquals(500, found.items().size());
+        assertEquals(cut, found.cut());
     }
 
     @Test

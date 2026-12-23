@@ -1,10 +1,12 @@
 package de.vptr.aimathtutor.util;
 
 import java.time.LocalDate;
+import java.util.Arrays;
 import java.util.Optional;
 
 import jakarta.annotation.Nullable;
 
+import com.vaadin.flow.component.HasValidation;
 import com.vaadin.flow.component.datepicker.DatePicker;
 
 /**
@@ -13,6 +15,22 @@ import com.vaadin.flow.component.datepicker.DatePicker;
 public final class AdminFilterUtil {
 
     private AdminFilterUtil() {
+    }
+
+    /**
+     * Checks that every filter field holds something that can be read.
+     *
+     * @param fields
+     *            the filter fields
+     * @return false if a field is invalid (warning shown)
+     */
+    public static boolean checkReadable(final HasValidation... fields) {
+        // A field whose text cannot be read has no value, as an empty one does, but is marked invalid
+        if (Arrays.stream(fields).anyMatch(HasValidation::isInvalid)) {
+            NotificationUtil.showWarning("Please check the filter fields for errors");
+            return false;
+        }
+        return true;
     }
 
     /**

@@ -35,6 +35,7 @@ import org.mockito.Mockito;
 
 import de.vptr.aimathtutor.dto.SessionCredentials;
 import de.vptr.aimathtutor.dto.UserGroupDto;
+import de.vptr.aimathtutor.dto.UserGroupFilter;
 import de.vptr.aimathtutor.dto.UserGroupViewDto;
 import de.vptr.aimathtutor.entity.UserGroupMetaEntity;
 import de.vptr.aimathtutor.exception.PermissionDeniedException;
@@ -444,8 +445,9 @@ class UserGroupServiceTest {
         this.userGroupService.getAllGroups(CREDENTIALS);
         this.userGroupService.searchGroups(CREDENTIALS, "");
         this.userGroupService.getGroupsForUser(CREDENTIALS, "00000000000000000000000000");
+        this.userGroupService.findGroups(CREDENTIALS, new UserGroupFilter(null, null));
 
-        verify(this.permissionService, Mockito.times(3)).requireAdminView(CREDENTIALS);
+        verify(this.permissionService, Mockito.times(4)).requireAdminView(CREDENTIALS);
     }
 
     @Test
@@ -459,6 +461,8 @@ class UserGroupServiceTest {
         assertThrows(PermissionDeniedException.class, () -> this.userGroupService.searchGroups(CREDENTIALS, ""));
         assertThrows(PermissionDeniedException.class,
                 () -> this.userGroupService.getGroupsForUser(CREDENTIALS, "00000000000000000000000000"));
+        assertThrows(PermissionDeniedException.class,
+                () -> this.userGroupService.findGroups(CREDENTIALS, new UserGroupFilter(null, null)));
     }
 
     @Test

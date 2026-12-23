@@ -56,6 +56,7 @@ import de.vptr.aimathtutor.dto.CommentDto.CommentStatus;
 import de.vptr.aimathtutor.dto.CommentFilter;
 import de.vptr.aimathtutor.dto.CommentViewDto;
 import de.vptr.aimathtutor.dto.ExerciseViewDto;
+import de.vptr.aimathtutor.dto.LimitedList;
 import de.vptr.aimathtutor.dto.SessionCredentials;
 import de.vptr.aimathtutor.entity.CommentEntity;
 import de.vptr.aimathtutor.entity.ExerciseEntity;
@@ -104,7 +105,7 @@ class AdminCommentsViewTest {
         when(this.authService.currentSessionCredentials()).thenReturn(CREDENTIALS);
         when(this.commentService.findComments(eq(CREDENTIALS), any())).thenAnswer(invocation -> {
             this.asked.add(invocation.getArgument(1));
-            return List.of();
+            return new LimitedList<>(List.of(), false);
         });
         // Every load runs at once, on the test thread
         this.loader = mockStatic(AsyncDataLoader.class, invocation -> {
