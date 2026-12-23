@@ -83,7 +83,7 @@ public class AdminLessonsView extends AbstractAdminView {
     }
 
     private void applySearch() {
-        this.appliedSearch = this.searchField.getValue().trim();
+        this.appliedSearch = this.searchField.getValue().strip();
         this.reloadLessons();
     }
 
@@ -427,7 +427,7 @@ public class AdminLessonsView extends AbstractAdminView {
     }
 
     private void searchLessons() {
-        this.appliedSearch = this.searchField.getValue().trim();
+        this.appliedSearch = this.searchField.getValue().strip();
         this.loadSearch(this.searchButton, this.appliedQuery(), this::showLessons, LOAD_ERROR);
     }
 }

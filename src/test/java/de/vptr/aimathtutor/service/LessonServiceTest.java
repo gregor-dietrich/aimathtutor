@@ -357,7 +357,7 @@ class LessonServiceTest {
     @Test
     @DisplayName("searchLessonIds with blank query returns all lessons")
     @TestTransaction
-    void testSearchLessons_blank() {
+    void testSearchLessonIds_blank() {
         final LessonViewDto createdLesson = this.lessonService.createLesson(this.buildLesson("search_blank"));
         assertTrue(this.lessonService.searchLessonIds("").contains(createdLesson.publicId),
                 "Blank search should include the newly created lesson");
@@ -367,7 +367,7 @@ class LessonServiceTest {
     @Test
     @DisplayName("searchLessonIds with matching term finds the lesson")
     @TestTransaction
-    void testSearchLessons_match() {
+    void testSearchLessonIds_match() {
         final LessonEntity lesson = this.buildLesson("UniqueSearchable");
         final String uniqueName = lesson.name;
         final var created = this.lessonService.createLesson(lesson);
@@ -378,7 +378,7 @@ class LessonServiceTest {
     @Test
     @DisplayName("searchLessonIds drops U+0000 from the term and finds the lesson")
     @TestTransaction
-    void testSearchLessons_nulInTerm() {
+    void testSearchLessonIds_nulInTerm() {
         final LessonEntity lesson = this.buildLesson("UniqueSearchable");
         final String name = Objects.requireNonNull(lesson.name);
         final var created = this.lessonService.createLesson(lesson);
@@ -391,7 +391,7 @@ class LessonServiceTest {
     @Test
     @DisplayName("searchLessonIds finds a name with a dotted capital I")
     @TestTransaction
-    void testSearchLessons_dottedCapitalI() {
+    void testSearchLessonIds_dottedCapitalI() {
         final LessonEntity lesson = this.buildLesson("İstanbul");
         final var created = this.lessonService.createLesson(lesson);
 
@@ -401,7 +401,7 @@ class LessonServiceTest {
     @Test
     @DisplayName("searchLessonIds with non-matching term returns nothing")
     @TestTransaction
-    void testSearchLessons_noMatch() {
+    void testSearchLessonIds_noMatch() {
         assertEquals(Set.of(), this.lessonService.searchLessonIds("zzz_nobody_here_xyz_9999"));
     }
 

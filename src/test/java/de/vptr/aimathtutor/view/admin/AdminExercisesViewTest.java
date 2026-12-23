@@ -155,7 +155,7 @@ class AdminExercisesViewTest extends AbstractAdminListViewTest {
         final var dialog = this.editDialog(() -> row);
         edit.accept(ComponentTrees.descendants(dialog, ComboBox.class)
                 .filter(field -> "Lesson".equals(field.getLabel())).findFirst().orElseThrow());
-        clickSave(dialog);
+        clickByText(dialog, "Save");
 
         final var saved = ArgumentCaptor.forClass(ExerciseDto.class);
         verify(this.exerciseService, atLeastOnce()).updateExercise(eq("edited"), saved.capture());

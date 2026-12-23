@@ -74,17 +74,21 @@ class AdminLessonsViewTest extends AbstractAdminListViewTest {
         return tree.fetchChildren(new HierarchicalQuery<>(null, parent));
     }
 
+    private void searchNeedle() {
+        this.find(TextField.class, "Search").setValue("needle");
+        this.clickByName("Search Lessons");
+    }
+
     @SuppressWarnings("NullAway")
     @Test
     @DisplayName("Refresh and a write keep the applied search, and clearing the text shows the whole tree")
     void testSearch_keptUntilCleared() {
         this.navigate();
-        final var search = this.find(TextField.class, "Search");
-        search.setValue("needle");
-        this.clickByName("Search Lessons");
+        this.searchNeedle();
         this.clickRefresh();
         assertEquals(List.of("parent", "single"), this.shown());
 
+        final var search = this.find(TextField.class, "Search");
         search.setValue("typed since");
         when(this.lessonService.deleteLesson("single")).thenReturn(true);
         when(this.lessonService.searchLessonIds("needle")).thenReturn(Set.of("parent"));
@@ -96,12 +100,23 @@ class AdminLessonsViewTest extends AbstractAdminListViewTest {
     }
 
     @Test
+    @DisplayName("a text of only an ideographic space shows the whole tree")
+    void testSearch_ideographicSpace() {
+        this.navigate();
+        this.searchNeedle();
+        this.find(TextField.class, "Search").setValue("\u3000");
+        assertEquals(List.of("parent", "child", "single"), this.shown());
+
+        this.clickByName("Search Lessons");
+        assertEquals(List.of("parent", "child", "single"), this.shown());
+    }
+
+    @Test
     @DisplayName("a match deleted before the full list was read is not shown")
     void testSearch_deletedBetweenTheReads() {
         when(this.lessonService.searchLessonIds("needle")).thenReturn(Set.of("deleted", "single"));
         this.navigate();
-        this.find(TextField.class, "Search").setValue("needle");
-        this.clickByName("Search Lessons");
+        this.searchNeedle();
 
         assertEquals(List.of("single"), this.shown());
     }
@@ -110,8 +125,7 @@ class AdminLessonsViewTest extends AbstractAdminListViewTest {
     @DisplayName("a matching lesson whose sub-lesson is no match is not deleted")
     void testDelete_subLessonOutsideTheMatches() {
         this.navigate();
-        this.find(TextField.class, "Search").setValue("needle");
-        this.clickByName("Search Lessons");
+        this.searchNeedle();
 
         this.delete(this.parent);
 
@@ -122,12 +136,12 @@ class AdminLessonsViewTest extends AbstractAdminListViewTest {
     @SuppressWarnings({ "unchecked", "NullAway" })
     @Nullable
     private String parentSavedAfterSearch() {
-        clickSave(this.editDialog(() -> {
-            this.find(TextField.class, "Search").setValue("needle");
-            this.clickByName("Search Lessons");
+        final var dialog = this.editDialog(() -> {
+            this.searchNeedle();
             return children((TreeDataProvider<LessonViewDto>) this.<LessonViewDto>grid().getDataProvider(), null)
                     .findFirst().orElseThrow();
-        }));
+        });
+        clickByText(dialog, "Save");
 
         final var saved = ArgumentCaptor.forClass(LessonEntity.class);
         verify(this.lessonService).updateLesson(saved.capture());

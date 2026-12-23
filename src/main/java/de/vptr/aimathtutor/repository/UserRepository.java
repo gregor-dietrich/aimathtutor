@@ -262,7 +262,7 @@ public class UserRepository extends AbstractRepository {
         if (searchTerm == null || searchTerm.isBlank()) {
             return this.findAll();
         }
-        final String trimmed = searchTerm.trim();
+        final String trimmed = searchTerm.strip();
         if (trimmed.contains("@")) {
             return this.findByEmailOptional(trimmed).map(List::of).orElse(List.of());
         }

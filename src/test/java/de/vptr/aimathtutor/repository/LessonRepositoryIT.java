@@ -80,7 +80,7 @@ public class LessonRepositoryIT {
 
     @Test
     @TestTransaction
-    public void testSearch_byName_returnsMatchingLessons() {
+    public void testSearchPublicIds_returnsMatchingLessons() {
         final LessonEntity match = this.createLesson("Zqx Algebra");
         this.createLesson("Geometry");
 
@@ -90,7 +90,7 @@ public class LessonRepositoryIT {
 
     @Test
     @TestTransaction
-    public void testSearch_blankReturnsAll() {
+    public void testSearchPublicIds_blankReturnsAll() {
         this.createLesson("Probability");
         final List<LessonEntity> baseline = this.lessonRepository.findAllOrdered();
         final List<String> results = this.lessonRepository.searchPublicIds("   ");

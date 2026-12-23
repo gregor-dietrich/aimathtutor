@@ -139,8 +139,13 @@ abstract class AdminListViewTestSupport {
 
     /** Clicks the button with this text. */
     void clickByText(final String text) {
-        ComponentTrees.descendants(this.view(), Button.class).filter(b -> text.equals(b.getText())).findFirst()
-                .orElseThrow().click();
+        clickByText(this.view(), text);
+    }
+
+    /** Clicks the button with this text in a component, such as the content of a dialog. */
+    static void clickByText(final Component root, final String text) {
+        ComponentTrees.descendants(root, Button.class).filter(b -> text.equals(b.getText())).findFirst().orElseThrow()
+                .click();
     }
 
     void clickRefresh() {
@@ -193,11 +198,6 @@ abstract class AdminListViewTestSupport {
             verify(dialogs.constructed().getFirst()).add(content.capture());
         }
         return content.getValue();
-    }
-
-    static void clickSave(final Component dialog) {
-        ComponentTrees.descendants(dialog, Button.class).filter(b -> "Save".equals(b.getText())).findFirst()
-                .orElseThrow().click();
     }
 
     /** Types the search text and sets both dates to the day. */

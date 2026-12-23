@@ -541,13 +541,9 @@ public class UserService {
     @Transactional
     public List<UserViewDto> searchUsers(@Nullable final SessionCredentials credentials, final String query) {
         this.permissionService.requireAdminView(credentials);
-        if (query == null || query.isBlank()) {
-            return this.userRepository.findAll().stream().map(UserViewDto::new).toList();
-        }
         // The repository takes the RAW term: it routes "@"-containing terms to the blind-index email
         // lookup (which needs the unmodified plaintext) and escapes/wraps everything else itself.
-        final List<UserEntity> users = this.userRepository.search(query.trim());
-        return users.stream().map(UserViewDto::new).toList();
+        return this.userRepository.search(query).stream().map(UserViewDto::new).toList();
     }
 
     /**

@@ -20,7 +20,6 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 
 import com.vaadin.flow.component.Component;
-import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.combobox.ComboBox;
 import com.vaadin.flow.component.grid.Grid;
 import com.vaadin.flow.component.textfield.TextField;
@@ -122,8 +121,7 @@ class AdminUserGroupsViewTest extends AbstractAdminListViewTest {
             this.holdResults = true;
             ComponentTrees.descendants(content.getValue(), ComboBox.class).findFirst().orElseThrow()
                     .setValue(candidate);
-            ComponentTrees.descendants(content.getValue(), Button.class).filter(b -> "Add User".equals(b.getText()))
-                    .findFirst().orElseThrow().click();
+            clickByText(content.getValue(), "Add User");
             this.rowButton(group("second"), ManageUsersButton.class).click();
             verify(dialog, times(2)).add(content.capture());
         }

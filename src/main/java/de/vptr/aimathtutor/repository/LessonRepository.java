@@ -68,7 +68,7 @@ public class LessonRepository extends AbstractRepository {
     public List<String> searchPublicIds(final String searchTerm) {
         final var q = this.em.createQuery(
                 "SELECT publicId FROM LessonEntity WHERE LOWER(name) LIKE LOWER(:s) ESCAPE '!'", String.class);
-        q.setParameter("s", SearchPatternUtil.containsPattern(searchTerm.trim()));
+        q.setParameter("s", SearchPatternUtil.containsPattern(searchTerm.strip()));
         return q.getResultList();
     }
 
