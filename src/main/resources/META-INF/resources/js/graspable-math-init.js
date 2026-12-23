@@ -88,7 +88,7 @@ function initializeCanvas() {
 
     var canvasElement = document.getElementById("graspable-canvas");
     if (!canvasElement) {
-        console.error("[GM] Canvas element not found!");
+        console.log("[GM] No canvas element: the page was left");
         return;
     }
 
@@ -205,10 +205,12 @@ window.graspableMathUtils = {
         console.log("[GM] Clearing canvas...");
         if (window.graspableCanvas) {
             try {
-                // A held drag or an open formula editor would still change the old problem and report that. The reset
-                // also empties the undo history, so "undo" cannot bring an old problem back.
+                // A term still held in a drag or an open formula editor would change the old problem and report that,
+                // and an equation held by its handle would be copied onto the cleared canvas. The reset also empties the
+                // undo history, so "undo" cannot bring an old problem back.
                 window.graspableCanvas.model.dls().forEach(function (derivation) {
                     derivation.abortDerivationUserInteractions();
+                    derivation.rows.forEach(function (row) { row.dragend(); });
                 });
                 window.graspableCanvas.controller.closeKeyboard();
                 window.graspableCanvas.controller.reset();
@@ -226,14 +228,16 @@ window.graspableMathUtils = {
         window.graspableCanvas = null;
     },
 
-    // Makes requestId the current problem and puts it onto the empty canvas as soon as there is one. The wait ends when
-    // the page was left, when the problem was replaced or the canvas reset (requestId is no longer the current one), or
-    // when the canvas could not be loaded.
+    // Makes requestId the current problem, and empties the canvas and puts the problem onto it as soon as there is one.
+    // The wait ends when the page was left, when the problem was replaced or the canvas reset (requestId is no longer
+    // the current one), or when the canvas could not be loaded.
     showProblem: function (canvasElement, equation, requestId) {
-        // Set only here: setting it again during the wait would make a replaced problem current again.
+        // Set once, before the wait: setting it again during the wait would make a replaced problem current again.
         window.currentProblemRequestId = requestId;
         var utils = this;
-        var waiting = false;
+        if (!window.graspableCanvas) {
+            console.log("[GM] Waiting for the canvas to show the problem");
+        }
         (function showWhenReady() {
             var reason = !canvasElement.isConnected ? "page left"
                 : window.currentProblemRequestId !== requestId ? "replaced or reset"
@@ -244,10 +248,6 @@ window.graspableMathUtils = {
                 return;
             }
             if (!window.graspableCanvas) {
-                if (!waiting) {
-                    waiting = true;
-                    console.log("[GM] Waiting for the canvas to show the problem");
-                }
                 setTimeout(showWhenReady, 200);
                 return;
             }

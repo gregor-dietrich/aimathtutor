@@ -59,8 +59,8 @@ public final class GraspableMathConnector {
     }
 
     /**
-     * Shows a problem on the empty canvas as soon as that is ready, unless it was replaced or the canvas reset by then,
-     * or the page left.
+     * Empties the canvas and shows a problem on it as soon as it is ready, unless by then the problem was replaced, the
+     * canvas reset or found not to load, or the page left.
      *
      * @param canvas
      *            the canvas container

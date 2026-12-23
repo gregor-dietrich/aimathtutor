@@ -437,12 +437,8 @@ public class MathWorkspaceView extends HorizontalLayout implements BeforeEnterOb
             return;
         }
 
-        // Cancel any previous pending generation
-        if (this.pendingProblemFuture != null && !this.pendingProblemFuture.isDone()) {
-            this.pendingProblemFuture.cancel(true);
-        }
-
-        final long requestId = ++this.problemRequestId;
+        this.invalidatePendingGeneration();
+        final long requestId = this.problemRequestId;
         final var rootFuture =
                 this.aiTutorService.generateProblemAsync(DifficultyLevel.INTERMEDIATE, this.selectedCategory);
         this.pendingProblemFuture = rootFuture;
