@@ -1,11 +1,11 @@
 package de.vptr.aimathtutor.util;
 
 import com.vaadin.flow.component.Component;
+import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.html.Div;
 
 /**
- * Utility for registering the Graspable Math server-side connector. Shared between views that embed the Graspable Math
- * canvas.
+ * The parts of the Graspable Math canvas that the views embedding it share.
  */
 public final class GraspableMathConnector {
 
@@ -42,5 +42,15 @@ public final class GraspableMathConnector {
         }
         ui.getPage().executeJs("window.graspableViewConnector = { onMathAction: function(type, before, after) { "
                 + "   $0.$server.onMathAction(type, before, after); " + "}}", component.getElement());
+    }
+
+    /**
+     * Ends the canvas of a page that is left and removes its connector, so that nothing of it reaches the next page.
+     *
+     * @param ui
+     *            the UI the page is detached from, as its detach event names it
+     */
+    public static void leave(final UI ui) {
+        ui.getPage().executeJs("if (window.graspableMathUtils) { window.graspableMathUtils.leaveCanvas(); }");
     }
 }

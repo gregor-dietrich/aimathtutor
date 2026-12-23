@@ -192,11 +192,7 @@ public class MathWorkspaceView extends HorizontalLayout implements BeforeEnterOb
             this.pendingProblemFuture.cancel(true);
         }
         this.pendingAsyncFutures.cancelAll();
-        // Ends the JS side of this view, so that nothing of it reaches the next one
-        final var ui = detachEvent.getUI();
-        if (ui != null) {
-            ui.getPage().executeJs("if (window.graspableMathUtils) { window.graspableMathUtils.leaveCanvas(); }");
-        }
+        GraspableMathConnector.leave(detachEvent.getUI());
         super.onDetach(detachEvent);
     }
 
@@ -212,15 +208,14 @@ public class MathWorkspaceView extends HorizontalLayout implements BeforeEnterOb
         // Load the external JavaScript file
         ui.getPage().addJavaScript("/js/graspable-math-init.js");
 
-        // Wait a bit for the script to load, then call the initialization function
+        // Vaadin runs this once the file has loaded. No delay: showProblem below must not find an earlier page's
+        // canvas.
         ui.getPage().executeJs("""
-                    setTimeout(function() {
-                        if (window.initializeGraspableMath) {
-                            window.initializeGraspableMath();
-                        } else {
-                            console.error('[GM] Initialization function not found');
-                        }
-                    }, 100);
+                if (window.initializeGraspableMath) {
+                    window.initializeGraspableMath();
+                } else {
+                    console.error('[GM] Initialization function not found');
+                }
                 """);
 
         GraspableMathConnector.register(this);
@@ -236,13 +231,13 @@ public class MathWorkspaceView extends HorizontalLayout implements BeforeEnterOb
         this.chatPanel.addMessage(ChatMessageDto.system("Generating problem..."));
         this.requestNewProblem((problem, requestId) -> {
             this.showProblem(problem.initialExpression, problem.targetExpression, requestId);
-            this.chatPanel.addMessage(ChatMessageDto.system("Problem loaded: " + problem.title));
+            this.chatPanel.addMessage(ChatMessageDto.system("Problem: " + problem.title));
         });
     }
 
     /**
-     * Makes a problem the current one and shows it on the canvas as soon as that is ready, unless another problem was
-     * asked for by then. Without a target, its completion is not checked.
+     * Makes a problem the current one and shows it on the canvas as soon as that is ready, unless it was replaced or
+     * the canvas reset by then. Without a target, its completion is not checked.
      */
     private void showProblem(@Nullable final String expression, @Nullable final String target, final long requestId) {
         this.getUI().ifPresent(ui -> ui.getPage().executeJs("""
@@ -472,14 +467,14 @@ public class MathWorkspaceView extends HorizontalLayout implements BeforeEnterOb
         final var expression = StoredTextUtil.cutBrowserText(browserExpression);
         this.invalidatePendingGeneration();
         this.showProblem(expression, null, this.problemRequestId);
-        this.chatPanel.addMessage(ChatMessageDto.system("Custom problem loaded: " + expression));
+        this.chatPanel.addMessage(ChatMessageDto.system("Custom problem: " + expression));
     }
 
     private void generateNewProblem() {
         this.chatPanel.addMessage(ChatMessageDto.system("Generating problem..."));
         this.requestNewProblem((problem, requestId) -> {
             this.showProblem(problem.initialExpression, problem.targetExpression, requestId);
-            this.chatPanel.addMessage(ChatMessageDto.system("New problem loaded: " + problem.title));
+            this.chatPanel.addMessage(ChatMessageDto.system("New problem: " + problem.title));
         });
     }
 

@@ -239,8 +239,9 @@ window.graspableMathUtils = {
         window.graspableCanvasFailed = false;
     },
 
-    // Puts a problem onto the empty canvas as soon as there is one. The wait ends when the page was left, when another
-    // problem was asked for (requestId is no longer the current one), or when the canvas could not be loaded.
+    // Puts a problem onto the empty canvas as soon as there is one. The wait ends when the page was left, when the
+    // problem was replaced or the canvas reset (requestId is no longer the current one), or when the canvas could not be
+    // loaded.
     showProblem: function (canvasElement, equation, requestId) {
         if (!canvasElement.isConnected || window.currentProblemRequestId !== requestId || window.graspableCanvasFailed) {
             return;

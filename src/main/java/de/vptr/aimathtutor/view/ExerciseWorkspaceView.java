@@ -405,11 +405,7 @@ public class ExerciseWorkspaceView extends HorizontalLayout implements BeforeEnt
     protected void onDetach(final DetachEvent detachEvent) {
         // Use detachEvent.getUI(), NOT getUI() — may return empty during detach.
         this.pendingAsyncFutures.cancelAll();
-        // Ends the JS side of this view, so that nothing of it reaches the next one
-        final var ui = detachEvent.getUI();
-        if (ui != null) {
-            ui.getPage().executeJs("if (window.graspableMathUtils) { window.graspableMathUtils.leaveCanvas(); }");
-        }
+        GraspableMathConnector.leave(detachEvent.getUI());
         super.onDetach(detachEvent);
     }
 
