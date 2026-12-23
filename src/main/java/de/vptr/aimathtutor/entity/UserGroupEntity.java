@@ -21,10 +21,7 @@ import org.hibernate.generator.EventType;
  */
 @Entity
 @Table(name = "user_groups")
-@NamedQueries({ @NamedQuery(name = "UserGroup.findAll", query = "FROM UserGroupEntity ORDER BY created DESC"),
-        @NamedQuery(name = "UserGroup.findByPublicId", query = "FROM UserGroupEntity WHERE publicId = :p"),
-        @NamedQuery(name = "UserGroup.searchByName",
-                query = "FROM UserGroupEntity WHERE LOWER(name) LIKE LOWER(:s) ESCAPE '!' ORDER BY created DESC") })
+@NamedQueries({ @NamedQuery(name = "UserGroup.findByPublicId", query = "FROM UserGroupEntity WHERE publicId = :p") })
 public class UserGroupEntity extends BaseEntity {
 
     @NotBlank

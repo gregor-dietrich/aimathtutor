@@ -21,15 +21,6 @@ import de.vptr.aimathtutor.util.SearchPatternUtil;
 public class UserGroupRepository extends AbstractRepository {
 
     /**
-     * Retrieves all user groups from the database.
-     *
-     * @return a list of all {@link UserGroupEntity} objects
-     */
-    public List<UserGroupEntity> findAll() {
-        return this.listNamed("UserGroup.findAll", UserGroupEntity.class);
-    }
-
-    /**
      * Retrieves the user groups that meet all conditions of the filter, newest first (ties: higher id first).
      *
      * @param filter
@@ -80,21 +71,6 @@ public class UserGroupRepository extends AbstractRepository {
         q.setParameter("p", publicId);
         q.setMaxResults(1);
         return q.getResultStream().findFirst();
-    }
-
-    /**
-     * Searches user groups whose name matches a {@code LIKE} pattern, case-insensitively (PostgreSQL lowers both),
-     * newest first.
-     *
-     * @param pattern
-     *            a {@code LIKE} pattern with {@code !} as its escape character, as
-     *            {@code SearchPatternUtil.containsPattern} builds it
-     * @return the matching groups
-     */
-    public List<UserGroupEntity> search(final String pattern) {
-        final var q = this.em.createNamedQuery("UserGroup.searchByName", UserGroupEntity.class);
-        q.setParameter("s", pattern);
-        return q.getResultList();
     }
 
     /**

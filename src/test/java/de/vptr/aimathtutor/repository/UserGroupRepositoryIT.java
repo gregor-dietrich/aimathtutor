@@ -15,7 +15,6 @@ import de.vptr.aimathtutor.dto.UserGroupFilter;
 import de.vptr.aimathtutor.entity.UserEntity;
 import de.vptr.aimathtutor.entity.UserGroupEntity;
 import de.vptr.aimathtutor.entity.UserGroupMetaEntity;
-import de.vptr.aimathtutor.util.SearchPatternUtil;
 import io.quarkus.test.TestTransaction;
 import io.quarkus.test.junit.QuarkusTest;
 
@@ -43,15 +42,6 @@ public class UserGroupRepositoryIT extends AbstractRepositoryIT {
 
     @Test
     @TestTransaction
-    public void testFindAll_returnsGroups() {
-        final UserGroupEntity group = this.createGroup("fall");
-        final List<UserGroupEntity> all = this.userGroupRepository.findAll();
-        Assertions.assertFalse(all.isEmpty());
-        Assertions.assertTrue(all.stream().anyMatch(g -> Objects.equals(g.id, group.id)));
-    }
-
-    @Test
-    @TestTransaction
     public void testFindByPublicId_found() {
         final UserGroupEntity group = this.createGroup("fpub");
         final Optional<UserGroupEntity> found =
@@ -71,16 +61,6 @@ public class UserGroupRepositoryIT extends AbstractRepositoryIT {
     @TestTransaction
     public void testFindByPublicId_notFound() {
         Assertions.assertTrue(this.userGroupRepository.findByPublicId("nonexistent").isEmpty());
-    }
-
-    @Test
-    @TestTransaction
-    public void testSearch_returnsMatchingGroups() {
-        final UserGroupEntity group = this.createGroup("srch");
-        final List<UserGroupEntity> result =
-                this.userGroupRepository.search(SearchPatternUtil.containsPattern("_srch"));
-        Assertions.assertFalse(result.isEmpty());
-        Assertions.assertTrue(result.stream().anyMatch(g -> Objects.equals(g.id, group.id)));
     }
 
     @Test

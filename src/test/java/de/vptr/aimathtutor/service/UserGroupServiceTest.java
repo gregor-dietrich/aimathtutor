@@ -279,36 +279,17 @@ class UserGroupServiceTest {
         assertEquals("Group not found", thrown.getMessage());
     }
 
-    @Test
-    @DisplayName("searchGroups with blank query returns all groups")
-    @TestTransaction
-    void testSearchGroups_blank() {
-        this.userGroupService.createGroup(this.buildDto());
-        final var results = this.userGroupService.searchGroups(CREDENTIALS, "");
-        assertNotNull(results);
-        assertFalse(results.isEmpty(), "Blank query should return all groups");
-    }
-
-    @Test
-    @DisplayName("searchGroups with non-matching term returns empty list")
-    @TestTransaction
-    void testSearchGroups_noMatch() {
-        final var results = this.userGroupService.searchGroups(CREDENTIALS, "zzz_nonexistent_group_xyz");
-        assertNotNull(results);
-        assertTrue(results.isEmpty());
-    }
-
     @SuppressWarnings("NullAway")
     @Test
-    @DisplayName("getAllGroups returns non-null list that includes a newly created group")
+    @DisplayName("findGroups without a condition lists a newly created group")
     @TestTransaction
-    void testGetAllGroups() {
+    void testFindGroups_noCondition() {
         final UserGroupViewDto created = this.userGroupService.createGroup(this.buildDto());
 
-        final var all = this.userGroupService.getAllGroups(CREDENTIALS);
+        final var all = this.userGroupService.findGroups(CREDENTIALS, new UserGroupFilter(null, null));
         assertNotNull(all);
         assertTrue(all.stream().anyMatch(g -> g.publicId.equals(created.publicId)),
-                "Newly created group should appear in getAllGroups");
+                "Newly created group should be listed");
     }
 
     @SuppressWarnings("NullAway")
@@ -395,72 +376,33 @@ class UserGroupServiceTest {
     }
 
     @Test
-    @DisplayName("searchGroups finds a group by part of its name")
+    @DisplayName("findGroups finds a name with a dotted capital I")
     @TestTransaction
-    void testSearchGroups_match() {
-        final UserGroupDto dto = this.buildDto();
-        final String id = UUID.randomUUID().toString().substring(0, 8);
-        final String uniqueName = "AlgebraSearchGroup_" + id;
-        dto.name = uniqueName;
-        this.userGroupService.createGroup(dto);
-
-        final var results = this.userGroupService.searchGroups(CREDENTIALS, "SearchGroup_" + id.substring(0, 4));
-        assertNotNull(results);
-        assertFalse(results.isEmpty());
-        assertTrue(results.stream().anyMatch(g -> uniqueName.equals(g.name)));
-    }
-
-    @Test
-    @DisplayName("searchGroups finds a name with a dotted capital I")
-    @TestTransaction
-    void testSearchGroups_dottedCapitalI() {
+    void testFindGroups_dottedCapitalI() {
         final UserGroupDto dto = this.buildDto();
         dto.name = "İstanbul";
         this.userGroupService.createGroup(dto);
 
-        final var results = this.userGroupService.searchGroups(CREDENTIALS, "İstanbul");
+        final var results = this.userGroupService.findGroups(CREDENTIALS, new UserGroupFilter("İstanbul", null));
         assertTrue(results.stream().anyMatch(g -> "İstanbul".equals(g.name)));
     }
 
-    @SuppressWarnings("NullAway")
     @Test
-    @DisplayName("getGroupsForUser returns groups after adding user")
-    @TestTransaction
-    void testGetGroupsForUser_returnsMembership() {
-        final UserGroupViewDto group = this.userGroupService.createGroup(this.buildDto());
-        final var student = this.userRepository.findByUsername("student1");
-        assertNotNull(student);
-        this.userGroupService.addUserToGroup(student.publicId, group.publicId);
-
-        final var groups = this.userGroupService.getGroupsForUser(CREDENTIALS, student.publicId);
-        assertNotNull(groups);
-        assertTrue(groups.stream().anyMatch(g -> g.publicId.equals(group.publicId)),
-                "student1 should be in the newly created group");
-    }
-
-    @Test
-    @DisplayName("Group reads require the administration view once per call, also when they delegate")
+    @DisplayName("A group listing requires the administration view once")
     @TestTransaction
     void shouldRequireAdminViewForGroupReads() {
-        this.userGroupService.getAllGroups(CREDENTIALS);
-        this.userGroupService.searchGroups(CREDENTIALS, "");
-        this.userGroupService.getGroupsForUser(CREDENTIALS, "00000000000000000000000000");
         this.userGroupService.findGroups(CREDENTIALS, new UserGroupFilter(null, null));
 
-        verify(this.permissionService, Mockito.times(4)).requireAdminView(CREDENTIALS);
+        verify(this.permissionService, Mockito.times(1)).requireAdminView(CREDENTIALS);
     }
 
     @Test
-    @DisplayName("Group reads propagate the refusal and return no data")
+    @DisplayName("A group listing propagates the refusal and returns no data")
     @TestTransaction
     void shouldRefuseGroupReadsWithoutAdminView() {
         Mockito.doThrow(new PermissionDeniedException("view the administration")).when(this.permissionService)
                 .requireAdminView(CREDENTIALS);
 
-        assertThrows(PermissionDeniedException.class, () -> this.userGroupService.getAllGroups(CREDENTIALS));
-        assertThrows(PermissionDeniedException.class, () -> this.userGroupService.searchGroups(CREDENTIALS, ""));
-        assertThrows(PermissionDeniedException.class,
-                () -> this.userGroupService.getGroupsForUser(CREDENTIALS, "00000000000000000000000000"));
         assertThrows(PermissionDeniedException.class,
                 () -> this.userGroupService.findGroups(CREDENTIALS, new UserGroupFilter(null, null)));
     }
@@ -472,7 +414,8 @@ class UserGroupServiceTest {
         Mockito.doThrow(new ValidationException("session ended")).when(this.permissionService)
                 .requireAdminView(CREDENTIALS);
 
-        assertThrows(ValidationException.class, () -> this.userGroupService.getAllGroups(CREDENTIALS));
+        assertThrows(ValidationException.class,
+                () -> this.userGroupService.findGroups(CREDENTIALS, new UserGroupFilter(null, null)));
     }
 
     /** Persistence failures of a membership insert that are not a unique violation. */

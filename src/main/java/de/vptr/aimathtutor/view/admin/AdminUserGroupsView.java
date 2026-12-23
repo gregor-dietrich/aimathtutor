@@ -2,8 +2,10 @@ package de.vptr.aimathtutor.view.admin;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
+import jakarta.annotation.Nullable;
 import jakarta.inject.Inject;
 
 import org.jboss.logging.Logger;
@@ -34,10 +36,12 @@ import de.vptr.aimathtutor.component.button.RemoveUserButton;
 import de.vptr.aimathtutor.component.dialog.FormDialog;
 import de.vptr.aimathtutor.component.layout.SearchLayout;
 import de.vptr.aimathtutor.dto.UserGroupDto;
+import de.vptr.aimathtutor.dto.UserGroupFilter;
 import de.vptr.aimathtutor.dto.UserGroupViewDto;
 import de.vptr.aimathtutor.dto.UserViewDto;
 import de.vptr.aimathtutor.service.UserGroupService;
 import de.vptr.aimathtutor.service.UserService;
+import de.vptr.aimathtutor.util.AdminFilterUtil;
 import de.vptr.aimathtutor.util.AppStyles;
 import de.vptr.aimathtutor.util.AsyncDataLoader;
 import de.vptr.aimathtutor.util.NotificationUtil;
@@ -51,6 +55,8 @@ import de.vptr.aimathtutor.util.UlidUtil;
 @SuppressWarnings("NullAway")
 public class AdminUserGroupsView extends AbstractAdminView {
     private static final Logger LOG = Logger.getLogger(AdminUserGroupsView.class);
+
+    private static final String LOAD_ERROR = "Failed to load groups. Please try again.";
 
     @Inject
     private transient UserGroupService groupService;
@@ -72,6 +78,10 @@ public class AdminUserGroupsView extends AbstractAdminView {
     private transient ComboBox<UserViewDto> availableUsersCombo;
     private transient UserGroupViewDto selectedGroup;
 
+    /** The last applied filter, loaded again after a write so the list keeps it. */
+    @Nullable
+    private UserGroupFilter appliedFilter;
+
     /**
      * Construct the admin view for managing user groups.
      */
@@ -83,15 +93,47 @@ public class AdminUserGroupsView extends AbstractAdminView {
 
     @Override
     protected void loadData() {
-        this.loadGroupsAsync();
+        this.applyFilters();
     }
 
-    private void loadGroupsAsync() {
-        LOG.info("Starting async group loading");
+    /** Loads the groups that meet the conditions of all filled filter fields. */
+    private void applyFilters() {
+        if (this.readFilters()) {
+            this.reloadGroups();
+        }
+    }
 
+    /**
+     * Takes the filter fields into the applied filter.
+     *
+     * @return false if they are refused (warning shown); the applied filter then stays as it was
+     */
+    private boolean readFilters() {
+        final var userPublicId = this.userPublicIdField.getValue();
+        final var byUser = !userPublicId.isBlank();
+        this.userPublicIdField.setInvalid(byUser && !UlidUtil.isValid(userPublicId));
+        if (!AdminFilterUtil.checkReadable(this.userPublicIdField)) {
+            return false;
+        }
+        this.appliedFilter = new UserGroupFilter(this.searchField.getValue(), byUser ? userPublicId : null);
+        return true;
+    }
+
+    /** The query of the last applied filter. Call it on the UI thread: it captures the session's credentials. */
+    private Supplier<List<UserGroupViewDto>> appliedQuery() {
+        final var filter = this.appliedFilter;
         final var credentials = this.authService.currentSessionCredentials();
-        AsyncDataLoader.load(() -> this.groupService.getAllGroups(credentials), this, data -> this.grid.setItems(data),
-                "Failed to load groups. Please try again.");
+        return () -> this.groupService.findGroups(credentials, filter);
+    }
+
+    private void showGroups(final List<UserGroupViewDto> groups) {
+        this.grid.setItems(groups);
+    }
+
+    /** Loads the last applied filter again, without reading the fields. */
+    private void reloadGroups() {
+        LOG.info("Starting async group loading");
+        AsyncDataLoader.load(this.appliedQuery(), this, this.ifLatest(this::showGroups), LOAD_ERROR);
     }
 
     /**
@@ -112,11 +154,8 @@ public class AdminUserGroupsView extends AbstractAdminView {
     }
 
     private HorizontalLayout createSearchLayout() {
-        final var searchLayout = new SearchLayout(e -> {
-            if (e.getValue() == null || e.getValue().isBlank()) {
-                this.loadGroupsAsync();
-            }
-        }, ignored -> this.searchGroups(), "Search by name...", "Search Groups");
+        final var searchLayout = new SearchLayout(this::applyFilters, ignored -> this.searchGroups(),
+                "Search by name...", "Search Groups");
 
         this.searchButton = searchLayout.getButton();
         this.searchField = searchLayout.getTextfield();
@@ -131,14 +170,7 @@ public class AdminUserGroupsView extends AbstractAdminView {
         userPublicIdInput.setPattern("^[0-7][0-9A-HJKMNP-TV-Z]{25}$");
         userPublicIdInput.setErrorMessage("Invalid ULID format");
         userPublicIdInput.addValueChangeListener(e -> userPublicIdInput.setInvalid(false));
-        final var userFilterButton = new Button("Filter by User", ignored -> {
-            final String value = userPublicIdInput.getValue();
-            if (value != null && !value.isBlank() && !UlidUtil.isValid(value)) {
-                userPublicIdInput.setInvalid(true);
-                return;
-            }
-            this.filterByUser();
-        });
+        final var userFilterButton = new Button("Filter by User", ignored -> this.applyFilters());
         userFilterLayout.add(userPublicIdInput, userFilterButton);
         this.userPublicIdField = userPublicIdInput;
 
@@ -151,7 +183,7 @@ public class AdminUserGroupsView extends AbstractAdminView {
         layout.setSpacing(true);
 
         final var createButton = new CreateButton(ignored -> this.openGroupDialog(null));
-        final var refreshButton = new RefreshButton(ignored -> this.loadGroupsAsync());
+        final var refreshButton = new RefreshButton(ignored -> this.applyFilters());
 
         layout.add(createButton, refreshButton);
         return layout;
@@ -239,7 +271,7 @@ public class AdminUserGroupsView extends AbstractAdminView {
                 NotificationUtil.showSuccess("Group updated successfully");
             }
             this.groupDialog.close();
-            this.loadGroupsAsync();
+            this.reloadGroups();
         }, "Failed to save group.");
     }
 
@@ -247,7 +279,7 @@ public class AdminUserGroupsView extends AbstractAdminView {
         ServiceRejectionUtil.runWrite(() -> {
             if (this.groupService.deleteGroup(group.publicId)) {
                 NotificationUtil.showSuccess("Group deleted successfully");
-                this.loadGroupsAsync();
+                this.reloadGroups();
             } else {
                 NotificationUtil.showError("Failed to delete group");
             }
@@ -255,16 +287,9 @@ public class AdminUserGroupsView extends AbstractAdminView {
     }
 
     private void searchGroups() {
-        final String query = this.searchField.getValue();
-        if (query == null || query.isBlank()) {
-            this.loadGroupsAsync();
-            return;
+        if (this.readFilters()) {
+            this.loadSearch(this.searchButton, this.appliedQuery(), this.ifLatest(this::showGroups), LOAD_ERROR);
         }
-
-        LOG.debugf("Starting async group search with query length: %s", query.length());
-        final var credentials = this.authService.currentSessionCredentials();
-        this.loadSearch(this.searchButton, () -> this.groupService.searchGroups(credentials, query),
-                groups -> this.grid.setItems(groups), "Failed to search groups. Please try again.");
     }
 
     private void openUserManagementDialog(final UserGroupViewDto group) {
@@ -373,7 +398,7 @@ public class AdminUserGroupsView extends AbstractAdminView {
             this.groupService.addUserToGroup(selectedUser.publicId, this.selectedGroup.publicId);
             NotificationUtil.showSuccess("User added to group successfully");
             // The dialog's lists, then the groups grid's user counts: one after the other, so a refusal shows once
-            this.loadGroupUsers(this::loadGroupsAsync);
+            this.loadGroupUsers(this::reloadGroups);
             this.availableUsersCombo.clear();
         }, "Failed to add user to group.");
     }
@@ -383,22 +408,10 @@ public class AdminUserGroupsView extends AbstractAdminView {
             if (this.groupService.removeUserFromGroup(user.publicId, this.selectedGroup.publicId)) {
                 NotificationUtil.showSuccess("User removed from group successfully");
                 // The dialog's lists, then the groups grid's user counts: one after the other, so a refusal shows once
-                this.loadGroupUsers(this::loadGroupsAsync);
+                this.loadGroupUsers(this::reloadGroups);
             } else {
                 NotificationUtil.showError("Failed to remove user from group");
             }
         }, "Failed to remove user from group.");
-    }
-
-    private void filterByUser() {
-        final String userPublicId = this.userPublicIdField.getValue();
-        if (userPublicId == null || userPublicId.isBlank()) {
-            this.loadGroupsAsync();
-            return;
-        }
-
-        final var credentials = this.authService.currentSessionCredentials();
-        AsyncDataLoader.load(() -> this.groupService.getGroupsForUser(credentials, userPublicId), this,
-                groups -> this.grid.setItems(groups), "Failed to filter groups");
     }
 }
