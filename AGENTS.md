@@ -506,17 +506,31 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
 - **@Push:** Enabled globally on `AppConfig`. Views do not need their own
   `@Push`.
 - **Session at sign-in:** the click on Login, and logout, replace the servlet
-  session (`AuthService.renewSession` → `VaadinService.reinitializeSession`)
+  session (`AppVaadinSession.renewSession` → `VaadinService.reinitializeSession`)
   instead of renaming it, and close the session's other pages. Replacing it
-  ends the old session, so a request already waiting on it cannot carry on
-  into the signed-in session; `changeSessionId()` only renames the session and
+  ends the old session, so a request already waiting on it cannot read or act
+  on the signed-in pages; `changeSessionId()` only renames the session and
   leaves that gap (measured: a concurrent request then reads the signed-in
-  page). Push is switched off on the current page first (`PushMode.DISABLED`),
-  or ending the session could let a dropped push connection block the server.
-  Keep `@Push` on a transport whose client requests go over XHR (the default),
-  or nobody can sign in. `reinitializeSession` is deprecated for removal and
-  kept deliberately with `@SuppressWarnings("removal")`; once Vaadin removes
-  it, whatever replaces it must still end the old servlet session.
+  page).
+  - The current page's push is switched off and its connection closed before
+    the session ends. Afterwards the server no longer notices the browser
+    closing it, and every sign-in and logout takes a second longer while any
+    other push connection is open (measured with Vaadin 25.4.0; 25.4.1 no
+    longer waits). Never close it without renewing the push ID (below): a
+    browser still waiting for the next page reconnects after five seconds, and
+    with a valid ID that blocks a server thread and leaves the user on the old
+    page (measured).
+  - Keep `@Push` on a transport whose client requests go over XHR (the
+    default), or nobody can sign in.
+  - `reinitializeSession` is deprecated for removal and kept deliberately with
+    `@SuppressWarnings("removal")`; once Vaadin removes it, whatever replaces
+    it must still end the old servlet session.
+  - The Vaadin session itself lives on, so `AppVaadinSession` renews its push
+    ID, which is all Vaadin checks when a push connection opens (not the
+    `Origin`), and refuses a new page to a request whose servlet session ended
+    while it waited. `AppVaadinServlet` creates it in place of Vaadin's own;
+    without either, a script on another origin of the same site could receive
+    the signed-in page's updates.
 - **Theme-neutral styling:** the app runs on Lumo or Aura, so Java names no
   base-theme token or variant. Only `AppConfig` (which stylesheets load) and
   `ThemeService` (which base link a page keeps) name a theme, through the

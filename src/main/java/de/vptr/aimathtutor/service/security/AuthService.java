@@ -30,12 +30,8 @@ import jakarta.validation.ValidationException;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.jboss.logging.Logger;
 
-import com.vaadin.flow.component.UI;
 import com.vaadin.flow.server.VaadinRequest;
-import com.vaadin.flow.server.VaadinService;
-import com.vaadin.flow.server.VaadinServletRequest;
 import com.vaadin.flow.server.VaadinSession;
-import com.vaadin.flow.shared.communication.PushMode;
 
 import de.vptr.aimathtutor.dto.Appearance;
 import de.vptr.aimathtutor.dto.AuthResultDto;
@@ -367,7 +363,7 @@ public class AuthService {
     private AuthResultDto completeLogin(final UserEntity user) {
         try {
             final var session = VaadinSession.getCurrent();
-            renewSession(session);
+            AppVaadinSession.renewSession(session);
             if (session != null) {
                 session.setAttribute(USER_PUBLIC_ID_KEY, user.publicId);
                 session.setAttribute(CREDENTIAL_STAMP_KEY, credentialStamp(user.password));
@@ -409,38 +405,6 @@ public class AuthService {
     }
 
     /**
-     * Replaces the servlet session, which defeats session fixation, and closes the session's other pages. Replacing it
-     * ends the old session, so a request opened under the old ID and still waiting on the session lock cannot carry on
-     * into the signed-in (or signed-out) session. {@code changeSessionId()} only renames the session and leaves that
-     * request in it (measured: a concurrent request then reads the signed-in page). Push is switched off on the current
-     * page first, because ending the session would otherwise let a dropped push connection block the server for about a
-     * minute.
-     *
-     * <p>
-     * {@code VaadinService.reinitializeSession} is deprecated for removal and used deliberately, because
-     * {@code changeSessionId()} does not end the old session. Once Vaadin removes the method, whatever replaces it must
-     * still end the old servlet session (see the "Session at sign-in" rule in {@code AGENTS.md}).
-     */
-    @SuppressWarnings("removal")
-    private static void renewSession(@Nullable final VaadinSession session) {
-        final var request = VaadinServletRequest.getCurrent();
-        final var current = UI.getCurrent();
-        if (current != null) {
-            current.getPushConfiguration().setPushMode(PushMode.DISABLED);
-        }
-        if (request != null) {
-            VaadinService.reinitializeSession(request);
-        }
-        if (session != null) {
-            for (final var ui : List.copyOf(session.getUIs())) {
-                if (!ui.equals(current)) {
-                    ui.close();
-                }
-            }
-        }
-    }
-
-    /**
      * Clears the session's sign-in attributes, replaces the servlet session and closes the session's other pages.
      */
     public void logout() {
@@ -453,7 +417,7 @@ public class AuthService {
         clearAuthAttributes(session);
 
         // A leaked pre-logout ID cannot be reused at a later sign-in from this browser.
-        renewSession(session);
+        AppVaadinSession.renewSession(session);
 
         LOG.trace("User logged out");
     }
