@@ -23,6 +23,13 @@ This file adds how views are built here.
   the base class calls after every navigation, also one that reuses the
   instance, and never in `onAttach`: the router does not attach a reused
   instance again.
+- **An admin list keeps its applied filter.** The search button, Enter,
+  clearing the text and "Refresh" read every filter field and apply them
+  together; a field that cannot be read (`AdminFilterUtil.checkReadable`)
+  loads nothing. A reload after a write uses the filter applied last, not
+  what was typed since. Each load of the list wraps its callback in
+  `AbstractAdminView.ifLatest`, so the result of an earlier load never
+  replaces a later one. A list that a limit can cut shows a `CutListNote`.
 - **A user view whose `beforeEnter` builds its page on every navigation**
   (`LessonsView`, `UserSettingsView`) implements `AfterNavigationObserver` and
   starts its page's load in `afterNavigation`, for the same reason; its
