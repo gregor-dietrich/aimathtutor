@@ -1,5 +1,7 @@
 package de.vptr.aimathtutor.util;
 
+import jakarta.annotation.Nullable;
+
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.html.Div;
@@ -28,20 +30,52 @@ public final class GraspableMathConnector {
     }
 
     /**
-     * Registers a server-side connector that JavaScript can call. Exposes
-     * {@code window.graspableViewConnector.onMathAction} which forwards to the component's {@code onMathAction} server
+     * Loads the canvas script, sets up the canvas of the page and connects it to the view's {@code onMathAction} server
      * method.
      *
-     * @param component
+     * @param view
      *            the Vaadin component hosting the Graspable Math canvas
      */
-    public static void register(final Component component) {
-        final var ui = component.getUI().orElse(null);
+    public static void start(final Component view) {
+        final var ui = view.getUI().orElse(null);
         if (ui == null) {
             return;
         }
-        ui.getPage().executeJs("window.graspableViewConnector = { onMathAction: function(type, before, after) { "
-                + "   $0.$server.onMathAction(type, before, after); " + "}}", component.getElement());
+        ui.getPage().addJavaScript("/js/graspable-math-init.js");
+
+        // Vaadin runs this once the file has loaded, so there is no need to wait for it.
+        ui.getPage().executeJs("""
+                if (window.initializeGraspableMath) {
+                    window.initializeGraspableMath();
+                } else {
+                    console.error('[GM] Initialization function not found');
+                }
+                window.graspableViewConnector = {
+                    onMathAction: function(type, before, after) {
+                        $0.$server.onMathAction(type, before, after);
+                    }
+                };
+                """, view.getElement());
+    }
+
+    /**
+     * Shows a problem on the empty canvas as soon as that is ready, unless it was replaced or the canvas reset by then,
+     * or the page left.
+     *
+     * @param canvas
+     *            the canvas container
+     * @param expression
+     *            the expression to show
+     * @param requestId
+     *            the problem's request ID, or null for a page that shows one problem only
+     */
+    public static void showProblem(final Component canvas, @Nullable final String expression,
+            @Nullable final Long requestId) {
+        // The page's executeJs, not the element's: the element's runs later, which breaks the order with other scripts.
+        canvas.getUI()
+                .ifPresent(ui -> ui.getPage().executeJs(
+                        "if (window.graspableMathUtils) { window.graspableMathUtils.showProblem($0, $1, $2); }",
+                        canvas.getElement(), expression, requestId));
     }
 
     /**

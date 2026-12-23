@@ -4,7 +4,6 @@ import java.util.Objects;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
-import java.util.function.BiConsumer;
 
 import jakarta.annotation.Nullable;
 import jakarta.inject.Inject;
@@ -181,8 +180,9 @@ public class MathWorkspaceView extends HorizontalLayout implements BeforeEnterOb
     protected void onAttach(final AttachEvent attachEvent) {
         super.onAttach(attachEvent);
 
-        // Initialize Graspable Math widget
-        this.initializeGraspableMath();
+        GraspableMathConnector.start(this);
+        // The page opens with a generated problem.
+        this.generateNewProblem();
     }
 
     @Override
@@ -197,55 +197,11 @@ public class MathWorkspaceView extends HorizontalLayout implements BeforeEnterOb
     }
 
     /**
-     * Initializes the Graspable Math JavaScript widget. This method loads the external JavaScript file and initializes
-     * the canvas.
-     */
-    private void initializeGraspableMath() {
-        final var ui = this.getUI().orElse(null);
-        if (ui == null) {
-            return;
-        }
-        // Load the external JavaScript file
-        ui.getPage().addJavaScript("/js/graspable-math-init.js");
-
-        // Vaadin runs this once the file has loaded. No delay: showProblem below must not find an earlier page's
-        // canvas.
-        ui.getPage().executeJs("""
-                if (window.initializeGraspableMath) {
-                    window.initializeGraspableMath();
-                } else {
-                    console.error('[GM] Initialization function not found');
-                }
-                """);
-
-        GraspableMathConnector.register(this);
-
-        // Auto-load a problem after canvas initialization
-        this.loadInitialProblem();
-    }
-
-    /**
-     * Loads an initial problem automatically when the view is first opened.
-     */
-    private void loadInitialProblem() {
-        this.chatPanel.addMessage(ChatMessageDto.system("Generating problem..."));
-        this.requestNewProblem((problem, requestId) -> {
-            this.showProblem(problem.initialExpression, problem.targetExpression, requestId);
-            this.chatPanel.addMessage(ChatMessageDto.system("Problem: " + problem.title));
-        });
-    }
-
-    /**
      * Makes a problem the current one and shows it on the canvas as soon as that is ready, unless it was replaced or
      * the canvas reset by then. Without a target, its completion is not checked.
      */
     private void showProblem(@Nullable final String expression, @Nullable final String target, final long requestId) {
-        this.getUI().ifPresent(ui -> ui.getPage().executeJs("""
-                window.currentProblemRequestId = $1;
-                if (window.graspableMathUtils) {
-                  window.graspableMathUtils.showProblem($2, $0, $1);
-                }
-                """, expression, requestId, this.graspableCanvas.getElement()));
+        GraspableMathConnector.showProblem(Objects.requireNonNull(this.graspableCanvas), expression, requestId);
 
         this.currentExpression = expression;
         this.initialExpression = expression;
@@ -470,22 +426,12 @@ public class MathWorkspaceView extends HorizontalLayout implements BeforeEnterOb
         this.chatPanel.addMessage(ChatMessageDto.system("Custom problem: " + expression));
     }
 
+    /**
+     * Generates a problem and shows it: cancels a pending request, increments the request ID counter, calls the AI
+     * service, and handles staleness checks on success and error.
+     */
     private void generateNewProblem() {
         this.chatPanel.addMessage(ChatMessageDto.system("Generating problem..."));
-        this.requestNewProblem((problem, requestId) -> {
-            this.showProblem(problem.initialExpression, problem.targetExpression, requestId);
-            this.chatPanel.addMessage(ChatMessageDto.system("New problem: " + problem.title));
-        });
-    }
-
-    /**
-     * Common async problem generation pattern: cancels pending requests, increments the request ID counter, calls the
-     * AI service, and handles staleness checks on success and error.
-     *
-     * @param onLoadProblem
-     *            callback invoked on the UI thread with the generated problem and request ID
-     */
-    private void requestNewProblem(final BiConsumer<GraspableProblemDto, Long> onLoadProblem) {
         final var ui = this.getUI().orElse(null);
         if (ui == null) {
             return;
@@ -505,7 +451,8 @@ public class MathWorkspaceView extends HorizontalLayout implements BeforeEnterOb
                 if (requestId != this.problemRequestId) {
                     return;
                 }
-                onLoadProblem.accept(problem, requestId);
+                this.showProblem(problem.initialExpression, problem.targetExpression, requestId);
+                this.chatPanel.addMessage(ChatMessageDto.system("New problem: " + problem.title));
             });
         }).exceptionally(ex -> {
             final Throwable cause = ex instanceof CompletionException ? ex.getCause() : ex;

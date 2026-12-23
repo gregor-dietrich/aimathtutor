@@ -252,8 +252,8 @@ however.
     canvas.
   - Reopen it if graspablemath.com serves the stylesheets under versioned URLs
     (add integrity hashes), or once nothing else of the workspace loads from
-    that origin: the library, its `resource_path` assets and its server.
-    Self-hosting the library alone leaves the rest there.
+    that origin: the library, its `resource_path` assets, its help pages and its
+    server. Self-hosting the library alone leaves the rest there.
 - **Appearance:** each user's design and colour mode are `users.design` and
   `users.color_mode` (`Appearance.Design`/`ColorMode`, stored as enum names).
   - `AuthService` loads them into the session at login and clears them with the
