@@ -193,11 +193,37 @@ function showCanvasError() {
         return;
     }
     graspableCanvasFailed = true;
+    canvasElement.replaceChildren(createAlert("The math canvas could not be loaded. Reload the page to try again."));
+}
+
+function createAlert(text) {
     var message = document.createElement("p");
     message.setAttribute("role", "alert");
     message.style.padding = "var(--vaadin-padding-m)";
-    message.textContent = "The math canvas could not be loaded. Reload the page to try again.";
-    canvasElement.replaceChildren(message);
+    message.textContent = text;
+    return message;
+}
+
+// Says above the canvas which expressions the library could not read. They are user text: never put them in as HTML.
+function showUnreadableMessage(unreadable, anyLoaded) {
+    var canvasElement = document.getElementById("graspable-canvas");
+    if (!canvasElement) {
+        return;
+    }
+    var quoted = unreadable.map(function (eq) { return '"' + eq + '"'; }).join(", ");
+    var message = createAlert("The math canvas cannot read " + quoted
+        + (anyLoaded ? ". The rest of the problem is shown." : ", so there is nothing to work on."));
+    message.className = "gm-unreadable";
+    // The library's block is 100% high: the canvas is a flex column, so that the message takes its room from that block.
+    Object.assign(message.style, {
+        margin: "0",
+        boxSizing: "border-box",
+        flex: "none",
+        maxHeight: "30%",
+        overflow: "auto",
+        overflowWrap: "anywhere",
+    });
+    canvasElement.prepend(message);
 }
 
 // Reports the steps on an equation to the view, and remembers the copies of an equation that may complete the problem.
@@ -326,6 +352,10 @@ function handleGraspableEvent(event) {
 window.graspableMathUtils = {
     clearCanvas: function () {
         console.log("[GM] Clearing canvas...");
+        // Outside the try below, so that it also goes when the library fails to clear
+        document.querySelectorAll("#graspable-canvas > .gm-unreadable").forEach(function (message) {
+            message.remove();
+        });
         if (window.graspableCanvas) {
             try {
                 // A term still held in a drag or an open formula editor would change the old problem and report that,
@@ -383,19 +413,26 @@ window.graspableMathUtils = {
     loadProblem: function (equation) {
         console.log("[GM] Loading problem:", equation);
 
-        try {
-            // Split equation by semicolon to handle multiple equations (e.g., systems of equations)
-            var equations = equation.split(';').map(function(eq) { return eq.trim(); }).filter(function(eq) { return eq.length > 0; });
-            console.log("[GM] Split into", equations.length, "equation(s):", equations);
+        var text = (equation || "").trim();
+        if (!text) {
+            return;
+        }
+        // Split equation by semicolon to handle multiple equations (e.g., systems of equations)
+        var equations = text.split(';').map(function(eq) { return eq.trim(); }).filter(function(eq) { return eq.length > 0; });
+        console.log("[GM] Split into", equations.length, "equation(s):", equations);
 
-            var startY = 50;
-            var spacing = 80; // Vertical spacing between equations
+        var startY = 50;
+        var spacing = 80; // Vertical spacing between equations
+        var loaded = 0;
+        // Text of semicolons only splits into nothing, which is as unreadable as a bad expression
+        var unreadable = equations.length ? [] : [text];
 
-            // Create a derivation for each equation
-            equations.forEach(function(eq, index) {
-                var currentY = startY + (index * spacing);
-                console.log("[GM] Creating derivation for equation", index + 1, ":", eq, "at y =", currentY);
+        // Create a derivation for each equation
+        equations.forEach(function(eq) {
+            var currentY = startY + (loaded * spacing);
+            console.log("[GM] Creating derivation for equation", eq, "at y =", currentY);
 
+            try {
                 var derivation = window.graspableCanvas.model.createElement(
                     "derivation",
                     {
@@ -406,13 +443,18 @@ window.graspableMathUtils = {
                 );
 
                 problemEquationIds.add(derivation.id);
-            });
+                loaded++;
+            } catch (error) {
+                unreadable.push(eq);
+                console.error("[GM] Error loading equation:", eq, error);
+                console.error("[GM] Stack:", error.stack);
+            }
+        });
 
-            console.log("[GM] Problem loaded successfully with", equations.length, "equation(s)");
-        } catch (error) {
-            console.error("[GM] Error loading problem:", error);
-            console.error("[GM] Stack:", error.stack);
+        if (unreadable.length) {
+            showUnreadableMessage(unreadable, loaded > 0);
         }
+        console.log("[GM] Problem loaded:", loaded, "of", equations.length, "equation(s)");
     },
 };
 

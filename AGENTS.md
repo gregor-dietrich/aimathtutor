@@ -247,11 +247,13 @@ however.
   `util/`, `component/`.
 - **Graspable Math** workspace embedded via Vaadin + JavaScript API.
   - **Which equations can complete a problem:** a step on any equation on the
-    canvas, copied and inserted ones included, is reported, gets feedback and is
-    recorded. Only a step on a loaded equation or on a copy of one can complete
-    the exercise or generated problem, because a student can insert an equation
-    that is one step from the target. The script tells them apart by ID and
-    sends `canComplete` with each step.
+    canvas, copied and inserted ones included, is reported and handled alike: it
+    counts in the session, and its kind of action decides whether it gets
+    feedback and is saved (`AiTutorService.isSignificantAction`). Only a step on
+    a loaded equation or on a copy of one can complete the exercise or generated
+    problem, because a student can insert an equation that is one step from the
+    target. The script tells them apart by ID and sends `canComplete` with each
+    step.
   - **Trust in graspablemath.com (accepted risk):** `js/graspable-math-init.js`
     loads the version-pinned library from graspablemath.com with Subresource
     Integrity, but its two stylesheets (`shared/fonts/fonts.css`,

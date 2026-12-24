@@ -215,7 +215,7 @@ public class MathWorkspaceView extends HorizontalLayout implements BeforeEnterOb
      *
      * @param canComplete
      *            whether the step is on a loaded equation or a copy of one; a step on an equation the student inserted
-     *            is recorded and gets feedback but does not complete the problem
+     *            is handled like any other but does not complete the problem
      */
     @ClientCallable
     public void onMathAction(@Nullable final String eventType, @Nullable final String expressionBefore,

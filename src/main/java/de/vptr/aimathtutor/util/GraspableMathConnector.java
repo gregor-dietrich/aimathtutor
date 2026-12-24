@@ -16,7 +16,8 @@ public final class GraspableMathConnector {
     }
 
     /**
-     * Creates and styles the Graspable Math canvas container div with the standard workspace dimensions and borders.
+     * Creates and styles the Graspable Math canvas container div with the standard workspace dimensions and borders. It
+     * is a flex column, so that a message the script puts above the canvas takes its room from the canvas.
      *
      * @return a new {@code Div} with id {@code graspable-canvas} ready to embed the Graspable Math widget
      */
@@ -25,7 +26,7 @@ public final class GraspableMathConnector {
         canvas.setId("graspable-canvas");
         canvas.getStyle().set("width", "100%").set("height", AppConstants.CANVAS_HEIGHT_WORKSPACE)
                 .set("border", "1px solid var(--vaadin-border-color)").set("border-radius", "var(--vaadin-radius-m)")
-                .set("margin-top", "var(--vaadin-gap-l)");
+                .set("margin-top", "var(--vaadin-gap-l)").set("display", "flex").set("flex-direction", "column");
         return canvas;
     }
 
