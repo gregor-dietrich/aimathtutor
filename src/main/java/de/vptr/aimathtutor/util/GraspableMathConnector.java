@@ -51,8 +51,8 @@ public final class GraspableMathConnector {
                     console.error('[GM] Initialization function not found');
                 }
                 window.graspableViewConnector = {
-                    onMathAction: function(type, before, after) {
-                        $0.$server.onMathAction(type, before, after);
+                    onMathAction: function(type, before, after, canComplete) {
+                        $0.$server.onMathAction(type, before, after, canComplete);
                     }
                 };
                 """, view.getElement());

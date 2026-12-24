@@ -427,10 +427,14 @@ public class ExerciseWorkspaceView extends HorizontalLayout implements BeforeEnt
     /**
      * Called from JavaScript when student performs an action in Graspable Math. Updated to match the new event
      * signature from graspable-math-init.js
+     *
+     * @param canComplete
+     *            whether the step is on a loaded equation or a copy of one; a step on an equation the student inserted
+     *            is recorded and gets feedback but does not complete the problem
      */
     @ClientCallable
     public void onMathAction(@Nullable final String eventType, @Nullable final String expressionBefore,
-            @Nullable final String expressionAfter) {
+            @Nullable final String expressionAfter, final boolean canComplete) {
         final var userId = this.resolveUserId();
         if (userId == null) {
             return;
@@ -453,7 +457,7 @@ public class ExerciseWorkspaceView extends HorizontalLayout implements BeforeEnt
 
         final boolean wasAlreadySolved = this.problemSolved;
 
-        if (!wasAlreadySolved) {
+        if (!wasAlreadySolved && canComplete) {
             final boolean completionRefused = this.completeIfSolved(event);
             if (completionRefused) {
                 return;

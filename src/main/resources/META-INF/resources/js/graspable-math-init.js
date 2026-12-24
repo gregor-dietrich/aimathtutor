@@ -7,6 +7,9 @@ console.log("[GM] Script loaded");
 
 var graspableLibraryLoading = false;
 var graspableCanvasFailed = false;
+// The equations whose steps may complete the problem, by ID: the loaded ones and their copies. An ID survives undo and
+// redo.
+var problemEquationIds = new Set();
 
 // Global initialization function
 window.initializeGraspableMath = function () {
@@ -144,6 +147,14 @@ function initializeCanvas() {
             server: "https://graspablemath.com",
         });
 
+        // On the model, so that loaded, copied and inserted equations are all covered. The library keeps one listener
+        // per event name, hence the suffix.
+        canvas.model.on("create.tutor", function (event) {
+            if (event.target_type === "derivation") {
+                reportSteps(event.target);
+            }
+        });
+
         window.graspableCanvas = canvas;
         console.log("[GM] Canvas created successfully");
         console.log("[GM] Canvas initialization complete! Ready for problems.");
@@ -189,11 +200,114 @@ function showCanvasError() {
     canvasElement.replaceChildren(message);
 }
 
+// Reports the steps on an equation to the view, and remembers the copies of an equation that may complete the problem.
+function reportSteps(derivation) {
+    if (!derivation.events) {
+        return;
+    }
+    // A redone insert has no model yet when it is created
+    var lastModel = derivation.getLastModel();
+    var lastKnownEq = lastModel ? lastModel.to_ascii() : "";
+
+    // Asked at each step: a loaded equation's ID is added only after it was created
+    var report = function (type, before, after) {
+        handleGraspableEvent({
+            type: type,
+            before: before,
+            after: after,
+            canComplete: problemEquationIds.has(derivation.id),
+        });
+    };
+
+    derivation.events.on("clone.tutor", function (event) {
+        if (problemEquationIds.has(event.performee)) {
+            problemEquationIds.add(event.dl_id);
+        }
+    });
+
+    derivation.events.on("change.tutor", function (event) {
+        try {
+            var currentEq = derivation.getLastModel().to_ascii();
+            console.log("[GM] Change event:", event);
+            console.log("[GM] Equation changed to:", currentEq);
+            console.log("[GM] Derivation rows count:", derivation.rows ? derivation.rows.length : "no rows");
+
+            // Try to get more detailed action information
+            var actionType = "math_step"; // Changed default to be more specific
+            var beforeEq = lastKnownEq;
+
+            // Try multiple ways to access row information
+            if (derivation.rows && derivation.rows.length > 0) {
+                console.log("[GM] Total rows:", derivation.rows.length);
+
+                // Get the last row (most recent action)
+                var lastRow = derivation.rows[derivation.rows.length - 1];
+                console.log("[GM] Last row:", lastRow);
+
+                // Check if this row has an action
+                if (lastRow && lastRow.action) {
+                    console.log("[GM] Action found:", lastRow.action);
+                    console.log("[GM] Action name:", lastRow.action.name);
+                    console.log("[GM] Action type:", lastRow.action.type);
+
+                    actionType = lastRow.action.name || lastRow.action.type || "math_step";
+                }
+
+                // Get the before equation from the previous row if available
+                if (derivation.rows.length > 1) {
+                    var prevRow = derivation.rows[derivation.rows.length - 2];
+                    if (prevRow && prevRow.model) {
+                        beforeEq = prevRow.model.to_ascii();
+                    }
+                }
+            }
+
+            console.log("[GM] Action type:", actionType);
+            console.log("[GM] Before:", beforeEq, "-> After:", currentEq);
+
+            report(actionType, beforeEq, currentEq);
+
+            // Update last known equation
+            lastKnownEq = currentEq;
+        } catch (error) {
+            console.error("[GM] Error in change handler:", error);
+            console.error("[GM] Stack trace:", error.stack);
+            // Fallback to simple change event
+            report("math_step", lastKnownEq, derivation.getLastModel().to_ascii());
+            lastKnownEq = derivation.getLastModel().to_ascii();
+        }
+    });
+
+    // Also listen to mistake events
+    derivation.events.on("mistake.tutor", function (model) {
+        console.log("[GM] Mistake event - invalid action attempted");
+        // Optionally notify the backend about mistakes
+        // handleGraspableEvent({
+        //     type: "mistake",
+        //     before: model.to_ascii(),
+        //     after: model.to_ascii(),
+        // });
+    });
+
+    // Listen to undo events
+    derivation.events.on("undo.tutor", function () {
+        console.log("[GM] Undo event");
+        report("undo", "", derivation.getLastModel().to_ascii());
+    });
+
+    // Listen to redo events
+    derivation.events.on("redo.tutor", function () {
+        console.log("[GM] Redo event");
+        report("redo", "", derivation.getLastModel().to_ascii());
+    });
+}
+
 function handleGraspableEvent(event) {
     var eventData = {
         type: event.type || "unknown",
         expressionBefore: event.before || "",
         expressionAfter: event.after || "",
+        canComplete: event.canComplete,
     };
 
     console.log("[GM] Event:", eventData);
@@ -202,7 +316,8 @@ function handleGraspableEvent(event) {
         window.graspableViewConnector.onMathAction(
             eventData.type,
             eventData.expressionBefore,
-            eventData.expressionAfter
+            eventData.expressionAfter,
+            eventData.canComplete
         );
     }
 }
@@ -222,6 +337,7 @@ window.graspableMathUtils = {
                 });
                 window.graspableCanvas.controller.closeKeyboard();
                 window.graspableCanvas.controller.reset();
+                problemEquationIds.clear();
                 console.log("[GM] Canvas cleared");
             } catch (error) {
                 console.error("[GM] Error clearing canvas:", error);
@@ -289,102 +405,7 @@ window.graspableMathUtils = {
                     }
                 );
 
-                // Set up event listener for this derivation
-                if (derivation && derivation.events) {
-                var lastKnownEq = derivation.getLastModel().to_ascii();
-
-                derivation.events.on("change", function (event) {
-                    try {
-                        var currentEq = derivation.getLastModel().to_ascii();
-                        console.log("[GM] Change event:", event);
-                        console.log("[GM] Equation changed to:", currentEq);
-                        console.log("[GM] Derivation rows count:", derivation.rows ? derivation.rows.length : "no rows");
-
-                        // Try to get more detailed action information
-                        var actionType = "math_step"; // Changed default to be more specific
-                        var beforeEq = lastKnownEq;
-
-                        // Try multiple ways to access row information
-                        if (derivation.rows && derivation.rows.length > 0) {
-                            console.log("[GM] Total rows:", derivation.rows.length);
-
-                            // Get the last row (most recent action)
-                            var lastRow = derivation.rows[derivation.rows.length - 1];
-                            console.log("[GM] Last row:", lastRow);
-
-                            // Check if this row has an action
-                            if (lastRow && lastRow.action) {
-                                console.log("[GM] Action found:", lastRow.action);
-                                console.log("[GM] Action name:", lastRow.action.name);
-                                console.log("[GM] Action type:", lastRow.action.type);
-
-                                actionType = lastRow.action.name || lastRow.action.type || "math_step";
-                            }
-
-                            // Get the before equation from the previous row if available
-                            if (derivation.rows.length > 1) {
-                                var prevRow = derivation.rows[derivation.rows.length - 2];
-                                if (prevRow && prevRow.model) {
-                                    beforeEq = prevRow.model.to_ascii();
-                                }
-                            }
-                        }
-
-                        console.log("[GM] Action type:", actionType);
-                        console.log("[GM] Before:", beforeEq, "-> After:", currentEq);
-
-                        handleGraspableEvent({
-                            type: actionType,
-                            before: beforeEq,
-                            after: currentEq,
-                        });
-
-                        // Update last known equation
-                        lastKnownEq = currentEq;
-                    } catch (error) {
-                        console.error("[GM] Error in change handler:", error);
-                        console.error("[GM] Stack trace:", error.stack);
-                        // Fallback to simple change event
-                        handleGraspableEvent({
-                            type: "math_step",
-                            before: lastKnownEq,
-                            after: derivation.getLastModel().to_ascii(),
-                        });
-                        lastKnownEq = derivation.getLastModel().to_ascii();
-                    }
-                });
-
-                // Also listen to mistake events
-                derivation.events.on("mistake", function (model) {
-                    console.log("[GM] Mistake event - invalid action attempted");
-                    // Optionally notify the backend about mistakes
-                    // handleGraspableEvent({
-                    //     type: "mistake",
-                    //     before: model.to_ascii(),
-                    //     after: model.to_ascii(),
-                    // });
-                });
-
-                // Listen to undo events
-                derivation.events.on("undo", function () {
-                    console.log("[GM] Undo event");
-                    handleGraspableEvent({
-                        type: "undo",
-                        before: "",
-                        after: derivation.getLastModel().to_ascii(),
-                    });
-                });
-
-                // Listen to redo events
-                derivation.events.on("redo", function () {
-                    console.log("[GM] Redo event");
-                    handleGraspableEvent({
-                        type: "redo",
-                        before: "",
-                        after: derivation.getLastModel().to_ascii(),
-                    });
-                });
-            }
+                problemEquationIds.add(derivation.id);
             });
 
             console.log("[GM] Problem loaded successfully with", equations.length, "equation(s)");
