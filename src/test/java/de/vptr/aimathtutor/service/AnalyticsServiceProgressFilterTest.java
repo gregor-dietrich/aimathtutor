@@ -107,6 +107,7 @@ class AnalyticsServiceProgressFilterTest {
         final var idle = this.createStudent(prefix + "_idle", NOON);
         final var exercise = this.createExercise(prefix);
         this.createSession(older, exercise, NOON);
+        this.createSession(older, exercise, NOON.plusHours(1));
         this.createSession(older, exercise, NOON.plusDays(30));
         this.createSession(newer, exercise, NOON);
         this.createSession(idle, exercise, NOON.plusDays(30));
@@ -115,12 +116,12 @@ class AnalyticsServiceProgressFilterTest {
         final var combined =
                 this.analyticsService.getProgressSummaries(CREDENTIALS, new ActivityFilter(prefix, DAY, DAY));
         assertEquals(inRange, combined.stream().map(s -> s.username).toList());
-        assertEquals(List.of(1, 2), combined.stream().map(s -> s.totalSessions).toList(),
+        assertEquals(List.of(1, 3), combined.stream().map(s -> s.totalSessions).toList(),
                 "totals include sessions outside the range");
 
         final var everyone =
                 this.analyticsService.getProgressSummaries(CREDENTIALS, new ActivityFilter(null, null, null));
-        assertEquals(List.of(1, 1, 2), everyone.stream()
+        assertEquals(List.of(1, 1, 3), everyone.stream()
                 .filter(s -> Objects.requireNonNull(s.username).startsWith(prefix)).map(s -> s.totalSessions).toList(),
                 "no condition");
 

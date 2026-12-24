@@ -234,6 +234,8 @@ class UserRankServiceTest {
         // The query is normalized as names are: a full-width first letter still finds it
         final var fullWidth = this.userRankService.searchRanks(CREDENTIALS, "\uFF34estAdminRank"); // U+FF34
         assertTrue(fullWidth.stream().anyMatch(r -> "TestAdminRank123".equals(r.name)));
+        assertTrue(this.userRankService.searchRanks(CREDENTIALS, "\u00a0TestAdminRank\u00a0").stream()
+                .anyMatch(r -> "TestAdminRank123".equals(r.name)), "no-break spaces around the text");
 
         // A capital I with a dot above lowercases differently in Java and PostgreSQL, but must still be found
         final UserRankDto dotted = new UserRankDto();

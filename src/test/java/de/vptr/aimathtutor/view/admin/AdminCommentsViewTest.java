@@ -69,7 +69,6 @@ class AdminCommentsViewTest extends AbstractAdminListViewTest {
         return this.view;
     }
 
-    @SuppressWarnings("NullAway")
     @BeforeEach
     void setUp() {
         when(this.commentService.findComments(eq(CREDENTIALS), any())).thenAnswer(invocation -> {
@@ -302,7 +301,6 @@ class AdminCommentsViewTest extends AbstractAdminListViewTest {
         assertEquals(new CommentFilter(null, null, null, null, 7L, null, 0), this.asked.getLast());
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @DisplayName("the exerciseId parameter fills the field and filters by it, until a navigation without it")
     void testExerciseParameter_filtersUntilGone() {
