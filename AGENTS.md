@@ -286,6 +286,8 @@ however.
     header does not replace it: Quarkus sends both, and browsers enforce both.
   - In dev mode, the page Vaadin shows while it builds the frontend bundle
     cannot reload itself: reload it by hand.
+  - Quarkus's error page in dev mode shows only its headline, since an inline
+    script reveals the trace: read the trace in the terminal.
 - **KaTeX** is served from `js/katex/<version>/`, unmodified upstream files that
   `js/katex-init.js` loads.
   - **No advisory check (accepted risk):** `make audit` reports no KaTeX
