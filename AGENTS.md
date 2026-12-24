@@ -585,7 +585,7 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
   - So they reference only `--lumo-*`/`--aura-*`, never `--vaadin-*` colours:
     Vaadin registers six of those as `<color>`, which fixes them to one colour
     on `<html>`. Read a `--vaadin-*` colour where it is used.
-  - `AppStylesTest` pins every `AppStyles` name against the stylesheet.
+  - `AppStylesTest` pins every `AppStyles` name against the stylesheets.
 - **Designs** are one stylesheet each under `META-INF/resources/designs/`,
   keyed on `html[data-design]` (Vellum's contrast badge keys on
   `html[data-base="aura"]`); the Lumo designs feed private `--design-*`
@@ -818,10 +818,9 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
     scheme, and the workspace stays dark until the next page load.
   - The canvas's tint follows the same class. Each design sets it as
     `--design-canvas-l` and `--design-canvas-d`, which `styles.css` hands to
-    gmath's `--gm-canvas-background-color`: gmath paints that colour over
-    `#graspable-canvas`, so a background set there stays hidden. Keep the dark
-    tint opaque: after a switch from dark to light, gmath's light ink would
-    otherwise stand on the light page (measured: barely visible).
+    gmath's `--gm-canvas-background-color`. Keep the dark tint opaque: gmath's
+    dark menus use the same colour, and after a switch from dark to light its
+    light ink would stand on the light page (measured: barely visible).
 - **Never load Lumo and Aura together.** `styles.css`'s `--app-*` tokens
   resolve as `var(--lumo-…, <aura>)`, so with both loaded they silently take
   Lumo's values. The base theme changes only between page loads.

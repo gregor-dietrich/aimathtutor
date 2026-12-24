@@ -1,7 +1,7 @@
 package de.vptr.aimathtutor.util;
 
 /**
- * Theme-neutral styling vocabulary for Java code. The names are defined in {@code styles.css}; accent and status tokens
+ * Theme-neutral styling vocabulary for Java code. The names are defined in the stylesheets; accent and status tokens
  * have no {@code --vaadin-*} equivalent.
  */
 public final class AppStyles {

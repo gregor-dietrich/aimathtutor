@@ -38,7 +38,7 @@ public class DashboardKpiCard extends VerticalLayout {
         final var content = new VerticalLayout();
         content.setPadding(true);
         content.setSpacing(false);
-        content.getStyle().set("padding", "var(--vaadin-padding-m) var(--vaadin-padding-l) var(--vaadin-padding-m)");
+        content.getStyle().set("padding", "var(--vaadin-padding-m) var(--vaadin-padding-l)");
 
         final var titleLabel = new Span(label);
         titleLabel.getStyle().set("font-size", "11px").set("color", "var(--vaadin-text-color-secondary)")
