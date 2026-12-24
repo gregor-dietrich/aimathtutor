@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
 
@@ -219,6 +220,18 @@ class LessonServiceTest {
         this.assertAllLessonsHaveValidCollections();
     }
 
+    @Test
+    @DisplayName("getAllLessons returns every lesson, the newest first, however many there are")
+    @TestTransaction
+    void testGetAllLessons_unlimited() {
+        final var created = Stream.generate(() -> this.buildLesson("many")).limit(501).toList();
+        created.forEach(this.em::persist);
+
+        final var names = this.lessonService.getAllLessons().stream().map(lesson -> lesson.name).toList();
+
+        assertEquals(created.reversed().stream().map(lesson -> lesson.name).toList(), names.subList(0, 501));
+    }
+
     private void assertAllLessonsHaveValidCollections() {
         final var lessons = this.lessonService.getAllLessons();
         assertFalse(lessons.isEmpty());
@@ -343,64 +356,43 @@ class LessonServiceTest {
 
     @SuppressWarnings("NullAway")
     @Test
-    @DisplayName("searchLessons with blank query returns all lessons")
+    @DisplayName("searchLessonIds with matching term finds the lesson")
     @TestTransaction
-    void testSearchLessons_blank() {
-        final LessonViewDto createdLesson = this.lessonService.createLesson(this.buildLesson("search_blank"));
-        final var results = this.lessonService.searchLessons("");
-        assertNotNull(results);
-        assertFalse(results.isEmpty(), "Blank query should return all lessons");
-        assertTrue(results.stream().anyMatch(l -> createdLesson.publicId.equals(l.publicId)),
-                "Blank search should include the newly created lesson");
-    }
-
-    @SuppressWarnings("NullAway")
-    @Test
-    @DisplayName("searchLessons with matching term finds the lesson")
-    @TestTransaction
-    void testSearchLessons_match() {
+    void testSearchLessonIds_match() {
         final LessonEntity lesson = this.buildLesson("UniqueSearchable");
         final String uniqueName = lesson.name;
-        this.lessonService.createLesson(lesson);
+        final var created = this.lessonService.createLesson(lesson);
 
-        final var results = this.lessonService.searchLessons(uniqueName);
-        assertNotNull(results);
-        assertFalse(results.isEmpty(), "Search should find the lesson by name");
-        assertTrue(results.stream().anyMatch(l -> uniqueName.equals(l.name)));
+        assertEquals(Set.of(created.publicId), this.lessonService.searchLessonIds(uniqueName));
     }
 
     @Test
-    @DisplayName("searchLessons drops U+0000 from the term and finds the lesson")
+    @DisplayName("searchLessonIds drops U+0000 from the term and finds the lesson")
     @TestTransaction
-    void testSearchLessons_nulInTerm() {
+    void testSearchLessonIds_nulInTerm() {
         final LessonEntity lesson = this.buildLesson("UniqueSearchable");
         final String name = Objects.requireNonNull(lesson.name);
-        this.lessonService.createLesson(lesson);
+        final var created = this.lessonService.createLesson(lesson);
 
-        final var results = this.lessonService.searchLessons(name.substring(0, 6) + "\0" + name.substring(6));
-        assertTrue(results.stream().anyMatch(l -> name.equals(l.name)));
+        assertTrue(this.lessonService.searchLessonIds(name.substring(0, 6) + "\0" + name.substring(6))
+                .contains(created.publicId));
     }
 
-    @SuppressWarnings("NullAway")
     @Test
-    @DisplayName("searchLessons finds a name with a dotted capital I")
+    @DisplayName("searchLessonIds finds a name with a dotted capital I")
     @TestTransaction
-    void testSearchLessons_dottedCapitalI() {
+    void testSearchLessonIds_dottedCapitalI() {
         final LessonEntity lesson = this.buildLesson("İstanbul");
-        final String name = lesson.name;
-        this.lessonService.createLesson(lesson);
+        final var created = this.lessonService.createLesson(lesson);
 
-        final var results = this.lessonService.searchLessons("İstanbul");
-        assertTrue(results.stream().anyMatch(l -> name.equals(l.name)));
+        assertTrue(this.lessonService.searchLessonIds("İstanbul").contains(created.publicId));
     }
 
     @Test
-    @DisplayName("searchLessons with non-matching term returns empty list")
+    @DisplayName("searchLessonIds with non-matching term returns nothing")
     @TestTransaction
-    void testSearchLessons_noMatch() {
-        final var results = this.lessonService.searchLessons("zzz_nobody_here_xyz_9999");
-        assertNotNull(results);
-        assertTrue(results.isEmpty());
+    void testSearchLessonIds_noMatch() {
+        assertEquals(Set.of(), this.lessonService.searchLessonIds("zzz_nobody_here_xyz_9999"));
     }
 
     @Test

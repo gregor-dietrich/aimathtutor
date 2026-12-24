@@ -1,7 +1,6 @@
 package de.vptr.aimathtutor.repository;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -15,9 +14,7 @@ import jakarta.inject.Inject;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import de.vptr.aimathtutor.entity.ExerciseEntity;
 import de.vptr.aimathtutor.entity.StudentSessionEntity;
-import de.vptr.aimathtutor.entity.UserEntity;
 import de.vptr.aimathtutor.util.UlidUtil;
 import io.quarkus.test.TestTransaction;
 import io.quarkus.test.junit.QuarkusTest;
@@ -39,7 +36,7 @@ class StudentSessionRepositoryTest {
     @TestTransaction
     void testFindBySessionIdWithRelations() {
         final var user = this.userRepository.findByUsername("student1");
-        final var exercise = this.exerciseRepository.findAllOrdered().get(0);
+        final var exercise = this.exerciseRepository.findPublished().get(0);
         final String sid = UlidUtil.generate();
 
         final var session = new StudentSessionEntity();
@@ -63,7 +60,7 @@ class StudentSessionRepositoryTest {
     void testCountActiveStudentsSince() {
         final var user1 = this.userRepository.findByUsername("student1");
         final var user2 = this.userRepository.findByUsername("student2");
-        final var exercise = this.exerciseRepository.findAllOrdered().get(0);
+        final var exercise = this.exerciseRepository.findPublished().get(0);
         final var now = LocalDateTime.now(ZoneId.systemDefault());
 
         final var s1 = new StudentSessionEntity();
@@ -98,38 +95,12 @@ class StudentSessionRepositoryTest {
 
     @SuppressWarnings("NullAway")
     @Test
-    @DisplayName("searchByUserOrExerciseTerm should find matching sessions")
-    @TestTransaction
-    void testSearchByUserOrExerciseTerm() {
-        final var user = this.userRepository.findByUsername("student1");
-        final var exercise = this.exerciseRepository.findAllOrdered().get(0);
-
-        createAndPersistSession(user, exercise);
-
-        final var results = this.studentSessionRepository.searchByUserOrExerciseTerm("student1");
-        assertFalse(results.isEmpty());
-        assertTrue(results.stream().anyMatch(s -> s.user != null && "student1".equals(s.user.username)));
-    }
-
-    private void createAndPersistSession(final UserEntity user, final ExerciseEntity exercise) {
-        final var session = new StudentSessionEntity();
-        session.sessionId = UlidUtil.generate();
-        session.user = user;
-        session.exercise = exercise;
-        session.publicId = UlidUtil.generate();
-        this.studentSessionRepository.persist(session);
-        this.studentSessionRepository.flush();
-    }
-
-    @SuppressWarnings("NullAway")
-    @Test
     @DisplayName("Null handling in repository methods")
     void testNullHandling() {
         assertNull(this.studentSessionRepository.findBySessionId(null));
         assertNull(this.studentSessionRepository.findBySessionIdWithRelations(null));
         assertTrue(this.studentSessionRepository.findByUserId(null).isEmpty());
         assertTrue(this.studentSessionRepository.findByUserIdAndExerciseId(null, 1L).isEmpty());
-        assertTrue(this.studentSessionRepository.findByStartTimeAfter(null).isEmpty());
         assertEquals(0L, this.studentSessionRepository.countByCompleted(null));
         assertEquals(0L, this.studentSessionRepository.countActiveStudentsSince(null));
     }
@@ -138,10 +109,8 @@ class StudentSessionRepositoryTest {
     @Test
     @DisplayName("Additional null handling for methods not covered above")
     void testAdditionalNullHandling() {
-        assertTrue(this.studentSessionRepository.findByStartTimeBefore(null).isEmpty());
         assertTrue(this.studentSessionRepository.findByUserIdIn(null).isEmpty());
         assertTrue(this.studentSessionRepository.findByUserIdIn(List.of()).isEmpty());
-        assertTrue(this.studentSessionRepository.findByStartTimeBetween(null, null).isEmpty());
         assertEquals(0L, this.studentSessionRepository.countActiveStudentsBetween(null, null));
         assertEquals(0L, this.studentSessionRepository.countByStartTimeBetween(null, null));
         final long halfOpenCount =
@@ -149,14 +118,11 @@ class StudentSessionRepositoryTest {
         assertEquals(0L, halfOpenCount);
         assertEquals(0L, this.studentSessionRepository.countByCompletedAndStartTimeBetween(null, null, null));
         assertTrue(this.studentSessionRepository.countSessionsPerDay(null, null).isEmpty());
-        assertTrue(this.studentSessionRepository.searchByUserOrExerciseTerm(null).isEmpty());
-        assertTrue(this.studentSessionRepository.searchByUserOrExerciseTerm("").isEmpty());
     }
 
     @Test
-    @DisplayName("findAll, countAll and findCompletedSessionsByExercise return non-null results")
-    void testFindAllAndCountAll() {
-        assertNotNull(this.studentSessionRepository.findAll());
+    @DisplayName("countAll and findCompletedSessionsByExercise return non-null results")
+    void testCountAll() {
         assertTrue(this.studentSessionRepository.countAll() >= 0);
         assertNotNull(this.studentSessionRepository.findCompletedSessionsByExercise());
     }

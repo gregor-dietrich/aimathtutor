@@ -259,10 +259,10 @@ public class UserRepository extends AbstractRepository {
      * @return a list of {@link UserEntity} objects matching the search term
      */
     public List<UserEntity> search(final String searchTerm) {
-        if (searchTerm == null || searchTerm.isBlank()) {
+        final var trimmed = SearchPatternUtil.trimToNull(searchTerm);
+        if (trimmed == null) {
             return this.findAll();
         }
-        final String trimmed = searchTerm.trim();
         if (trimmed.contains("@")) {
             return this.findByEmailOptional(trimmed).map(List::of).orElse(List.of());
         }

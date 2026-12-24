@@ -3,6 +3,7 @@ package de.vptr.aimathtutor.view.admin;
 import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 import jakarta.annotation.Nullable;
@@ -42,6 +43,7 @@ import de.vptr.aimathtutor.service.LessonService;
 import de.vptr.aimathtutor.util.AppConstants;
 import de.vptr.aimathtutor.util.AsyncDataLoader;
 import de.vptr.aimathtutor.util.NotificationUtil;
+import de.vptr.aimathtutor.util.SearchPatternUtil;
 import de.vptr.aimathtutor.util.ServiceRejectionUtil;
 
 /**
@@ -51,6 +53,7 @@ import de.vptr.aimathtutor.util.ServiceRejectionUtil;
 @SuppressWarnings("NullAway")
 public class AdminLessonsView extends AbstractAdminView {
     private static final Logger LOG = Logger.getLogger(AdminLessonsView.class);
+    private static final String LOAD_ERROR = "Failed to load lessons. Please try again.";
 
     @Inject
     private transient LessonService lessonService;
@@ -63,6 +66,10 @@ public class AdminLessonsView extends AbstractAdminView {
     private transient Binder<LessonDto> binder;
     private transient LessonDto currentLesson;
 
+    /** The last applied search, loaded again after a write so the tree keeps it; null shows every lesson. */
+    @Nullable
+    private String appliedSearch;
+
     /**
      * Constructs the AdminLessonsView with full size and padding.
      */
@@ -74,15 +81,47 @@ public class AdminLessonsView extends AbstractAdminView {
 
     @Override
     protected void loadData() {
-        this.loadLessonsAsync();
+        this.applySearch();
     }
 
-    private void loadLessonsAsync() {
-        LOG.info("Loading lessons");
-        AsyncDataLoader.load(() -> this.lessonService.getAllLessons(), this, lessons -> {
-            this.allLessons = lessons;
+    private void applySearch() {
+        this.appliedSearch = SearchPatternUtil.trimToNull(this.searchField.getValue());
+        this.reloadLessons();
+    }
+
+    /** Every lesson, for the tree, the sub-lesson check and the parent picker, and the matches of a search. */
+    private record Lessons(List<LessonViewDto> all, @Nullable List<LessonViewDto> matches) {
+    }
+
+    private Supplier<Lessons> appliedQuery() {
+        final var search = this.appliedSearch;
+        return () -> {
+            if (search == null) {
+                return new Lessons(this.lessonService.getAllLessons(), null);
+            }
+            // The two reads can see different lessons. The full list is read last, so a match taken from it has the
+            // parent it was moved to in between, and that parent is in the list. The dialog saves the parent it shows,
+            // so an older one would undo the move, and a missing one would remove the parent.
+            final var found = this.lessonService.searchLessonIds(search);
+            final var all = this.lessonService.getAllLessons();
+            return new Lessons(all, all.stream().filter(lesson -> found.contains(lesson.publicId)).toList());
+        };
+    }
+
+    private void showLessons(final Lessons lessons) {
+        this.allLessons = lessons.all();
+        final var matches = lessons.matches();
+        if (matches == null) {
             this.updateTreeGrid();
-        }, "Failed to load lessons. Please try again.");
+        } else {
+            this.updateSearchTreeGrid(matches);
+        }
+    }
+
+    /** Loads the lessons again with the applied search, without reading the field. */
+    private void reloadLessons() {
+        LOG.info("Loading lessons");
+        AsyncDataLoader.load(this.appliedQuery(), this, this.ifLatest(this::showLessons), LOAD_ERROR);
     }
 
     /**
@@ -178,11 +217,8 @@ public class AdminLessonsView extends AbstractAdminView {
      * @return the search layout
      */
     private HorizontalLayout createSearchLayout() {
-        final var searchLayout = new SearchLayout(e -> {
-            if (e.getValue() == null || e.getValue().isBlank()) {
-                this.updateTreeGrid();
-            }
-        }, ignored -> this.searchLessons(), "Search by name...", "Search Lessons");
+        final var searchLayout = new SearchLayout(this::applySearch, ignored -> this.searchLessons(),
+                "Search by name...", "Search Lessons");
 
         this.searchButton = searchLayout.getButton();
         this.searchField = searchLayout.getTextfield();
@@ -195,7 +231,7 @@ public class AdminLessonsView extends AbstractAdminView {
         layout.setSpacing(true);
 
         final var createButton = new CreateButton(ignored -> this.openLessonDialog(null));
-        final var refreshButton = new RefreshButton(ignored -> this.loadLessonsAsync());
+        final var refreshButton = new RefreshButton(ignored -> this.applySearch());
 
         layout.add(createButton, refreshButton);
         return layout;
@@ -367,7 +403,7 @@ public class AdminLessonsView extends AbstractAdminView {
                 NotificationUtil.showSuccess("Lesson updated successfully");
             }
             this.lessonDialog.close();
-            this.loadLessonsAsync();
+            this.reloadLessons();
         }, "Failed to save lesson.");
     }
 
@@ -385,7 +421,7 @@ public class AdminLessonsView extends AbstractAdminView {
         ServiceRejectionUtil.runWrite(() -> {
             if (this.lessonService.deleteLesson(lesson.publicId)) {
                 NotificationUtil.showSuccess("Lesson deleted successfully");
-                this.loadLessonsAsync();
+                this.reloadLessons();
             } else {
                 NotificationUtil.showError("Failed to delete lesson");
             }
@@ -393,14 +429,7 @@ public class AdminLessonsView extends AbstractAdminView {
     }
 
     private void searchLessons() {
-        final String query = this.searchField.getValue();
-        if (query == null || query.isBlank()) {
-            // If query is empty, return to normal view
-            this.updateTreeGrid();
-            return;
-        }
-
-        this.loadSearch(this.searchButton, () -> this.lessonService.searchLessons(query.trim()),
-                this::updateSearchTreeGrid, "An error occurred while searching lessons. Please try again.");
+        this.appliedSearch = SearchPatternUtil.trimToNull(this.searchField.getValue());
+        this.loadSearch(this.searchButton, this.appliedQuery(), this::showLessons, LOAD_ERROR);
     }
 }

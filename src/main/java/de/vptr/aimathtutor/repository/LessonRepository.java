@@ -41,24 +41,7 @@ public class LessonRepository extends AbstractRepository {
      * @return a list of all {@link LessonEntity} objects ordered
      */
     public List<LessonEntity> findAllOrdered() {
-        return this.findAllOrdered(0, Integer.MAX_VALUE);
-    }
-
-    /**
-     * Retrieves lessons from the database in a defined order, using pagination.
-     *
-     * @param page
-     *            the page number (0-indexed)
-     * @param pageSize
-     *            the number of lessons per page
-     * @return a paginated list of {@link LessonEntity} objects ordered
-     */
-    public List<LessonEntity> findAllOrdered(final int page, final int pageSize) {
-        final TypedQuery<LessonEntity> q =
-                this.em.createQuery("FROM LessonEntity ORDER BY id DESC", LessonEntity.class);
-        q.setFirstResult(page * pageSize);
-        q.setMaxResults(pageSize);
-        return q.getResultList();
+        return this.em.createQuery("FROM LessonEntity ORDER BY id DESC", LessonEntity.class).getResultList();
     }
 
     /**
@@ -79,17 +62,13 @@ public class LessonRepository extends AbstractRepository {
      * Searches for lessons matching the given search term in their names.
      *
      * @param searchTerm
-     *            the search term to match against lesson names; if null or blank, returns all lessons ordered
-     * @return a list of {@link LessonEntity} objects matching the search term
+     *            the search term to match against lesson names, trimmed by the caller
+     * @return the public IDs of the matching lessons, in no defined order
      */
-    public List<LessonEntity> search(final String searchTerm) {
-        if (searchTerm == null || searchTerm.isBlank()) {
-            return this.findAllOrdered();
-        }
-        final var pattern = SearchPatternUtil.containsPattern(searchTerm.trim());
-        final TypedQuery<LessonEntity> q = this.em
-                .createQuery("FROM LessonEntity WHERE LOWER(name) LIKE LOWER(:s) ESCAPE '!'", LessonEntity.class);
-        q.setParameter("s", pattern);
+    public List<String> searchPublicIds(final String searchTerm) {
+        final var q = this.em.createQuery(
+                "SELECT publicId FROM LessonEntity WHERE LOWER(name) LIKE LOWER(:s) ESCAPE '!'", String.class);
+        q.setParameter("s", SearchPatternUtil.containsPattern(searchTerm));
         return q.getResultList();
     }
 

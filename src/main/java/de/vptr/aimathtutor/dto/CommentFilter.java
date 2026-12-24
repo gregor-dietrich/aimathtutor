@@ -6,6 +6,7 @@ import java.time.LocalDate;
 import jakarta.annotation.Nullable;
 
 import de.vptr.aimathtutor.dto.CommentDto.CommentStatus;
+import de.vptr.aimathtutor.util.SearchPatternUtil;
 
 /**
  * The conditions of an admin comment listing. All set conditions apply together; a null component sets none.
@@ -31,6 +32,6 @@ public record CommentFilter(@Nullable String text, @Nullable LocalDate startDate
 
     /** Trims the text, and turns a blank one into null. */
     public CommentFilter {
-        text = text == null || text.isBlank() ? null : text.strip();
+        text = SearchPatternUtil.trimToNull(text);
     }
 }

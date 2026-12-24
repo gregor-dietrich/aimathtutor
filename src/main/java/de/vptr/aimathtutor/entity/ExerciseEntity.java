@@ -31,25 +31,12 @@ import de.vptr.aimathtutor.dto.ExerciseDto.DifficultyLevel;
 @Entity
 @Table(name = "exercises")
 @NamedQueries({
-        @NamedQuery(name = "Exercise.findAllOrdered",
-                query = "FROM ExerciseEntity e LEFT JOIN FETCH e.user "
-                        + "LEFT JOIN FETCH e.lesson ORDER BY e.created DESC"),
         @NamedQuery(name = "Exercise.findByPublicId",
                 query = "FROM ExerciseEntity e LEFT JOIN FETCH e.user "
                         + "LEFT JOIN FETCH e.lesson WHERE e.publicId = :p"),
         @NamedQuery(name = "Exercise.findPublished",
                 query = "FROM ExerciseEntity e LEFT JOIN FETCH e.user "
                         + "LEFT JOIN FETCH e.lesson WHERE e.published = true ORDER BY e.created DESC"),
-        @NamedQuery(name = "Exercise.findByUserId",
-                query = "FROM ExerciseEntity e LEFT JOIN FETCH e.user "
-                        + "LEFT JOIN FETCH e.lesson WHERE e.user.id = :u ORDER BY e.created DESC"),
-        @NamedQuery(name = "Exercise.searchByTerm",
-                query = "FROM ExerciseEntity e LEFT JOIN FETCH e.user LEFT JOIN FETCH e.lesson "
-                        + "WHERE LOWER(e.title) LIKE LOWER(:s) ESCAPE '!' "
-                        + "OR LOWER(e.content) LIKE LOWER(:s) ESCAPE '!' ORDER BY e.created DESC"),
-        @NamedQuery(name = "Exercise.findByDateRange",
-                query = "FROM ExerciseEntity e LEFT JOIN FETCH e.user "
-                        + "LEFT JOIN FETCH e.lesson WHERE e.created BETWEEN :s AND :e ORDER BY e.created DESC"),
         @NamedQuery(name = "Exercise.countPublished",
                 query = "SELECT COUNT(e) FROM ExerciseEntity e WHERE e.published = true") })
 public class ExerciseEntity extends BaseEntity {

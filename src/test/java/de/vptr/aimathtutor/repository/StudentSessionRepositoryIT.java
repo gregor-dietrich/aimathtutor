@@ -1,16 +1,21 @@
 package de.vptr.aimathtutor.repository;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.UUID;
 
 import jakarta.inject.Inject;
+import jakarta.persistence.EntityManager;
 
+import org.hibernate.Hibernate;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+import de.vptr.aimathtutor.dto.ActivityFilter;
 import de.vptr.aimathtutor.entity.ExerciseEntity;
 import de.vptr.aimathtutor.entity.StudentSessionEntity;
 import de.vptr.aimathtutor.entity.UserEntity;
@@ -26,23 +31,8 @@ public class StudentSessionRepositoryIT extends AbstractRepositoryIT {
     @Inject
     StudentSessionRepository sessionRepository;
 
-    @Test
-    @TestTransaction
-    public void testSearchByUserOrExerciseTerm_returnsMatchingSession() {
-        final UserEntity user = this.createUser("srch", "sessuser_");
-        final ExerciseEntity ex = this.createExercise(user, "SearchableExercise", "x + 2");
-
-        final StudentSessionEntity session = new StudentSessionEntity();
-        session.sessionId = "sess-srch-" + UUID.randomUUID();
-        session.user = user;
-        session.exercise = ex;
-        session.startTime = LocalDateTime.now(ZoneId.systemDefault());
-        this.sessionRepository.persist(session);
-
-        final List<StudentSessionEntity> found = this.sessionRepository.searchByUserOrExerciseTerm("sessuser_srch");
-        Assertions.assertFalse(found.isEmpty());
-        Assertions.assertTrue(found.stream().anyMatch(s -> Objects.equals(s.sessionId, session.sessionId)));
-    }
+    @Inject
+    EntityManager entityManager;
 
     @Test
     @TestTransaction
@@ -132,13 +122,6 @@ public class StudentSessionRepositoryIT extends AbstractRepositoryIT {
 
     @Test
     @TestTransaction
-    public void testFindAll_returnsResults() {
-        this.createSession("fall");
-        Assertions.assertFalse(this.sessionRepository.findAll().isEmpty());
-    }
-
-    @Test
-    @TestTransaction
     public void testFindByUserIdAndExerciseId_found() {
         final StudentSessionEntity s = this.createSession("fuidex");
         final Long uid = Objects.requireNonNull(Objects.requireNonNull(s.user).id);
@@ -151,36 +134,6 @@ public class StudentSessionRepositoryIT extends AbstractRepositoryIT {
     @TestTransaction
     public void testFindByUserIdAndExerciseId_nullUserId() {
         Assertions.assertTrue(this.sessionRepository.findByUserIdAndExerciseId(null, 1L).isEmpty());
-    }
-
-    @Test
-    @TestTransaction
-    public void testFindByStartTimeAfter_found() {
-        this.createSession("fstafter");
-        final LocalDateTime yesterday = LocalDateTime.now(ZoneId.systemDefault()).minusDays(1);
-        Assertions.assertFalse(this.sessionRepository.findByStartTimeAfter(yesterday).isEmpty());
-    }
-
-    @SuppressWarnings("NullAway")
-    @Test
-    @TestTransaction
-    public void testFindByStartTimeAfter_null() {
-        Assertions.assertTrue(this.sessionRepository.findByStartTimeAfter(null).isEmpty());
-    }
-
-    @Test
-    @TestTransaction
-    public void testFindByStartTimeBefore_found() {
-        this.createSession("fstbefore");
-        final LocalDateTime tomorrow = LocalDateTime.now(ZoneId.systemDefault()).plusDays(1);
-        Assertions.assertFalse(this.sessionRepository.findByStartTimeBefore(tomorrow).isEmpty());
-    }
-
-    @SuppressWarnings("NullAway")
-    @Test
-    @TestTransaction
-    public void testFindByStartTimeBefore_null() {
-        Assertions.assertTrue(this.sessionRepository.findByStartTimeBefore(null).isEmpty());
     }
 
     @Test
@@ -203,22 +156,6 @@ public class StudentSessionRepositoryIT extends AbstractRepositoryIT {
     @TestTransaction
     public void testFindByUserIdIn_empty() {
         Assertions.assertTrue(this.sessionRepository.findByUserIdIn(List.of()).isEmpty());
-    }
-
-    @Test
-    @TestTransaction
-    public void testFindByStartTimeBetween_found() {
-        this.createSession("fstbetween");
-        final LocalDateTime now = LocalDateTime.now(ZoneId.systemDefault());
-        final List<StudentSessionEntity> result = this.sessionRepository.findByStartTimeBetween(now.minusDays(1), now);
-        Assertions.assertFalse(result.isEmpty());
-    }
-
-    @SuppressWarnings("NullAway")
-    @Test
-    @TestTransaction
-    public void testFindByStartTimeBetween_null() {
-        Assertions.assertTrue(this.sessionRepository.findByStartTimeBetween(null, null).isEmpty());
     }
 
     @Test
@@ -299,22 +236,98 @@ public class StudentSessionRepositoryIT extends AbstractRepositoryIT {
         Assertions.assertNotNull(this.sessionRepository.findCompletedSessionsByExercise());
     }
 
-    @Test
-    @TestTransaction
-    public void testSearchByUserOrExerciseTerm_null() {
-        Assertions.assertTrue(this.sessionRepository.searchByUserOrExerciseTerm(null).isEmpty());
-    }
-
-    @Test
-    @TestTransaction
-    public void testSearchByUserOrExerciseTerm_empty() {
-        Assertions.assertTrue(this.sessionRepository.searchByUserOrExerciseTerm("").isEmpty());
-    }
-
     @SuppressWarnings("NullAway")
     @Test
     @TestTransaction
     public void testCountActiveStudentsSince_null() {
         Assertions.assertEquals(0L, this.sessionRepository.countActiveStudentsSince(null));
+    }
+
+    private String persistSession(final UserEntity user, final ExerciseEntity exercise, final LocalDateTime start) {
+        final StudentSessionEntity session = new StudentSessionEntity();
+        session.sessionId = "sess-flt-" + UUID.randomUUID();
+        session.user = user;
+        session.exercise = exercise;
+        session.startTime = start;
+        this.sessionRepository.persist(session);
+        return Objects.requireNonNull(session.publicId);
+    }
+
+    /** The public IDs {@code findFiltered} returns for the filter, in its order. */
+    private List<String> filtered(final ActivityFilter filter) {
+        return this.sessionRepository.findFiltered(filter).stream().map(s -> Objects.requireNonNull(s.publicId))
+                .toList();
+    }
+
+    @Test
+    @TestTransaction
+    public void testFindFiltered_textMatchesUsernameOrTitleLiterally() {
+        final LocalDateTime start = LocalDateTime.of(2001, 3, 10, 12, 0);
+        final UserEntity named = this.createUser("zqx_name", "fltuser_");
+        final UserEntity plain = this.createUser("zqxyname", "fltuser_");
+        final ExerciseEntity percent = this.createExercise(plain, "zqx 100% title", "x");
+        final ExerciseEntity other = this.createExercise(plain, "zqx 1000 title", "x");
+        final String byName = this.persistSession(named, other, start);
+        final String byTitle = this.persistSession(plain, percent, start);
+
+        Assertions.assertEquals(List.of(byName), this.filtered(new ActivityFilter("ZQX_NAME", null, null)));
+        Assertions.assertEquals(List.of(byTitle), this.filtered(new ActivityFilter("zqx 100%", null, null)));
+        Assertions.assertTrue(this.filtered(new ActivityFilter(null, null, null)).containsAll(List.of(byName, byTitle)),
+                "empty filter");
+    }
+
+    @Test
+    @TestTransaction
+    public void testFindFiltered_findsUsernameStoredInJavaLowerCase() {
+        final String stored = "İstanbul".toLowerCase(Locale.ROOT);
+        final UserEntity user = this.createUser(stored, "");
+        final ExerciseEntity exercise = this.createExercise(user, "FilterDottedExercise", "x");
+        final String session = this.persistSession(user, exercise, LocalDateTime.of(2001, 3, 10, 12, 0));
+
+        Assertions.assertEquals(List.of(session), this.filtered(new ActivityFilter("İstanbul", null, null)));
+    }
+
+    @Test
+    @TestTransaction
+    public void testFindFiltered_datesIncludeWholeDaysAndWorkAlone() {
+        final UserEntity user = this.createUser("fltdate", "fltuser_");
+        final ExerciseEntity exercise = this.createExercise(user, "FilterDateExercise", "x");
+        final LocalDate day = LocalDate.of(2001, 3, 10);
+        final String before = this.persistSession(user, exercise, day.atStartOfDay().minusSeconds(1));
+        final String first = this.persistSession(user, exercise, day.atStartOfDay());
+        final String last = this.persistSession(user, exercise, day.atTime(23, 59, 59));
+        final String after = this.persistSession(user, exercise, day.plusDays(1).atStartOfDay());
+        // The text keeps demo data and other sessions out
+        final String name = "fltuser_fltdate";
+
+        Assertions.assertEquals(List.of(after, last, first), this.filtered(new ActivityFilter(name, day, null)),
+                "start only");
+        Assertions.assertEquals(List.of(last, first, before), this.filtered(new ActivityFilter(name, null, day)),
+                "end only, that day included");
+        Assertions.assertEquals(List.of(last, first), this.filtered(new ActivityFilter(null, day, day)), "dates alone");
+        Assertions.assertEquals(List.of(last, first), this.filtered(new ActivityFilter(name, day, day)),
+                "all together");
+    }
+
+    @Test
+    @TestTransaction
+    public void testFindFiltered_orderAndFetchedRelations() {
+        final UserEntity user = this.createUser("fltorder", "fltuser_");
+        final ExerciseEntity exercise = this.createExercise(user, "FilterOrderExercise", "x");
+        final LocalDateTime start = LocalDateTime.of(2001, 3, 10, 12, 0);
+        final String tie = this.persistSession(user, exercise, start);
+        final String otherTie = this.persistSession(user, exercise, start);
+        final String newest = this.persistSession(user, exercise, start.plusHours(1));
+        final boolean tieFirst = tie.compareTo(otherTie) > 0;
+        this.entityManager.flush();
+        this.entityManager.clear();
+
+        final List<StudentSessionEntity> found =
+                this.sessionRepository.findFiltered(new ActivityFilter("fltuser_fltorder", null, null));
+
+        Assertions.assertEquals(List.of(newest, tieFirst ? tie : otherTie, tieFirst ? otherTie : tie),
+                found.stream().map(s -> s.publicId).toList(), "newest start first, then higher public ID");
+        Assertions.assertTrue(Hibernate.isInitialized(found.getFirst().user));
+        Assertions.assertTrue(Hibernate.isInitialized(found.getFirst().exercise));
     }
 }

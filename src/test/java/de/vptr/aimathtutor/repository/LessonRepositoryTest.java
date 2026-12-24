@@ -1,8 +1,11 @@
 package de.vptr.aimathtutor.repository;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.List;
 
 import jakarta.inject.Inject;
 
@@ -32,21 +35,19 @@ class LessonRepositoryTest {
         assertNotNull(this.lessonRepository.findAllOrdered());
     }
 
-    @SuppressWarnings("NullAway")
     @Test
-    @DisplayName("search with null or blank returns all, search with term filters results")
+    @DisplayName("a search returns the ID of the lesson it matches")
     @TestTransaction
-    void testSearch() {
+    void testSearchPublicIds() {
+        final String name = "GeometryLesson " + UlidUtil.generate();
+        final String publicId = UlidUtil.generate();
         final var lesson = new LessonEntity();
-        lesson.name = "GeometryLesson " + UlidUtil.generate();
-        lesson.publicId = UlidUtil.generate();
+        lesson.name = name;
+        lesson.publicId = publicId;
         this.lessonRepository.persist(lesson);
         this.lessonRepository.flush();
 
-        assertNotNull(this.lessonRepository.search(null));
-        assertNotNull(this.lessonRepository.search(""));
-        final var results = this.lessonRepository.search("GeometryLesson");
-        assertFalse(results.isEmpty());
+        assertEquals(List.of(publicId), this.lessonRepository.searchPublicIds(name));
     }
 
     @Test

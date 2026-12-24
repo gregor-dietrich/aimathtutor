@@ -392,6 +392,17 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
   queue loads instead. Every load follows a signed-in user's action. Reopen it
   (bound the loader, for example with a semaphore) if connection-pool
   exhaustion is reported or a load can run for long.
+- **Unbounded lesson list (accepted risk):** `LessonService.getAllLessons`
+  returns every lesson, on each navigation to the students' lesson page as well
+  as in the administration. A limit would hide the oldest lessons, with their
+  sub-lessons and exercises, from students, and a save in the administration
+  would remove a parent outside it. Only a user whose rank holds `lessonAdd`
+  creates lessons, so students cannot make the list longer. The read took 0.2 s
+  with 2,000 lessons and 1.4 s with 10,000 (in a test, one exercise per
+  lesson); the students' page took 2.9 to 3.4 s with 2,005 (dev mode). Reopen
+  it if a lesson page is reported slow: the students' page could load
+  sub-lessons when a lesson is opened, while the administration needs every
+  lesson. #483 covers the counts both read.
 - **Unbounded AI calls (accepted risk):** `AiTutorService` does not bound how
   many AI calls run at once. Each holds a virtual thread and an outbound
   connection for as long as the provider's timeouts and retries allow, but no

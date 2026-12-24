@@ -16,23 +16,6 @@ import de.vptr.aimathtutor.entity.UserGroupMetaEntity;
 public class UserGroupMetaRepository extends AbstractRepository {
 
     /**
-     * Retrieves all user group memberships for a user by their public identifier.
-     *
-     * @param userPublicId
-     *            the public ID of the user
-     * @return a list of all memberships for the given user, empty list if not found
-     */
-    public List<UserGroupMetaEntity> findByUserPublicId(final String userPublicId) {
-        if (userPublicId == null) {
-            return List.of();
-        }
-        final var q =
-                this.em.createQuery("FROM UserGroupMetaEntity m WHERE m.user.publicId = :p", UserGroupMetaEntity.class);
-        q.setParameter("p", userPublicId);
-        return q.getResultList();
-    }
-
-    /**
      * Retrieves all group memberships for a specific group with users eagerly loaded, using public ID.
      *
      * @param groupPublicId

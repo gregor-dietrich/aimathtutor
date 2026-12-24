@@ -187,7 +187,6 @@
             <exclude>de/vptr/aimathtutor/event/CommentCreatedEvent.class</exclude>
             <exclude>de/vptr/aimathtutor/event/CommentCreatedEventBridge*</exclude>
             <exclude>de/vptr/aimathtutor/util/AdminFilterUtil*</exclude>
-            <exclude>de/vptr/aimathtutor/util/AdminSearchLayoutFactory*</exclude>
             <exclude>de/vptr/aimathtutor/util/AiChatUtil*</exclude>
             <exclude>de/vptr/aimathtutor/util/AsyncDataLoader.class</exclude>
             <exclude>de/vptr/aimathtutor/util/GraspableMathConnector.class</exclude>

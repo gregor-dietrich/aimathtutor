@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 import jakarta.annotation.Nullable;
@@ -57,6 +58,7 @@ import de.vptr.aimathtutor.view.UserSettingsView;
 @SuppressWarnings("NullAway")
 public class AdminUsersView extends AbstractAdminView {
     private static final Logger LOG = Logger.getLogger(AdminUsersView.class);
+    private static final String LOAD_ERROR = "Failed to load users. Please try again.";
 
     @Inject
     private transient UserService userService;
@@ -77,6 +79,9 @@ public class AdminUsersView extends AbstractAdminView {
     /** Every rank by public ID; a user whose rank is missing here counts as above the caller. */
     private transient Map<String, UserRankViewDto> ranksById = Map.of();
 
+    /** The last applied search, loaded again after a write so the list keeps it. */
+    private String appliedSearch = "";
+
     /**
      * Construct the admin users view and initialize default layout settings.
      */
@@ -88,20 +93,38 @@ public class AdminUsersView extends AbstractAdminView {
 
     @Override
     protected void loadData() {
+        this.applySearchWithRanks();
+    }
+
+    private void applySearchWithRanks() {
+        this.appliedSearch = this.searchField.getValue();
         this.loadRanksAndUsersAsync();
     }
 
-    private void loadUsersAsync() {
-        LOG.info("Starting async user loading");
-        // Captured here on the UI thread: the supplier runs off it, and the session may end meanwhile.
-        final var credentials = this.authService.currentSessionCredentials();
-        AsyncDataLoader.load(() -> this.userService.getAllUsers(credentials), this, users -> {
-            LOG.infof("Successfully loaded %s users", users.size());
-            this.grid.setItems(users);
-        }, "Failed to load users. Please try again.");
+    private void applySearch() {
+        this.appliedSearch = this.searchField.getValue();
+        this.reloadUsers();
     }
 
-    /** The page's data: every rank, for the rank picker and the rows' ceiling, and every user. */
+    /** The query of the applied search. Call it on the UI thread: it captures the session's credentials. */
+    private Supplier<List<UserViewDto>> appliedQuery() {
+        final var search = this.appliedSearch;
+        final var credentials = this.authService.currentSessionCredentials();
+        return () -> this.userService.searchUsers(credentials, search);
+    }
+
+    private void showUsers(final List<UserViewDto> users) {
+        LOG.infof("Successfully loaded %s users", users.size());
+        this.grid.setItems(users);
+    }
+
+    /** Loads the users of the applied search again, without reading the field. */
+    private void reloadUsers() {
+        LOG.info("Starting async user loading");
+        AsyncDataLoader.load(this.appliedQuery(), this, this.ifLatest(this::showUsers), LOAD_ERROR);
+    }
+
+    /** The page's data: every rank, for the rank picker and the rows' ceiling, and the users of the applied search. */
     private record RanksAndUsers(List<UserRankViewDto> ranks, List<UserViewDto> users) {
     }
 
@@ -109,17 +132,20 @@ public class AdminUsersView extends AbstractAdminView {
     private void loadRanksAndUsersAsync() {
         LOG.info("Starting async rank and user loading");
         final var credentials = this.authService.currentSessionCredentials();
-        AsyncDataLoader.load(() -> new RanksAndUsers(this.userRankService.getAllRanks(credentials),
-                this.userService.getAllUsers(credentials)), this, result -> {
-                    LOG.infof("Successfully loaded %s ranks and %s users", result.ranks().size(),
-                            result.users().size());
+        final var users = this.appliedQuery();
+        final var show = this.ifLatest(this::showUsers);
+        AsyncDataLoader.load(() -> new RanksAndUsers(this.userRankService.getAllRanks(credentials), users.get()), this,
+                result -> {
+                    LOG.infof("Successfully loaded %s ranks", result.ranks().size());
                     final var callerPermissions = this.callerPermissions();
                     this.availableRanks =
                             result.ranks().stream().filter(rank -> !rank.grantsBeyond(callerPermissions)).toList();
                     this.ranksById = result.ranks().stream().filter(rank -> rank.publicId != null)
                             .collect(Collectors.toMap(rank -> rank.publicId, Function.identity()));
-                    this.grid.setItems(result.users());
-                }, "Failed to load users. Please try again.");
+                    show.accept(result.users());
+                    // A later load may have shown its rows before these ranks arrived
+                    this.grid.getDataProvider().refreshAll();
+                }, LOAD_ERROR);
     }
 
     /**
@@ -140,11 +166,8 @@ public class AdminUsersView extends AbstractAdminView {
     }
 
     private HorizontalLayout createSearchLayout() {
-        final var searchLayout = new SearchLayout(e -> {
-            if (e.getValue() == null || e.getValue().isBlank()) {
-                this.loadUsersAsync();
-            }
-        }, e -> this.searchUsers(), "Search by username or full email...", "Search Users");
+        final var searchLayout = new SearchLayout(this::applySearch, e -> this.searchUsers(),
+                "Search by username or full email...", "Search Users");
 
         this.searchButton = searchLayout.getButton();
         this.searchField = searchLayout.getTextfield();
@@ -157,7 +180,7 @@ public class AdminUsersView extends AbstractAdminView {
         layout.setSpacing(true);
 
         final var createButton = new CreateButton(e -> this.openUserDialog(null));
-        final var refreshButton = new RefreshButton(e -> this.loadRanksAndUsersAsync());
+        final var refreshButton = new RefreshButton(e -> this.applySearchWithRanks());
 
         layout.add(createButton, refreshButton);
         return layout;
@@ -482,7 +505,7 @@ public class AdminUsersView extends AbstractAdminView {
         ServiceRejectionUtil.runWrite(() -> {
             if (user.publicId != null && this.userService.deleteUser(user.publicId)) {
                 NotificationUtil.showSuccess("User deleted successfully");
-                this.loadUsersAsync();
+                this.reloadUsers();
             } else {
                 NotificationUtil.showError("Failed to delete user");
             }
@@ -490,13 +513,7 @@ public class AdminUsersView extends AbstractAdminView {
     }
 
     private void searchUsers() {
-        final String query = this.searchField.getValue();
-        if (query == null || query.isBlank()) {
-            NotificationUtil.showWarning("Please enter a search query");
-            return;
-        }
-        final var credentials = this.authService.currentSessionCredentials();
-        this.loadSearch(this.searchButton, () -> this.userService.searchUsers(credentials, query.trim()),
-                users -> this.grid.setItems(users), "An error occurred while searching users. Please try again.");
+        this.appliedSearch = this.searchField.getValue();
+        this.loadSearch(this.searchButton, this.appliedQuery(), this::showUsers, LOAD_ERROR);
     }
 }

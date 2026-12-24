@@ -77,16 +77,6 @@
   </Match>
 
   <!--
-    EI_EXPOSE_REP:
-    SearchFilterBar intentionally exposes its date pickers so parent views can read
-    and clear them. Standard Vaadin component pattern.
-  -->
-  <Match>
-    <Bug pattern="EI_EXPOSE_REP" />
-    <Class name="de.vptr.aimathtutor.component.layout.SearchFilterBar" />
-  </Match>
-
-  <!--
     DLS_DEAD_LOCAL_STORE:
     Futures returned by ui.access(), async chains and scheduled tasks are assigned
     to unnamed locals (`final var _`) to satisfy Error Prone's FutureReturnValueIgnored

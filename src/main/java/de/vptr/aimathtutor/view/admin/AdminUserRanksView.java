@@ -1,5 +1,8 @@
 package de.vptr.aimathtutor.view.admin;
 
+import java.util.List;
+import java.util.function.Supplier;
+
 import jakarta.annotation.Nullable;
 
 import org.jboss.logging.Logger;
@@ -45,6 +48,7 @@ import de.vptr.aimathtutor.util.ServiceRejectionUtil;
 public class AdminUserRanksView extends AbstractAdminView {
 
     private static final Logger LOG = Logger.getLogger(AdminUserRanksView.class);
+    private static final String LOAD_ERROR = "Failed to load ranks. Please try again.";
 
     private Grid<UserRankViewDto> grid;
     private TextField searchField;
@@ -53,6 +57,9 @@ public class AdminUserRanksView extends AbstractAdminView {
     private Dialog rankDialog;
     private Binder<UserRankDto> binder;
     private transient UserRankDto currentRank;
+
+    /** The last applied search, loaded again after a write so the list keeps it. */
+    private String appliedSearch = "";
 
     /**
      * Constructs the AdminUserRanksView with full size and padding.
@@ -65,14 +72,25 @@ public class AdminUserRanksView extends AbstractAdminView {
 
     @Override
     protected void loadData() {
-        this.loadRanksAsync();
+        this.applySearch();
     }
 
-    private void loadRanksAsync() {
-        LOG.info("Starting async rank loading");
+    private void applySearch() {
+        this.appliedSearch = this.searchField.getValue();
+        this.reloadRanks();
+    }
+
+    /** The query of the applied search. Call it on the UI thread: it captures the session's credentials. */
+    private Supplier<List<UserRankViewDto>> appliedQuery() {
+        final var search = this.appliedSearch;
         final var credentials = this.authService.currentSessionCredentials();
-        AsyncDataLoader.load(() -> this.userRankService.getAllRanks(credentials), this,
-                ranks -> this.grid.setItems(ranks), "Failed to load ranks. Please try again.");
+        return () -> this.userRankService.searchRanks(credentials, search);
+    }
+
+    /** Loads the ranks of the applied search again, without reading the field. */
+    private void reloadRanks() {
+        LOG.info("Starting async rank loading");
+        AsyncDataLoader.load(this.appliedQuery(), this, this.ifLatest(this.grid::setItems), LOAD_ERROR);
     }
 
     /**
@@ -97,11 +115,8 @@ public class AdminUserRanksView extends AbstractAdminView {
      * @return the created search layout
      */
     private HorizontalLayout createSearchLayout() {
-        final var searchLayout = new SearchLayout(e -> {
-            if (e.getValue() == null || e.getValue().isBlank()) {
-                this.loadRanksAsync();
-            }
-        }, e -> this.searchRanks(), "Search by name...", "Search Ranks");
+        final var searchLayout =
+                new SearchLayout(this::applySearch, e -> this.searchRanks(), "Search by name...", "Search Ranks");
 
         this.searchButton = searchLayout.getButton();
         this.searchField = searchLayout.getTextfield();
@@ -119,7 +134,7 @@ public class AdminUserRanksView extends AbstractAdminView {
         layout.setSpacing(true);
 
         final var createButton = new CreateButton(e -> this.openRankDialog(null));
-        final var refreshButton = new RefreshButton(e -> this.loadRanksAsync());
+        final var refreshButton = new RefreshButton(e -> this.applySearch());
 
         layout.add(createButton, refreshButton);
         return layout;
@@ -285,7 +300,7 @@ public class AdminUserRanksView extends AbstractAdminView {
             this.rankDialog.close();
             // The saved rank may be the caller's own, so the ceiling may have changed
             this.refreshCallerRank();
-            this.loadRanksAsync();
+            this.reloadRanks();
         }, "Failed to save rank.");
     }
 
@@ -293,7 +308,7 @@ public class AdminUserRanksView extends AbstractAdminView {
         ServiceRejectionUtil.runWrite(() -> {
             if (rank.publicId != null && this.userRankService.deleteRank(rank.publicId)) {
                 NotificationUtil.showSuccess("Rank deleted successfully");
-                this.loadRanksAsync();
+                this.reloadRanks();
             } else {
                 NotificationUtil.showError("Failed to delete rank");
             }
@@ -301,15 +316,7 @@ public class AdminUserRanksView extends AbstractAdminView {
     }
 
     private void searchRanks() {
-        final String query = this.searchField.getValue();
-        if (query == null || query.isBlank()) {
-            this.loadRanksAsync();
-            return;
-        }
-
-        LOG.debugf("Starting async rank search with query length: %s", query.length());
-        final var credentials = this.authService.currentSessionCredentials();
-        this.loadSearch(this.searchButton, () -> this.userRankService.searchRanks(credentials, query),
-                ranks -> this.grid.setItems(ranks), "Failed to search ranks. Please try again.");
+        this.appliedSearch = this.searchField.getValue();
+        this.loadSearch(this.searchButton, this.appliedQuery(), this.grid::setItems, LOAD_ERROR);
     }
 }

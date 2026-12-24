@@ -42,23 +42,6 @@ public class UserGroupMetaRepositoryIT extends AbstractRepositoryIT {
 
     @Test
     @TestTransaction
-    public void testFindByUserPublicId_returnsMetas() {
-        final UserGroupMetaEntity meta = this.createMeta("ugmupi");
-        final String userPublicId = Objects.requireNonNull(Objects.requireNonNull(meta.user).publicId);
-        final List<UserGroupMetaEntity> result = this.userGroupMetaRepository.findByUserPublicId(userPublicId);
-        Assertions.assertFalse(result.isEmpty());
-        Assertions.assertTrue(result.stream().anyMatch(m -> Objects.equals(m.id, meta.id)));
-    }
-
-    @SuppressWarnings("NullAway")
-    @Test
-    @TestTransaction
-    public void testFindByUserPublicId_null() {
-        Assertions.assertTrue(this.userGroupMetaRepository.findByUserPublicId(null).isEmpty());
-    }
-
-    @Test
-    @TestTransaction
     public void testFindByGroupPublicIdWithUsers_returnsMetas() {
         final UserGroupMetaEntity meta = this.createMeta("ugmgpiwu");
         final String groupPublicId = Objects.requireNonNull(Objects.requireNonNull(meta.group).publicId);

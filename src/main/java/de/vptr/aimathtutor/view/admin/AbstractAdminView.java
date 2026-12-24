@@ -62,6 +62,9 @@ public abstract class AbstractAdminView extends VerticalLayout implements Before
     @Nullable
     protected transient UserRankViewDto callerRank;
 
+    /** How many loads of the view's list have started; see {@link #ifLatest}. */
+    private int listLoads;
+
     /**
      * The permissions the signed-in user's rank holds, which cap what a view offers; empty before {@link #callerRank}
      * is loaded or if they have no rank, so a view offers nothing it cannot confirm.
@@ -218,8 +221,28 @@ public abstract class AbstractAdminView extends VerticalLayout implements Before
     }
 
     /**
-     * Runs a search through {@link AsyncDataLoader}, with the search button disabled and labelled "Searching..." until
-     * the search succeeds or fails, then restores the button's own label.
+     * Wraps the display of the view's list, so that a result is dropped once a later load of the list has started. Call
+     * it when a load starts.
+     *
+     * @param <T>
+     *            the result type
+     * @param show
+     *            shows a result
+     * @return the callback for the load
+     */
+    protected <T> Consumer<T> ifLatest(final Consumer<T> show) {
+        final var load = ++this.listLoads;
+        return result -> {
+            if (load == this.listLoads) {
+                show.accept(result);
+            }
+        };
+    }
+
+    /**
+     * Runs a search of the view's list through {@link AsyncDataLoader}, with the search button disabled and labelled
+     * "Searching..." until the search succeeds or fails, then restores the button's own label. A result is dropped once
+     * a later load of the list has started; see {@link #ifLatest}.
      *
      * @param <T>
      *            the search result type
@@ -241,9 +264,10 @@ public abstract class AbstractAdminView extends VerticalLayout implements Before
             searchButton.setEnabled(true);
             searchButton.setText(label);
         };
+        final var show = this.ifLatest(onSuccess);
         AsyncDataLoader.load(search, this, result -> {
             reset.run();
-            onSuccess.accept(result);
+            show.accept(result);
         }, reset, errorMessage);
     }
 }

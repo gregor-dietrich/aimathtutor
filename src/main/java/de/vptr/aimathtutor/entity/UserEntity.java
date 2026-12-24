@@ -42,11 +42,11 @@ import de.vptr.aimathtutor.entity.converter.EncryptedStringConverter;
         @NamedQuery(name = "User.findByPublicId",
                 query = "FROM UserEntity u LEFT JOIN FETCH u.rank WHERE u.publicId = :p"),
         @NamedQuery(name = "User.findAllOrdered",
-                query = "FROM UserEntity u LEFT JOIN FETCH u.rank ORDER BY u.created DESC"),
+                query = "FROM UserEntity u LEFT JOIN FETCH u.rank ORDER BY u.created DESC, u.id DESC"),
         @NamedQuery(name = "User.searchByTerm",
                 query = "FROM UserEntity u LEFT JOIN FETCH u.rank "
                         + "WHERE LOWER(u.username) LIKE LOWER(:s) ESCAPE '!' "
-                        + "OR LOWER(u.username) LIKE :j ESCAPE '!' ORDER BY u.created DESC") })
+                        + "OR LOWER(u.username) LIKE :j ESCAPE '!' ORDER BY u.created DESC, u.id DESC") })
 @Entity
 @DynamicUpdate
 @Table(name = "users")

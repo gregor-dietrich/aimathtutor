@@ -28,9 +28,6 @@ import org.hibernate.generator.EventType;
         @NamedQuery(name = "StudentSession.countByCompleted",
                 query = "SELECT COUNT(s) FROM StudentSessionEntity s WHERE completed = :c"),
         @NamedQuery(name = "StudentSession.countAll", query = "SELECT COUNT(s) FROM StudentSessionEntity s"),
-        @NamedQuery(name = "StudentSession.findAllWithRelations",
-                query = "SELECT s FROM StudentSessionEntity s " + "LEFT JOIN FETCH s.user LEFT JOIN FETCH s.exercise "
-                        + "ORDER BY s.startTime DESC, s.publicId DESC"),
         @NamedQuery(name = "StudentSession.findByUserIdWithRelations",
                 query = "SELECT s FROM StudentSessionEntity s " + "LEFT JOIN FETCH s.user LEFT JOIN FETCH s.exercise "
                         + "WHERE s.user.id = :u ORDER BY s.startTime DESC, s.publicId DESC"),
@@ -38,12 +35,6 @@ import org.hibernate.generator.EventType;
                 query = "SELECT s FROM StudentSessionEntity s " + "LEFT JOIN FETCH s.user LEFT JOIN FETCH s.exercise "
                         + "WHERE s.user.id = :u and s.exercise.id = :e "
                         + "ORDER BY s.startTime DESC, s.publicId DESC"),
-        @NamedQuery(name = "StudentSession.findByStartTimeAfterWithRelations",
-                query = "SELECT s FROM StudentSessionEntity s " + "LEFT JOIN FETCH s.user LEFT JOIN FETCH s.exercise "
-                        + "WHERE s.startTime >= :t ORDER BY s.startTime DESC, s.publicId DESC"),
-        @NamedQuery(name = "StudentSession.findByStartTimeBeforeWithRelations",
-                query = "SELECT s FROM StudentSessionEntity s " + "LEFT JOIN FETCH s.user LEFT JOIN FETCH s.exercise "
-                        + "WHERE s.startTime <= :e ORDER BY s.startTime DESC, s.publicId DESC"),
         @NamedQuery(name = "StudentSession.findByStartTimeBetweenWithRelations",
                 query = "SELECT s FROM StudentSessionEntity s " + "LEFT JOIN FETCH s.user LEFT JOIN FETCH s.exercise "
                         + "WHERE s.startTime >= :s and s.startTime <= :e "
@@ -51,12 +42,6 @@ import org.hibernate.generator.EventType;
         @NamedQuery(name = "StudentSession.findByUserIdInWithRelations",
                 query = "SELECT s FROM StudentSessionEntity s " + "LEFT JOIN FETCH s.user LEFT JOIN FETCH s.exercise "
                         + "WHERE s.user.id IN :ids ORDER BY s.startTime DESC, s.publicId DESC"),
-        @NamedQuery(name = "StudentSession.searchByUserOrExerciseWithRelations",
-                query = "SELECT s FROM StudentSessionEntity s " + "LEFT JOIN FETCH s.user LEFT JOIN FETCH s.exercise "
-                        + "WHERE lower(s.user.username) like lower(:p) escape '!' "
-                        + "or lower(s.user.username) like :j escape '!' "
-                        + "or lower(s.exercise.title) like lower(:p) escape '!' "
-                        + "ORDER BY s.startTime DESC, s.publicId DESC"),
         @NamedQuery(name = "StudentSession.countActiveStudents",
                 query = "SELECT COUNT(DISTINCT s.user.id) FROM StudentSessionEntity s WHERE s.startTime >= :t"),
         @NamedQuery(name = "StudentSession.countActiveStudentsBetween",

@@ -5,9 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.time.LocalDateTime;
-import java.time.ZoneId;
-
 import jakarta.inject.Inject;
 
 import org.junit.jupiter.api.DisplayName;
@@ -33,9 +30,8 @@ class ExerciseRepositoryTest {
     }
 
     @Test
-    @DisplayName("findAllOrdered, findPublished, and countPublished return non-null results")
-    void testFindAllAndPublished() {
-        assertNotNull(this.exerciseRepository.findAllOrdered());
+    @DisplayName("findPublished and countPublished return non-null results")
+    void testFindPublishedAndCount() {
         assertNotNull(this.exerciseRepository.findPublished());
         assertTrue(this.exerciseRepository.countPublished() >= 0);
     }
@@ -56,39 +52,5 @@ class ExerciseRepositoryTest {
 
         assertTrue(this.exerciseRepository.deleteByPublicId(pid));
         assertTrue(this.exerciseRepository.findByPublicId(pid).isEmpty());
-    }
-
-    @SuppressWarnings("NullAway")
-    @Test
-    @DisplayName("search with null or blank returns all, search with term filters")
-    @TestTransaction
-    void testSearch() {
-        final var exercise = new ExerciseEntity();
-        exercise.title = "AlgebraTest " + UlidUtil.generate();
-        exercise.content = "content";
-        exercise.publicId = UlidUtil.generate();
-        this.exerciseRepository.persist(exercise);
-        this.exerciseRepository.flush();
-
-        assertNotNull(this.exerciseRepository.search(null));
-        assertNotNull(this.exerciseRepository.search(""));
-        final var results = this.exerciseRepository.search("AlgebraTest");
-        assertFalse(results.isEmpty());
-    }
-
-    @Test
-    @DisplayName("findByDateRange returns results within the range")
-    @TestTransaction
-    void testFindByDateRange() {
-        final var exercise = new ExerciseEntity();
-        exercise.title = "DateRange " + UlidUtil.generate();
-        exercise.content = "content";
-        exercise.publicId = UlidUtil.generate();
-        this.exerciseRepository.persist(exercise);
-        this.exerciseRepository.flush();
-
-        final var now = LocalDateTime.now(ZoneId.systemDefault());
-        final var results = this.exerciseRepository.findByDateRange(now.minusMinutes(1), now.plusMinutes(1));
-        assertNotNull(results);
     }
 }

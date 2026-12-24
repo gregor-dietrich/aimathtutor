@@ -1,14 +1,11 @@
 package de.vptr.aimathtutor.view.admin;
 
-import java.util.List;
 import java.util.Objects;
 import java.util.function.Supplier;
-import java.util.stream.Stream;
 
 import jakarta.annotation.Nullable;
 import jakarta.inject.Inject;
 
-import com.vaadin.flow.component.HasValidation;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.datepicker.DatePicker;
@@ -30,6 +27,7 @@ import com.vaadin.flow.function.SerializablePredicate;
 import com.vaadin.flow.router.BeforeEnterEvent;
 import com.vaadin.flow.router.Route;
 
+import de.vptr.aimathtutor.component.CutListNote;
 import de.vptr.aimathtutor.component.button.DeleteButton;
 import de.vptr.aimathtutor.component.button.EditButton;
 import de.vptr.aimathtutor.component.button.HideButton;
@@ -44,6 +42,7 @@ import de.vptr.aimathtutor.dto.CommentDto;
 import de.vptr.aimathtutor.dto.CommentDto.CommentStatus;
 import de.vptr.aimathtutor.dto.CommentFilter;
 import de.vptr.aimathtutor.dto.CommentViewDto;
+import de.vptr.aimathtutor.dto.LimitedList;
 import de.vptr.aimathtutor.service.ExerciseService;
 import de.vptr.aimathtutor.service.comment.CommentService;
 import de.vptr.aimathtutor.util.AdminFilterUtil;
@@ -77,6 +76,8 @@ public class AdminCommentsView extends AbstractAdminView {
 
     @Nullable
     private Grid<CommentViewDto> grid;
+    @Nullable
+    private CutListNote cutListNote;
     @Nullable
     private TextField searchField;
     @Nullable
@@ -160,21 +161,15 @@ public class AdminCommentsView extends AbstractAdminView {
      * @return false if they are refused (warning shown); the applied filter then stays as it was
      */
     private boolean readFilters() {
-        // A field whose text cannot be read has no value, as an empty one does, but is marked invalid
-        if (Stream.<HasValidation>of(this.startDatePicker, this.endDatePicker, this.userIdField, this.exerciseIdField,
-                this.flagsFilterField).anyMatch(HasValidation::isInvalid)) {
-            NotificationUtil.showWarning("Please check the filter fields for errors");
-            return false;
-        }
-        final var startDate = this.startDatePicker.getValue();
-        final var endDate = this.endDatePicker.getValue();
-        if (!AdminFilterUtil.checkDateOrder(startDate, endDate)) {
+        if (!AdminFilterUtil.checkReadable(this.startDatePicker, this.endDatePicker, this.userIdField,
+                this.exerciseIdField, this.flagsFilterField)
+                || !AdminFilterUtil.checkDateOrder(this.startDatePicker, this.endDatePicker)) {
             return false;
         }
 
-        this.appliedFilter = new CommentFilter(this.searchField.getValue(), startDate, endDate, toId(this.userIdField),
-                toId(this.exerciseIdField), this.statusFilterSelect.getValue(),
-                Objects.requireNonNullElse(this.flagsFilterField.getValue(), 0));
+        this.appliedFilter = new CommentFilter(this.searchField.getValue(), this.startDatePicker.getValue(),
+                this.endDatePicker.getValue(), toId(this.userIdField), toId(this.exerciseIdField),
+                this.statusFilterSelect.getValue(), Objects.requireNonNullElse(this.flagsFilterField.getValue(), 0));
         return true;
     }
 
@@ -185,7 +180,7 @@ public class AdminCommentsView extends AbstractAdminView {
     }
 
     /** The query of the last applied filter. Call it on the UI thread: it captures the session's credentials. */
-    private Supplier<List<CommentViewDto>> appliedQuery() {
+    private Supplier<LimitedList<CommentViewDto>> appliedQuery() {
         final var filter = this.appliedFilter;
         final var credentials = this.authService.currentSessionCredentials();
         return () -> this.commentService.findComments(credentials, filter);
@@ -193,7 +188,12 @@ public class AdminCommentsView extends AbstractAdminView {
 
     /** Loads the last applied filter again, without reading the fields. */
     private void reloadComments() {
-        AsyncDataLoader.load(this.appliedQuery(), this, comments -> this.grid.setItems(comments), LOAD_ERROR);
+        AsyncDataLoader.load(this.appliedQuery(), this, this.ifLatest(this::showComments), LOAD_ERROR);
+    }
+
+    private void showComments(final LimitedList<CommentViewDto> comments) {
+        this.grid.setItems(comments.items());
+        this.cutListNote.update(comments);
     }
 
     /**
@@ -206,18 +206,16 @@ public class AdminCommentsView extends AbstractAdminView {
         final var header = new H2("Comments");
         final var searchLayout = this.createSearchLayout();
         final var buttonLayout = this.createButtonLayout();
+        this.cutListNote = new CutListNote("comments");
         this.createGrid();
         this.commentDialog = new FormDialog();
 
-        this.add(header, searchLayout, buttonLayout, this.grid);
+        this.add(header, searchLayout, buttonLayout, this.cutListNote, this.grid);
     }
 
     private HorizontalLayout createSearchLayout() {
-        final var searchLayout = new SearchLayout(e -> {
-            if (e.getValue() == null || e.getValue().isBlank()) {
-                this.applyFilters();
-            }
-        }, ignored -> this.searchComments(), "Search by content...", "Search Comments");
+        final var searchLayout = new SearchLayout(this::applyFilters, ignored -> this.searchComments(),
+                "Search by content...", "Search Comments");
 
         this.searchButton = searchLayout.getButton();
         this.searchField = searchLayout.getTextfield();
@@ -229,12 +227,12 @@ public class AdminCommentsView extends AbstractAdminView {
 
         // User ID filter
         final var userFilterLayout =
-                new IntegerFilterLayout(ignored -> this.applyFilters(), "Enter User ID...", "Filter by User");
+                new IntegerFilterLayout(ignored -> this.applyFilters(), "User ID", "Filter by User");
         this.userIdField = userFilterLayout.getIntegerField();
 
         // Exercise ID filter
         final var exerciseFilterLayout =
-                new IntegerFilterLayout(ignored -> this.applyFilters(), "Enter Exercise ID...", "Filter by Exercise");
+                new IntegerFilterLayout(ignored -> this.applyFilters(), "Exercise ID", "Filter by Exercise");
         this.exerciseIdField = exerciseFilterLayout.getIntegerField();
 
         // Status filter; empty lists every status
@@ -444,8 +442,7 @@ public class AdminCommentsView extends AbstractAdminView {
 
     private void searchComments() {
         if (this.readFilters()) {
-            this.loadSearch(this.searchButton, this.appliedQuery(), comments -> this.grid.setItems(comments),
-                    LOAD_ERROR);
+            this.loadSearch(this.searchButton, this.appliedQuery(), this::showComments, LOAD_ERROR);
         }
     }
 

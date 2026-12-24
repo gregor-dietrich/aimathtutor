@@ -71,14 +71,7 @@ public class CommentRepository extends AbstractRepository {
         if (filter.text() != null) {
             conditions.add(cb.like(cb.lower(root.get("content")), cb.lower(pattern), SearchPatternUtil.ESCAPE_CHAR));
         }
-        final var startDate = filter.startDate();
-        if (startDate != null) {
-            conditions.add(cb.greaterThanOrEqualTo(root.get("created"), startDate.atStartOfDay()));
-        }
-        final var endDate = filter.endDate();
-        if (endDate != null) {
-            conditions.add(cb.lessThan(root.get("created"), endDate.plusDays(1).atStartOfDay()));
-        }
+        conditions.addAll(dayRange(cb, root.get("created"), filter.startDate(), filter.endDate()));
         if (filter.userId() != null) {
             conditions.add(cb.equal(root.get("user").get("id"), filter.userId()));
         }

@@ -334,7 +334,7 @@ class CommentServiceTest {
         dto.exercisePublicId = exercise.publicId;
         this.as(this.userRepository.findByUsername("student1")).createComment(dto);
 
-        final var comments = this.commentService.findComments(CREDENTIALS, onExercise(exercise.id, null));
+        final var comments = this.commentService.findComments(CREDENTIALS, onExercise(exercise.id, null)).items();
 
         assertEquals(1, comments.size());
         assertEquals("comment one", comments.get(0).content);
@@ -417,7 +417,8 @@ class CommentServiceTest {
 
         this.as(admin).moderateComment(created.publicId, "HIDE", "spam");
 
-        final var hidden = this.commentService.findComments(CREDENTIALS, onExercise(exercise.id, CommentStatus.HIDDEN));
+        final var hidden =
+                this.commentService.findComments(CREDENTIALS, onExercise(exercise.id, CommentStatus.HIDDEN)).items();
         assertTrue(hidden.stream().anyMatch(c -> c.publicId.equals(created.publicId)));
         assertEquals(admin.publicId,
                 this.commentRepository.findByPublicId(created.publicId).orElseThrow().moderator.publicId);
@@ -438,9 +439,9 @@ class CommentServiceTest {
         final var deleted =
                 this.persistComment(exercise, student, null, "deleted", CommentStatus.DELETED, now.minusMinutes(1));
 
-        final var all = this.commentService.findComments(CREDENTIALS, onExercise(exercise.id, null));
+        final var all = this.commentService.findComments(CREDENTIALS, onExercise(exercise.id, null)).items();
         final var onlyHidden =
-                this.commentService.findComments(CREDENTIALS, onExercise(exercise.id, CommentStatus.HIDDEN));
+                this.commentService.findComments(CREDENTIALS, onExercise(exercise.id, CommentStatus.HIDDEN)).items();
 
         assertEquals(List.of(deleted.publicId, hidden.publicId), all.stream().map(c -> c.publicId).toList());
         assertEquals(List.of(hidden.publicId), onlyHidden.stream().map(c -> c.publicId).toList());
@@ -1062,7 +1063,7 @@ class CommentServiceTest {
         assertEquals("comment to keep", reloaded.content, "Comment content must be unchanged");
         assertEquals(CommentStatus.VISIBLE, reloaded.status, "Comment must be neither deleted nor hidden");
         assertEquals(0, reloaded.flagsCount, "Comment must not be flagged");
-        assertEquals(1, this.commentService.findComments(CREDENTIALS, onExercise(exercise.id, null)).size(),
+        assertEquals(1, this.commentService.findComments(CREDENTIALS, onExercise(exercise.id, null)).items().size(),
                 "No second comment may be stored");
     }
 

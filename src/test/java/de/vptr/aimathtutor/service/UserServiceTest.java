@@ -445,13 +445,13 @@ class UserServiceTest {
     }
 
     @Test
-    @DisplayName("searchUsers finds a user by part of the username")
+    @DisplayName("searchUsers finds a user by part of the username, whatever kind of space is around it")
     @TestTransaction
     void testSearchUsers_byUsername() {
-        final var results = this.userService.searchUsers(this.adminCredentials(), "dmi");
-        assertNotNull(results);
-        assertFalse(results.isEmpty());
-        assertTrue(results.stream().anyMatch(u -> "admin".equals(u.username)));
+        for (final var query : List.of("dmi", "\u3000dmi\u00a0")) {
+            final var results = this.userService.searchUsers(this.adminCredentials(), query);
+            assertTrue(results.stream().anyMatch(u -> "admin".equals(u.username)));
+        }
     }
 
     @Test

@@ -67,7 +67,7 @@ class CommentFlagRepositoryTest {
     @DisplayName("createFlag should create a flag")
     @TestTransaction
     void testCreateFlag_success() {
-        final var exercise = this.exerciseRepository.findAllOrdered().get(0);
+        final var exercise = this.exerciseRepository.findPublished().get(0);
         final var student1 = this.userRepository.findByUsername("student1");
         final var student2 = this.userRepository.findByUsername("student2");
 
@@ -93,7 +93,7 @@ class CommentFlagRepositoryTest {
     @DisplayName("createFlag should throw when user already flagged the comment")
     @TestTransaction
     void testCreateFlag_alreadyFlagged_throws() {
-        final var exercise = this.exerciseRepository.findAllOrdered().get(0);
+        final var exercise = this.exerciseRepository.findPublished().get(0);
         final var student1 = this.userRepository.findByUsername("student1");
         final var student2 = this.userRepository.findByUsername("student2");
 
@@ -115,7 +115,7 @@ class CommentFlagRepositoryTest {
     @DisplayName("createFlag maps the unique constraint on persist to a ValidationException with the cause kept")
     @TestTransaction
     void testCreateFlag_constraintViolation_mapped() {
-        final var exercise = this.exerciseRepository.findAllOrdered().get(0);
+        final var exercise = this.exerciseRepository.findPublished().get(0);
         final var student1 = this.userRepository.findByUsername("student1");
         final var student2 = this.userRepository.findByUsername("student2");
         final var comment = new CommentEntity();
@@ -142,7 +142,7 @@ class CommentFlagRepositoryTest {
     @DisplayName("createFlag lets a foreign-key failure through instead of reporting it as a duplicate")
     @TestTransaction
     void testCreateFlag_foreignKeyViolation_notMapped() {
-        final var exercise = this.exerciseRepository.findAllOrdered().get(0);
+        final var exercise = this.exerciseRepository.findPublished().get(0);
         final var student1 = this.userRepository.findByUsername("student1");
         final var student2 = this.userRepository.findByUsername("student2");
         final var comment = new CommentEntity();

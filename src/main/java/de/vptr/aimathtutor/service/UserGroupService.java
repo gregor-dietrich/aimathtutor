@@ -15,6 +15,7 @@ import org.hibernate.exception.ConstraintViolationException.ConstraintKind;
 
 import de.vptr.aimathtutor.dto.SessionCredentials;
 import de.vptr.aimathtutor.dto.UserGroupDto;
+import de.vptr.aimathtutor.dto.UserGroupFilter;
 import de.vptr.aimathtutor.dto.UserGroupViewDto;
 import de.vptr.aimathtutor.dto.UserViewDto;
 import de.vptr.aimathtutor.entity.UserEntity;
@@ -26,7 +27,6 @@ import de.vptr.aimathtutor.repository.UserGroupRepository;
 import de.vptr.aimathtutor.repository.UserRepository;
 import de.vptr.aimathtutor.service.security.PermissionService;
 import de.vptr.aimathtutor.util.AppConstants;
-import de.vptr.aimathtutor.util.SearchPatternUtil;
 import de.vptr.aimathtutor.util.StoredTextUtil;
 
 /**
@@ -51,24 +51,23 @@ public class UserGroupService {
     PermissionService permissionService;
 
     /**
-     * Retrieves all user groups.
+     * Retrieves the groups that meet all conditions of the filter.
      *
      * @param credentials
      *            the credentials of the calling session, captured on the UI thread
-     * @return a list of all {@link UserGroupViewDto}s
+     * @param filter
+     *            the conditions; see {@link UserGroupFilter}
+     * @return the matching {@link UserGroupViewDto}s, newest first
      * @throws ValidationException
      *             if the session has ended
      * @throws PermissionDeniedException
      *             if the caller may not view the administration
      */
     @Transactional
-    public List<UserGroupViewDto> getAllGroups(@Nullable final SessionCredentials credentials) {
+    public List<UserGroupViewDto> findGroups(@Nullable final SessionCredentials credentials,
+            final UserGroupFilter filter) {
         this.permissionService.requireAdminView(credentials);
-        return this.findAllGroups();
-    }
-
-    private List<UserGroupViewDto> findAllGroups() {
-        return this.userGroupRepository.findAll().stream().map(UserGroupViewDto::new).toList();
+        return this.userGroupRepository.findFiltered(filter).stream().map(UserGroupViewDto::new).toList();
     }
 
     /**
@@ -94,27 +93,6 @@ public class UserGroupService {
         }
         final var metas = this.userGroupMetaRepository.findByGroupPublicIdWithUsers(groupPublicId);
         return metas.stream().map(meta -> new UserViewDto(Objects.requireNonNull(meta.user))).toList();
-    }
-
-    /**
-     * Retrieves all groups that a specific user belongs to.
-     *
-     * @param credentials
-     *            the credentials of the calling session, captured on the UI thread
-     * @param userPublicId
-     *            the user public ID
-     * @return a list of {@link UserGroupViewDto}s the user is in
-     * @throws ValidationException
-     *             if the session has ended
-     * @throws PermissionDeniedException
-     *             if the caller may not view the administration
-     */
-    @Transactional
-    public List<UserGroupViewDto> getGroupsForUser(@Nullable final SessionCredentials credentials,
-            final String userPublicId) {
-        this.permissionService.requireAdminView(credentials);
-        final var metas = this.userGroupMetaRepository.findByUserPublicId(userPublicId);
-        return metas.stream().map(meta -> new UserGroupViewDto(Objects.requireNonNull(meta.group))).toList();
     }
 
     /**
@@ -263,29 +241,5 @@ public class UserGroupService {
         }
         this.userGroupMetaRepository.delete(meta);
         return true;
-    }
-
-    /**
-     * Searches groups by name using the provided query string (case-insensitive). Returns all groups if query is null
-     * or blank.
-     *
-     * @param credentials
-     *            the credentials of the calling session, captured on the UI thread
-     * @param query
-     *            the search query string (group name match)
-     * @return a list of matching {@link UserGroupViewDto}s
-     * @throws ValidationException
-     *             if the session has ended
-     * @throws PermissionDeniedException
-     *             if the caller may not view the administration
-     */
-    @Transactional
-    public List<UserGroupViewDto> searchGroups(@Nullable final SessionCredentials credentials, final String query) {
-        this.permissionService.requireAdminView(credentials);
-        if (query == null || query.isBlank()) {
-            return this.findAllGroups();
-        }
-        final var pattern = SearchPatternUtil.containsPattern(query.trim());
-        return this.userGroupRepository.search(pattern).stream().map(UserGroupViewDto::new).toList();
     }
 }

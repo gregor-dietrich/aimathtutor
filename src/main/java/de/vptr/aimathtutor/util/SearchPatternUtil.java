@@ -1,5 +1,9 @@
 package de.vptr.aimathtutor.util;
 
+import java.util.regex.Pattern;
+
+import jakarta.annotation.Nullable;
+
 /**
  * Helpers for building safe SQL {@code LIKE} patterns from user-supplied search terms. Escapes the {@code LIKE}
  * wildcard metacharacters ({@code %} and {@code _}) so they are matched literally rather than acting as wildcards.
@@ -15,7 +19,7 @@ package de.vptr.aimathtutor.util;
  * Java and PostgreSQL lower-case some letters differently (a dotted capital I becomes "i" plus a combining dot in Java,
  * a plain "i" in PostgreSQL). The exception is usernames: accounts stored by 4.0.3 to 4.x hold Java's lower case of the
  * typed name, so usernames are also compared with the pattern of the Java-lowercased term
- * ({@code UserRepository.search}, {@code StudentSessionRepository.searchByUserOrExerciseTerm}).
+ * ({@code UserRepository.search}, {@code StudentSessionRepository.findFiltered}).
  * </p>
  *
  * <p>
@@ -30,8 +34,27 @@ public final class SearchPatternUtil {
     /** Escape character used in the generated patterns; queries must declare {@code ESCAPE '!'}. */
     public static final char ESCAPE_CHAR = '!';
 
+    /**
+     * White space at either end of a text, with the no-break spaces that {@link String#strip()} keeps. The lookbehind
+     * starts a match only at the beginning of a run, so a long run inside a text is not scanned from each position.
+     */
+    private static final Pattern PADDING = Pattern.compile("^\\s+|(?<!\\s)\\s+$", Pattern.UNICODE_CHARACTER_CLASS);
+
     private SearchPatternUtil() {
         // Utility class
+    }
+
+    /**
+     * Trims a search term, no-break spaces included, and turns a blank one into null.
+     *
+     * @param text
+     *            the term as entered, or null
+     * @return the trimmed term, or null
+     */
+    @Nullable
+    public static String trimToNull(@Nullable final String text) {
+        final var trimmed = text == null ? "" : PADDING.matcher(text).replaceAll("");
+        return trimmed.isEmpty() ? null : trimmed;
     }
 
     /**

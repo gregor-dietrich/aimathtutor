@@ -1,15 +1,14 @@
 package de.vptr.aimathtutor.component.layout;
 
-import com.vaadin.flow.component.AbstractField.ComponentValueChangeEvent;
 import com.vaadin.flow.component.ClickEvent;
 import com.vaadin.flow.component.ComponentEventListener;
-import com.vaadin.flow.component.HasValue;
 import com.vaadin.flow.component.Key;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.textfield.TextField;
 
 import de.vptr.aimathtutor.component.button.SearchButton;
+import de.vptr.aimathtutor.util.SearchPatternUtil;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 
 /**
@@ -18,39 +17,37 @@ import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
  */
 public class SearchLayout extends HorizontalLayout {
 
-    private static final String DEFAULT_LABEL = "Search";
-    private static final String DEFAULT_WIDTH = "300px";
-
-    private Button button;
+    private final Button button;
     private final TextField textField;
 
     /**
-     * Constructs a SearchLayout with text field and search button.
+     * Creates the search row of a filtered list.
      *
-     * @param listener
-     *            the value change listener for the text field
+     * @param onCleared
+     *            run when the search text is cleared
      * @param searchAction
-     *            the action to perform when the search button is clicked
+     *            click listener for the search button, also run by Enter
      * @param placeholderText
-     *            the placeholder text for the text field
+     *            placeholder text shown in the text field
      * @param tooltipText
-     *            the tooltip text for the button
-     * @param fieldLabel
-     *            the label for the text field
-     * @param fieldWidth
-     *            the width of the text field
+     *            tooltip text for the button
      */
-    public SearchLayout(final HasValue.ValueChangeListener<ComponentValueChangeEvent<TextField, String>> listener,
-            final ComponentEventListener<ClickEvent<Button>> searchAction, final String placeholderText,
-            final String tooltipText, final String fieldLabel, final String fieldWidth) {
+    public SearchLayout(final Runnable onCleared, final ComponentEventListener<ClickEvent<Button>> searchAction,
+            final String placeholderText, final String tooltipText) {
         this.setAlignItems(Alignment.END);
         this.setSpacing(true);
 
-        this.textField = new TextField(fieldLabel);
+        this.textField = new TextField("Search");
         this.textField.setClearButtonVisible(true);
         this.textField.setPlaceholder(placeholderText);
-        this.textField.setWidth(fieldWidth);
-        this.textField.addValueChangeListener(listener);
+        this.textField.setWidth("300px");
+        this.textField.addValueChangeListener(event -> {
+            if (SearchPatternUtil.trimToNull(event.getValue()) == null) {
+                onCleared.run();
+            }
+        });
+
+        this.button = new SearchButton(searchAction, tooltipText);
 
         this.textField.addKeyPressListener(Key.ENTER, event -> {
             if (this.button.isEnabled()) {
@@ -58,36 +55,7 @@ public class SearchLayout extends HorizontalLayout {
             }
         });
 
-        this.button = new SearchButton(searchAction, tooltipText);
-
         this.add(this.textField, this.button);
-    }
-
-    /**
-     * Create a search layout combining a text field and a search button.
-     *
-     * @param listener
-     *            value change listener for the text field
-     * @param searchAction
-     *            click listener for the search button
-     * @param placeholderText
-     *            placeholder text shown in the text field
-     * @param tooltipText
-     *            tooltip text for the button
-     * @param fieldLabel
-     *            label for the text field
-     */
-
-    public SearchLayout(final HasValue.ValueChangeListener<ComponentValueChangeEvent<TextField, String>> listener,
-            final ComponentEventListener<ClickEvent<Button>> searchAction, final String placeholderText,
-            final String tooltipText, final String fieldLabel) {
-        this(listener, searchAction, placeholderText, tooltipText, fieldLabel, DEFAULT_WIDTH);
-    }
-
-    public SearchLayout(final HasValue.ValueChangeListener<ComponentValueChangeEvent<TextField, String>> listener,
-            final ComponentEventListener<ClickEvent<Button>> searchAction, final String placeholderText,
-            final String tooltipText) {
-        this(listener, searchAction, placeholderText, tooltipText, DEFAULT_LABEL);
     }
 
     /**

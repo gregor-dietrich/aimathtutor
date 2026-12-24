@@ -169,6 +169,19 @@ public class UserRepositoryIT {
         Assertions.assertTrue(result.stream().anyMatch(u -> Objects.equals(u.username, user.username)));
     }
 
+    @Test
+    @TestTransaction
+    public void testSearch_sameCreationTimeOrderedById() {
+        // Rows of one transaction share their creation time
+        final Long first = this.createUser("tie1").id;
+        final Long second = this.createUser("tie2").id;
+
+        for (final String term : List.of("", "tie")) {
+            Assertions.assertEquals(List.of(second, first), this.userRepository.search(term).stream().map(u -> u.id)
+                    .filter(List.of(first, second)::contains).toList());
+        }
+    }
+
     @SuppressWarnings("NullAway")
     @Test
     @TestTransaction

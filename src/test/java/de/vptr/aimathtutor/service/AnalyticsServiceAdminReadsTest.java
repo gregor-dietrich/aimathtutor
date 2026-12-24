@@ -6,8 +6,6 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
-import java.time.LocalDateTime;
-import java.time.ZoneId;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 
@@ -20,6 +18,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
+import de.vptr.aimathtutor.dto.ActivityFilter;
 import de.vptr.aimathtutor.dto.SessionCredentials;
 import de.vptr.aimathtutor.exception.PermissionDeniedException;
 import de.vptr.aimathtutor.service.security.PermissionService;
@@ -48,20 +47,14 @@ class AnalyticsServiceAdminReadsTest {
 
     /** Every guarded admin read, called once. */
     static Stream<Named<Consumer<AnalyticsService>>> guardedReads() {
-        final var start = LocalDateTime.now(ZoneId.systemDefault()).minusDays(1);
-        final var end = LocalDateTime.now(ZoneId.systemDefault());
-        return Stream.of(read("getAllSessions", s -> s.getAllSessions(CREDENTIALS)),
-                read("getSessionsByDateRange", s -> s.getSessionsByDateRange(CREDENTIALS, start, end)),
-                read("getSessionBySessionId", s -> s.getSessionBySessionId(CREDENTIALS, "no-such-session")),
+        return Stream.of(read("getSessionBySessionId", s -> s.getSessionBySessionId(CREDENTIALS, "no-such-session")),
                 read("getAiInteractionsBySession",
                         s -> s.getAiInteractionsBySession(CREDENTIALS, "no-such-session", 0, 50)),
-                read("getAllUsersProgressSummary", s -> s.getAllUsersProgressSummary(CREDENTIALS)),
-                read("searchSessions", s -> s.searchSessions(CREDENTIALS, "x")),
-                read("getUsersProgressSummaryByDateRange",
-                        s -> s.getUsersProgressSummaryByDateRange(CREDENTIALS, start, end)),
-                read("getUsersProgressSummaryBySearch", s -> s.getUsersProgressSummaryBySearch(CREDENTIALS, "x")),
                 read("getRecentSessions", s -> s.getRecentSessions(CREDENTIALS, 5)),
-                read("getTopStudentsByCompletion", s -> s.getTopStudentsByCompletion(CREDENTIALS, 5)));
+                read("getTopStudentsByCompletion", s -> s.getTopStudentsByCompletion(CREDENTIALS, 5)),
+                read("getSessions", s -> s.getSessions(CREDENTIALS, new ActivityFilter(null, null, null))),
+                read("getProgressSummaries",
+                        s -> s.getProgressSummaries(CREDENTIALS, new ActivityFilter(null, null, null))));
     }
 
     @ParameterizedTest
@@ -83,15 +76,6 @@ class AnalyticsServiceAdminReadsTest {
                 .requireAdminView(CREDENTIALS);
 
         assertThrows(PermissionDeniedException.class, () -> call.accept(this.analyticsService));
-    }
-
-    @Test
-    @DisplayName("A blank progress search requires the administration view once, though it lists every user")
-    @TestTransaction
-    void shouldRequireAdminViewOnceForBlankProgressSearch() {
-        this.analyticsService.getUsersProgressSummaryBySearch(CREDENTIALS, "");
-
-        verify(this.permissionService).requireAdminView(CREDENTIALS);
     }
 
     @Test

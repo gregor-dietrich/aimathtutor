@@ -11,6 +11,7 @@ import jakarta.inject.Inject;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import de.vptr.aimathtutor.dto.UserGroupFilter;
 import de.vptr.aimathtutor.entity.UserEntity;
 import de.vptr.aimathtutor.entity.UserGroupEntity;
 import de.vptr.aimathtutor.entity.UserGroupMetaEntity;
@@ -36,7 +37,7 @@ class UserGroupMetaRepositoryTest {
     @TestTransaction
     void testFindByUserPublicIdAndGroupPublicId() {
         final var user = this.userRepository.findByUsername("student1");
-        final var group = this.userGroupRepository.findAll().get(0);
+        final var group = this.userGroupRepository.findFiltered(new UserGroupFilter(null, null)).get(0);
 
         createAndPersistMeta(user, group);
 
@@ -53,7 +54,7 @@ class UserGroupMetaRepositoryTest {
     @TestTransaction
     void testIsUserInGroup() {
         final var user = this.userRepository.findByUsername("student1");
-        final var group = this.userGroupRepository.findAll().get(0);
+        final var group = this.userGroupRepository.findFiltered(new UserGroupFilter(null, null)).get(0);
 
         assertFalse(this.userGroupMetaRepository.isUserInGroup(user.id, group.id));
 
@@ -68,7 +69,7 @@ class UserGroupMetaRepositoryTest {
     @TestTransaction
     void testFindByGroupPublicIdWithUsers() {
         final var user = this.userRepository.findByUsername("student1");
-        final var group = this.userGroupRepository.findAll().get(0);
+        final var group = this.userGroupRepository.findFiltered(new UserGroupFilter(null, null)).get(0);
 
         createAndPersistMeta(user, group);
 
@@ -90,7 +91,6 @@ class UserGroupMetaRepositoryTest {
     @Test
     @DisplayName("Null handling in repository methods")
     void testNullHandling() {
-        assertTrue(this.userGroupMetaRepository.findByUserPublicId(null).isEmpty());
         assertTrue(this.userGroupMetaRepository.findByGroupPublicIdWithUsers(null).isEmpty());
         assertNull(this.userGroupMetaRepository.findByUserPublicIdAndGroupPublicId(null, "foo"));
         assertNull(this.userGroupMetaRepository.findByUserPublicIdAndGroupPublicId("bar", null));
