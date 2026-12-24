@@ -29,7 +29,8 @@ This file adds how views are built here.
   uses the filter applied last, not what was typed since. The result of an
   earlier load never replaces a later one: `loadSearch` sees to it for a
   search, and every other load of the list wraps its callback in
-  `AbstractAdminView.ifLatest`. A list that a limit can cut shows a `CutListNote`.
+  `AbstractAdminView.ifLatest`. A list that a limit can cut shows a
+  `CutListNote`.
 - **A user view whose `beforeEnter` builds its page on every navigation**
   (`LessonsView`, `UserSettingsView`) implements `AfterNavigationObserver` and
   starts its page's load in `afterNavigation`, for the same reason; its
