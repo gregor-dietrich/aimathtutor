@@ -56,17 +56,17 @@ paths:
   cannot fetch a config. It assumes an image (index, OS and JRE) as the Temurin
   project publishes it: a crafted one is beyond what it reads. Another check,
   by hand: the eMudhra test hosts at `emudhra.we-have-a-problem.com` still fail
-  certificate path validation from the image while a control host such as `api.openai.com`
-  succeeds. These gates vouch for the `FROM` base only, an accepted risk to
-  re-evaluate if a build ever takes arguments or instructions that no tracked
-  file records. In Compose, devkit's `lint-pins` refuses `dockerfile_inline:`,
-  `BUILDKIT_SYNTAX`, `additional_contexts` and a list-form build argument
-  whose name holds a variable; check those refusals too when reviewing a
-  devkit bump. The script tests read the tracked root Compose files line by
-  line: every `build` key they can read must be a `build:` with `context: .`,
-  a `dockerfile:` from the check's `DOCKERFILES` and at most a `target:` and
-  an `args:` block besides (each checked Dockerfile has one digest-pinned
-  `FROM`, which neither can move), and they refuse
+  certificate path validation from the image while a control host such as
+  `api.openai.com` succeeds. These gates vouch for the `FROM` base only, an
+  accepted risk to re-evaluate if a build ever takes arguments or instructions
+  that no tracked file records. In Compose, devkit's `lint-pins` refuses
+  `dockerfile_inline:`, `BUILDKIT_SYNTAX`, `additional_contexts` and a list-form
+  build argument whose name holds a variable; check those refusals too when
+  reviewing a devkit bump. The script tests read the tracked root Compose files
+  line by line: every `build` key they can read must be a `build:` with
+  `context: .`, a `dockerfile:` from the check's `DOCKERFILES` and at most a
+  `target:` and an `args:` block besides (each checked Dockerfile has one
+  digest-pinned `FROM`, which neither can move), and they refuse
   `include:`, `extends:`, escapes, explicit `?` keys, alias keys and a tracked
   `.env` (its `COMPOSE_FILE` would load other files). They tie the
   `"src/main/docker/…"` literals in the Java tests to `DOCKERFILES`. A key only

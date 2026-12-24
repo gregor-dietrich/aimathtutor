@@ -42,7 +42,10 @@ however.
   sha256sum/shasum (the gitleaks download), and git 2.36 or later (lint-secrets,
   which the git hooks also run). `devkitw` needs `ssh-keygen` (OpenSSH 8.1 or
   later) whenever it fetches a devkit release it has not cached; in a container,
-  the running UID needs a passwd entry for it. CI uses Temurin 25.
+  the running UID needs a passwd entry for it. CI uses the one Temurin 25 build
+  that `.github/download_jdk.sh` pins, so that it does not depend on Adoptium's
+  API. Nothing proposes a newer one: change the script when the Dockerfiles'
+  Temurin base moves.
 - **Maven:** every target that runs Maven, the project's own included, runs
   devkit's pinned Maven, downloaded and checksum-verified on first use into
   devkit's tools cache (`${XDG_CACHE_HOME:-~/.cache}/devkit/tools`; needs curl,
@@ -60,6 +63,8 @@ however.
   `scripts/tests`), then `mvn -q verify` with Quarkus console/file logging off.
   Runs unit tests (skips integration tests). Uses `@QuarkusTest` and Mockito;
   every `@QuarkusTest` gets the Dev Services database, so it needs Docker.
+  After the tests it runs the frontend pin check and the checks of the compiled
+  classes that `make lint` runs, so CI and the git hooks run them too.
 - **Coverage:** `make coverage` (devkit) writes `.coverage.md`. Runs **all
   tests** (unit + integration tests via `-DskipITs=false`) with JaCoCo and
   generates a combined report. The JaCoCo `report` goal is bound to
@@ -77,14 +82,14 @@ however.
   `lint-decisions`, `lint-secrets`, `lint-md`), then compilation (Error Prone &
   NullAway), spotless:check, checkstyle (shared and project rules), spotbugs,
   PMD, CPD, the frontend pin check (minimums in `devkit.toml`
-  `[frontend.min-pins]`), the tool-named annotation check and the unused-method
-  check.
-- **Unused methods:** `make lint` fails on a non-private method no production
-  code calls; a call from a test does not count. Delete it, with the tests that
-  only call it. The few kept for tests are `[[java.unused-methods.accepted]]`
-  entries in `devkit.toml`; a new entry is an exclusion, so it needs the
-  maintainer's approval. Neither CI nor the git hooks run this check or the
-  tool-named annotation check, so run `make lint` before a push.
+  `[frontend.min-pins]`) and the checks of the compiled classes: tool-named
+  annotations, unused methods, and main classes NullAway does not check.
+- **Unused methods:** `make lint` and `make test` fail on a non-private method
+  no production code reaches; a call from a test does not count. Delete it, with
+  the tests that only call it. The few kept for tests are
+  `[[java.unused-methods.accepted]]` entries in `devkit.toml`; a new entry is an
+  exclusion, so it needs the maintainer's approval. What only an accepted method
+  calls needs no entry, and an unneeded entry fails the check.
 - **Audit:** `make audit` checks the Maven dependencies against the OSV
   database, then runs the OWASP dependency-check (`NVD_API_KEY` from the
   environment or gitignored `.env.build`, not `.env`, which Compose hands to the
@@ -120,14 +125,15 @@ however.
   example `QUARKUS_HTTP_HOST`) is never overridden. Operators add JVM options,
   or restore a dropped argument, with `JDK_JAVA_OPTIONS`; do not bake a value
   for that variable into the images.
-- **Dev JVM arguments:** devkit's Quarkus parent (`.devkit/java/quarkus/pom.xml`,
-  `quarkus-maven-plugin` `<jvmArgs>`, the `make dev` JVM) and
-  `.mvn/jvm.config` (Maven's own JVM, which also runs the Quarkus build) carry
-  their own arguments, kept unmeasured because they are dev-only: the
-  `java.base` opens and the native-access, Unsafe-access and agent-loading
-  flags each file lists; the `jdk.compiler/com.sun.tools.javac.*` exports and
-  opens for Error Prone (including during live reload) and `-Xshare:off` in
-  both. The parent ends its list with `${jvm.args}`; the Netty properties are
+- **Dev JVM arguments:** devkit's Quarkus parent
+  (`.devkit/java/quarkus/pom.xml`, `quarkus-maven-plugin` `<jvmArgs>`, the
+  `make dev` JVM) and `.mvn/jvm.config` (Maven's own JVM, which also runs the
+  Quarkus build) carry their own arguments, kept unmeasured because they are
+  dev-only: the `java.base` opens and the native-access, Unsafe-access and
+  agent-loading flags each file lists; the
+  `jdk.compiler/com.sun.tools.javac.*` exports and opens for Error Prone
+  (including during live reload) and `-Xshare:off` in both. The parent ends its
+  list with `${jvm.args}`; the Netty properties are
   this project's `<jvm.args>` in `pom.xml`, so they are in the `make dev` JVM
   only. The `jdk.compiler` arguments never go into the images. Plain JUnit
   `JvmArgsParityTest` substitutes `<jvm.args>` into the parent's list and
@@ -517,22 +523,12 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
 - **@Push:** Enabled globally on `AppConfig`. Views do not need their own
   `@Push`.
 - **Session at sign-in:** the click on Login, and logout, replace the servlet
-  session (`AppVaadinSession.renewSession` → `VaadinService.reinitializeSession`)
-  instead of renaming it, and close the session's other pages. Replacing it
-  ends the old session, so a request already waiting on it cannot read or act
-  on the signed-in pages; `changeSessionId()` only renames the session and
-  leaves that gap (measured: a concurrent request then reads the signed-in
-  page).
-  - The current page's push is switched off and its connection closed before
-    the session ends. Afterwards the server no longer notices the browser
-    closing it, and every sign-in and logout takes a second longer while any
-    other push connection is open (measured with Vaadin 25.4.0; 25.4.1 no
-    longer waits). Never close it without renewing the push ID (below): a
-    browser still waiting for the next page reconnects after five seconds, and
-    with a valid ID that blocks a server thread and leaves the user on the old
-    page (measured). When a devkit release brings Vaadin 25.4.1 or later,
-    measure again and drop the closing if the second is gone; the rest of this
-    list stays.
+  session (`AppVaadinSession.renewSession` →
+  `VaadinService.reinitializeSession`) instead of renaming it, and close the
+  session's other pages. Replacing it ends the old session, so a request already
+  waiting on it cannot read or act on the signed-in pages; `changeSessionId()`
+  only renames the session and leaves that gap (measured: a concurrent request
+  then reads the signed-in page).
   - Keep `@Push` on a transport whose client requests go over XHR (the
     default), or nobody can sign in.
   - `reinitializeSession` is deprecated for removal and kept deliberately with
@@ -690,14 +686,14 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
     throughput times lock length. Trimming the map to the cap would let a flood
     of fresh keys lift locks or wipe escalation history.
   - `AuthService` (through `ClientIpUtil`) honours `X-Forwarded-For` only when
-    the direct peer is in `app.security.trusted-proxy-ips`; otherwise the peer is
-    the client. It then takes the rightmost entry, over all header lines, that is
-    not a trusted proxy. When every entry is trusted, or at the first entry that
-    is not an IP address, the direct peer counts. Never skip such an entry
-    instead: behind a proxy that appends a port, skipping lets the client pick
-    its own address. A sign-in whose `X-Forwarded-For` comes from an unlisted
-    peer logs a warning (`ForwarderWarnings`), each peer (IPv6 by its /64) at
-    most once per hour-long window and at most 16 peers per window.
+    the direct peer is in `app.security.trusted-proxy-ips`; otherwise the peer
+    is the client. It then takes the rightmost entry, over all header lines,
+    that is not a trusted proxy. When every entry is trusted, or at the first
+    entry that is not an IP address, the direct peer counts. Never skip such an
+    entry instead: behind a proxy that appends a port, skipping lets the client
+    pick its own address. A sign-in whose `X-Forwarded-For` comes from an
+    unlisted peer logs a warning (`ForwarderWarnings`), each peer (IPv6 by its
+    /64) at most once per hour-long window and at most 16 peers per window.
   - Addresses are parsed only with `InetAddress.ofLiteral` (never a DNS lookup),
     IPv4 only in four-part dotted form.
   - The client and username+client buckets key an IPv6 client by its /64
@@ -993,9 +989,9 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
 | Gate              | Command                                          | Notes                                                                                                                                                              |
 | ----------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Repository        | `make lint-repo`                                 | `lint-devkitw` + `lint-pins` + `lint-decisions` + `lint-secrets` (gitleaks) + `lint-md` (markdownlint); `make format-md` fixes Markdown; `make lint` runs it first |
-| Lint (all)        | `make lint`                                      | Runs lint-repo, then spotless:check + checkstyle + spotbugs + PMD + CPD + frontend pin check + tool-named annotations + unused methods                             |
+| Lint (all)        | `make lint`                                      | Runs lint-repo, then spotless:check + checkstyle + spotbugs + PMD + CPD + frontend pin check + tool-named annotations + unused methods + NullAway coverage         |
 | Spotless          | `./mvnw spotless:check`                          | Enforces code formatting (runs at `verify` phase); use `make format` to fix                                                                                        |
-| Tests             | `make test`                                      | CI runs `make test` with `MAVEN_ARGS=-DskipITs=false` (unit + ITs); `make test` alone runs unit tests only                                                         |
+| Tests             | `make test`                                      | CI runs `make test` with `MAVEN_ARGS=-DskipITs=false` (unit + ITs); `make test` alone runs unit tests only. Then the last four checks of `make lint`               |
 | Coverage          | `make coverage`                                  | Runs all tests (including ITs) and generates report                                                                                                                |
 | SpotBugs          | `./mvnw spotbugs:check`                          | Exclusions in `spotbugs-exclude.xml`, read after devkit's `spotbugs-baseline.xml` and `spotbugs-vaadin.xml`; find-sec-bugs runs as a SpotBugs plugin               |
 | Checkstyle        | `make lint`                                      | Google Java Style; shared config from devkit, project rules in `checkstyle-project.xml`; alone: `./mvnw checkstyle:check checkstyle:check@project`                 |
@@ -1254,10 +1250,10 @@ Encrypted columns cannot use SQL `LIKE`. Equality lookups use a companion
   is. The settings page loads
   its values through `AiConfigService.getEffectiveConfig()` off the UI thread;
   that method stays non-transactional so its reads fill the cache.
-- **Host resolution:** the SSRF checks resolve hosts only through `HostResolver`;
-  a test-scope `TestHostResolver` replaces it in every `@QuarkusTest`, so no
-  test resolves a real host name; a class needing specific answers uses
-  `@InjectMock`.
+- **Host resolution:** the SSRF checks resolve hosts only through
+  `HostResolver`; a test-scope `TestHostResolver` replaces it in every
+  `@QuarkusTest`, so no test resolves a real host name; a class needing specific
+  answers uses `@InjectMock`.
 - **DNS rebinding (accepted risk):** the call-time URL check and the HTTP
   connection resolve a Google or OpenAI host separately, so a name that answers
   differently to the second lookup reaches an address the check never saw.
@@ -1322,13 +1318,13 @@ Encrypted columns cannot use SQL `LIKE`. Equality lookups use a companion
   without buildx).
 - **Release:** `scripts/release.sh` via `make release` — one `docker buildx
   build --platform linux/amd64,linux/arm64 --push` per Dockerfile with all of
-  its tags; nothing is pushed from the local image store. It refuses up front any
-  version `make tag` would refuse (anything but `X.Y.Z`, optionally prefixed `v`
-  and followed by `rcN` or `-rcN`, which covers `-SNAPSHOT`), and fails before
-  testing if the current buildx builder lacks either platform (the `docker`
-  driver also needs the containerd image store) or `make check-base-images`
-  (which needs `keytool` on `PATH` and HTTPS to Docker Hub outside Docker's
-  proxy and login) fails. It
+  its tags; nothing is pushed from the local image store. It refuses up front
+  any version `make tag` would refuse (anything but `X.Y.Z`, optionally prefixed
+  `v` and followed by `rcN` or `-rcN`, which covers `-SNAPSHOT`), and fails
+  before testing if the current buildx builder lacks either platform (the
+  `docker` driver also needs the containerd image store) or
+  `make check-base-images` (which needs `keytool` on `PATH` and HTTPS to Docker
+  Hub outside Docker's proxy and login) fails. It
   also refuses a `package.json`, `pnpm-lock.yaml` or `pnpm-workspace.yaml` that
   differs from HEAD,
   both before the tests and again right before packaging, so the images ship

@@ -139,7 +139,8 @@ still list the volume of an earlier deployment.
 
 If the key is lost for good, the stored email addresses cannot be recovered. To
 start over, back up the database
-(`docker compose exec -T db pg_dump -U aimathtutor aimathtutor > before-key-reset.sql`),
+(`docker compose exec -T db pg_dump -U aimathtutor aimathtutor >
+before-key-reset.sql`),
 run `UPDATE users SET email = NULL, email_blind_index = NULL;` in psql (step 2
 above) and run `docker compose restart app`. Without a key file, the app
 generates a new one, and an administrator can enter the addresses again under
@@ -148,7 +149,8 @@ user administration.
 ### Common Development Commands (via Makefile)
 
 - `make dev` – Start Quarkus in dev mode
-- `make test` – Execute unit tests (skips integration tests)
+- `make test` – Execute unit tests (skips integration tests), then the frontend
+  pin check and the checks of the compiled classes
 - `make coverage` – Execute all tests (unit + integration) and generate JaCoCo
   report
 - `make lint` – Repository gates (devkitw, pins, decisions, secrets, Markdown),

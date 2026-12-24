@@ -98,8 +98,8 @@ docker run -d --name aimathtutor \
   gregordietrich/aimathtutor:latest
 ```
 
-`0.0.0.0:` publishes the port on IPv4 only, for the reason the reverse-proxy note
-under [Start the compose stack](#3-start-the-compose-stack) gives. Behind a
+`0.0.0.0:` publishes the port on IPv4 only, for the reason the reverse-proxy
+note under [Start the compose stack](#3-start-the-compose-stack) gives. Behind a
 reverse proxy on the same host, publish `-p 127.0.0.1:8080:9001` instead and set
 `app.security.trusted-proxy-ips` to the gateway of Docker's default `bridge`
 network (`docker network inspect bridge`), as that note describes for Compose.
