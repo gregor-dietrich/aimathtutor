@@ -247,13 +247,11 @@ however.
   `util/`, `component/`.
 - **Graspable Math** workspace embedded via Vaadin + JavaScript API.
   - **Which equations can complete a problem:** a step on any equation on the
-    canvas, copied and inserted ones included, is reported and handled alike: it
-    counts in the session, and its kind of action decides whether it gets
-    feedback and is saved (`AiTutorService.isSignificantAction`). Only a step on
-    a loaded equation or on a copy of one can complete the exercise or generated
-    problem, because a student can insert an equation that is one step from the
-    target. The script tells them apart by ID and sends `canComplete` with each
-    step.
+    canvas, copied and inserted ones included, is reported. Only a step on a
+    loaded equation or on a copy of one can complete the exercise or generated
+    problem. The script tells them apart by ID and sends `canComplete` with each
+    step. This is no protection against cheating: a student can retype a loaded
+    equation, and a crafted client can send any step.
   - **Trust in graspablemath.com (accepted risk):** `js/graspable-math-init.js`
     loads the version-pinned library from graspablemath.com with Subresource
     Integrity, but its two stylesheets (`shared/fonts/fonts.css`,
@@ -472,8 +470,8 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
   limit skips), it is completion feedback (given before the limit), or the
   tutor is disabled (a question gets the offline answer). Only how fast a
   signed-in user's browser sends math actions or questions bounds those rows.
-  They are kept so that a session's details show every action the student
-  took, refused ones included. A call that fails for good
+  They are kept so that a session's details show every action that got
+  feedback, refused ones included. A call that fails for good
   (`NonRetryableProviderException`, such as a reply the provider stopped for
   an unexpected finish reason) saves no row. The log keeps at most
   `AppConstants.AI_INPUT_MAX_LENGTH` (2000) code points of a question and of
@@ -512,8 +510,9 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
   chat field and the custom-problem field set the same number as their maximum
   length, which the browser enforces in UTF-16 units, so there only a crafted
   client's text is cut; a math action's expressions have no limit in the
-  browser. A new `@ClientCallable` argument is cut the same way. A text field's
-  own value is not: it stays as the browser sent it (see the next two entries).
+  browser. A new text argument of a `@ClientCallable` method is cut the same
+  way. A text field's own value is not: it stays as the browser sent it (see the
+  next two entries).
 - **Request size:** `META-INF/web.xml` sets Vaadin's `maxRequestBodySize` to
   524,288 characters as a servlet context parameter; Vaadin does not read the
   key from `application.properties`. Vaadin applies it to each XHR request and

@@ -5,13 +5,11 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
-import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
-
-import jakarta.annotation.Nullable;
 
 import org.junit.jupiter.api.DisplayName;
 import org.mockito.InjectMocks;
+import org.mockito.Spy;
 
 import com.vaadin.flow.component.AttachEvent;
 import com.vaadin.flow.router.BeforeEnterEvent;
@@ -20,13 +18,11 @@ import de.vptr.aimathtutor.dto.GraspableEventDto;
 import de.vptr.aimathtutor.dto.GraspableProblemDto;
 
 @DisplayName("MathWorkspaceView")
-class MathWorkspaceViewTest extends WorkspaceViewTestSupport {
+class MathWorkspaceViewTest extends AbstractWorkspaceViewTest {
 
+    @Spy
     @InjectMocks
     private MathWorkspaceView view;
-
-    @Nullable
-    private MathWorkspaceView attached;
 
     @Override
     void open() {
@@ -37,19 +33,18 @@ class MathWorkspaceViewTest extends WorkspaceViewTestSupport {
         when(this.aiTutorService.generateProblemAsync(any(), any()))
                 .thenReturn(CompletableFuture.completedFuture(problem));
 
-        final var opened = this.attached(this.view);
-        this.attached = opened;
-        opened.beforeEnter(mock(BeforeEnterEvent.class));
-        opened.onAttach(mock(AttachEvent.class));
+        this.attach(this.view);
+        this.view.beforeEnter(mock(BeforeEnterEvent.class));
+        this.view.onAttach(mock(AttachEvent.class));
     }
 
     @Override
     void step(final boolean canComplete) {
-        Objects.requireNonNull(this.attached).onMathAction("simplify", "2x=4", TARGET, canComplete);
+        this.view.onMathAction("simplify", "2x=4", TARGET, canComplete);
     }
 
     @Override
     void verifySteps(final List<GraspableEventDto> events, final int completions) {
-        // Nothing is stored for this page
+        // This page has no session that counts steps
     }
 }

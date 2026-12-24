@@ -7,7 +7,6 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
-import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -40,9 +39,10 @@ import de.vptr.aimathtutor.util.NotificationUtil;
 
 /**
  * What the views with a math canvas share: only a step on a loaded equation, or a copy of one, completes the problem. A
- * subclass declares its view with {@code @InjectMocks} and opens it with a problem whose target is {@link #TARGET}.
+ * subclass declares its view with {@code @Spy} and {@code @InjectMocks} and opens it with a problem whose target is
+ * {@link #TARGET}.
  */
-abstract class WorkspaceViewTestSupport {
+abstract class AbstractWorkspaceViewTest {
 
     static final String TARGET = "x=2";
     private static final Long USER_ID = 7L;
@@ -97,11 +97,9 @@ abstract class WorkspaceViewTestSupport {
         this.mocks.close();
     }
 
-    /** The view as if it were attached to the mocked UI. */
-    <T extends Component> T attached(final T view) {
-        final var attached = spy(view);
-        doReturn(Optional.of(this.ui)).when(attached).getUI();
-        return attached;
+    /** Makes the view one that is attached to the mocked UI. */
+    void attach(final Component spiedView) {
+        doReturn(Optional.of(this.ui)).when(spiedView).getUI();
     }
 
     @Test
@@ -133,6 +131,17 @@ abstract class WorkspaceViewTestSupport {
         this.step(true);
 
         this.assertSteps(false, true);
+    }
+
+    @Test
+    @DisplayName("a second step that reaches the target does not complete the problem again")
+    void testStep_completesOnce() {
+        this.open();
+
+        this.step(true);
+        this.step(true);
+
+        this.assertSteps(true);
     }
 
     /** Asserts which of the steps completed the problem, and that each of them was sent for feedback. */

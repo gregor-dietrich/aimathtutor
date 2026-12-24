@@ -6,14 +6,12 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
-
-import jakarta.annotation.Nullable;
 
 import org.junit.jupiter.api.DisplayName;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 
 import com.vaadin.flow.router.BeforeEnterEvent;
 import com.vaadin.flow.router.RouteParameters;
@@ -24,7 +22,7 @@ import de.vptr.aimathtutor.entity.ExerciseEntity;
 import de.vptr.aimathtutor.service.ExerciseService;
 
 @DisplayName("ExerciseWorkspaceView")
-class ExerciseWorkspaceViewTest extends WorkspaceViewTestSupport {
+class ExerciseWorkspaceViewTest extends AbstractWorkspaceViewTest {
 
     private static final Long EXERCISE_ID = 3L;
     private static final String SESSION_ID = "session-1";
@@ -32,11 +30,9 @@ class ExerciseWorkspaceViewTest extends WorkspaceViewTestSupport {
     @Mock
     private ExerciseService exerciseService;
 
+    @Spy
     @InjectMocks
     private ExerciseWorkspaceView view;
-
-    @Nullable
-    private ExerciseWorkspaceView attached;
 
     @Override
     void open() {
@@ -51,14 +47,13 @@ class ExerciseWorkspaceViewTest extends WorkspaceViewTestSupport {
         final var event = mock(BeforeEnterEvent.class);
         when(event.getRouteParameters()).thenReturn(new RouteParameters("exerciseId", "exercise-1"));
 
-        final var opened = this.attached(this.view);
-        this.attached = opened;
-        opened.beforeEnter(event);
+        this.attach(this.view);
+        this.view.beforeEnter(event);
     }
 
     @Override
     void step(final boolean canComplete) {
-        Objects.requireNonNull(this.attached).onMathAction("simplify", "2x=4", TARGET, canComplete);
+        this.view.onMathAction("simplify", "2x=4", TARGET, canComplete);
     }
 
     @Override

@@ -206,10 +206,6 @@ function createAlert(text) {
 
 // Says above the canvas which expressions the library could not read. They are user text: never put them in as HTML.
 function showUnreadableMessage(unreadable, anyLoaded) {
-    var canvasElement = document.getElementById("graspable-canvas");
-    if (!canvasElement) {
-        return;
-    }
     var quoted = unreadable.map(function (eq) { return '"' + eq + '"'; }).join(", ");
     var message = createAlert("The math canvas cannot read " + quoted
         + (anyLoaded ? ". The rest of the problem is shown." : ", so there is nothing to work on."));
@@ -223,26 +219,23 @@ function showUnreadableMessage(unreadable, anyLoaded) {
         overflow: "auto",
         overflowWrap: "anywhere",
     });
-    canvasElement.prepend(message);
+    document.getElementById("graspable-canvas").prepend(message);
 }
 
 // Reports the steps on an equation to the view, and remembers the copies of an equation that may complete the problem.
+// Read from gmath 3.5.16, as are its events and their fields: check them again when its version changes.
 function reportSteps(derivation) {
-    if (!derivation.events) {
-        return;
-    }
-    // A redone insert has no model yet when it is created
+    // Some equations have no model yet when they are created, such as a redone insert
     var lastModel = derivation.getLastModel();
     var lastKnownEq = lastModel ? lastModel.to_ascii() : "";
 
-    // Asked at each step: a loaded equation's ID is added only after it was created
     var report = function (type, before, after) {
-        handleGraspableEvent({
-            type: type,
-            before: before,
-            after: after,
-            canComplete: problemEquationIds.has(derivation.id),
-        });
+        // Asked at each step: a loaded equation's ID is added only after it was created
+        var canComplete = problemEquationIds.has(derivation.id);
+        console.log("[GM] Step:", type, before, "->", after, "can complete:", canComplete);
+        if (window.graspableViewConnector) {
+            window.graspableViewConnector.onMathAction(type, before, after, canComplete);
+        }
     };
 
     derivation.events.on("clone.tutor", function (event) {
@@ -252,67 +245,21 @@ function reportSteps(derivation) {
     });
 
     derivation.events.on("change.tutor", function (event) {
-        try {
-            var currentEq = derivation.getLastModel().to_ascii();
-            console.log("[GM] Change event:", event);
-            console.log("[GM] Equation changed to:", currentEq);
-            console.log("[GM] Derivation rows count:", derivation.rows ? derivation.rows.length : "no rows");
-
-            // Try to get more detailed action information
-            var actionType = "math_step"; // Changed default to be more specific
-            var beforeEq = lastKnownEq;
-
-            // Try multiple ways to access row information
-            if (derivation.rows && derivation.rows.length > 0) {
-                console.log("[GM] Total rows:", derivation.rows.length);
-
-                // Get the last row (most recent action)
-                var lastRow = derivation.rows[derivation.rows.length - 1];
-                console.log("[GM] Last row:", lastRow);
-
-                // Check if this row has an action
-                if (lastRow && lastRow.action) {
-                    console.log("[GM] Action found:", lastRow.action);
-                    console.log("[GM] Action name:", lastRow.action.name);
-                    console.log("[GM] Action type:", lastRow.action.type);
-
-                    actionType = lastRow.action.name || lastRow.action.type || "math_step";
-                }
-
-                // Get the before equation from the previous row if available
-                if (derivation.rows.length > 1) {
-                    var prevRow = derivation.rows[derivation.rows.length - 2];
-                    if (prevRow && prevRow.model) {
-                        beforeEq = prevRow.model.to_ascii();
-                    }
-                }
-            }
-
-            console.log("[GM] Action type:", actionType);
-            console.log("[GM] Before:", beforeEq, "-> After:", currentEq);
-
-            report(actionType, beforeEq, currentEq);
-
-            // Update last known equation
-            lastKnownEq = currentEq;
-        } catch (error) {
-            console.error("[GM] Error in change handler:", error);
-            console.error("[GM] Stack trace:", error.stack);
-            // Fallback to simple change event
-            report("math_step", lastKnownEq, derivation.getLastModel().to_ascii());
-            lastKnownEq = derivation.getLastModel().to_ascii();
+        var currentEq = derivation.getLastModel().to_ascii();
+        // Only a change within a row names the row. The library locks the first row while the equation follows the one
+        // it was made from, whose own report covers the change.
+        var followsSource = event.row !== undefined && derivation.rows[0].model.settings.get("locked");
+        if (!followsSource) {
+            // The first row's action says how the equation was made, not what was done to it
+            var isStep = derivation.rows.length > 1;
+            var action = isStep && derivation.getLastRow().action;
+            report(
+                (action && action.name) || "math_step",
+                isStep ? derivation.rows.at(-2).model.to_ascii() : lastKnownEq,
+                currentEq
+            );
         }
-    });
-
-    // Also listen to mistake events
-    derivation.events.on("mistake.tutor", function (model) {
-        console.log("[GM] Mistake event - invalid action attempted");
-        // Optionally notify the backend about mistakes
-        // handleGraspableEvent({
-        //     type: "mistake",
-        //     before: model.to_ascii(),
-        //     after: model.to_ascii(),
-        // });
+        lastKnownEq = currentEq;
     });
 
     // Listen to undo events
@@ -328,34 +275,13 @@ function reportSteps(derivation) {
     });
 }
 
-function handleGraspableEvent(event) {
-    var eventData = {
-        type: event.type || "unknown",
-        expressionBefore: event.before || "",
-        expressionAfter: event.after || "",
-        canComplete: event.canComplete,
-    };
-
-    console.log("[GM] Event:", eventData);
-
-    if (window.graspableViewConnector) {
-        window.graspableViewConnector.onMathAction(
-            eventData.type,
-            eventData.expressionBefore,
-            eventData.expressionAfter,
-            eventData.canComplete
-        );
-    }
-}
-
 // Utility functions for manipulating the canvas
 window.graspableMathUtils = {
     clearCanvas: function () {
         console.log("[GM] Clearing canvas...");
-        // Outside the try below, so that it also goes when the library fails to clear
-        document.querySelectorAll("#graspable-canvas > .gm-unreadable").forEach(function (message) {
-            message.remove();
-        });
+        // Outside the try below, so that both also go when the library fails to clear
+        document.querySelector("#graspable-canvas > .gm-unreadable")?.remove();
+        problemEquationIds.clear();
         if (window.graspableCanvas) {
             try {
                 // A term still held in a drag or an open formula editor would change the old problem and report that,
@@ -367,7 +293,6 @@ window.graspableMathUtils = {
                 });
                 window.graspableCanvas.controller.closeKeyboard();
                 window.graspableCanvas.controller.reset();
-                problemEquationIds.clear();
                 console.log("[GM] Canvas cleared");
             } catch (error) {
                 console.error("[GM] Error clearing canvas:", error);
@@ -414,9 +339,6 @@ window.graspableMathUtils = {
         console.log("[GM] Loading problem:", equation);
 
         var text = (equation || "").trim();
-        if (!text) {
-            return;
-        }
         // Split equation by semicolon to handle multiple equations (e.g., systems of equations)
         var equations = text.split(';').map(function(eq) { return eq.trim(); }).filter(function(eq) { return eq.length > 0; });
         console.log("[GM] Split into", equations.length, "equation(s):", equations);
