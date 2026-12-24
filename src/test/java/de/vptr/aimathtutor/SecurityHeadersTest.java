@@ -39,7 +39,7 @@ class SecurityHeadersTest {
             + "style-src 'self' 'unsafe-inline' https://graspablemath.com; "
             + "font-src 'self' data: https://graspablemath.com; connect-src 'self' https://graspablemath.com; "
             + "frame-src 'none'; img-src 'self' data: https://graspablemath.com; object-src 'none'; "
-            + "base-uri 'self'; frame-ancestors 'none';";
+            + "base-uri 'self'; form-action 'none'; frame-ancestors 'none';";
 
     @TestHTTPResource("/session-probe")
     private URI probeUri;
