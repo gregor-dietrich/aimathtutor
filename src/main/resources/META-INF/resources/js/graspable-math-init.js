@@ -99,9 +99,9 @@ function initializeCanvas() {
         // It has to be the default: the library ignores parse_url_options: false among the options passed below.
         window.gmath.SettingsType.get("Canvas").defaults.set("parse_url_options", false);
         escapeFormulaEditorText();
-        // The library's jQuery runs script in HTML that it inserts through eval, or loads it from its address, and the
-        // Content-Security-Policy does not stop the first. The library needs neither (read from gmath 3.5.16: check
-        // this again when the version changes).
+        // The formula editor's own jQuery (window.jQuery) runs script in HTML it inserts through eval, which the
+        // Content-Security-Policy allows, and loads script files named in it. The editor needs neither function (read
+        // from gmath 3.5.16: check this again when the version changes).
         window.jQuery.globalEval = window.jQuery._evalUrl = function () {};
 
         // Check if dark mode is active and set it BEFORE creating canvas

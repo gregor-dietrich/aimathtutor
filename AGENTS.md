@@ -277,15 +277,16 @@ however.
   - Never add `'unsafe-inline'` or a CDN to `script-src`. `'unsafe-eval'` stays:
     Vaadin runs `executeJs` through it.
   - `'unsafe-eval'` also lets a library run text it passes to `eval`, nonce or
-    not. The jQuery in the Graspable Math library does that with scripts in HTML
-    it inserts, so `graspable-math-init.js` switches it off. Check a new
-    library, and each new version of that one, for this.
+    not. The jQuery of the Graspable Math formula editor (`window.jQuery`) does
+    that with scripts in HTML it inserts, so `graspable-math-init.js` switches
+    it off. Check a new library, and each new version of that one, for this.
   - An inline script belongs in the page before it is sent (`@Inline`, an
     `IndexHtmlRequestListener`), where it gets the nonce. A script loaded later
     is a file of the application (`Page.addJavaScript`), the Graspable Math
     library excepted.
-  - Leave Vaadin's `contentSecurityPolicy` setting off: `strict` makes
-    `executeJs` with a string throw.
+  - Leave Vaadin's `contentSecurityPolicy` setting off: every other mode puts
+    Vaadin's own nonce on the scripts, which this policy does not hold, and
+    `strict` makes `executeJs` with a string throw.
   - `DevUiPolicy`, registered only in the dev profile, replaces the policy of
     `/q/dev-ui`, which is blank under the fixed one. A `quarkus.http.filter`
     header does not replace it: Quarkus sends both, and browsers enforce both.

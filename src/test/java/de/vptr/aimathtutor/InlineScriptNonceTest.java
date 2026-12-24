@@ -41,8 +41,8 @@ import io.quarkus.test.common.http.TestHTTPResource;
 import io.quarkus.test.junit.QuarkusTest;
 
 /**
- * Pins the nonce of a page's policy and scripts. A request handler stands in for Vaadin's page handler, which needs a
- * frontend bundle that a fresh checkout does not have; it completes its page through the same service method.
+ * Pins the nonce of a page's policy and inline scripts. A request handler stands in for Vaadin's page handler, which
+ * needs a frontend bundle that a fresh checkout does not have; it completes its page through the same service method.
  */
 @QuarkusTest
 @DisplayName("Nonce of a page")
