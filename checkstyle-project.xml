@@ -74,7 +74,7 @@
                 value="(?i)JOIN\s+FETCH\s+\w+\.(userGroupMetas|commentFlags|exercises|children|comments|users)\b" />
             <property name="ignoreComments" value="true" />
             <property name="message"
-                value="JOIN FETCH on a collection cannot coexist with pagination (HHH000104, in-memory paging). Use @BatchSize, a second 'WHERE id IN :ids' query, or drop the JOIN FETCH." />
+                value="JOIN FETCH on a collection cannot coexist with pagination (HHH000104, in-memory paging). Use @BatchSize, a second ''WHERE id IN :ids'' query, or drop the JOIN FETCH." />
         </module>
         <!-- The app runs on Lumo or Aura, so Java names no base-theme token or variant: the
              base-theme bridge in styles.css is the only place their tokens appear (AGENTS.md,
@@ -93,7 +93,7 @@
         <module name="Regexp">
             <property name="id" value="Regexp.LiteralSpacing" />
             <property name="format"
-                value="(&quot;(padding|margin|(row-|column-)?gap)[a-zA-Z-]*&quot;\s*,|\.set(Padding|Margin|Gap|Spacing)\w*\()\s*&quot;[^&quot;]*\d(px|r?em)\b" />
+                value="(&quot;(padding|margin|((row|column)-?)?[gG]ap)[a-zA-Z-]*&quot;\s*,|\.set(Padding|Margin|Gap|Spacing)\w*\()\s*&quot;[^&quot;]*\d(px|r?em)\b" />
             <property name="illegalPattern" value="true" />
             <property name="ignoreComments" value="true" />
             <message key="illegal.regexp"
