@@ -1,8 +1,8 @@
 [devkit]
 url = "ssh://git@git.vptr.de:222/gregor/devkit.git"
 mirror = "https://github.com/gregor-dietrich/devkit.git"
-version = "v0.15.0"
-commit = "001b52129f886bccde80d365687a1d501633ad1a"
+version = "v0.16.0"
+commit = "2fe1c8bad0a8ce7339e09ba1df14b7efbb4a4419"
 
 [frontend.min-pins]
 
