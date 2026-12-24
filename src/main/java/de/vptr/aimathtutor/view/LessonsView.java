@@ -243,8 +243,8 @@ public class LessonsView extends VerticalLayout implements BeforeEnterObserver, 
 
         // Content wrapper
         final var content = new Div();
-        content.getStyle().set("padding", "1rem").set("display", "flex").set("flex-direction", "column").set("gap",
-                "0.5rem");
+        content.getStyle().set("padding", "var(--vaadin-padding-l)").set("display", "flex")
+                .set("flex-direction", "column").set("gap", "var(--vaadin-gap-s)");
 
         // Title
         final var titleSpan = new Span(exercise.title);

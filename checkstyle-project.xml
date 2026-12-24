@@ -86,5 +86,16 @@
             <property name="message"
                 value="Java names no base-theme token or variant. Use a --vaadin-* property, an AppStyles token or class, or a theme-neutral variant constant instead of --lumo-*, --aura-*, LUMO_* or AURA_*." />
         </module>
+        <!-- Inline spacing follows the design's scale (AGENTS.md, "Theme-neutral styling"). Regexp, not
+             RegexpSinglelineJava: the formatter may put the value on the line after the property. -->
+        <module name="Regexp">
+            <property name="id" value="Regexp.LiteralSpacing" />
+            <property name="format"
+                value="(&quot;(padding|margin|(row-|column-)?gap)[a-z-]*&quot;\s*,|\.set(Padding|Margin|Gap)\w*\()\s*&quot;[^&quot;]*\d(px|r?em)\b" />
+            <property name="illegalPattern" value="true" />
+            <property name="ignoreComments" value="true" />
+            <property name="message"
+                value="Inline padding, margins and gaps name no literal length. Use --vaadin-padding-* for padding and --vaadin-gap-* for margins and gaps." />
+        </module>
     </module>
 </module>

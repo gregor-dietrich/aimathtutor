@@ -87,7 +87,8 @@ final class CommentThreadView extends Div {
         }
         final Div container = new Div();
         container.addClassName("comment-replies");
-        container.getStyle().set("margin-left", "2rem").set("margin-top", "0.5rem").set("padding-left", "1rem")
+        container.getStyle().set("margin-left", "var(--vaadin-gap-xl)").set("margin-top", "var(--vaadin-gap-s)")
+                .set("padding-left", "var(--vaadin-padding-l)")
                 .set("border-left", "2px solid var(--vaadin-border-color)");
         if (showEarlierForHeadId != null) {
             final Button button = new Button("Show earlier replies");
@@ -106,7 +107,7 @@ final class CommentThreadView extends Div {
     private Div createCommentElement(final CommentViewDto comment) {
         final Div commentDiv = new Div();
         commentDiv.addClassName("comment-item");
-        commentDiv.getStyle().set("padding", "1rem").set("margin-bottom", "0.75rem")
+        commentDiv.getStyle().set("padding", "var(--vaadin-padding-l)").set("margin-bottom", "var(--vaadin-gap-m)")
                 .set("background-color", "var(--vaadin-background-color)")
                 .set("border", "1px solid var(--vaadin-border-color)").set("border-radius", "var(--vaadin-radius-m)");
 
@@ -150,7 +151,8 @@ final class CommentThreadView extends Div {
     private Div createActions(final CommentViewDto comment) {
         final Div commentActions = new Div();
         commentActions.addClassName("comment-actions");
-        commentActions.getStyle().set("display", "flex").set("gap", "0.5rem").set("margin-top", "0.75rem");
+        commentActions.getStyle().set("display", "flex").set("gap", "var(--vaadin-gap-s)").set("margin-top",
+                "var(--vaadin-gap-m)");
 
         final String publicId = comment.publicId;
         // A deleted comment is only listed as the placeholder above its replies, so it offers no action

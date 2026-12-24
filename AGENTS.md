@@ -572,6 +572,8 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
   - Checkstyle `RegexpSinglelineJava` `BaseThemeCoupling` rejects `--lumo-*`,
     `--aura-*` (also their private `--_lumo-*`/`--_aura-*`), `LUMO_*` and
     `AURA_*` in Java.
+  - Checkstyle `Regexp` `LiteralSpacing` rejects a `px`, `em` or `rem` length
+    as an inline padding, margin or gap in Java.
 - **The base-theme bridge** at the top of `styles.css` and the design
   stylesheets are the only places `--lumo-*` and `--aura-*` appear.
   - Each `--app-*` token takes Lumo's value and falls back to Aura's, so it

@@ -59,8 +59,9 @@ public class LoginView extends VerticalLayout {
 
         final var card = new Div();
         card.addClassName(AppStyles.GLASS_CARD);
-        card.getStyle().set("display", "flex").set("flex-direction", "column").set("padding", "2rem")
-                .set("width", "100%").set("max-width", "360px").set("box-sizing", "border-box");
+        card.getStyle().set("display", "flex").set("flex-direction", "column")
+                .set("padding", "var(--vaadin-padding-xl)").set("width", "100%").set("max-width", "360px")
+                .set("box-sizing", "border-box");
         final var accentBar = new GlassAccentBar();
 
         final var title = new H2("Log in");

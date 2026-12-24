@@ -273,7 +273,7 @@ public class ExerciseWorkspaceView extends HorizontalLayout implements BeforeEnt
         if (this.exercise.graspableDifficulty != null) {
             final var badge = new DifficultyBadge("Difficulty: " + this.exercise.graspableDifficulty.getValue(),
                     this.exercise.graspableDifficulty);
-            badge.getStyle().set("margin-top", "0.5rem");
+            badge.getStyle().set("margin-top", "var(--vaadin-gap-s)");
             titleSection.add(badge);
         }
 
@@ -304,7 +304,7 @@ public class ExerciseWorkspaceView extends HorizontalLayout implements BeforeEnt
     private Paragraph createCompletionInfo() {
         final var completionInfo = new Paragraph();
         completionInfo.getStyle().set("color", AppStyles.SUCCESS).set("font-weight", "500").set("margin",
-                "0.5rem 0 0 0");
+                "var(--vaadin-gap-s) 0 0 0");
         final String pluralSuffix =
                 this.exercise.userCompletionCount != null && this.exercise.userCompletionCount > 1 ? "times" : "time";
         completionInfo.setText("✓ You have completed this exercise "
@@ -319,7 +319,7 @@ public class ExerciseWorkspaceView extends HorizontalLayout implements BeforeEnt
         contentSection.setSpacing(true);
         contentSection.getStyle().set("background-color", "var(--vaadin-background-container)")
                 .set("border", "1px solid var(--vaadin-border-color-secondary)")
-                .set("border-radius", "var(--vaadin-radius-m)").set("margin-top", "1rem");
+                .set("border-radius", "var(--vaadin-radius-m)").set("margin-top", "var(--vaadin-gap-l)");
 
         final var instructionsHeader = new H4("Instructions");
         instructionsHeader.getStyle().set("margin-top", "0");
@@ -364,7 +364,7 @@ public class ExerciseWorkspaceView extends HorizontalLayout implements BeforeEnt
             // Add a notice that this is a non-interactive exercise
             final var noticeDiv = new Div();
             noticeDiv.addClassName(AppStyles.INSET_PANEL);
-            noticeDiv.getStyle().set("padding", "1rem").set("margin-top", "1rem");
+            noticeDiv.getStyle().set("margin-top", "var(--vaadin-gap-l)");
             noticeDiv.add(
                     new Paragraph("This is a reading/study exercise. Review the content above and use the AI tutor "
                             + "if you have questions."));
@@ -377,10 +377,10 @@ public class ExerciseWorkspaceView extends HorizontalLayout implements BeforeEnt
         this.commentsPanel = new CommentsPanel(Objects.requireNonNull(this.exerciseId),
                 Objects.requireNonNull(this.exercise.publicId), Objects.requireNonNull(this.currentSessionId),
                 Objects.requireNonNull(this.authService.getUserId()));
-        this.commentsPanel.getStyle().set("margin-top", "1rem");
+        this.commentsPanel.getStyle().set("margin-top", "var(--vaadin-gap-l)");
 
         final var commentsHeader = new H4("Discussion");
-        commentsHeader.getStyle().set("margin-top", "1.5rem");
+        commentsHeader.getStyle().set("margin-top", "var(--vaadin-gap-xl)");
         leftPanel.add(commentsHeader, this.commentsPanel);
     }
 
@@ -589,7 +589,7 @@ public class ExerciseWorkspaceView extends HorizontalLayout implements BeforeEnt
 
         // Display hint
         final var hintDiv = new Div();
-        hintDiv.getStyle().set("padding", "0.5rem").set("margin-bottom", "0.5rem")
+        hintDiv.getStyle().set("padding", "var(--vaadin-padding-s)").set("margin-bottom", "var(--vaadin-gap-s)")
                 .set("background-color", AppStyles.ACCENT_SOFT).set("border-left", "3px solid " + AppStyles.ACCENT)
                 .set("border-radius", "var(--vaadin-radius-s)");
         hintDiv.add(new Paragraph("💡 Hint " + this.hintCount + ": " + hint));
