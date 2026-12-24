@@ -25,12 +25,17 @@ import jakarta.inject.Inject;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
 import org.mockito.MockedStatic;
 
+import com.vaadin.flow.component.PushConfiguration;
 import com.vaadin.flow.component.UI;
+import com.vaadin.flow.component.internal.UIInternals;
 import com.vaadin.flow.server.VaadinRequest;
+import com.vaadin.flow.server.VaadinService;
 import com.vaadin.flow.server.VaadinServletRequest;
 import com.vaadin.flow.server.VaadinSession;
+import com.vaadin.flow.shared.communication.PushMode;
 
 import de.vptr.aimathtutor.dto.Appearance;
 import de.vptr.aimathtutor.dto.AuthResultDto;
@@ -149,31 +154,30 @@ class AuthServiceTest {
     }
 
     @Test
-    @DisplayName("a successful sign-in changes the session ID and closes the other pages before it marks it signed in")
-    void successfulSignInChangesSessionId() {
+    @DisplayName("a sign-in closes push, renews the push ID, replaces the session, then closes the other pages")
+    void successfulSignInReplacesTheSession() {
         final var mockReq = mock(VaadinServletRequest.class);
         when(mockReq.getRemoteAddr()).thenReturn(AuthServiceLoginThrottleTest.randomDocumentationIpv6());
-        final var mockSess = mock(VaadinSession.class);
-        final var current = mock(UI.class);
+        final var mockSess = mock(AppVaadinSession.class);
+        final var page = CurrentPage.create();
+        final var current = page.ui();
         final var other1 = mock(UI.class);
         final var other2 = mock(UI.class);
         when(mockSess.getUIs()).thenReturn(List.of(other1, current, other2));
         UI.setCurrent(current);
-        try (MockedStatic<VaadinRequest> mockedRequest = mockStatic(VaadinRequest.class);
-                MockedStatic<VaadinSession> mockedSession = mockStatic(VaadinSession.class)) {
-            mockedRequest.when(VaadinRequest::getCurrent).thenReturn(mockReq);
-            mockedSession.when(VaadinSession::getCurrent).thenReturn(mockSess);
+        try (var statics = mockVaadinStatics(mockReq, mockSess)) {
 
             assertEquals(AuthResultDto.Status.SUCCESS,
                     this.authService.authenticate("student1", "student1").getStatus());
+
+            final var order = inOrder(VaadinService.class, page.push(), page.internals(), other1, other2, mockSess);
+            page.verifyRenewal(order, statics, mockReq, mockSess);
+            order.verify(other1).close();
+            order.verify(other2).close();
+            order.verify(mockSess).setAttribute(eq(USER_PUBLIC_ID_KEY), any());
         } finally {
             UI.setCurrent(null);
         }
-        final var order = inOrder(mockReq, other1, other2, mockSess);
-        order.verify(mockReq).changeSessionId();
-        order.verify(other1).close();
-        order.verify(other2).close();
-        order.verify(mockSess).setAttribute(eq(USER_PUBLIC_ID_KEY), any());
         verify(current, never()).close();
     }
 
@@ -292,18 +296,16 @@ class AuthServiceTest {
     }
 
     @Test
-    @DisplayName("logout clears the session, changes its ID and closes its other pages, with or without a request")
+    @DisplayName("logout clears the session, renews the push ID, replaces the session and closes the other pages")
     void testLogout_withSession() {
         final var mockReq = mock(VaadinServletRequest.class);
-        final var mockSess = mock(VaadinSession.class);
-        final var current = mock(UI.class);
+        final var mockSess = mock(AppVaadinSession.class);
+        final var page = CurrentPage.create();
+        final var current = page.ui();
         final var other = mock(UI.class);
         when(mockSess.getUIs()).thenReturn(List.of(current, other));
         UI.setCurrent(current);
-        try (MockedStatic<VaadinRequest> mockedRequest = mockStatic(VaadinRequest.class);
-                MockedStatic<VaadinSession> mockedSession = mockStatic(VaadinSession.class)) {
-            mockedRequest.when(VaadinRequest::getCurrent).thenReturn(mockReq);
-            mockedSession.when(VaadinSession::getCurrent).thenReturn(mockSess);
+        try (var statics = mockVaadinStatics(mockReq, mockSess)) {
 
             this.authService.logout();
 
@@ -311,15 +313,15 @@ class AuthServiceTest {
             verify(mockSess).setAttribute(CREDENTIAL_STAMP_KEY, null);
             verify(mockSess).setAttribute(AUTHENTICATED_KEY, false);
             verify(mockSess).setAttribute(LAST_DB_CHECK_KEY, null);
-            final var order = inOrder(mockSess, mockReq, other);
+            final var order = inOrder(VaadinService.class, mockSess, page.push(), page.internals(), other);
             order.verify(mockSess).setAttribute(APPEARANCE_KEY, null);
-            order.verify(mockReq).changeSessionId();
+            page.verifyRenewal(order, statics, mockReq, mockSess);
             order.verify(other).close();
             verify(current, never()).close();
 
             // No current request and no current UI: every page of the session is closed
             UI.setCurrent(null);
-            mockedRequest.when(VaadinRequest::getCurrent).thenReturn(null);
+            statics.request().when(VaadinRequest::getCurrent).thenReturn(null);
 
             this.authService.logout();
 
@@ -327,6 +329,50 @@ class AuthServiceTest {
             verify(other, times(2)).close();
         } finally {
             UI.setCurrent(null);
+        }
+    }
+
+    /** The page whose request signs in or out, with the two parts of it that hold its push connection. */
+    private record CurrentPage(UI ui, PushConfiguration push, UIInternals internals) {
+
+        static CurrentPage create() {
+            final var page = new CurrentPage(mock(UI.class), mock(PushConfiguration.class), mock(UIInternals.class));
+            when(page.ui.getPushConfiguration()).thenReturn(page.push);
+            when(page.ui.getInternals()).thenReturn(page.internals);
+            return page;
+        }
+
+        /** Push is closed and the push ID renewed while the old servlet session still exists. */
+        @SuppressWarnings("removal")
+        void verifyRenewal(final InOrder order, final VaadinStatics statics, final VaadinServletRequest request,
+                final AppVaadinSession session) {
+            order.verify(this.push).setPushMode(PushMode.DISABLED);
+            order.verify(this.internals).setPushConnection(null);
+            order.verify(session).renewPushId();
+            order.verify(statics.service(), () -> VaadinService.reinitializeSession(request));
+        }
+    }
+
+    /**
+     * Opens Mockito static mocks for {@link VaadinRequest}, {@link VaadinSession} and {@link VaadinService}, stubbing
+     * the current request and session. The caller closes the returned handle to release the mocks.
+     */
+    private static VaadinStatics mockVaadinStatics(final VaadinServletRequest request, final VaadinSession session) {
+        final var requestMock = mockStatic(VaadinRequest.class);
+        final var sessionMock = mockStatic(VaadinSession.class);
+        final var serviceMock = mockStatic(VaadinService.class);
+        requestMock.when(VaadinRequest::getCurrent).thenReturn(request);
+        sessionMock.when(VaadinSession::getCurrent).thenReturn(session);
+        return new VaadinStatics(requestMock, sessionMock, serviceMock);
+    }
+
+    private record VaadinStatics(MockedStatic<VaadinRequest> request, MockedStatic<VaadinSession> session,
+            MockedStatic<VaadinService> service) implements AutoCloseable {
+        @Override
+        public void close() {
+            this.service.close();
+            this.session.close();
+            this.request.close();
         }
     }
 

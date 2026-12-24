@@ -17,8 +17,8 @@ import jakarta.servlet.http.HttpServletResponse;
  * <li>none: opens a session and answers 204;
  * <li>{@code check}: opens no session, and answers 200 with {@code present} when the request's session ID finds an
  * existing session, else {@code absent};
- * <li>{@code renew}: opens a session and changes its ID, as sign-in and logout do, then answers 200 with a short text
- * body;
+ * <li>{@code renew}: opens a session and changes its ID, which gives the response a new session cookie, then answers
+ * 200 with a short text body;
  * <li>{@code error}: opens a session, then throws an unchecked exception, so the container answers 500;
  * <li>{@code senderror}: opens a session, then answers 500 through {@code sendError}.
  * </ul>
