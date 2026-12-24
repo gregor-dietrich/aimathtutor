@@ -5,10 +5,11 @@ name: Base images
 on:
   pull_request:
     branches: [main]
-    # Changes to the script or this file also run it.
+    # Changes to the script, the JDK it runs with or this file also run it.
     paths:
       - "src/main/docker/**"
       - "scripts/check_base_images.py"
+      - ".github/download_jdk.sh"
       - ".github/workflows/base-images.yml"
 
 # The job uses no secret and only a read token, which is all Dependabot's pull requests get.
@@ -25,11 +26,13 @@ jobs:
         with:
           persist-credentials: false
       # Only keytool is used, to list the base's cacerts.
+      - name: Download the pinned JDK
+        run: .github/download_jdk.sh
       - name: Set up JDK 25
         uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
         with:
-          distribution: "temurin"
-          java-version: "25"
-          check-latest: true # not an older 25.x the runner has cached
+          distribution: "jdkfile"
+          jdk-file: ${{ runner.temp }}/jdk.tar.gz
+          java-version: "25" # a label for a jdkfile: the step above picks the build
       - name: Check the base images
         run: make check-base-images

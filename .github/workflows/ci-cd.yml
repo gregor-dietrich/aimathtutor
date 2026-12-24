@@ -34,12 +34,14 @@ jobs:
         with:
           node-version: "22" # the newest 22.x, at or above devkit's 22.22.2 floor
           check-latest: true # not an older 22.x the runner has cached
+      - name: Download the pinned JDK
+        run: .github/download_jdk.sh
       - name: Set up JDK 25
         uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
         with:
-          distribution: "temurin"
-          java-version: "25"
-          check-latest: true # not an older 25.x the runner has cached
+          distribution: "jdkfile"
+          jdk-file: ${{ runner.temp }}/jdk.tar.gz
+          java-version: "25" # a label for a jdkfile: the step above picks the build
       - name: Cache Maven packages
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -136,12 +138,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Download the pinned JDK
+        run: .github/download_jdk.sh
       - name: Set up JDK 25
         uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
         with:
-          distribution: "temurin"
-          java-version: "25"
-          check-latest: true # not an older 25.x the runner has cached
+          distribution: "jdkfile"
+          jdk-file: ${{ runner.temp }}/jdk.tar.gz
+          java-version: "25" # a label for a jdkfile: the step above picks the build
       - name: Cache Maven packages
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -232,12 +236,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Download the pinned JDK
+        run: .github/download_jdk.sh
       - name: Set up JDK 25
         uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
         with:
-          distribution: "temurin"
-          java-version: "25"
-          check-latest: true # not an older 25.x the runner has cached
+          distribution: "jdkfile"
+          jdk-file: ${{ runner.temp }}/jdk.tar.gz
+          java-version: "25" # a label for a jdkfile: the step above picks the build
       - name: Cache Maven packages
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -277,12 +283,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Download the pinned JDK
+        run: .github/download_jdk.sh
       - name: Set up JDK 25
         uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
         with:
-          distribution: "temurin"
-          java-version: "25"
-          check-latest: true # not an older 25.x the runner has cached
+          distribution: "jdkfile"
+          jdk-file: ${{ runner.temp }}/jdk.tar.gz
+          java-version: "25" # a label for a jdkfile: the step above picks the build
       - name: Cache Maven packages
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:

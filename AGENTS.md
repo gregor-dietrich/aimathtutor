@@ -42,7 +42,10 @@ however.
   sha256sum/shasum (the gitleaks download), and git 2.36 or later (lint-secrets,
   which the git hooks also run). `devkitw` needs `ssh-keygen` (OpenSSH 8.1 or
   later) whenever it fetches a devkit release it has not cached; in a container,
-  the running UID needs a passwd entry for it. CI uses Temurin 25.
+  the running UID needs a passwd entry for it. CI uses the one Temurin 25 build
+  that `.github/download_jdk.sh` pins, so that it does not depend on Adoptium's
+  API. Nothing proposes a newer one: change the script when the Dockerfiles'
+  Temurin base moves.
 - **Maven:** every target that runs Maven, the project's own included, runs
   devkit's pinned Maven, downloaded and checksum-verified on first use into
   devkit's tools cache (`${XDG_CACHE_HOME:-~/.cache}/devkit/tools`; needs curl,
