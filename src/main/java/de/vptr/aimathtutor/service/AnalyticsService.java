@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -44,6 +45,11 @@ import de.vptr.aimathtutor.util.LogUtil;
 public class AnalyticsService {
 
     private static final Logger LOG = Logger.getLogger(AnalyticsService.class);
+
+    /** The order of {@code UserRepository.findAll} and {@code search}. */
+    private static final Comparator<UserEntity> NEWEST_FIRST =
+            Comparator.comparing((final UserEntity user) -> Objects.requireNonNull(user.created))
+                    .thenComparing(user -> Objects.requireNonNull(user.id)).reversed();
 
     /**
      * Repository injections
@@ -105,25 +111,36 @@ public class AnalyticsService {
             final ActivityFilter filter) {
         this.permissionService.requireAdminView(credentials);
         final var text = filter.text();
-        final var matching = text == null ? this.userRepository.findAll() : this.userRepository.search(text);
-        final var noDates = filter.startDate() == null && filter.endDate() == null;
-        final var users = noDates ? matching : this.keepActiveBetween(matching, filter.startDate(), filter.endDate());
-        // Every user's sessions are read as such: a list of all IDs would bind one parameter per user
+        final List<UserEntity> users;
+        if (filter.startDate() != null || filter.endDate() != null) {
+            users = this.findActiveUsers(filter);
+        } else if (text != null) {
+            users = this.userRepository.search(text);
+        } else {
+            // Every user's sessions are read as such: a list of all IDs would bind one parameter per user
+            return this.buildProgressSummaries(this.userRepository.findAll(),
+                    this.studentSessionRepository.findFiltered(filter));
+        }
         return this.buildProgressSummaries(users,
-                text == null && noDates ? this.studentSessionRepository.findFiltered(filter)
-                        : this.studentSessionRepository.findByUserIdIn(users.stream().map(user -> user.id).toList()));
+                this.studentSessionRepository.findByUserIdIn(users.stream().map(user -> user.id).toList()));
     }
 
-    /** The users with a session that started in the range, in their given order. */
-    private List<UserEntity> keepActiveBetween(final List<UserEntity> users, @Nullable final LocalDate startDate,
-            @Nullable final LocalDate endDate) {
-        if (users.isEmpty()) {
-            return users;
+    /**
+     * The users that match the filter's text, if set, and have a session that started in its range, newest user first.
+     * Without a text they are taken from those sessions, so that a short range does not load every user.
+     */
+    private List<UserEntity> findActiveUsers(final ActivityFilter filter) {
+        final var text = filter.text();
+        final List<UserEntity> matching = text == null ? List.of() : this.userRepository.search(text);
+        if (text != null && matching.isEmpty()) {
+            return matching;
         }
-        final var activeIds = this.studentSessionRepository.findFiltered(new ActivityFilter(null, startDate, endDate))
-                .stream().map(session -> session.user).filter(Objects::nonNull).map(user -> user.id)
-                .collect(Collectors.toSet());
-        return users.stream().filter(user -> activeIds.contains(user.id)).toList();
+        final var active = this.studentSessionRepository
+                .findFiltered(new ActivityFilter(null, filter.startDate(), filter.endDate())).stream()
+                .map(session -> session.user).filter(Objects::nonNull)
+                .collect(Collectors.toMap(user -> user.id, user -> user, (first, _) -> first));
+        return text == null ? active.values().stream().sorted(NEWEST_FIRST).toList()
+                : matching.stream().filter(user -> active.containsKey(user.id)).toList();
     }
 
     /**

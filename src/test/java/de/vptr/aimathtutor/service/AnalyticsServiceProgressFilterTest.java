@@ -1,6 +1,8 @@
 package de.vptr.aimathtutor.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -26,6 +28,7 @@ import de.vptr.aimathtutor.service.security.PermissionService;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.TestTransaction;
 import io.quarkus.test.junit.QuarkusTest;
+import io.quarkus.test.junit.mockito.InjectSpy;
 
 @QuarkusTest
 class AnalyticsServiceProgressFilterTest {
@@ -41,7 +44,7 @@ class AnalyticsServiceProgressFilterTest {
     @Inject
     AnalyticsService analyticsService;
 
-    @Inject
+    @InjectSpy
     UserRepository userRepository;
 
     @Inject
@@ -72,6 +75,14 @@ class AnalyticsServiceProgressFilterTest {
         return user;
     }
 
+    private ExerciseEntity createExercise(final String title) {
+        final var exercise = new ExerciseEntity();
+        exercise.title = title;
+        exercise.content = "x + 1";
+        this.exerciseRepository.persist(exercise);
+        return exercise;
+    }
+
     private void createSession(final UserEntity user, final ExerciseEntity exercise, final LocalDateTime start) {
         final var session = new StudentSessionEntity();
         session.sessionId = UUID.randomUUID().toString();
@@ -94,10 +105,7 @@ class AnalyticsServiceProgressFilterTest {
         final var older = this.createStudent(prefix + "_older", NOON.minusDays(2));
         final var newer = this.createStudent(prefix + "_newer", NOON.minusDays(1));
         final var idle = this.createStudent(prefix + "_idle", NOON);
-        final var exercise = new ExerciseEntity();
-        exercise.title = prefix;
-        exercise.content = "x + 1";
-        this.exerciseRepository.persist(exercise);
+        final var exercise = this.createExercise(prefix);
         this.createSession(older, exercise, NOON);
         this.createSession(older, exercise, NOON.plusDays(30));
         this.createSession(newer, exercise, NOON);
@@ -122,5 +130,21 @@ class AnalyticsServiceProgressFilterTest {
         assertEquals(List.of(), this.usernames(new ActivityFilter(prefix, DAY.minusDays(1), DAY.minusDays(1))),
                 "no session in the range");
         assertEquals(List.of(), this.usernames(new ActivityFilter(prefix + "_nobody", null, null)), "no user");
+    }
+
+    @Test
+    @TestTransaction
+    @DisplayName("Dates alone list the active users, newest first, without loading every user")
+    void testGetProgressSummaries_datesAlone() {
+        final var prefix = "prg" + UUID.randomUUID().toString().substring(0, 8);
+        final var exercise = this.createExercise(prefix);
+        // The newer user has the lower ID, so the order can only come from the creation time
+        this.createSession(this.createStudent(prefix + "_newer", NOON), exercise, NOON);
+        this.createSession(this.createStudent(prefix + "_older", NOON.minusDays(1)), exercise, NOON);
+        this.entityManager.flush();
+        this.entityManager.clear();
+
+        assertEquals(List.of(prefix + "_newer", prefix + "_older"), this.usernames(new ActivityFilter(null, DAY, DAY)));
+        verify(this.userRepository, never()).findAll();
     }
 }
