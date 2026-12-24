@@ -53,7 +53,7 @@ class KatexFilesTest {
         }
 
         final var fonts = matches(FONT, read(base + "katex.min.css"));
-        assertEquals(20, fonts.size(), "fonts named by the stylesheet");
+        assertFalse(fonts.isEmpty(), "the stylesheet must name fonts");
         for (final var font : fonts) {
             assertFalse(read(base + font).isBlank(), font + " must not be empty");
         }

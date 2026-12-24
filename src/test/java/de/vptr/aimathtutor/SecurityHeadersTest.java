@@ -27,14 +27,14 @@ import io.quarkus.test.junit.QuarkusTest;
 
 /**
  * Pins the response headers and the session cookie's attributes against fixed values, so that a change to the HTTP
- * stack shows up here. The test servlet stands in for a page: a fresh checkout has no Vaadin frontend bundle to serve
- * one.
+ * stack shows up here. The test servlet stands in for a page, but for the nonce in a page's policy: a fresh checkout
+ * has no Vaadin frontend bundle to serve one.
  */
 @QuarkusTest
 @DisplayName("HTTP security headers and session cookie")
 class SecurityHeadersTest {
 
-    /** The policy of every response. A page's policy also holds its nonce. */
+    /** The policy as configured. A page's also holds its nonce, which {@link InlineScriptNonceTest} pins. */
     static final String POLICY = "default-src 'self'; script-src 'self' 'unsafe-eval' https://graspablemath.com; "
             + "style-src 'self' 'unsafe-inline' https://graspablemath.com; "
             + "font-src 'self' data: https://graspablemath.com; connect-src 'self' https://graspablemath.com; "

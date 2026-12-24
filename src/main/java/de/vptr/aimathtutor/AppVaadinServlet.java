@@ -52,7 +52,7 @@ public class AppVaadinServlet extends QuarkusVaadinServlet {
             return new AppVaadinSession(this);
         }
 
-        /** Adds the page's nonce after the page listeners, so that the scripts they insert get it too. */
+        /** Adds the page's nonce after the page listeners, so that the inline scripts they insert get it too. */
         @Override
         public void modifyIndexHtmlResponse(final IndexHtmlResponse response) {
             super.modifyIndexHtmlResponse(response);

@@ -269,18 +269,23 @@ however.
     3.5.16): the library keeps listeners per canvas and offers no way to release
     one, `Canvas.prototype.remove` included. Reopen it if a slow or crashing tab
     is reported, or a library version can release a canvas.
-- **Content-Security-Policy:** its text exists once, in
-  `application.properties`, and every response gets it. `InlineScriptNonce`,
-  called last in `AppVaadinServlet`'s `modifyIndexHtmlResponse`, gives each page
-  a new nonce, in `script-src` and on all of its scripts.
+- **Content-Security-Policy:** `application.properties` sets it for every
+  response. `InlineScriptNonce`, called last in `AppVaadinServlet`'s
+  `modifyIndexHtmlResponse`, gives each page a new nonce, in `script-src` and on
+  its inline scripts. A page fails unless its response has exactly one policy,
+  with a `script-src`.
   - Never add `'unsafe-inline'` or a CDN to `script-src`. `'unsafe-eval'` stays:
     Vaadin runs `executeJs` through it.
+  - `'unsafe-eval'` also lets a library run text it passes to `eval`, nonce or
+    not. The jQuery in the Graspable Math library does that with scripts in HTML
+    it inserts, so `graspable-math-init.js` switches it off. Check a new
+    library, and each new version of that one, for this.
   - An inline script belongs in the page before it is sent (`@Inline`, an
     `IndexHtmlRequestListener`), where it gets the nonce. A script loaded later
-    is a file of the application (`Page.addJavaScript`).
+    is a file of the application (`Page.addJavaScript`), the Graspable Math
+    library excepted.
   - Leave Vaadin's `contentSecurityPolicy` setting off: `strict` makes
-    `executeJs` with a string throw, and refuses a page that already has a
-    policy.
+    `executeJs` with a string throw.
   - `DevUiPolicy`, registered only in the dev profile, replaces the policy of
     `/q/dev-ui`, which is blank under the fixed one. A `quarkus.http.filter`
     header does not replace it: Quarkus sends both, and browsers enforce both.
@@ -288,10 +293,10 @@ however.
     cannot reload itself: reload it by hand.
   - Quarkus's error page in dev mode shows only its headline, since an inline
     script reveals the trace: read the trace in the terminal.
-- **KaTeX** is served from `js/katex/<version>/`, unmodified upstream files that
-  `js/katex-init.js` loads.
-  - **No advisory check (accepted risk):** `make audit` reports no KaTeX
-    vulnerability. Chat text is rendered with `trust: false`. Reopen it (an npm
+- **KaTeX** is served from `js/katex/<version>/`: unmodified upstream files and
+  the fonts' licence. `js/katex-init.js` loads them and says how to upgrade.
+  - **No advisory check (accepted risk):** `make audit` does not check these
+    files. Chat text is rendered with `trust: false`. Reopen it (an npm
     dependency, which `pnpm audit` covers) if `trust` is switched on, or an
     advisory that applies without it is published.
 - **Appearance:** each user's design and colour mode are `users.design` and

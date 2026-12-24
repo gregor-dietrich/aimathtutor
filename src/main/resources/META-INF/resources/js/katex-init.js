@@ -3,12 +3,15 @@
  * Loads KaTeX and exposes a safe render helper for AI tutor chat messages.
  *
  * katex/<version>/ holds unmodified files of the npm package
- * (https://registry.npmjs.org/katex/-/katex-0.16.46.tgz): the minified
+ * (https://registry.npmjs.org/katex/-/katex-<version>.tgz): the minified
  * stylesheet and scripts from dist/, their fonts as woff2 only, which every
- * supported browser reads, and LICENSE. The package has no licence text for the
- * fonts: fonts/OFL.txt adds it, with the copyright the font files state.
- * An upgrade adds the new version's directory, removes the old one and changes
- * KATEX_VERSION.
+ * supported browser reads, and LICENSE as LICENSE.txt. The package has no
+ * licence text for the fonts: fonts/OFL.txt adds it, with the copyright the font
+ * files state.
+ * An upgrade adds the new version's directory with that OFL.txt, removes the old
+ * one and changes KATEX_VERSION. A browser may use its old copy of this script
+ * for another hour: it then asks for the removed directory, and formulas stay
+ * plain LaTeX text until that copy expires.
  */
 
 (function () {
