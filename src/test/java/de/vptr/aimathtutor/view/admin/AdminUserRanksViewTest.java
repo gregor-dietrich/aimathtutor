@@ -32,7 +32,6 @@ class AdminUserRanksViewTest extends AbstractAdminListViewTest {
         return this.view;
     }
 
-    @SuppressWarnings("NullAway")
     @BeforeEach
     void setUp() {
         when(this.userRankService.searchRanks(eq(CREDENTIALS), any())).thenAnswer(invocation -> {
@@ -41,7 +40,6 @@ class AdminUserRanksViewTest extends AbstractAdminListViewTest {
         });
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @DisplayName("Refresh and a write keep the applied search, and clearing the text lists everything")
     void testSearch_keptUntilCleared() {

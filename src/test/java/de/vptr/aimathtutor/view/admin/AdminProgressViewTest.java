@@ -32,7 +32,6 @@ class AdminProgressViewTest extends AbstractActivityViewTest {
         return "Search Students";
     }
 
-    @SuppressWarnings("NullAway")
     @BeforeEach
     void setUp() {
         when(this.analyticsService.getProgressSummaries(eq(CREDENTIALS), any())).thenAnswer(invocation -> {

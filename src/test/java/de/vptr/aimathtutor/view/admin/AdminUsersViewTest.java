@@ -45,7 +45,6 @@ class AdminUsersViewTest extends AbstractAdminListViewTest {
         return this.view;
     }
 
-    @SuppressWarnings("NullAway")
     @BeforeEach
     void setUp() {
         when(this.userService.searchUsers(eq(CREDENTIALS), any())).thenAnswer(invocation -> {
@@ -60,7 +59,6 @@ class AdminUsersViewTest extends AbstractAdminListViewTest {
         return user;
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @DisplayName("Refresh and a write keep the applied search, and clearing the text lists everything")
     void testSearch_keptUntilCleared() {
@@ -78,7 +76,6 @@ class AdminUsersViewTest extends AbstractAdminListViewTest {
         assertEquals(List.of("", "needle", "needle", "needle", ""), this.asked);
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @DisplayName("the ranks of a load overtaken by a search still apply to the rows of the search")
     void testRanksOfOutdatedLoadApplied() {

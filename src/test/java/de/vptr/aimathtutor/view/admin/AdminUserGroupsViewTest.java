@@ -58,7 +58,6 @@ class AdminUserGroupsViewTest extends AbstractAdminListViewTest {
         return this.view;
     }
 
-    @SuppressWarnings("NullAway")
     @BeforeEach
     void setUp() {
         when(this.groupService.findGroups(eq(CREDENTIALS), any())).thenAnswer(invocation -> {
@@ -78,7 +77,6 @@ class AdminUserGroupsViewTest extends AbstractAdminListViewTest {
                 .filter(f -> "Enter User Public ID...".equals(f.getPlaceholder())).findFirst().orElseThrow();
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @DisplayName("name and user apply together, survive a write, and clearing the text keeps the user")
     void testFilters_together() {
@@ -101,7 +99,7 @@ class AdminUserGroupsViewTest extends AbstractAdminListViewTest {
                 this.asked);
     }
 
-    @SuppressWarnings({ "unchecked", "NullAway" })
+    @SuppressWarnings("unchecked")
     @Test
     @DisplayName("members that arrive after another group's dialog has opened are dropped, the groups still reload")
     void testMembers_ofEarlierDialogDropped() {

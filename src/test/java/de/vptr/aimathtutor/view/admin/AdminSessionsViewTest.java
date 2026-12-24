@@ -32,7 +32,6 @@ class AdminSessionsViewTest extends AbstractActivityViewTest {
         return "Search Sessions";
     }
 
-    @SuppressWarnings("NullAway")
     @BeforeEach
     void setUp() {
         when(this.analyticsService.getSessions(eq(CREDENTIALS), any())).thenAnswer(invocation -> {

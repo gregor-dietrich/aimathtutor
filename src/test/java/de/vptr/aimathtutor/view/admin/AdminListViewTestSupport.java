@@ -78,7 +78,6 @@ abstract class AdminListViewTestSupport {
     /** The view under test. */
     abstract AbstractAdminView view();
 
-    @SuppressWarnings("NullAway")
     @BeforeEach
     void setUpAdmin() {
         this.mocks = MockitoAnnotations.openMocks(this);
@@ -170,7 +169,7 @@ abstract class AdminListViewTestSupport {
     }
 
     /** Confirms the deletion of a row through its delete button. */
-    @SuppressWarnings({ "unchecked", "NullAway" })
+    @SuppressWarnings("unchecked")
     <T> void delete(final T row) {
         final var button = this.rowButton(row, DeleteButton.class);
         final var confirmed = new ArrayList<ComponentEventListener<ConfirmEvent>>();

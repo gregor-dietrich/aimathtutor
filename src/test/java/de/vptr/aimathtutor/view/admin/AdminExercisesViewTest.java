@@ -71,7 +71,6 @@ class AdminExercisesViewTest extends AbstractAdminListViewTest {
         return this.view;
     }
 
-    @SuppressWarnings("NullAway")
     @BeforeEach
     void setUp() {
         when(this.exerciseService.findExercises(eq(CREDENTIALS), any())).thenAnswer(invocation -> {
@@ -128,7 +127,6 @@ class AdminExercisesViewTest extends AbstractAdminListViewTest {
         this.assertDatesRefused(this.asked);
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @DisplayName("a write reloads with the applied filter, not with a value typed since")
     void testDelete_reloadsWithAppliedFilter() {
@@ -144,7 +142,7 @@ class AdminExercisesViewTest extends AbstractAdminListViewTest {
     }
 
     /** Edits an exercise of the lesson "own" in the dialog, saves it and returns the lesson ID it was saved with. */
-    @SuppressWarnings({ "unchecked", "NullAway" })
+    @SuppressWarnings("unchecked")
     @Nullable
     private String savedLesson(final Consumer<ComboBox<LessonViewDto>> edit) {
         final var row = exercise("edited");
@@ -162,7 +160,6 @@ class AdminExercisesViewTest extends AbstractAdminListViewTest {
         return saved.getValue().lessonPublicId;
     }
 
-    @SuppressWarnings("NullAway")
     @ParameterizedTest
     @ValueSource(booleans = { true, false })
     @DisplayName("the dialog shows and keeps the exercise's lesson, also one missing among the loaded ones")

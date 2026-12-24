@@ -68,7 +68,6 @@ class AdminLessonsViewTest extends AbstractAdminListViewTest {
                 .map(lesson -> lesson.publicId).toList();
     }
 
-    @SuppressWarnings("NullAway")
     private static Stream<LessonViewDto> children(final TreeDataProvider<LessonViewDto> tree,
             @Nullable final LessonViewDto parent) {
         return tree.fetchChildren(new HierarchicalQuery<>(null, parent));
@@ -79,7 +78,6 @@ class AdminLessonsViewTest extends AbstractAdminListViewTest {
         this.clickByName("Search Lessons");
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @DisplayName("Refresh and a write keep the applied search, and clearing the text shows the whole tree")
     void testSearch_keptUntilCleared() {
