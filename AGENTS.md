@@ -537,6 +537,14 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
     session ended while it waited. Vaadin's own `findUI` opens a new servlet
     session for it, whose cookie then replaces the signed-in one in the browser
     and leaves the user signed out (measured).
+  - **Page loads during a sign-in (accepted risk):** a page that another tab
+    loads while the sign-in replaces the session shows only "Session expired"
+    (HTTP 403) until it is reloaded. One sent with the old cookie just after
+    that gets a new session, whose cookie can sign the user out again. The
+    server cannot tell that cookie from an expired one, and renaming the session
+    has the same gap (measured: about 0.1 s and at most about 20 ms per
+    sign-in). Do not answer the 403 with a redirect: the browser may still send
+    the old cookie. Reopen it if users report either one.
 - **Theme-neutral styling:** the app runs on Lumo or Aura, so Java names no
   base-theme token or variant. Only `AppConfig` (which stylesheets load) and
   `ThemeService` (which base link a page keeps) name a theme, through the
