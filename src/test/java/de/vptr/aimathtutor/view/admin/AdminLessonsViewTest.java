@@ -100,15 +100,17 @@ class AdminLessonsViewTest extends AbstractAdminListViewTest {
     }
 
     @Test
-    @DisplayName("a text of only an ideographic space shows the whole tree")
-    void testSearch_ideographicSpace() {
+    @DisplayName("a text of only an ideographic or a no-break space shows the whole tree")
+    void testSearch_onlySpaces() {
         this.navigate();
-        this.searchNeedle();
-        this.find(TextField.class, "Search").setValue("\u3000");
-        assertEquals(List.of("parent", "child", "single"), this.shown());
+        for (final var space : List.of("\u3000", "\u00a0")) {
+            this.searchNeedle();
+            this.find(TextField.class, "Search").setValue(space);
+            assertEquals(List.of("parent", "child", "single"), this.shown());
 
-        this.clickByName("Search Lessons");
-        assertEquals(List.of("parent", "child", "single"), this.shown());
+            this.clickByName("Search Lessons");
+            assertEquals(List.of("parent", "child", "single"), this.shown());
+        }
     }
 
     @Test
@@ -133,7 +135,7 @@ class AdminLessonsViewTest extends AbstractAdminListViewTest {
     }
 
     /** Searches, opens the only match in the dialog, saves it unchanged and returns the parent it was saved with. */
-    @SuppressWarnings({ "unchecked", "NullAway" })
+    @SuppressWarnings("unchecked")
     @Nullable
     private String parentSavedAfterSearch() {
         final var dialog = this.editDialog(() -> {

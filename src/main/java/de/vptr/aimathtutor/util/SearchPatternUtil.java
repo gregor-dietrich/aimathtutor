@@ -1,5 +1,7 @@
 package de.vptr.aimathtutor.util;
 
+import java.util.regex.Pattern;
+
 import jakarta.annotation.Nullable;
 
 /**
@@ -32,20 +34,27 @@ public final class SearchPatternUtil {
     /** Escape character used in the generated patterns; queries must declare {@code ESCAPE '!'}. */
     public static final char ESCAPE_CHAR = '!';
 
+    /**
+     * White space at either end of a text, with the no-break spaces that {@link String#strip()} keeps. The lookbehind
+     * starts a match only at the beginning of a run, so a long run inside a text is not scanned from each position.
+     */
+    private static final Pattern PADDING = Pattern.compile("^\\s+|(?<!\\s)\\s+$", Pattern.UNICODE_CHARACTER_CLASS);
+
     private SearchPatternUtil() {
         // Utility class
     }
 
     /**
-     * Trims a search term, and turns a blank one into null.
+     * Trims a search term, no-break spaces included, and turns a blank one into null.
      *
      * @param text
      *            the term as entered, or null
-     * @return the stripped term, or null
+     * @return the trimmed term, or null
      */
     @Nullable
     public static String trimToNull(@Nullable final String text) {
-        return text == null || text.isBlank() ? null : text.strip();
+        final var trimmed = text == null ? "" : PADDING.matcher(text).replaceAll("");
+        return trimmed.isEmpty() ? null : trimmed;
     }
 
     /**

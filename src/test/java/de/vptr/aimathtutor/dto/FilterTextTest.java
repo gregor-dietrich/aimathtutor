@@ -35,9 +35,9 @@ class FilterTextTest {
     @DisplayName("A null or blank text sets no condition, and a padded one is trimmed")
     void testText(final TextOf filter) {
         assertNull(filter.of(null));
-        for (final var blank : List.of("", "   ", "\t\n")) {
+        for (final var blank : List.of("", "   ", "\t\n", "\u3000", "\u00a0")) {
             assertNull(filter.of(blank));
         }
-        assertEquals("two  words", filter.of(" \u2003two  words\n"));
+        assertEquals("two \u00a0words", filter.of("\u00a0\u2003two \u00a0words\u202f\n"));
     }
 }

@@ -90,15 +90,6 @@ public class LessonRepositoryIT {
 
     @Test
     @TestTransaction
-    public void testSearchPublicIds_blankReturnsAll() {
-        this.createLesson("Probability");
-        final List<LessonEntity> baseline = this.lessonRepository.findAllOrdered();
-        final List<String> results = this.lessonRepository.searchPublicIds("   ");
-        Assertions.assertEquals(baseline.size(), results.size(), "a blank search must return all lessons");
-    }
-
-    @Test
-    @TestTransaction
     public void testDeleteByPublicId_existingLesson() {
         final LessonEntity lesson = this.createLesson("To Delete By PublicId");
         final String publicId = Objects.requireNonNull(lesson.publicId);

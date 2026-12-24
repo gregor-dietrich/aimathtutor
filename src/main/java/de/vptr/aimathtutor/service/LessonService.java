@@ -167,10 +167,10 @@ public class LessonService {
     }
 
     /**
-     * Searches lessons by name using the provided query string (case-insensitive). A blank one matches every lesson.
+     * Searches lessons by name using the provided query string (case-insensitive).
      *
      * @param query
-     *            the search query string (lesson name match)
+     *            the search query string (lesson name match), trimmed by the caller
      * @return the public IDs of the matching lessons
      */
     @Transactional

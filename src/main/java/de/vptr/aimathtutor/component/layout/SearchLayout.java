@@ -8,6 +8,7 @@ import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.textfield.TextField;
 
 import de.vptr.aimathtutor.component.button.SearchButton;
+import de.vptr.aimathtutor.util.SearchPatternUtil;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 
 /**
@@ -41,7 +42,7 @@ public class SearchLayout extends HorizontalLayout {
         this.textField.setPlaceholder(placeholderText);
         this.textField.setWidth("300px");
         this.textField.addValueChangeListener(event -> {
-            if (event.getValue() == null || event.getValue().isBlank()) {
+            if (SearchPatternUtil.trimToNull(event.getValue()) == null) {
                 onCleared.run();
             }
         });

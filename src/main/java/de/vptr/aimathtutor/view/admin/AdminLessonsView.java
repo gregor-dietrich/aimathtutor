@@ -43,6 +43,7 @@ import de.vptr.aimathtutor.service.LessonService;
 import de.vptr.aimathtutor.util.AppConstants;
 import de.vptr.aimathtutor.util.AsyncDataLoader;
 import de.vptr.aimathtutor.util.NotificationUtil;
+import de.vptr.aimathtutor.util.SearchPatternUtil;
 import de.vptr.aimathtutor.util.ServiceRejectionUtil;
 
 /**
@@ -65,8 +66,9 @@ public class AdminLessonsView extends AbstractAdminView {
     private transient Binder<LessonDto> binder;
     private transient LessonDto currentLesson;
 
-    /** The last applied search, loaded again after a write so the tree keeps it. */
-    private String appliedSearch = "";
+    /** The last applied search, loaded again after a write so the tree keeps it; null shows every lesson. */
+    @Nullable
+    private String appliedSearch;
 
     /**
      * Constructs the AdminLessonsView with full size and padding.
@@ -83,7 +85,7 @@ public class AdminLessonsView extends AbstractAdminView {
     }
 
     private void applySearch() {
-        this.appliedSearch = this.searchField.getValue().strip();
+        this.appliedSearch = SearchPatternUtil.trimToNull(this.searchField.getValue());
         this.reloadLessons();
     }
 
@@ -94,7 +96,7 @@ public class AdminLessonsView extends AbstractAdminView {
     private Supplier<Lessons> appliedQuery() {
         final var search = this.appliedSearch;
         return () -> {
-            if (search.isEmpty()) {
+            if (search == null) {
                 return new Lessons(this.lessonService.getAllLessons(), null);
             }
             // The two reads can see different lessons. The full list is read last, so a match taken from it has the
@@ -427,7 +429,7 @@ public class AdminLessonsView extends AbstractAdminView {
     }
 
     private void searchLessons() {
-        this.appliedSearch = this.searchField.getValue().strip();
+        this.appliedSearch = SearchPatternUtil.trimToNull(this.searchField.getValue());
         this.loadSearch(this.searchButton, this.appliedQuery(), this::showLessons, LOAD_ERROR);
     }
 }

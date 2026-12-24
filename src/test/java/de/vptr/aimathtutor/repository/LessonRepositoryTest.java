@@ -36,7 +36,7 @@ class LessonRepositoryTest {
     }
 
     @Test
-    @DisplayName("a search returns the ID of the lesson it matches, a blank one the ID of every lesson")
+    @DisplayName("a search returns the ID of the lesson it matches")
     @TestTransaction
     void testSearchPublicIds() {
         final String name = "GeometryLesson " + UlidUtil.generate();
@@ -48,7 +48,6 @@ class LessonRepositoryTest {
         this.lessonRepository.flush();
 
         assertEquals(List.of(publicId), this.lessonRepository.searchPublicIds(name));
-        assertTrue(this.lessonRepository.searchPublicIds("").contains(publicId));
     }
 
     @Test

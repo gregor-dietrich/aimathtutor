@@ -354,15 +354,6 @@ class LessonServiceTest {
         assertEquals(update.name, persisted.name);
     }
 
-    @Test
-    @DisplayName("searchLessonIds with blank query returns all lessons")
-    @TestTransaction
-    void testSearchLessonIds_blank() {
-        final LessonViewDto createdLesson = this.lessonService.createLesson(this.buildLesson("search_blank"));
-        assertTrue(this.lessonService.searchLessonIds("").contains(createdLesson.publicId),
-                "Blank search should include the newly created lesson");
-    }
-
     @SuppressWarnings("NullAway")
     @Test
     @DisplayName("searchLessonIds with matching term finds the lesson")
@@ -387,7 +378,6 @@ class LessonServiceTest {
                 .contains(created.publicId));
     }
 
-    @SuppressWarnings("NullAway")
     @Test
     @DisplayName("searchLessonIds finds a name with a dotted capital I")
     @TestTransaction
