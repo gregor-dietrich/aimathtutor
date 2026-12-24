@@ -148,6 +148,23 @@ html[data-color-scheme="dark"] {
     letter-spacing: 0.3px;
 }
 
+/* Application name in the top bar; a design may set its mark before it. A phone's width is left to the navigation. */
+.app-name {
+    display: flex;
+    flex: none;
+    align-items: center;
+    margin: 0;
+    font-size: 20px;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+    .app-name {
+        display: none;
+    }
+}
+
 /* Page heading of an admin view. */
 .page-title {
     margin-top: 0;
@@ -188,6 +205,24 @@ html[data-color-scheme="dark"] {
     direction: ltr;
     font-feature-settings: "liga";
     -webkit-font-smoothing: antialiased;
+}
+
+/*
+   Math canvas. Graspable Math covers #graspable-canvas with a layer of its own, painted in
+   --gm-canvas-background-color, so a design's tint (--design-canvas-l / -d) goes there; the element's own background
+   shows while the library loads and through a translucent tint. Only the light tint may be translucent: the library
+   keeps its light ink after a switch from dark to light (see below), which only an opaque dark tint keeps readable.
+*/
+#graspable-canvas {
+    background-color: var(--vaadin-background-color);
+}
+
+#graspable-canvas .gm-styles {
+    --gm-canvas-background-color: var(--design-canvas-l);
+}
+
+html.gm-dark-theme #graspable-canvas .gm-styles {
+    --gm-canvas-background-color: var(--design-canvas-d);
 }
 
 /*

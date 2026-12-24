@@ -24,6 +24,8 @@ html[data-design="powerup"] {
     --design-on-error-d: #111111;
     --design-font: "Rubik", system-ui, sans-serif;
     --design-outline: light-dark(#111111, #05060f);
+    --design-canvas-l: #fffbe0;
+    --design-canvas-d: #0f1438;
     --design-dot: light-dark(rgb(0 81 216 / .13), rgb(255 255 255 / .07));
     --lumo-border-radius-s: 6px;
     --lumo-border-radius-m: 10px;

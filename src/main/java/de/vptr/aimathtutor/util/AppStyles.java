@@ -73,6 +73,12 @@ public final class AppStyles {
     /** Frame of the top bar. */
     public static final String TOP_BAR = "app-top-bar";
 
+    /** Application name in the top bar, with the design's mark. */
+    public static final String APP_NAME = "app-name";
+
+    /** Area below the top bar that holds the page, beside the sidebar in the administration. */
+    public static final String CONTENT_AREA = "app-content";
+
     /** Page heading of an admin view. */
     public static final String PAGE_TITLE = "page-title";
 

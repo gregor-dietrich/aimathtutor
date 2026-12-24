@@ -8,10 +8,13 @@ import jakarta.inject.Inject;
 import org.jboss.logging.Logger;
 
 import com.vaadin.flow.component.AttachEvent;
+import com.vaadin.flow.component.HasElement;
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.button.Button;
+import com.vaadin.flow.component.html.Div;
+import com.vaadin.flow.component.html.H1;
+import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
-import com.vaadin.flow.component.tabs.Tabs;
 import com.vaadin.flow.router.BeforeEnterEvent;
 import com.vaadin.flow.router.BeforeEnterObserver;
 import com.vaadin.flow.router.RouterLayout;
@@ -25,6 +28,7 @@ import de.vptr.aimathtutor.dto.Permission;
 import de.vptr.aimathtutor.service.ThemeService;
 import de.vptr.aimathtutor.service.UserRankService;
 import de.vptr.aimathtutor.service.security.AuthService;
+import de.vptr.aimathtutor.util.AppStyles;
 import de.vptr.aimathtutor.util.LayoutNavigationUtil;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 
@@ -42,7 +46,7 @@ public class MainLayout extends VerticalLayout implements RouterLayout, BeforeEn
     @Nullable
     private Button logoutButton;
     @Nullable
-    private Tabs navigationTabs;
+    private HorizontalLayout navigation;
 
     @Inject
     private transient AuthService authService;
@@ -55,7 +59,19 @@ public class MainLayout extends VerticalLayout implements RouterLayout, BeforeEn
 
     @Nullable
     private TopBar topBar;
+    private final Div contentArea = new Div();
     private boolean initialized = false;
+
+    /**
+     * Shows the routed view in the content area.
+     *
+     * @param content
+     *            the view to display
+     */
+    @Override
+    public void showRouterLayoutContent(final HasElement content) {
+        this.contentArea.getElement().appendChild(content.getElement());
+    }
 
     /**
      * Attaches event listener when layout is added to the UI tree. Updates logout button visibility based on
@@ -129,14 +145,27 @@ public class MainLayout extends VerticalLayout implements RouterLayout, BeforeEn
         this.setPadding(false);
         this.setSpacing(false);
 
-        this.navigationTabs = new NavigationTabs();
+        final var appName = new H1("AI Math Tutor");
+        appName.addClassName(AppStyles.APP_NAME);
+        final var tabs = new NavigationTabs();
+        this.navigation = new HorizontalLayout(appName, tabs);
+        this.navigation.setAlignItems(Alignment.CENTER);
+        // Both let the tabs shrink and scroll on a narrow window instead of pushing the buttons out of it
+        this.navigation.setMinWidth("0");
+        tabs.setMinWidth("0");
+
+        // Grows with a view taller than the window, so what a design draws in it reaches the end of the page
+        this.contentArea.addClassName(AppStyles.CONTENT_AREA);
+        this.contentArea.setWidthFull();
+        this.contentArea.getStyle().set("flex", "1 0 auto");
+
         this.topBar = new TopBar(this.themeService, this.authService);
-        this.addComponentAsFirst(this.topBar);
+        this.add(this.topBar, this.contentArea);
     }
 
     private void showNavigationTabs() {
-        if (this.navigationTabs != null && this.topBar != null) {
-            this.topBar.setLeftContent(this.navigationTabs);
+        if (this.navigation != null && this.topBar != null) {
+            this.topBar.setLeftContent(this.navigation);
         }
     }
 

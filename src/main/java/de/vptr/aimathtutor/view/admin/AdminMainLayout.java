@@ -174,7 +174,7 @@ public class AdminMainLayout extends VerticalLayout implements RouterLayout, Bef
         this.sidebarToggleButton.setAriaLabel("Toggle navigation sidebar");
 
         final var title = new H1("AI Math Tutor - Admin Panel");
-        title.getStyle().set("margin", "0");
+        title.addClassName(AppStyles.APP_NAME);
         title.getStyle().set("color", AppStyles.ACCENT_TEXT);
 
         final var leftContent = new HorizontalLayout(this.sidebarToggleButton, title);
@@ -219,6 +219,7 @@ public class AdminMainLayout extends VerticalLayout implements RouterLayout, Bef
 
         // Create content area where the actual views will be displayed
         this.contentArea = new VerticalLayout();
+        this.contentArea.addClassName(AppStyles.CONTENT_AREA);
         this.contentArea.setWidthFull();
         this.contentArea.setPadding(false);
         this.contentArea.setSpacing(false);

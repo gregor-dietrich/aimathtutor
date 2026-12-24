@@ -1,6 +1,6 @@
 /*
    Vellum (Aura): drafting vellum, Prussian ink, precision. This is the default design.
-   An Aura design sets --aura-* only and never --lumo-*: the --app-* bridge in styles.css reads
+   An Aura design sets --aura-* and its canvas tint, never --lumo-*: the --app-* bridge in styles.css reads
    var(--lumo-x, <aura value>) and would pick a --lumo-* value up. The page background comes from
    Aura itself, which paints --aura-background-color on <html>.
 */
@@ -12,6 +12,8 @@ html[data-design="vellum"] {
     --aura-font-family: "Schibsted Grotesk", var(--aura-font-family-system);
     --aura-base-radius: 1;
     --aura-contrast-level: 1.1;
+    --design-canvas-l: #faf7f8;
+    --design-canvas-d: #211c1e;
     font-variant-numeric: tabular-nums;
 }
 
@@ -36,6 +38,15 @@ html[data-design="vellum"] .accent-bar {
 html[data-design="vellum"] .app-top-bar {
     background: var(--aura-surface-color);
     border-bottom: 1px solid var(--vaadin-border-color);
+}
+
+/* A drafting square before the application name. */
+html[data-design="vellum"] .app-name::before {
+    content: "";
+    width: 10px;
+    height: 10px;
+    margin-right: 10px;
+    background: var(--app-accent);
 }
 
 /* Aura has no contrast badge (Lumo does); this is the quiet neutral badge of the reference. */

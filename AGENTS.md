@@ -814,6 +814,12 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
     gmath 3.5.16 cannot switch from dark back to light (`setDarkTheme(false)`
     throws and the class stays), so these overrides follow gmath, not the
     scheme, and the workspace stays dark until the next page load.
+  - The canvas's tint follows the same class. Each design sets it as
+    `--design-canvas-l` and `--design-canvas-d`, which `styles.css` hands to
+    gmath's `--gm-canvas-background-color`: gmath paints that colour over
+    `#graspable-canvas`, so a background set there stays hidden. Keep the dark
+    tint opaque: after a switch from dark to light, gmath's light ink would
+    otherwise stand on the light page (measured: barely visible).
 - **Never load Lumo and Aura together.** `styles.css`'s `--app-*` tokens
   resolve as `var(--lumo-…, <aura>)`, so with both loaded they silently take
   Lumo's values. The base theme changes only between page loads.
