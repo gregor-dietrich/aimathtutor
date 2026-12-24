@@ -526,16 +526,6 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
   waiting on it cannot read or act on the signed-in pages; `changeSessionId()`
   only renames the session and leaves that gap (measured: a concurrent request
   then reads the signed-in page).
-  - The current page's push is switched off and its connection closed before
-    the session ends. Afterwards the server no longer notices the browser
-    closing it, and every sign-in and logout takes a second longer while any
-    other push connection is open (measured with Vaadin 25.4.0; 25.4.1 no
-    longer waits). Never close it without renewing the push ID (below): a
-    browser still waiting for the next page reconnects after five seconds, and
-    with a valid ID that blocks a server thread and leaves the user on the old
-    page (measured). When a devkit release brings Vaadin 25.4.1 or later,
-    measure again and drop the closing if the second is gone; the rest of this
-    list stays.
   - Keep `@Push` on a transport whose client requests go over XHR (the
     default), or nobody can sign in.
   - `reinitializeSession` is deprecated for removal and kept deliberately with

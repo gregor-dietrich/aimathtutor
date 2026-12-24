@@ -10,7 +10,6 @@ import com.vaadin.flow.server.VaadinRequest;
 import com.vaadin.flow.server.VaadinService;
 import com.vaadin.flow.server.VaadinServletRequest;
 import com.vaadin.flow.server.VaadinSession;
-import com.vaadin.flow.shared.communication.PushMode;
 
 /**
  * The application's Vaadin session, created by {@code AppVaadinServlet}. Sign-in and logout move the Vaadin session
@@ -42,19 +41,8 @@ public class AppVaadinSession extends VaadinSession {
      * Replaces the servlet session, which defeats session fixation, renews the push ID and closes the session's other
      * pages. Replacing it ends the old session, so a request opened under the old ID and still waiting on the session
      * lock cannot read or act on the signed-in (or signed-out) pages. {@code changeSessionId()} only renames the
-     * session and leaves that request in it (measured: a concurrent request then reads the signed-in page).
-     *
-     * <p>
-     * The current page's push connection is closed first, while its servlet session still exists. The server would not
-     * notice the browser closing it afterwards, and the old page's unload would then wait a second for it, holding the
-     * session lock while the next page loads (measured with Vaadin 25.4.0 and another push connection open in the
-     * application). Push has to be off for that, or the next push would find no connection.
-     *
-     * <p>
-     * Closing it needs the new push ID as well. The browser reconnects after five seconds if the next page has not
-     * loaded by then; with the old ID Vaadin only tells it to reload, while with a valid one it blocks a server thread
-     * and leaves the user on the old page (measured). The ID is renewed before the session is replaced, so that a
-     * failed replacement does not leave the old one valid.
+     * session and leaves that request in it (measured: a concurrent request then reads the signed-in page). The push ID
+     * is renewed before that, so that a failed replacement does not leave the old one valid.
      *
      * <p>
      * {@code VaadinService.reinitializeSession} is deprecated for removal and used deliberately, because
@@ -65,10 +53,6 @@ public class AppVaadinSession extends VaadinSession {
     static void renewSession(@Nullable final VaadinSession session) {
         final var request = VaadinServletRequest.getCurrent();
         final var current = UI.getCurrent();
-        if (current != null) {
-            current.getPushConfiguration().setPushMode(PushMode.DISABLED);
-            current.getInternals().setPushConnection(null);
-        }
         if (session instanceof final AppVaadinSession own) {
             own.renewPushId();
         }
