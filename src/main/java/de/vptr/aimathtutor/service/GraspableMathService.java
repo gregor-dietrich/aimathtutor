@@ -88,12 +88,15 @@ public class GraspableMathService {
      * 
      * @param event
      *            The event to process
+     * @param canComplete
+     *            whether the step may complete the problem; the session's final expression stays as it is otherwise,
+     *            such as after a side calculation
      * @throws ValidationException
      *             if the user's session has ended, the session belongs to another user or the final expression holds
      *             U+0000
      */
     @Transactional
-    public void processEvent(final GraspableEventDto event) {
+    public void processEvent(final GraspableEventDto event, final boolean canComplete) {
         StoredTextUtil.requireNoNul(event.expressionAfter);
         LOG.debugf("Processing Graspable Math event: type=%s, session=%s",
                 LogUtil.safe(StoredTextUtil.cut(event.eventType, AppConstants.AI_INPUT_MAX_LENGTH)),
@@ -112,7 +115,7 @@ public class GraspableMathService {
         }
 
         // Update final expression
-        if (event.expressionAfter != null) {
+        if (canComplete && event.expressionAfter != null) {
             session.finalExpression = StoredTextUtil.cut(event.expressionAfter, AppConstants.AI_INPUT_MAX_LENGTH);
         }
 

@@ -1,5 +1,9 @@
 package de.vptr.aimathtutor.view;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -54,11 +58,12 @@ class ExerciseWorkspaceViewTest extends AbstractWorkspaceViewTest {
     @Override
     void step(final boolean canComplete) {
         this.view.onMathAction("simplify", "2x=4", TARGET, canComplete);
+        verify(this.graspableMathService, atLeastOnce()).processEvent(any(), eq(canComplete));
     }
 
     @Override
     void verifySteps(final List<GraspableEventDto> events, final int completions) {
-        events.forEach(e -> verify(this.graspableMathService).processEvent(e));
+        events.forEach(e -> verify(this.graspableMathService).processEvent(eq(e), anyBoolean()));
         verify(this.graspableMathService, times(completions)).markSessionComplete(SESSION_ID);
     }
 }

@@ -248,10 +248,12 @@ however.
 - **Graspable Math** workspace embedded via Vaadin + JavaScript API.
   - **Which equations can complete a problem:** a step on any equation on the
     canvas, copied and inserted ones included, is reported. Only a step on a
-    loaded equation or on a copy of one can complete the exercise or generated
-    problem. The script tells them apart by ID and sends `canComplete` with each
-    step. This is no protection against cheating: a student can retype a loaded
-    equation, and a crafted client can send any step.
+    loaded equation, or on a copy or case of one (the library splits `x=±3` into
+    the cases `x=3` and `x=-3`), can complete the exercise or generated problem,
+    and only such a step sets the session's final expression. The script tells
+    the equations apart by ID and sends `canComplete` with each step. This is no
+    protection against cheating: a student can retype a loaded equation (#495),
+    and a crafted client can send any step.
   - **Trust in graspablemath.com (accepted risk):** `js/graspable-math-init.js`
     loads the version-pinned library from graspablemath.com with Subresource
     Integrity, but its two stylesheets (`shared/fonts/fonts.css`,

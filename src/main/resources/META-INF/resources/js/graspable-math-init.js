@@ -7,8 +7,8 @@ console.log("[GM] Script loaded");
 
 var graspableLibraryLoading = false;
 var graspableCanvasFailed = false;
-// The equations whose steps may complete the problem, by ID: the loaded ones and their copies. An ID survives undo and
-// redo.
+// The equations whose steps may complete the problem, by ID: the loaded ones, and the copies and cases of one that may.
+// An ID survives undo and redo.
 var problemEquationIds = new Set();
 
 // Global initialization function
@@ -222,7 +222,8 @@ function showUnreadableMessage(unreadable, anyLoaded) {
     document.getElementById("graspable-canvas").prepend(message);
 }
 
-// Reports the steps on an equation to the view, and remembers the copies of an equation that may complete the problem.
+// Reports the steps on an equation to the view, and remembers the copies and the cases of an equation that may complete
+// the problem.
 // Read from gmath 3.5.16, as are its events and their fields: check them again when its version changes.
 function reportSteps(derivation) {
     // Some equations have no model yet when they are created, such as a redone insert
@@ -241,6 +242,13 @@ function reportSteps(derivation) {
     derivation.events.on("clone.tutor", function (event) {
         if (problemEquationIds.has(event.performee)) {
             problemEquationIds.add(event.dl_id);
+        }
+    });
+
+    // The library splits an equation such as "x=±3" into its cases, with a text between them
+    derivation.events.on("spawn_elements.tutor", function (elements) {
+        if (problemEquationIds.has(derivation.id)) {
+            elements.forEach(function (element) { problemEquationIds.add(element.id); });
         }
     });
 

@@ -428,7 +428,8 @@ public class ExerciseWorkspaceView extends HorizontalLayout implements BeforeEnt
      * Called from JavaScript when the student performs an action in Graspable Math.
      *
      * @param canComplete
-     *            whether the step is on a loaded equation or a copy of one, so that it may complete the problem
+     *            whether the step is on a loaded equation, or a copy or case of one, so that it may complete the
+     *            problem
      */
     @ClientCallable
     public void onMathAction(@Nullable final String eventType, @Nullable final String expressionBefore,
@@ -463,7 +464,8 @@ public class ExerciseWorkspaceView extends HorizontalLayout implements BeforeEnt
         }
 
         // Process event through GraspableMathService (for session tracking)
-        if (!ServiceRejectionUtil.runOrShowRejection(() -> this.graspableMathService.processEvent(event))) {
+        if (!ServiceRejectionUtil
+                .runOrShowRejection(() -> this.graspableMathService.processEvent(event, canComplete))) {
             return;
         }
 

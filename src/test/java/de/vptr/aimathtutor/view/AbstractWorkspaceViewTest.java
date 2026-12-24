@@ -38,8 +38,8 @@ import de.vptr.aimathtutor.util.AppConstants;
 import de.vptr.aimathtutor.util.NotificationUtil;
 
 /**
- * What the views with a math canvas share: only a step on a loaded equation, or a copy of one, completes the problem. A
- * subclass declares its view with {@code @Spy} and {@code @InjectMocks} and opens it with a problem whose target is
+ * What the views with a math canvas share: only a step the canvas says may complete the problem does so. A subclass
+ * declares its view with {@code @Spy} and {@code @InjectMocks} and opens it with a problem whose target is
  * {@link #TARGET}.
  */
 abstract class AbstractWorkspaceViewTest {
