@@ -944,13 +944,15 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
   `LIKE` search terms drop it before the query (`SearchPatternUtil.escapeLike`);
   a search by email address sends only its blind index. Sign-in refuses a
   username holding it (see the login throttle).
-- **User and rank writes are version-checked.** `UserService` and
-  `UserRankService` refuse a DTO whose non-null `version` differs from the
-  stored one (`BaseEntity.requireVersion`, `AppConstants.STALE_EDIT_MESSAGE`),
-  after the lock, permission and ceiling checks. A null version skips the check,
+- **User, rank, lesson and exercise writes are version-checked.**
+  `UserService`, `UserRankService`, `LessonService` and `ExerciseService` refuse
+  an update whose non-null `version` differs from the stored one
+  (`BaseEntity.requireVersion`, `AppConstants.STALE_EDIT_MESSAGE`), after the
+  lock, permission and ceiling checks they have. A null version skips the check,
   so an admin dialog sends the version it loaded (`toUserDto()`,
-  `toUserRankDto()`), and adopts a returned version only from a write that sent
-  it. A user's own settings (design, colour mode, avatars) carry
+  `toUserRankDto()`, `toLessonDto()`, `toExerciseDto()`; the lesson dialog also
+  copies it to the entity it saves), and adopts a returned version only from a
+  write that sent it. A user's own settings (design, colour mode, avatars) carry
   `@OptimisticLock(excluded = true)` so they never make an admin's edit stale;
   a new self-service column gets it too, an admin-visible one never.
   `@DynamicUpdate` on `UserEntity` keeps a write from rewriting columns it did

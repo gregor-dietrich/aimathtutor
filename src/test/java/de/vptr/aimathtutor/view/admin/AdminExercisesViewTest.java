@@ -141,11 +141,11 @@ class AdminExercisesViewTest extends AbstractAdminListViewTest {
         assertEquals(List.of(new ExerciseFilter(null, null, null, null, true)), this.asked);
     }
 
-    /** Edits an exercise of the lesson "own" in the dialog, saves it and returns the lesson ID it was saved with. */
+    /** Edits version 7 of an exercise of the lesson "own" in the dialog, and returns what it was saved with. */
     @SuppressWarnings("unchecked")
-    @Nullable
-    private String savedLesson(final Consumer<ComboBox<LessonViewDto>> edit) {
+    private ExerciseDto savedExercise(final Consumer<ComboBox<LessonViewDto>> edit) {
         final var row = exercise("edited");
+        row.version = 7L;
         row.title = "Title";
         row.content = "Content";
         row.lessonPublicId = "own";
@@ -157,7 +157,18 @@ class AdminExercisesViewTest extends AbstractAdminListViewTest {
 
         final var saved = ArgumentCaptor.forClass(ExerciseDto.class);
         verify(this.exerciseService, atLeastOnce()).updateExercise(eq("edited"), saved.capture());
-        return saved.getValue().lessonPublicId;
+        return saved.getValue();
+    }
+
+    @Nullable
+    private String savedLesson(final Consumer<ComboBox<LessonViewDto>> edit) {
+        return this.savedExercise(edit).lessonPublicId;
+    }
+
+    @Test
+    @DisplayName("a save sends the version that was loaded, so that a stale one is refused")
+    void testSave_loadedVersion() {
+        assertEquals(7L, this.savedExercise(ComboBox::clear).version);
     }
 
     @ParameterizedTest

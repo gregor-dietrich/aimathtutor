@@ -132,10 +132,9 @@ class AdminLessonsViewTest extends AbstractAdminListViewTest {
         verify(this.lessonService, never()).deleteLesson("parent");
     }
 
-    /** Searches, opens the only match in the dialog, saves it unchanged and returns the parent it was saved with. */
+    /** Searches, opens the only match in the dialog, saves it unchanged and returns what it was saved with. */
     @SuppressWarnings("unchecked")
-    @Nullable
-    private String parentSavedAfterSearch() {
+    private LessonEntity savedAfterSearch() {
         final var dialog = this.editDialog(() -> {
             this.searchNeedle();
             return children((TreeDataProvider<LessonViewDto>) this.<LessonViewDto>grid().getDataProvider(), null)
@@ -145,7 +144,22 @@ class AdminLessonsViewTest extends AbstractAdminListViewTest {
 
         final var saved = ArgumentCaptor.forClass(LessonEntity.class);
         verify(this.lessonService).updateLesson(saved.capture());
-        return saved.getValue().parent == null ? null : saved.getValue().parent.publicId;
+        return saved.getValue();
+    }
+
+    @Nullable
+    private String parentSavedAfterSearch() {
+        final var parent = this.savedAfterSearch().parent;
+        return parent == null ? null : parent.publicId;
+    }
+
+    @Test
+    @DisplayName("a save sends the version that was loaded, so that a stale one is refused")
+    void testSave_loadedVersion() {
+        when(this.lessonService.searchLessonIds("needle")).thenReturn(Set.of("single"));
+        this.single.version = 7L;
+
+        assertEquals(7L, this.savedAfterSearch().version);
     }
 
     @Test
