@@ -256,8 +256,10 @@ however.
     and a crafted client can send any step.
   - **Dragging a number is one step:** the canvas's "scrub" tool changes the
     equation at every value the pointer passes. The script reports one step when
-    the drag ends, so a target that is only passed does not complete a problem,
-    and a drag back to the first value reports nothing.
+    the drag ends, or when another tool is chosen during it, so a target that is
+    only passed does not complete a problem, and a drag back to the first value
+    reports nothing. An equation that follows the dragged one (a copy, or one it
+    was substituted into) changes with it and reports no step of its own.
   - **Trust in graspablemath.com (accepted risk):** `js/graspable-math-init.js`
     loads the version-pinned library from graspablemath.com with Subresource
     Integrity, but its two stylesheets (`shared/fonts/fonts.css`,

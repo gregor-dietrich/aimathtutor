@@ -10,8 +10,9 @@ var graspableCanvasFailed = false;
 // The equations whose steps may complete the problem, by ID: the loaded ones, and the copies and cases of one that may.
 // An ID survives undo and redo.
 var problemEquationIds = new Set();
-// The equations with a number that is being dragged to another value. The step is reported when the drag ends.
-var draggedEquations = new Set();
+// The equations with a number that is being dragged to another value, each with the function that ends the drag by
+// reporting its one step.
+var draggedEquations = new Map();
 
 // Global initialization function
 window.initializeGraspableMath = function () {
@@ -153,6 +154,14 @@ function initializeCanvas() {
 
         // On the model, so that loaded, copied and inserted equations are all covered. The library keeps one listener
         // per event name, hence the suffix.
+        // Another tool, tapped with a second finger, takes the dragged number from the first without ending the drag
+        canvas.model.on("active_tool.tutor", function () {
+            draggedEquations.forEach(function (reportDrag, derivation) {
+                derivation.rows[0].view.interaction_handler.abort_interaction();
+                reportDrag();
+            });
+        });
+
         canvas.model.on("create.tutor", function (event) {
             if (event.target_type === "derivation") {
                 reportSteps(event.target);
@@ -257,6 +266,10 @@ function showUnreadableMessage(unreadable, anyLoaded) {
     document.getElementById("graspable-canvas").prepend(message);
 }
 
+function isNumberDragged(derivation) {
+    return Boolean(derivation.rows[0]?.view?.interaction_handler?.active_handler);
+}
+
 // Reports the steps on an equation to the view, and remembers the copies and the cases of an equation that may complete
 // the problem.
 // The events and fields used here are read from gmath 3.5.16: check them again when its version changes.
@@ -303,28 +316,33 @@ function reportSteps(derivation) {
         );
     };
 
+    var reportDrag = function () {
+        if (draggedEquations.delete(derivation) && derivation.getLastModel().to_ascii() !== lastKnownEq) {
+            reportChange();
+            lastKnownEq = derivation.getLastModel().to_ascii();
+        }
+    };
+
     derivation.events.on("change.tutor", function (event) {
         // Only a change within a row names the row
         var isWithinRow = event.row !== undefined;
 
-        // A dragged number changes the equation at every value on the way. Only the first row's numbers can be dragged:
-        // the library locks the rows below. It leaves out its own "end-of-interaction" when Shift is held at the end.
-        var pointer = isWithinRow && derivation.rows[0].view?.interaction_handler;
-        if (pointer && pointer.active_handler) {
-            draggedEquations.add(derivation);
-            pointer.events.on("drag_end.tutor", function () {
-                if (draggedEquations.delete(derivation) && derivation.getLastModel().to_ascii() !== lastKnownEq) {
-                    reportChange();
-                    lastKnownEq = derivation.getLastModel().to_ascii();
-                }
-            });
+        // A dragged number changes the equation at every value on the way, and with it every equation that follows. The
+        // step is reported when the drag ends, and only for the equation that holds the number. That is in its first
+        // row: the library locks the rows below. Its "end-of-interaction" is of no use here, because it does not come
+        // when Shift is held at the release.
+        var dragged = isWithinRow && window.graspableCanvas?.model.dls().filter(isNumberDragged);
+        if (dragged && dragged.includes(derivation)) {
+            draggedEquations.set(derivation, reportDrag);
+            derivation.rows[0].view.interaction_handler.events.on("drag_end.tutor", reportDrag);
             return; // lastKnownEq stays the expression from before the drag
         }
 
         // A change within a row goes on to the rows below, so the last one reports it. The library locks the first row
         // while the equation follows the one it was made from, which reports it instead.
         var reportedElsewhere = isWithinRow
-            && (event.row < derivation.rows.length - 1 || derivation.rows[0].model.settings.get("locked"));
+            && (event.row < derivation.rows.length - 1 || derivation.rows[0].model.settings.get("locked")
+                || dragged.length > 0);
         if (!reportedElsewhere) {
             reportChange();
         }
@@ -360,7 +378,10 @@ window.graspableMathUtils = {
                 // undo history, so "undo" cannot bring an old problem back.
                 window.graspableCanvas.model.dls().forEach(function (derivation) {
                     derivation.abortDerivationUserInteractions();
-                    derivation.rows.forEach(function (row) { row.dragend(); });
+                    derivation.rows.forEach(function (row) {
+                        row.view?.interaction_handler?.cancelDraggingIfDragging();
+                        row.dragend();
+                    });
                 });
                 window.graspableCanvas.controller.closeKeyboard();
                 window.graspableCanvas.controller.reset();
