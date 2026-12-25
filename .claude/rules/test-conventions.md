@@ -59,8 +59,8 @@ classes add a `@DisplayName` sentence.
   transactions. Such a test cleans up afterwards, in a `finally` or an
   `@AfterEach`: it deletes the rows it created, which carry unique identifiers
   (next bullet), and restores any existing row it changed.
-  `AiConfigResetTest`, which can only write fixed keys, snapshots them and
-  restores the snapshot.
+  Tests that can only write the fixed AI setting keys, such as
+  `AiConfigResetTest`, snapshot and restore them through `AiConfigTestSupport`.
 - Where state outlives the test, use unique identifiers (`UUID.randomUUID()`,
   or ULIDs via `UlidUtil`), never fixed strings: in-memory state of
   `@ApplicationScoped` services (as in `RateLimitServiceTest`), and data a test

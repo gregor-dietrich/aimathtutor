@@ -86,14 +86,16 @@ class AiConfigEffectiveConfigTest {
     }
 
     @ParameterizedTest
-    @CsvSource({ "1, true", "TRUE, true", "' True ', true", "0, false", "FALSE, false", "maybe, true" })
-    @DisplayName("The tutor switch is returned as true or false however it is spelled, else its default")
+    @CsvSource({ "ai.tutor.enabled, 1, true", "ai.tutor.enabled, TRUE, true", "ai.tutor.enabled, ' True ', true",
+            "ai.tutor.enabled, 0, false", "ai.tutor.enabled, FALSE, false", "ai.tutor.enabled, maybe, true",
+            "google.temperature, 1, 1.0", "google.max-tokens, +500, 500" })
+    @DisplayName("A switch or number is returned as the page's field gives it back, however the row spells it")
     @TestTransaction
-    void tutorSwitchIsNormalised(final String stored, final String expected) {
-        setStoredValue(this.aiConfigRepository, AiConfigKeys.AI_TUTOR_ENABLED, stored);
+    void spellingIsNormalised(final String key, final String stored, final String expected) {
+        setStoredValue(this.aiConfigRepository, key, stored);
         this.entityManager.flush();
 
-        assertEquals(expected, this.aiConfigService.getEffectiveConfig().get(AiConfigKeys.AI_TUTOR_ENABLED));
+        assertEquals(expected, this.aiConfigService.getEffectiveConfig().get(key));
     }
 
     @Test

@@ -14,6 +14,8 @@ import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
+import jakarta.validation.ValidationException;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.mockito.ArgumentCaptor;
@@ -51,8 +53,8 @@ import de.vptr.aimathtutor.util.AsyncDataLoader;
 import de.vptr.aimathtutor.util.NotificationUtil;
 
 /**
- * Shared set-up of the admin list view tests: a signed-in administrator, loads that run at once and mocked
- * notifications. A subclass declares its view with {@code @InjectMocks} and the mocks of its services.
+ * Shared set-up of the admin view tests: a signed-in administrator, loads that run at once and mocked notifications. A
+ * subclass declares its view with {@code @InjectMocks} and the mocks of its services.
  */
 abstract class AdminListViewTestSupport {
 
@@ -87,7 +89,17 @@ abstract class AdminListViewTestSupport {
         this.loader = mockStatic(AsyncDataLoader.class, invocation -> {
             final Supplier<Object> supplier = invocation.getArgument(0);
             final Consumer<Object> onSuccess = invocation.getArgument(2);
-            final var result = supplier.get();
+            final Object result;
+            try {
+                result = supplier.get();
+            } catch (final ValidationException refusal) {
+                // A service's refusal runs the failure callback; anything else fails the test
+                if (invocation.getArguments()[3] instanceof final Runnable onError) {
+                    onError.run();
+                    return null;
+                }
+                throw refusal;
+            }
             if (this.holdResults) {
                 this.held.add(() -> onSuccess.accept(result));
             } else {

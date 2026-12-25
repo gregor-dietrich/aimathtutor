@@ -1,17 +1,20 @@
 package de.vptr.aimathtutor.service.ai;
 
 import static de.vptr.aimathtutor.service.ai.AiConfigTestSupport.defaults;
+import static de.vptr.aimathtutor.service.ai.AiConfigTestSupport.deleteCommittedKey;
 import static de.vptr.aimathtutor.service.ai.AiConfigTestSupport.restoreDefaultRows;
 import static de.vptr.aimathtutor.service.ai.AiConfigTestSupport.setStoredValue;
 import static de.vptr.aimathtutor.service.ai.AiConfigTestSupport.snapshotDefaultRows;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertThrowsExactly;
 import static org.mockito.Mockito.doAnswer;
 
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import jakarta.inject.Inject;
@@ -27,8 +30,11 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import de.vptr.aimathtutor.dto.AiConfigDto.ConfigCategory;
+import de.vptr.aimathtutor.dto.AiConfigDto.ConfigType;
 import de.vptr.aimathtutor.dto.AiConfigUpdateDto;
 import de.vptr.aimathtutor.dto.SessionCredentials;
+import de.vptr.aimathtutor.entity.AiConfigEntity;
 import de.vptr.aimathtutor.repository.AiConfigRepository;
 import de.vptr.aimathtutor.repository.UserRepository;
 import de.vptr.aimathtutor.service.ai.AiConfigTestSupport.StoredRow;
@@ -40,7 +46,7 @@ import io.quarkus.test.junit.mockito.InjectSpy;
 
 /**
  * A save carrying the values its page loaded is refused as a whole when one of those settings has changed since. The
- * service runs in its own transactions, as in production, so the tests commit and restore the stored values.
+ * tests that commit restore the stored values.
  */
 @QuarkusTest
 @DisplayName("AiConfigService stale save")
@@ -49,6 +55,7 @@ class AiConfigStaleSaveTest {
     private static final String MODEL_KEY = AiConfigKeys.GOOGLE_MODEL;
     private static final String OTHER_KEY = AiConfigKeys.OPENAI_MODEL;
     private static final String TEMPERATURE_KEY = AiConfigKeys.GOOGLE_TEMPERATURE;
+    private static final String PARKED_KEY = "test.parked-" + UUID.randomUUID();
     private static final String LOADED = "loaded-model";
     private static final String THEIRS = "their-model";
     private static final String MINE = "my-model";
@@ -98,22 +105,11 @@ class AiConfigStaleSaveTest {
     }
 
     private void assertRefused(final String keys, final AiConfigUpdateDto... updates) {
-        final var refusal = assertThrows(ValidationException.class, () -> this.save(updates));
-        assertEquals(ValidationException.class, refusal.getClass());
+        final var refusal = assertThrowsExactly(ValidationException.class, () -> this.save(updates));
         assertEquals(
                 "Nothing was saved. Changed since this page was loaded: " + keys
                         + ". Reload the page and edit again; copy your text first if you want to keep it.",
                 refusal.getMessage());
-    }
-
-    @Test
-    @DisplayName("A save whose loaded value still matches is written")
-    void matchingLoadedValueIsWritten() {
-        this.commit(MODEL_KEY, LOADED);
-
-        this.save(new AiConfigUpdateDto(MODEL_KEY, MINE, LOADED));
-
-        assertEquals(MINE, this.stored(MODEL_KEY));
     }
 
     @Test
@@ -163,19 +159,9 @@ class AiConfigStaleSaveTest {
         assertEquals(MINE, this.aiConfigRepository.findByConfigKey(MODEL_KEY).orElseThrow().configValue);
     }
 
-    @Test
-    @DisplayName("The default loaded for a malformed temperature is not stale")
-    void defaultOfMalformedTemperatureIsNotStale() {
-        this.commit(TEMPERATURE_KEY, "warm");
-
-        this.save(new AiConfigUpdateDto(TEMPERATURE_KEY, "0.3", defaults().get(TEMPERATURE_KEY)));
-
-        assertEquals("0.3", this.stored(TEMPERATURE_KEY));
-    }
-
     @ParameterizedTest
     @ValueSource(strings = { "1", "TRUE" })
-    @DisplayName("The normalised tutor switch a page loaded is not stale")
+    @DisplayName("A row spelled otherwise than the page shows it is not stale")
     void normalisedTutorSwitchIsNotStale(final String spelling) {
         this.commit(AiConfigKeys.AI_TUTOR_ENABLED, spelling);
 
@@ -216,8 +202,41 @@ class AiConfigStaleSaveTest {
         final var failure = assertThrows(RuntimeException.class,
                 () -> this.aiConfigService.persistMultipleConfigUpdates(updates, this.credentials));
 
+        // The version check: with a write in between that leaves the version alone, the commit succeeds
         final var rollback = assertInstanceOf(RollbackException.class, failure.getCause());
         assertInstanceOf(HibernateException.class, rollback.getCause());
         assertEquals(THEIRS, this.stored(MODEL_KEY));
+    }
+
+    @Test
+    @DisplayName("A row another save inserts after the stale check found none is not overwritten")
+    void rowInsertedMeanwhileIsNotOverwritten() {
+        final var inserted = new AtomicBoolean();
+        this.renameKey(MODEL_KEY, PARKED_KEY);
+        try {
+            doAnswer(invocation -> {
+                final var row = invocation.callRealMethod();
+                if (inserted.compareAndSet(false, true)) {
+                    QuarkusTransaction.requiringNew().run(() -> this.aiConfigRepository
+                            .persist(new AiConfigEntity(MODEL_KEY, THEIRS, ConfigType.STRING, ConfigCategory.GOOGLE)));
+                }
+                return row;
+            }).when(this.aiConfigRepository).findByConfigKey(MODEL_KEY);
+            final var updates = List.of(new AiConfigUpdateDto(MODEL_KEY, MINE, defaults().get(MODEL_KEY)));
+
+            assertThrows(RuntimeException.class,
+                    () -> this.aiConfigService.persistMultipleConfigUpdates(updates, this.credentials));
+
+            assertEquals(THEIRS, this.stored(MODEL_KEY));
+        } finally {
+            deleteCommittedKey(this.aiConfigRepository, this.entityManager, MODEL_KEY);
+            this.renameKey(PARKED_KEY, MODEL_KEY);
+        }
+    }
+
+    /** Commits a new key for a row, so that the test finds none under the old one and the row survives it. */
+    private void renameKey(final String from, final String to) {
+        QuarkusTransaction.requiringNew()
+                .run(() -> this.aiConfigRepository.findByConfigKey(from).orElseThrow().configKey = to);
     }
 }

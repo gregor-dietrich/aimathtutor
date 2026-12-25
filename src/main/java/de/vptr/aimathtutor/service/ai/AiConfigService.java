@@ -10,7 +10,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -194,8 +193,10 @@ public class AiConfigService {
     }
 
     /**
-     * What the settings page shows for the stored value of a setting, null for a missing row or value.
+     * What the settings page shows for a stored value.
      *
+     * @param stored
+     *            the stored value, or null for a missing row or value
      * @throws IllegalArgumentException
      *             if the key has no built-in default
      */
@@ -275,13 +276,13 @@ public class AiConfigService {
     }
 
     /**
-     * Retrieves a configuration value as a Boolean. Falls back to defaultValue if not found. Accepts "true", "false"
-     * (case-insensitive) and "1", "0".
+     * Retrieves a configuration value as a Boolean. Falls back to defaultValue if not found or if parsing fails.
+     * Accepts "true", "false" (case-insensitive) and "1", "0".
      *
      * @param key
      *            the configuration key
      * @param defaultValue
-     *            the default value if not found
+     *            the default value if not found or parsing fails
      * @return the configuration value or default
      */
     public Boolean getConfigValueAsBoolean(final String key, final Boolean defaultValue) {
@@ -382,27 +383,27 @@ public class AiConfigService {
         final UserEntity user = this.requireConfigEditPermission(credentials);
 
         // Fired before the stale check: a refusal rolls back, and onConfigChanged then still evicts the keys. A row
-        // changed directly in SQL would otherwise stay cached, and every save of it be refused until a restart
+        // changed directly in SQL would otherwise stay cached, and every save of it be refused
         this.configChangedEvent
                 .fire(new AiConfigChangedEvent(updates.stream().map(update -> update.configKey).toList()));
 
-        this.requireUnchanged(updates);
+        // The check and the write share one read of each row: a second one could find a row inserted after the check,
+        // and overwrite it
+        final var rows = new HashMap<String, AiConfigEntity>();
+        for (final AiConfigUpdateDto update : updates) {
+            this.aiConfigRepository.findByConfigKey(update.configKey).ifPresent(row -> rows.put(update.configKey, row));
+        }
+        requireUnchanged(updates, rows);
 
         // Persist all updates
         for (final AiConfigUpdateDto update : updates) {
-            final Optional<AiConfigEntity> existing = this.aiConfigRepository.findByConfigKey(update.configKey);
-            final AiConfigEntity entity = existing.orElseGet(() -> {
-                final AiConfigEntity newEntity = new AiConfigEntity();
-                newEntity.configKey = update.configKey;
-                newEntity.configType = ConfigType.STRING;
-                newEntity.category = ConfigCategory.GENERAL;
-                return newEntity;
-            });
+            final var entity = rows.computeIfAbsent(update.configKey,
+                    key -> new AiConfigEntity(key, update.configValue, ConfigType.STRING, ConfigCategory.GENERAL));
 
             entity.configValue = update.configValue;
             entity.lastUpdatedBy = user;
 
-            if (existing.isEmpty()) {
+            if (entity.id == null) {
                 this.aiConfigRepository.persist(entity);
             } else {
                 this.aiConfigRepository.update(entity);
@@ -417,14 +418,17 @@ public class AiConfigService {
     }
 
     /**
-     * Refuses the save if the stored value of an update's setting is no longer the one its caller loaded. It reads the
-     * rows, never the cache, which may still hold the value from before another write.
+     * Refuses the save if the stored value of an update's setting is no longer the one its caller loaded.
      *
+     * @param rows
+     *            the stored rows by key, never the cached values, which may be from before another write
      * @throws ValidationException
      *             naming every stale key, in the order of the updates
      */
-    private void requireUnchanged(final List<AiConfigUpdateDto> updates) {
-        final var stale = updates.stream().filter(this::isStale).map(update -> "'" + update.configKey + "'").toList();
+    private static void requireUnchanged(final List<AiConfigUpdateDto> updates,
+            final Map<String, AiConfigEntity> rows) {
+        final var stale = updates.stream().filter(update -> isStale(update, rows.get(update.configKey)))
+                .map(update -> "'" + update.configKey + "'").toList();
         if (!stale.isEmpty()) {
             throw new ValidationException(
                     "Nothing was saved. Changed since this page was loaded: " + String.join(", ", stale)
@@ -432,14 +436,9 @@ public class AiConfigService {
         }
     }
 
-    private boolean isStale(final AiConfigUpdateDto update) {
+    private static boolean isStale(final AiConfigUpdateDto update, @Nullable final AiConfigEntity row) {
         final var loaded = update.loadedValue;
-        if (loaded == null) {
-            return false;
-        }
-        final var stored = this.aiConfigRepository.findByConfigKey(update.configKey).map(entity -> entity.configValue)
-                .orElse(null);
-        return !loaded.equals(effectiveValue(update.configKey, stored));
+        return loaded != null && !loaded.equals(effectiveValue(update.configKey, row == null ? null : row.configValue));
     }
 
     /**
@@ -487,16 +486,10 @@ public class AiConfigService {
         if (existingEntity.isEmpty()) {
             return;
         }
-        final var configType = existingEntity.get().configType;
-        if (configType == ConfigType.BOOLEAN) {
-            // The lower-casing stays in this method: spotbugs-exclude.xml's IMPROPER_UNICODE entry is keyed on its name
-            validateBoolean(configKey, configValue, configValue.toLowerCase(Locale.ROOT).trim());
-            return;
-        }
-        validateTyped(configType, configKey, configValue);
+        validateTyped(existingEntity.get().configType, configKey, configValue);
     }
 
-    /** Validates a non-empty, non-boolean value against the declared type of its setting; a null type has none. */
+    /** Validates a non-empty value against the declared type of its setting; a null type has none. */
     private static void validateTyped(@Nullable final ConfigType configType, final String configKey,
             final String configValue) {
         if (configType == null) {
@@ -505,6 +498,7 @@ public class AiConfigService {
         switch (configType) {
             case INTEGER -> validateInteger(configKey, configValue);
             case DOUBLE -> validateDouble(configKey, configValue);
+            case BOOLEAN -> validateBoolean(configKey, configValue);
             // STRING and TEXT types accept anything
             default -> {
                 // No specific validation
@@ -540,8 +534,9 @@ public class AiConfigService {
         }
     }
 
-    private static void validateBoolean(final String configKey, final String configValue, final String lowered) {
-        if (!("true".equals(lowered) || "false".equals(lowered) || "1".equals(lowered) || "0".equals(lowered))) {
+    private static void validateBoolean(final String configKey, final String configValue) {
+        final var trimmed = configValue.trim();
+        if (!TRUE_SPELLINGS.matcher(trimmed).matches() && !FALSE_SPELLINGS.matcher(trimmed).matches()) {
             throw new IllegalArgumentException(
                     "Value must be boolean (true/false/1/0) for key '" + configKey + "', got: " + configValue);
         }
@@ -812,11 +807,12 @@ public class AiConfigService {
     }
 
     /**
-     * Evicts the written keys once the writing transaction has completed, on commit and on rollback. It serves readers
-     * outside that transaction, whose fill may have read the old row before the commit.
+     * Evicts the keys of a write once its transaction has completed, on commit and on rollback. It serves readers
+     * outside that transaction, whose fill may have read the old row before the commit, and a refused stale save, which
+     * rolls back and must not leave the outdated value cached.
      *
      * @param event
-     *            the keys the completed transaction wrote
+     *            the keys the transaction wrote, or was refused to write
      */
     void onConfigChanged(@Observes(during = TransactionPhase.AFTER_COMPLETION) final AiConfigChangedEvent event) {
         this.cache.evict(event.configKeys());

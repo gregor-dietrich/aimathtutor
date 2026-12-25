@@ -45,8 +45,9 @@ final class AiConfigTestSupport {
 
     /**
      * Puts the committed rows of the default keys back as {@link #snapshotDefaultRows} found them: the value and the
-     * user who last updated each row that existed, and no row for a key that had none. {@code version} and
-     * {@code last_edit} are not restored, as the database sets them on every write.
+     * user who last updated each row that existed, and no row for a key that had none. A row the test deleted is not
+     * created again, and {@code version} and {@code last_edit} are not restored, as the database sets them on every
+     * write.
      */
     static void restoreDefaultRows(final AiConfigRepository repository, final EntityManager entityManager,
             final Map<String, StoredRow> original) {

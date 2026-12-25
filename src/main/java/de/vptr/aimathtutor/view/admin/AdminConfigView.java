@@ -414,7 +414,6 @@ public class AdminConfigView extends AbstractAdminView {
             showNoChanges();
             return;
         }
-        final String provider = withTest ? providerCombo.getValue() : "";
         saveBtn.setEnabled(false);
         testBtn.setEnabled(false);
         resetBtn.setEnabled(false);
@@ -423,19 +422,22 @@ public class AdminConfigView extends AbstractAdminView {
             resetBtn.setEnabled(true);
             updateEnabledState.run();
         };
-        final Runnable testOrFinish = () -> this.testOrFinish(withTest, provider, credentials, reenable);
+        // The provider as clicked, not as it may be switched to while the save runs
+        final var provider = providerCombo.getValue();
+        final Runnable followUp = withTest ? () -> this.testProvider(provider, credentials, reenable) : () -> {
+            reenable.run();
+            NotificationUtil.showSuccess("Provider configuration updated successfully");
+        };
         if (updates.isEmpty()) {
-            testOrFinish.run();
+            followUp.run();
         } else {
-            this.save(updates, credentials, loaded, testOrFinish, reenable);
+            this.save(updates, credentials, loaded, followUp, reenable);
         }
     }
 
-    /**
-     * Tests the connection of the provider, or reports the save. With a test, {@code onDone} runs when it completes.
-     */
-    private void testOrFinish(final boolean withTest, final String provider,
-            @Nullable final SessionCredentials credentials, final Runnable onDone) {
+    /** Tests the connection of the provider; {@code onDone} runs when the test completes. */
+    private void testProvider(final String provider, @Nullable final SessionCredentials credentials,
+            final Runnable onDone) {
         if ("google".equals(provider)) {
             this.testConnection(() -> this.aiProviderTestService.testGoogle(credentials), "Google", onDone);
         } else if ("openai".equals(provider)) {
@@ -444,9 +446,6 @@ public class AdminConfigView extends AbstractAdminView {
             this.testConnection(() -> this.aiProviderTestService.testOllama(credentials), "Ollama", onDone);
         } else {
             onDone.run();
-            if (!withTest) {
-                NotificationUtil.showSuccess("Provider configuration updated successfully");
-            }
         }
     }
 
@@ -514,10 +513,10 @@ public class AdminConfigView extends AbstractAdminView {
      */
     private static List<AiConfigUpdateDto> changedOnly(final List<AiConfigUpdateDto> candidates,
             final Map<String, String> loaded) {
-        return candidates.stream().filter(update -> !update.configValue.equals(configValue(loaded, update.configKey)))
+        return candidates.stream()
                 .map(update -> new AiConfigUpdateDto(update.configKey, update.configValue,
                         configValue(loaded, update.configKey)))
-                .toList();
+                .filter(update -> !update.configValue.equals(update.loadedValue)).toList();
     }
 
     private static void showNoChanges() {
@@ -536,7 +535,7 @@ public class AdminConfigView extends AbstractAdminView {
         }, onFailure, "Error saving configuration. Please try again later.");
     }
 
-    /** The snapshot holds every key (see {@code AiConfigService.getEffectiveConfig()}); a missing one is a bug. */
+    /** The map holds every key (see {@code AiConfigService.getEffectiveConfig()}); a missing one is a bug. */
     private static String configValue(final Map<String, String> config, final String key) {
         return Objects.requireNonNull(config.get(key), key);
     }

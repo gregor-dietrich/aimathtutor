@@ -1,7 +1,6 @@
 package de.vptr.aimathtutor.view.admin;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
@@ -97,16 +96,6 @@ class AdminConfigViewTest extends AdminListViewTestSupport {
     }
 
     @Test
-    @DisplayName("changing one prompt sends only that one, with the loaded value")
-    void testPrompts_oneChange() {
-        this.openPrompts();
-        this.find(TextArea.class, PREFIX_LABEL).setValue("new prefix");
-        this.clickByText("Save");
-
-        assertEquals(List.of(List.of(update(AiConfigKeys.PROMPT_QUESTION_PREFIX, "new prefix"))), this.saves(1));
-    }
-
-    @Test
     @DisplayName("changing one field of the selected provider sends only that one")
     void testProvider_oneField() {
         this.find(TextField.class, "API Base URL").setValue("https://example.com");
@@ -129,12 +118,13 @@ class AdminConfigViewTest extends AdminListViewTestSupport {
     @DisplayName("saving an untouched page says so and calls no service, on both tabs")
     void testSave_untouched() {
         this.clickByText("Save");
+        assertEquals(List.of(true, true, true), this.buttonsEnabled());
         this.openPrompts();
         this.clickByText("Save");
+        assertEquals(List.of(true), this.buttonsEnabled());
 
         this.notifications.verify(() -> NotificationUtil.showInfo(NO_CHANGES), times(2));
         verify(this.aiConfigService, never()).updateMultipleConfigs(anyList(), any());
-        assertTrue(ComponentTrees.descendants(this.view, Button.class).allMatch(Button::isEnabled));
     }
 
     @Test
@@ -163,16 +153,46 @@ class AdminConfigViewTest extends AdminListViewTestSupport {
         final var prefix = this.find(TextArea.class, PREFIX_LABEL);
         prefix.setValue("typed");
 
-        assertThrows(ValidationException.class, () -> this.clickByText("Save"));
+        this.clickByText("Save");
+        assertEquals(List.of(true), this.buttonsEnabled());
         assertEquals("typed", this.find(TextArea.class, PREFIX_LABEL).getValue());
-
-        // The harness skips the failure callback, which would re-enable the button
-        ComponentTrees.descendants(this.view, Button.class).filter(b -> "Save".equals(b.getText()))
-                .forEach(b -> b.setEnabled(true));
         this.clickByText("Save");
 
         final var sent = List.of(update(AiConfigKeys.PROMPT_QUESTION_PREFIX, "typed"));
         assertEquals(List.of(sent, sent), this.saves(2));
+    }
+
+    @Test
+    @DisplayName("a refused save on the Provider tab re-enables its buttons and runs no connection test")
+    void testProvider_refused() {
+        doThrow(new ValidationException("stale")).when(this.aiConfigService).updateMultipleConfigs(anyList(), any());
+        this.find(TextField.class, "Model").setValue("another-model");
+
+        this.clickByText("Save");
+        assertEquals(List.of(true, true, true), this.buttonsEnabled());
+
+        this.clickByText("Test Connection");
+        assertEquals(List.of(true, true, true), this.buttonsEnabled());
+        verify(this.providerTestService, never()).testGoogle(any());
+    }
+
+    @Test
+    @DisplayName("a save completing after the page was built again leaves the new page's loaded values alone")
+    void testSave_completesAfterRebuild() {
+        this.openPrompts();
+        this.find(TextArea.class, PREFIX_LABEL).setValue("late");
+        this.holdResults = true;
+        this.clickByText("Save");
+        this.holdResults = false;
+
+        this.navigate();
+        this.held.forEach(Runnable::run);
+        this.openPrompts();
+        this.find(TextArea.class, PREFIX_LABEL).setValue("next");
+        this.clickByText("Save");
+
+        assertEquals(List.of(List.of(update(AiConfigKeys.PROMPT_QUESTION_PREFIX, "late")),
+                List.of(update(AiConfigKeys.PROMPT_QUESTION_PREFIX, "next"))), this.saves(2));
     }
 
     @Test
@@ -184,13 +204,14 @@ class AdminConfigViewTest extends AdminListViewTestSupport {
         provider.setValue("ollama");
         this.clickByText("Save");
         provider.setValue("openai");
-        assertEquals(List.of(false, false, false), this.providerButtonsEnabled());
+        assertEquals(List.of(false, false, false), this.buttonsEnabled());
 
         this.held.forEach(Runnable::run);
-        assertEquals(List.of(true, true, true), this.providerButtonsEnabled());
+        assertEquals(List.of(true, true, true), this.buttonsEnabled());
     }
 
-    private List<Boolean> providerButtonsEnabled() {
+    /** Whether each button of the shown tab is enabled. */
+    private List<Boolean> buttonsEnabled() {
         return ComponentTrees.descendants(this.view, Button.class).map(Button::isEnabled).toList();
     }
 

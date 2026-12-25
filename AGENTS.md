@@ -1014,32 +1014,33 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
   a new self-service column gets it too, an admin-visible one never.
   `@DynamicUpdate` on `UserEntity` keeps a write from rewriting columns it did
   not change.
-  - **Overlapping group, lesson, exercise or AI settings saves (accepted
-    risk):** these updates take no lock, so two that overlap can both pass the
-    check (for AI settings the one in the next entry). Hibernate's own version
-    check then fails the later one: nothing is overwritten, but it shows the
-    general "Failed to save" message ("Error saving configuration" for AI
-    settings) and is logged at ERROR. Reopen it if administrators report that
-    message.
+  - **Overlapping group, lesson or exercise saves (accepted risk):** these
+    updates take no lock, so two that overlap can both pass the check.
+    Hibernate's own version check then fails the later one: nothing is
+    overwritten, but it shows the general "Failed to save" message and is logged
+    at ERROR. Reopen it if administrators report that message.
 - **AI settings saves are checked by value.** `AdminConfigView` sends only the
-  settings whose form value differs from the loaded one, each with that loaded
-  value (`AiConfigUpdateDto.loadedValue`). `AiConfigService` refuses the whole
-  save, naming the keys, when the stored row no longer yields that value.
+  settings whose form value differs from the loaded one, of the providers only
+  the selected one's, each with that loaded value
+  (`AiConfigUpdateDto.loadedValue`). `AiConfigService` refuses the whole save,
+  naming the keys, when the stored row no longer yields that value.
   - Both sides compare what the page shows: `getEffectiveConfig()` and the check
     share `effectiveValue`, which replaces a malformed number by its default and
     turns every spelling of the tutor switch into `true` or `false`.
   - It compares the value, not the version: Reset to Defaults can raise the
     version of a row whose value it keeps, since it records who wrote it.
-  - The check reads the row, never the cache, and runs after
-    `AiConfigChangedEvent` is fired, so a refusal evicts the keys too. Otherwise
-    a row changed in SQL would stay cached at its old value, and every save of
-    it would be refused until a restart.
-  - A null `loadedValue` skips the check, as Reset to Defaults does.
-  - After a save, the page takes the values it sent as the loaded ones. Save and
-    Test Connection stay disabled while one runs, or a second click would be
-    refused because of the first.
+  - The check and the write share one read of each row, never the cache. A null
+    `loadedValue` skips the check, as Reset to Defaults does.
+  - After a save, the page takes the values it sent as the loaded ones. The
+    buttons of the tab that saves stay disabled until the save ends or times
+    out, or a second click would be refused because of the first.
   - A field the administrator did not change keeps showing the loaded value
-    until the page is reloaded, while Test Connection tests what is stored.
+    until the page is reloaded, while Test Connection tests the values the
+    tutor uses. A malformed row, which only SQL can leave, shows its default and
+    stays until the setting is changed or reset.
+  - **Overlapping AI settings saves (accepted risk):** two that change the same
+    setting can both pass the check. The later one then fails as an overlapping
+    lesson save does (above), with "Error saving configuration".
 - **Every user or rank write path a caller triggers must keep an active
   administrator** (activated, unbanned, rank holding every permission;
   `UserRepository.isActiveAdministrator`). A path that can remove one
@@ -1330,11 +1331,12 @@ Encrypted columns cannot use SQL `LIKE`. Equality lookups use a companion
   `AiConfigChangedEvent`, also on rollback, for readers outside the writing
   transaction. Do not drop the generation check or either eviction;
   `AiConfigCacheRaceTest` pins all three. Do not narrow the observer to
-  `AFTER_SUCCESS` either, although no test catches that while no fill inside a
-  transaction is cached: its eviction on rollback is the safeguard for when one
-  is. The settings page loads
-  its values through `AiConfigService.getEffectiveConfig()` off the UI thread;
-  that method stays non-transactional so its reads fill the cache.
+  `AFTER_SUCCESS` either: a refused stale save rolls back, and a row changed in
+  SQL would then stay cached at its old value and have every save of it refused
+  (`AiConfigStaleSaveTest`). For the same reason the event is fired before the
+  stale check. The settings page loads its values through
+  `AiConfigService.getEffectiveConfig()` off the UI thread; that method stays
+  non-transactional so its reads fill the cache.
 - **Host resolution:** the SSRF checks resolve hosts only through
   `HostResolver`; a test-scope `TestHostResolver` replaces it in every
   `@QuarkusTest`, so no test resolves a real host name; a class needing specific
