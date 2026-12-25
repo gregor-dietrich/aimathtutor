@@ -17,6 +17,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import de.vptr.aimathtutor.repository.AiConfigRepository;
 import io.quarkus.test.TestTransaction;
@@ -81,6 +83,17 @@ class AiConfigEffectiveConfigTest {
         assertEquals(defaults().get(AiConfigKeys.GOOGLE_TEMPERATURE), config.get(AiConfigKeys.GOOGLE_TEMPERATURE));
         assertEquals(defaults().get(AiConfigKeys.GOOGLE_MAX_TOKENS), config.get(AiConfigKeys.GOOGLE_MAX_TOKENS));
         assertEquals(defaults().get(AiConfigKeys.OLLAMA_TEMPERATURE), config.get(AiConfigKeys.OLLAMA_TEMPERATURE));
+    }
+
+    @ParameterizedTest
+    @CsvSource({ "1, true", "TRUE, true", "' True ', true", "0, false", "FALSE, false", "maybe, true" })
+    @DisplayName("The tutor switch is returned as true or false however it is spelled, else its default")
+    @TestTransaction
+    void tutorSwitchIsNormalised(final String stored, final String expected) {
+        setStoredValue(this.aiConfigRepository, AiConfigKeys.AI_TUTOR_ENABLED, stored);
+        this.entityManager.flush();
+
+        assertEquals(expected, this.aiConfigService.getEffectiveConfig().get(AiConfigKeys.AI_TUTOR_ENABLED));
     }
 
     @Test
