@@ -42,6 +42,7 @@ import de.vptr.aimathtutor.service.ai.AiTutorService;
 import de.vptr.aimathtutor.service.security.AuthService;
 import de.vptr.aimathtutor.util.AiChatUtil;
 import de.vptr.aimathtutor.util.AppConstants;
+import de.vptr.aimathtutor.util.AppStyles;
 import de.vptr.aimathtutor.util.GraspableEventFactory;
 import de.vptr.aimathtutor.util.GraspableMathConnector;
 import de.vptr.aimathtutor.util.LogUtil;
@@ -125,6 +126,7 @@ public class MathWorkspaceView extends HorizontalLayout implements BeforeEnterOb
         this.setSpacing(false);
         this.setPadding(false);
         this.setAlignItems(Alignment.STRETCH);
+        this.addClassName(AppStyles.CHAT_BELOW);
 
         // Generate session ID
         this.sessionId = "session-" + System.currentTimeMillis();
@@ -146,6 +148,7 @@ public class MathWorkspaceView extends HorizontalLayout implements BeforeEnterOb
         // Controls
         final var controls = new HorizontalLayout();
         controls.setSpacing(true);
+        controls.setWrap(true);
 
         final var generateProblemButton = new Button("Generate New Problem", e -> this.showProblemCategoryDialog());
         generateProblemButton.addThemeVariants(ButtonVariant.PRIMARY);

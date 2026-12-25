@@ -140,6 +140,7 @@ public class UserSettingsView extends VerticalLayout implements BeforeEnterObser
 
         final var content = new VerticalLayout();
         content.setWidth("800px");
+        content.setMaxWidth("100%");
         content.setSpacing(true);
         content.setPadding(false);
 

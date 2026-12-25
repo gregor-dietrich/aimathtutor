@@ -52,6 +52,9 @@ public final class AppStyles {
     /** Chat bubble of system notices. */
     public static final String CHAT_BUBBLE_SYSTEM = "chat-bubble-system";
 
+    /** Page with the tutor chat beside it; on a narrow window, the chat goes below. */
+    public static final String CHAT_BELOW = "chat-below";
+
     /** Bordered box of a dashboard list. */
     public static final String LIST_CARD = "list-card";
 

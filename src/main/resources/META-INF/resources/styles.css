@@ -166,6 +166,30 @@ html[data-color-scheme="dark"] {
     }
 }
 
+/*
+   Page with the tutor chat (AiChatPanel) beside it. The chat takes 30% of the width, so its input shrinks to leave room
+   for the Send button. On a window too narrow for both, such as a phone's, the chat, which must be the last child, goes
+   below the page. The panel's size and position are inline styles, hence !important.
+*/
+.chat-below vaadin-text-field {
+    min-width: 0;
+}
+
+@media (max-width: 768px) {
+    .chat-below {
+        flex-direction: column;
+    }
+
+    .chat-below > * {
+        width: 100% !important;
+    }
+
+    .chat-below > :last-child {
+        position: static !important;
+        height: 70vh !important;
+    }
+}
+
 /* Page heading of an admin view. */
 .page-title {
     margin-top: 0;
