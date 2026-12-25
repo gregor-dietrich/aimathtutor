@@ -212,10 +212,14 @@ public class MathWorkspaceView extends HorizontalLayout implements BeforeEnterOb
     /**
      * Called from JavaScript when a math action occurs. This is the bridge between Graspable Math events and our
      * backend.
+     *
+     * @param canComplete
+     *            whether the step is on a loaded equation, or a copy or case of one, so that it may complete the
+     *            problem
      */
     @ClientCallable
     public void onMathAction(@Nullable final String eventType, @Nullable final String expressionBefore,
-            @Nullable final String expressionAfter) {
+            @Nullable final String expressionAfter, final boolean canComplete) {
         LOG.debugf("Math action: type=%s, before=%s, after=%s",
                 LogUtil.safe(StoredTextUtil.cut(eventType, AppConstants.AI_INPUT_MAX_LENGTH)),
                 LogUtil.safe(StoredTextUtil.cut(expressionBefore, AppConstants.AI_INPUT_MAX_LENGTH)),
@@ -239,7 +243,9 @@ public class MathWorkspaceView extends HorizontalLayout implements BeforeEnterOb
             return;
         }
 
-        this.completeIfSolved(event);
+        if (canComplete) {
+            this.completeIfSolved(event);
+        }
         this.requestAiFeedback(event, userId);
     }
 

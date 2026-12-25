@@ -128,7 +128,7 @@ class GraspableMathServiceTest {
     }
 
     private void assertWritesRefused(final String sessionId, final GraspableEventDto event) {
-        for (final Executable write : new Executable[] { () -> this.graspableMathService.processEvent(event),
+        for (final Executable write : new Executable[] { () -> this.graspableMathService.processEvent(event, true),
                 () -> this.graspableMathService.recordHintUsed(sessionId),
                 () -> this.graspableMathService.markSessionComplete(sessionId) }) {
             assertEquals(AppConstants.SESSION_ENDED_MESSAGE,
@@ -143,7 +143,7 @@ class GraspableMathServiceTest {
         final var event = new GraspableEventDto();
         event.sessionId = "not-a-session";
         assertTrue(TestLogCapture
-                .infoOrAbove(GraspableMathService.class, () -> this.graspableMathService.processEvent(event))
+                .infoOrAbove(GraspableMathService.class, () -> this.graspableMathService.processEvent(event, true))
                 .isEmpty());
         this.graspableMathService.recordHintUsed("not-a-session");
         this.graspableMathService.markSessionComplete("not-a-session");
@@ -171,11 +171,30 @@ class GraspableMathServiceTest {
         event.expressionAfter = "5x";
         event.correct = true;
 
-        this.graspableMathService.processEvent(event);
+        this.graspableMathService.processEvent(event, true);
 
         final var session = this.studentSessionRepository.findBySessionId(sessionId);
         assertEquals(1, session.actionsCount);
         assertEquals(1, session.correctActions);
+        assertEquals("5x", session.finalExpression);
+    }
+
+    @Test
+    @DisplayName("Should count a step that cannot complete the problem, but keep the final expression")
+    @TestTransaction
+    void shouldKeepFinalExpressionOnStepThatCannotComplete() {
+        final String sessionId = this.graspableMathService.createSession(this.createExercise());
+        final var event = new GraspableEventDto();
+        event.sessionId = sessionId;
+        event.eventType = "simplify";
+        event.expressionAfter = "5x";
+        this.graspableMathService.processEvent(event, true);
+        event.expressionAfter = "y=3";
+
+        this.graspableMathService.processEvent(event, false);
+
+        final var session = Objects.requireNonNull(this.studentSessionRepository.findBySessionId(sessionId));
+        assertEquals(2, session.actionsCount);
         assertEquals("5x", session.finalExpression);
     }
 
@@ -190,7 +209,7 @@ class GraspableMathServiceTest {
         final var whole = "x".repeat(AppConstants.AI_INPUT_MAX_LENGTH + 1);
         event.expressionAfter = whole;
 
-        this.graspableMathService.processEvent(event);
+        this.graspableMathService.processEvent(event, true);
 
         final var session = Objects.requireNonNull(this.studentSessionRepository.findBySessionId(sessionId));
         assertEquals("x".repeat(AppConstants.AI_INPUT_MAX_LENGTH) + "...[truncated]", session.finalExpression);
@@ -208,7 +227,7 @@ class GraspableMathServiceTest {
         event.expressionAfter = "a\0b";
 
         assertEquals(AppConstants.NUL_CHARACTER_MESSAGE,
-                assertThrows(ValidationException.class, () -> this.graspableMathService.processEvent(event))
+                assertThrows(ValidationException.class, () -> this.graspableMathService.processEvent(event, true))
                         .getMessage());
 
         final var session = Objects.requireNonNull(this.studentSessionRepository.findBySessionId(sessionId));
@@ -227,7 +246,7 @@ class GraspableMathServiceTest {
             event.sessionId = sessionId;
             event.eventType = "simplify";
             event.correct = i < 3;
-            this.graspableMathService.processEvent(event);
+            this.graspableMathService.processEvent(event, true);
         }
 
         final var session = this.studentSessionRepository.findBySessionId(sessionId);
