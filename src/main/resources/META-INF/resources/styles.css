@@ -228,8 +228,9 @@ html.gm-dark-theme #graspable-canvas .gm-styles {
 }
 
 /*
-   The colours js/graspable-math-init.js gives the library as defaults for equations: the library's own, light and dark.
-   On <html>, because the library also draws equations outside #graspable-canvas.
+   The colours js/graspable-math-init.js gives the library as defaults for equations and texts: the library's own, light
+   and dark, also for the boxes its dark theme leaves white. On <html>, because the library also draws equations outside
+   #graspable-canvas.
 */
 html {
     --gm-equation-ink: #333;
@@ -329,6 +330,11 @@ html.gm-dark-theme #graspable-canvas .gm-btn-help:hover {
     background-color: #4a4a4a !important;
 }
 
+/* A text on the canvas takes the page's colour, which is dark again after a switch back to light */
+html.gm-dark-theme #graspable-canvas [contenteditable] {
+    color: var(--gm-equation-ink);
+}
+
 /* The "draw" tool always draws in black */
 html.gm-dark-theme #graspable-canvas path[style*="stroke: black"] {
     stroke: var(--gm-equation-ink) !important;
@@ -348,6 +354,17 @@ html.gm-dark-theme .gm-help .block {
 
 html.gm-dark-theme .gm-help .block:nth-child(even) {
     background-color: #323232 !important;
+}
+
+/* The other dialogs, such as the settings: white boxes in the library CSS, with text in the page's light colour */
+html.gm-dark-theme #gm-modal-container .modal-content {
+    background-color: #2a2a2a;
+    color: #e0e0e0;
+}
+
+html.gm-dark-theme #gm-modal-container .modal-content :is([style*="color: black"], .close, .close span) {
+    color: inherit !important;
+    opacity: 1;
 }
 
 /* Only the dialog box: #gm-help-modal and .modal-dialog are the full-page wrapper, so painting them would
