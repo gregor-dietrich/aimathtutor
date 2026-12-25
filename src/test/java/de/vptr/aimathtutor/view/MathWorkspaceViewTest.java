@@ -12,6 +12,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Spy;
 
 import com.vaadin.flow.component.AttachEvent;
+import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.router.BeforeEnterEvent;
 
 import de.vptr.aimathtutor.dto.GraspableEventDto;
@@ -23,6 +24,11 @@ class MathWorkspaceViewTest extends AbstractWorkspaceViewTest {
     @Spy
     @InjectMocks
     private MathWorkspaceView view;
+
+    @Override
+    HorizontalLayout view() {
+        return this.view;
+    }
 
     @Override
     void open() {

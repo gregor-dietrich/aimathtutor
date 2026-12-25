@@ -168,25 +168,40 @@ html[data-color-scheme="dark"] {
 
 /*
    Page with the tutor chat (AiChatPanel) beside it. The chat takes 30% of the width, so its input shrinks to leave room
-   for the Send button. On a window too narrow for both, such as a phone's, the chat, which must be the last child, goes
-   below the page. The panel's size and position are inline styles, hence !important.
+   for the Send button. It ends at the window's lower edge (AiChatPanel sets --chat-top, where the page starts), and once
+   the page is scrolled, higher by the top bar's height. The chat must be the second child: on a window too narrow for
+   both, such as a phone's, it goes below the page's first part and above an optional third child, which is otherwise
+   below the first.
 */
-.chat-below vaadin-text-field {
+.chat-below {
+    display: grid;
+    grid-template: auto 1fr / 70% 30%;
+}
+
+.chat-panel {
+    position: sticky;
+    top: 0;
+    grid-area: 1 / 2 / span 2;
+    height: calc(100dvh - var(--chat-top, 0px));
+}
+
+.chat-panel vaadin-text-field {
     min-width: 0;
 }
 
 @media (max-width: 768px) {
     .chat-below {
-        flex-direction: column;
+        grid-template: none / 100%;
     }
 
-    .chat-below > * {
-        width: 100% !important;
+    .chat-panel {
+        position: static;
+        grid-area: auto;
+        height: 70vh;
     }
 
-    .chat-below > :last-child {
-        position: static !important;
-        height: 70vh !important;
+    .chat-panel + * {
+        margin-top: var(--vaadin-gap-m);
     }
 }
 

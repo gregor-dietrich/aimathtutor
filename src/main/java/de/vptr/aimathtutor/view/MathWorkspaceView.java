@@ -131,12 +131,10 @@ public class MathWorkspaceView extends HorizontalLayout implements BeforeEnterOb
         // Generate session ID
         this.sessionId = "session-" + System.currentTimeMillis();
 
-        // Left side: Graspable Math workspace (70%)
+        // Left side: Graspable Math workspace
         final var leftPanel = new VerticalLayout();
-        leftPanel.setWidthFull();
         leftPanel.setSpacing(true);
         leftPanel.setPadding(true);
-        leftPanel.getStyle().set("width", "70%");
 
         // Header
         final var header = new H2("Graspable Math Workspace");
@@ -160,7 +158,7 @@ public class MathWorkspaceView extends HorizontalLayout implements BeforeEnterOb
         controls.add(generateProblemButton, customProblemButton, resetButton);
         leftPanel.add(header, this.graspableCanvas, controls);
 
-        // Right side: AI Chat panel with built-in styling (30%)
+        // Right side: AI Chat panel
         final var avatars = AiChatUtil.getAvatars(this.authService.getCurrentUserEntity());
         this.chatPanel = new AiChatPanel(this::handleUserQuestion, avatars.userAvatar(), avatars.tutorAvatar());
 

@@ -1,6 +1,8 @@
 package de.vptr.aimathtutor.view;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
@@ -26,21 +28,23 @@ import org.mockito.MockitoAnnotations;
 
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.UI;
+import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.page.Page;
 import com.vaadin.flow.server.Command;
 
+import de.vptr.aimathtutor.component.layout.AiChatPanel;
 import de.vptr.aimathtutor.dto.GraspableEventDto;
 import de.vptr.aimathtutor.entity.UserEntity;
 import de.vptr.aimathtutor.service.GraspableMathService;
 import de.vptr.aimathtutor.service.ai.AiTutorService;
 import de.vptr.aimathtutor.service.security.AuthService;
 import de.vptr.aimathtutor.util.AppConstants;
+import de.vptr.aimathtutor.util.AppStyles;
 import de.vptr.aimathtutor.util.NotificationUtil;
 
 /**
- * What the views with a math canvas share: only a step the canvas says may complete the problem does so. A subclass
- * declares its view with {@code @Spy} and {@code @InjectMocks} and opens it with a problem whose target is
- * {@link #TARGET}.
+ * What the views with a math canvas share. A subclass declares its view with {@code @Spy} and {@code @InjectMocks} and
+ * opens it with a problem whose target is {@link #TARGET}.
  */
 abstract class AbstractWorkspaceViewTest {
 
@@ -61,6 +65,9 @@ abstract class AbstractWorkspaceViewTest {
 
     private AutoCloseable mocks;
     private MockedStatic<NotificationUtil> notifications;
+
+    /** The view under test. */
+    abstract HorizontalLayout view();
 
     /** Opens the view with a problem on its canvas. */
     abstract void open();
@@ -142,6 +149,16 @@ abstract class AbstractWorkspaceViewTest {
         this.step(true);
 
         this.assertSteps(true);
+    }
+
+    @Test
+    @DisplayName("the chat is the page's second child, where the stylesheet expects it")
+    void testLayout_chatIsSecondChild() {
+        this.open();
+
+        assertTrue(this.view().hasClassName(AppStyles.CHAT_BELOW));
+        final var chat = assertInstanceOf(AiChatPanel.class, this.view().getComponentAt(1));
+        assertTrue(chat.hasClassName(AppStyles.CHAT_PANEL));
     }
 
     /** Asserts which of the steps completed the problem, and that each of them was sent for feedback. */
