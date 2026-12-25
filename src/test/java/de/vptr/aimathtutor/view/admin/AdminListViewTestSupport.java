@@ -93,7 +93,7 @@ abstract class AdminListViewTestSupport {
             try {
                 result = supplier.get();
             } catch (final ValidationException refusal) {
-                // A service's refusal runs the failure callback; anything else fails the test
+                // A refusal by ValidationException runs the failure callback; anything else fails the test
                 if (invocation.getArguments()[3] instanceof final Runnable onError) {
                     onError.run();
                     return null;

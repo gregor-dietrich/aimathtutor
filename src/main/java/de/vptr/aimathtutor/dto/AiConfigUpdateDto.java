@@ -11,7 +11,7 @@ public class AiConfigUpdateDto {
 
     public String configValue;
 
-    /** The value the caller loaded: the save is refused if the stored one differs. Null skips the check. */
+    /** The value the settings page showed when it loaded the setting. Null skips the stale check. */
     @Nullable
     public String loadedValue;
 

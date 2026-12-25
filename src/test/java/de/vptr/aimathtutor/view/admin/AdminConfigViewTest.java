@@ -1,7 +1,6 @@
 package de.vptr.aimathtutor.view.admin;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.doThrow;
@@ -223,7 +222,7 @@ class AdminConfigViewTest extends AdminListViewTestSupport {
         verify(this.providerTestService).testGoogle(CREDENTIALS);
         verify(this.aiConfigService, never()).updateMultipleConfigs(anyList(), any());
         this.notifications.verify(() -> NotificationUtil.showSuccess("reached"));
-        assertTrue(ComponentTrees.descendants(this.view, Button.class).allMatch(Button::isEnabled));
+        assertEquals(List.of(true, true, true), this.buttonsEnabled());
     }
 
     @Test

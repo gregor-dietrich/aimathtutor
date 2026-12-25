@@ -199,8 +199,14 @@ class AiConfigStaleSaveTest {
         final var updates = List.of(new AiConfigUpdateDto(MODEL_KEY, MINE, LOADED));
 
         // Not a refusal: the flush of the outdated row fails the commit, which the caller gets as an unexpected error
-        final var failure = assertThrows(RuntimeException.class,
-                () -> this.aiConfigService.persistMultipleConfigUpdates(updates, this.credentials));
+        final RuntimeException failure;
+        try {
+            failure = assertThrows(RuntimeException.class,
+                    () -> this.aiConfigService.persistMultipleConfigUpdates(updates, this.credentials));
+        } finally {
+            // The clean-up reads through the stub, which must not write the row again
+            overtaken.set(true);
+        }
 
         // The version check: with a write in between that leaves the version alone, the commit succeeds
         final var rollback = assertInstanceOf(RollbackException.class, failure.getCause());
@@ -229,6 +235,8 @@ class AiConfigStaleSaveTest {
 
             assertEquals(THEIRS, this.stored(MODEL_KEY));
         } finally {
+            // The clean-up reads through the stub, which must not insert the row again
+            inserted.set(true);
             deleteCommittedKey(this.aiConfigRepository, this.entityManager, MODEL_KEY);
             this.renameKey(PARKED_KEY, MODEL_KEY);
         }

@@ -418,7 +418,7 @@ public class AiConfigService {
     }
 
     /**
-     * Refuses the save if the stored value of an update's setting is no longer the one its caller loaded.
+     * Refuses the save if a stored row no longer yields the value its update's caller loaded.
      *
      * @param rows
      *            the stored rows by key, never the cached values, which may be from before another write

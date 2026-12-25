@@ -1036,11 +1036,12 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
     out, or a second click would be refused because of the first.
   - A field the administrator did not change keeps showing the loaded value
     until the page is reloaded, while Test Connection tests the values the
-    tutor uses. A malformed row, which only SQL can leave, shows its default and
-    stays until the setting is changed or reset.
+    tutor uses. A malformed row shows its default and stays until the setting is
+    changed or reset.
   - **Overlapping AI settings saves (accepted risk):** two that change the same
     setting can both pass the check. The later one then fails as an overlapping
-    lesson save does (above), with "Error saving configuration".
+    lesson save does (above), with "Error saving configuration". Reopen it if
+    administrators report that message.
 - **Every user or rank write path a caller triggers must keep an active
   administrator** (activated, unbanned, rank holding every permission;
   `UserRepository.isActiveAdministrator`). A path that can remove one
