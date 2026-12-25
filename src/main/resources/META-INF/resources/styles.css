@@ -228,14 +228,25 @@ html.gm-dark-theme #graspable-canvas .gm-styles {
 }
 
 /*
-   Dark values of the colours js/graspable-math-init.js gives the library as defaults for equations, taken from the
-   library's own dark theme. On <html>, because the library also draws equations outside #graspable-canvas.
+   The colours js/graspable-math-init.js gives the library as defaults for equations: the library's own, light and dark.
+   On <html>, because the library also draws equations outside #graspable-canvas.
 */
+html {
+    --gm-equation-ink: #333;
+    --gm-equation-shadow: #bbb;
+    --gm-equation-box: rgb(255 255 255 / .9);
+    --gm-equation-box-dragged: rgb(255 255 255 / .9);
+    --gm-equation-handle: white;
+    --gm-equation-handle-border: #ddd;
+}
+
 html.gm-dark-theme {
-    --gm-dark-ink: #e2e2e2;
-    --gm-dark-paper: var(--design-canvas-d);
-    --gm-dark-lifted: #444;
-    --gm-dark-border: rgb(255 255 255 / .6);
+    --gm-equation-ink: #e2e2e2;
+    --gm-equation-shadow: #666;
+    --gm-equation-box: var(--design-canvas-d);
+    --gm-equation-box-dragged: #444;
+    --gm-equation-handle: var(--design-canvas-d);
+    --gm-equation-handle-border: rgb(255 255 255 / .6);
 }
 
 /*
@@ -316,6 +327,17 @@ html.gm-dark-theme #graspable-canvas .gm-btn-help {
 
 html.gm-dark-theme #graspable-canvas .gm-btn-help:hover {
     background-color: #4a4a4a !important;
+}
+
+/* The "draw" tool always draws in black */
+html.gm-dark-theme #graspable-canvas path[style*="stroke: black"] {
+    stroke: var(--gm-equation-ink) !important;
+}
+
+/* The insert menu's icons: GM takes its light ones only for a canvas created in dark mode */
+html.gm-dark-theme #graspable-canvas img[src*="/menu-icons/"]:not([src$="-dark.png"]) {
+    filter: invert(1);
+    opacity: .87 !important;
 }
 
 /* GM help modal content has hardcoded white backgrounds in the library CSS */

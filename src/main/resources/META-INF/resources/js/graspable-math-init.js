@@ -179,31 +179,36 @@ function initializeCanvas() {
 }
 
 // The library copies its default colours into each equation it creates, so its dark theme does not reach an equation
-// that is already on the canvas. As variables, the colours follow the class the library sets for its dark theme:
-// styles.css gives them their dark values, and the fallbacks are the library's light ones. The boxes of the "arrange"
-// tool are here because the library's dark theme leaves them white. "selection_color" has to stay a plain colour: the
-// library calculates with it.
-// Read from gmath 3.5.16: check all of this again when the version changes.
+// that is already on the canvas. As variables, the colours follow the class the library sets for its dark theme;
+// styles.css has their values. The boxes of the "arrange" tool and those of a text are here because the library's dark
+// theme leaves them white. "selection_color" has to stay a plain colour: the library calculates with it.
+// The library animates the ink by counting the digits in its value up or down, so never write a digit there: a fallback
+// such as "var(--name, #333)" would be broken during every animation.
 function useThemeVariables() {
-    var ink = { color: "var(--gm-dark-ink, #333)" };
-    var box = function (paper, shadow) {
-        return { "background-color": "var(" + paper + ", rgba(255, 255, 255, 0.9))", "box-shadow": shadow };
+    var ink = { color: "var(--gm-equation-ink)", shadow_node_color: "var(--gm-equation-shadow)" };
+    var box = function (color, shadow) {
+        return { "background-color": "var(" + color + ")", "box-shadow": shadow };
     };
     var low = "0 3px 6px rgba(0, 0, 0, 0.23)";
     var high = "0 10px 20px rgba(0, 0, 0, 0.19), 0 6px 6px rgba(0, 0, 0, 0.23)";
 
+    var boxes = {
+        bg_edit_active_style: box("--gm-equation-box", "none"),
+        bg_edit_dragging_style: box("--gm-equation-box-dragged", low),
+        bg_arrange_style: box("--gm-equation-box", low),
+        bg_arrange_active_style: box("--gm-equation-box", high),
+        bg_arrange_dragging_style: box("--gm-equation-box-dragged", high),
+    };
+
     window.gmath.SettingsType.get("AlgebraView").defaults.setAll(ink);
+    window.gmath.SettingsType.get("TextBox").defaults.setAll(boxes);
     window.gmath.SettingsType.get("Derivation").defaults.setAll({
         ...ink,
-        row_background_color: "var(--gm-dark-paper, white)",
-        bg_edit_active_style: box("--gm-dark-paper", "none"),
-        bg_edit_dragging_style: box("--gm-dark-lifted", low),
-        bg_arrange_style: box("--gm-dark-paper", low),
-        bg_arrange_active_style: box("--gm-dark-paper", high),
-        bg_arrange_dragging_style: box("--gm-dark-lifted", high),
+        ...boxes,
+        row_background_color: "var(--gm-equation-handle)",
         handle_styles: {
-            background: "var(--gm-dark-paper, white)",
-            "border-color": "var(--gm-dark-border, #ddd)",
+            background: "var(--gm-equation-handle)",
+            "border-color": "var(--gm-equation-handle-border)",
             "border-width": "2px",
         },
     });

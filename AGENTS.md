@@ -878,8 +878,11 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
     light ink would stand on the light page (measured: barely visible).
   - So do an equation's colours: gmath copies its defaults into each equation,
     and its dark theme does not reach one already on the canvas. The script
-    therefore makes the defaults `--gm-dark-*` variables (`useThemeVariables`),
-    which `styles.css` sets.
+    therefore makes the defaults `--gm-equation-*` variables
+    (`useThemeVariables`), which `styles.css` sets for light and dark. gmath
+    animates the ink by counting the digits in its value up or down, so the
+    script names only the variable: with a fallback colour beside it, fraction
+    bars vanished during every animation on a light page (measured).
 - **Never load Lumo and Aura together.** `styles.css`'s `--app-*` tokens
   resolve as `var(--lumo-…, <aura>)`, so with both loaded they silently take
   Lumo's values. The base theme changes only between page loads.
