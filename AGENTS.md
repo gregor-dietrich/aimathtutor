@@ -951,7 +951,9 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
   so an admin dialog sends the version it loaded (`toUserDto()`,
   `toUserRankDto()`, `toLessonDto()`, `toExerciseDto()`; the lesson dialog also
   copies it to the entity it saves), and adopts a returned version only from a
-  write that sent it. A user's own settings (design, colour mode, avatars) carry
+  write that sent it and changed nothing the row shows: a row with its old
+  values and the new version would pass the check and undo the write. A user's
+  own settings (design, colour mode, avatars) carry
   `@OptimisticLock(excluded = true)` so they never make an admin's edit stale;
   a new self-service column gets it too, an admin-visible one never.
   `@DynamicUpdate` on `UserEntity` keeps a write from rewriting columns it did
