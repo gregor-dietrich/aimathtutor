@@ -340,9 +340,9 @@ public class AiConfigService {
      * transaction of its own ({@code SUPPORTS}): the URL validation's DNS resolution must not hold a connection. Inside
      * a caller's transaction it runs in that one, and any exception it throws marks it for rollback.
      * <p>
-     * An update with a {@code loadedValue} is stale when that differs from what {@link #getEffectiveConfig} would now
-     * show for the stored row, read in the write's transaction. One stale update refuses the whole save. Such an update
-     * needs a key with a built-in default.
+     * An update with a {@code loadedValue} is stale when what {@link #getEffectiveConfig} would now show for the stored
+     * row, read in the write's transaction, is neither that value nor the new one. One stale update refuses the whole
+     * save. Such an update needs a key with a built-in default.
      *
      * @param updates
      *            a list of {@link AiConfigUpdateDto} objects containing key-value pairs
@@ -418,7 +418,8 @@ public class AiConfigService {
     }
 
     /**
-     * Refuses the save if a stored row no longer yields the value its update's caller loaded.
+     * Refuses the save if a stored row yields neither the value its update's caller loaded nor the new one. Writing the
+     * value that is already stored undoes nothing, as when a save that timed out went through and is tried again.
      *
      * @param rows
      *            the stored rows by key, never the cached values, which may be from before another write
@@ -437,8 +438,11 @@ public class AiConfigService {
     }
 
     private static boolean isStale(final AiConfigUpdateDto update, @Nullable final AiConfigEntity row) {
-        final var loaded = update.loadedValue;
-        return loaded != null && !loaded.equals(effectiveValue(update.configKey, row == null ? null : row.configValue));
+        if (update.loadedValue == null) {
+            return false;
+        }
+        final var current = effectiveValue(update.configKey, row == null ? null : row.configValue);
+        return !current.equals(update.loadedValue) && !current.equals(update.configValue);
     }
 
     /**

@@ -261,7 +261,7 @@ public class AdminConfigView extends AbstractAdminView {
             openaiSection.setEnabled(enabled);
             ollamaSection.setEnabled(enabled);
             // Reset is disabled only while a save, test or reset runs. A second save meanwhile would still send the
-            // values loaded before the first one, and be refused as if somebody else had changed them.
+            // values loaded before the first one: it could overlap that one and fail, or be refused as stale.
             final boolean idle = resetBtn.isEnabled();
             saveBtn.setEnabled(idle);
             testBtn.setEnabled(idle && enabled && p != null && !"mock".equals(p));

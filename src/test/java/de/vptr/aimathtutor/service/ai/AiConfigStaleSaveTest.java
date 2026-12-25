@@ -148,6 +148,30 @@ class AiConfigStaleSaveTest {
     }
 
     @Test
+    @DisplayName("A setting that already holds the new value does not refuse the save")
+    void alreadyStoredValueIsAccepted() {
+        this.commit(MODEL_KEY, MINE);
+        this.commit(OTHER_KEY, LOADED);
+
+        this.save(new AiConfigUpdateDto(MODEL_KEY, MINE, LOADED), new AiConfigUpdateDto(OTHER_KEY, MINE, LOADED));
+
+        assertEquals(MINE, this.stored(MODEL_KEY));
+        assertEquals(MINE, this.stored(OTHER_KEY));
+    }
+
+    @Test
+    @DisplayName("A setting that already holds the new value does not let a stale one through, and is not named")
+    void alreadyStoredValueExcusesNoStaleOne() {
+        this.commit(MODEL_KEY, MINE);
+        this.commit(OTHER_KEY, THEIRS);
+
+        this.assertRefused("'openai.model'", new AiConfigUpdateDto(MODEL_KEY, MINE, LOADED),
+                new AiConfigUpdateDto(OTHER_KEY, MINE, LOADED));
+
+        assertEquals(THEIRS, this.stored(OTHER_KEY));
+    }
+
+    @Test
     @DisplayName("The default loaded for a missing row is not stale")
     @TestTransaction
     void defaultOfMissingRowIsNotStale() {

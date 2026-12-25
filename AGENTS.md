@@ -1023,7 +1023,9 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
   settings whose form value differs from the loaded one, of the providers only
   the selected one's, each with that loaded value
   (`AiConfigUpdateDto.loadedValue`). `AiConfigService` refuses the whole save,
-  naming the keys, when the stored row no longer yields that value.
+  naming the keys, when a stored row yields neither that value nor the new one.
+  Writing a value that is already stored undoes nothing, for example when a save
+  that timed out went through and is tried again.
   - Both sides compare what the page shows: `getEffectiveConfig()` and the check
     share `effectiveValue`, which replaces a malformed number by its default and
     turns every spelling of the tutor switch into `true` or `false`.
@@ -1033,7 +1035,8 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
     `loadedValue` skips the check, as Reset to Defaults does.
   - After a save, the page takes the values it sent as the loaded ones. The
     buttons of the tab that saves stay disabled until the save ends or times
-    out, or a second click would be refused because of the first.
+    out: a second save meanwhile would still carry the values from before the
+    first, so it could overlap that one and fail, or be refused.
   - A field the administrator did not change keeps showing the loaded value
     until the page is reloaded, while Test Connection tests the values the
     tutor uses. A malformed row shows its default and stays until the setting is
