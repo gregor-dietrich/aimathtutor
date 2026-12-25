@@ -75,17 +75,18 @@ public class LessonService {
 
     /**
      * Completely replaces an existing lesson (PUT semantics). Updates name and parent relationship, validates parent
-     * exists, and prevents circular references.
+     * exists, and prevents circular references. A non-null {@code lesson.version} must equal the stored one, otherwise
+     * the update is refused as stale; null skips the check.
      *
      * @param lesson
      *            the lesson entity with replacement details (must have its public ID set); its parent, if any, is
-     *            identified by its public ID
+     *            identified by its public ID, and its version is the one the caller loaded
      * @return the updated {@link LessonViewDto}
      * @throws ValidationException
      *             if name is missing, displays as blank, holds U+0000 or is longer than
      *             {@value AppConstants#LESSON_NAME_MAX_LENGTH} characters, the lesson is not found, a parent is given
      *             without a public ID, with one no lesson has, or that is the lesson itself or one of its descendants,
-     *             or the session has ended
+     *             the lesson's version is stale, or the session has ended
      * @throws PermissionDeniedException
      *             if the caller may not edit lessons
      */
@@ -94,6 +95,7 @@ public class LessonService {
         this.permissionService.requireLessonEdit();
 
         final var existingLesson = this.requireLessonFound(lesson.publicId);
+        existingLesson.requireVersion(lesson.version);
 
         // Validate name is provided for complete replacement (PUT)
         StoredTextUtil.requireStorableName(lesson.name, "Name is required for updating a lesson",
@@ -107,6 +109,8 @@ public class LessonService {
                 this.lessonRepository.findByPublicId(lesson.parent.publicId).orElse(null), existingLesson);
 
         this.lessonRepository.persist(existingLesson);
+        // @Version advances at flush: flush so the returned DTO carries the new version
+        this.lessonRepository.flush();
         return new LessonViewDto(existingLesson);
     }
 

@@ -27,6 +27,7 @@ import com.vaadin.flow.component.textfield.TextField;
 import de.vptr.aimathtutor.component.button.ManageUsersButton;
 import de.vptr.aimathtutor.component.dialog.FormDialog;
 import de.vptr.aimathtutor.component.layout.ComponentTrees;
+import de.vptr.aimathtutor.dto.UserGroupDto;
 import de.vptr.aimathtutor.dto.UserGroupFilter;
 import de.vptr.aimathtutor.dto.UserGroupViewDto;
 import de.vptr.aimathtutor.dto.UserViewDto;
@@ -131,6 +132,20 @@ class AdminUserGroupsViewTest extends AbstractAdminListViewTest {
         final var members = ComponentTrees.descendants(content.getValue(), Grid.class).findFirst().orElseThrow();
         assertEquals(0, members.getListDataView().getItemCount());
         assertEquals(1, this.asked.size(), "the member counts of the groups");
+    }
+
+    @Test
+    @DisplayName("a save sends the version that was loaded, so that a stale one is refused")
+    void testSave_loadedVersion() {
+        final var row = group("edited");
+        row.name = "Name";
+        row.version = 7L;
+
+        clickByText(this.editDialog(() -> row), "Save");
+
+        final var saved = ArgumentCaptor.forClass(UserGroupDto.class);
+        verify(this.groupService).updateGroup(eq("edited"), saved.capture());
+        assertEquals(7L, saved.getValue().version);
     }
 
     @Test

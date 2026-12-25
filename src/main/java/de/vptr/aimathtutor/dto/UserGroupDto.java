@@ -13,4 +13,10 @@ public class UserGroupDto {
     @NotBlank(message = "Name is required")
     @Nullable
     public String name;
+
+    /**
+     * The version the caller loaded; a write is refused when the stored version differs. Null skips the check.
+     */
+    @Nullable
+    public Long version;
 }

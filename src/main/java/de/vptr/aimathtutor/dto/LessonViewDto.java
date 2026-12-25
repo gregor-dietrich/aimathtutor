@@ -22,6 +22,8 @@ public class LessonViewDto {
     public int childrenCount;
     public int exercisesCount;
     public List<String> childrenPublicIds;
+    @Nullable
+    public Long version;
 
     /**
      * Constructs a LessonViewDto from a lesson entity.
@@ -32,6 +34,7 @@ public class LessonViewDto {
     public LessonViewDto(final LessonEntity entity) {
         this.publicId = entity.publicId;
         this.name = entity.name;
+        this.version = entity.version;
         this.isRootLesson = entity.isRootLesson();
 
         if (entity.parent != null) {
@@ -75,6 +78,7 @@ public class LessonViewDto {
         dto.publicId = this.publicId;
         dto.name = this.name;
         dto.parentPublicId = this.parentPublicId;
+        dto.version = this.version;
         if (this.parentPublicId != null) {
             dto.parent = new LessonDto.ParentField(this.parentPublicId);
         }

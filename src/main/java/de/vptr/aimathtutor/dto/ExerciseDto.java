@@ -75,4 +75,10 @@ public class ExerciseDto {
     @Size(max = AppConstants.EXERCISE_HINTS_MAX_LENGTH, message = "Hints must not exceed {max} characters")
     @Nullable
     public String graspableHints;
+
+    /**
+     * The version the caller loaded; a write is refused when the stored version differs. Null skips the check.
+     */
+    @Nullable
+    public Long version;
 }

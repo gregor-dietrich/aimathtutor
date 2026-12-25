@@ -31,6 +31,8 @@ public class ExerciseViewDto {
     public LocalDateTime created;
     @Nullable
     public LocalDateTime lastEdit;
+    @Nullable
+    public Long version;
 
     // Completion tracking for current user
     @Nullable
@@ -64,6 +66,7 @@ public class ExerciseViewDto {
         this.commentable = entity.commentable;
         this.created = entity.created;
         this.lastEdit = entity.lastEdit;
+        this.version = entity.version;
 
         // Graspable Math fields
         this.graspableEnabled = entity.graspableEnabled;
@@ -84,6 +87,7 @@ public class ExerciseViewDto {
         dto.lessonPublicId = this.lessonPublicId;
         dto.published = this.published;
         dto.commentable = this.commentable;
+        dto.version = this.version;
 
         // Graspable Math fields
         dto.graspableEnabled = this.graspableEnabled;

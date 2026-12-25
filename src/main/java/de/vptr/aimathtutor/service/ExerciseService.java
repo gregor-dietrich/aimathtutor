@@ -154,7 +154,9 @@ public class ExerciseService {
 
     /**
      * Completely replaces an existing exercise (PUT semantics). Validates required fields and updates all exercise
-     * properties including Graspable Math configuration. The exercise keeps its owner.
+     * properties including Graspable Math configuration. The exercise keeps its owner. A non-null
+     * {@code exerciseDto.version} must equal the stored one, otherwise the update is refused as stale; null skips the
+     * check.
      *
      * @param publicId
      *            the exercise ID to update
@@ -163,7 +165,7 @@ public class ExerciseService {
      * @return the updated {@link ExerciseViewDto}
      * @throws ValidationException
      *             if the exercise is not found, required fields are missing, the title, content or a Graspable Math
-     *             text holds U+0000, references are invalid, or the session has ended
+     *             text holds U+0000, references are invalid, the DTO's version is stale, or the session has ended
      * @throws PermissionDeniedException
      *             if the caller may not edit exercises
      */
@@ -176,6 +178,7 @@ public class ExerciseService {
                 "Content is required for updating an exercise");
 
         final ExerciseEntity existingExercise = this.requireExerciseFound(publicId);
+        existingExercise.requireVersion(exerciseDto.version);
 
         requireGraspableTarget(exerciseDto);
 
@@ -188,6 +191,8 @@ public class ExerciseService {
         this.applyLessonToExercise(existingExercise, exerciseDto.lessonPublicId);
 
         this.exerciseRepository.persist(existingExercise);
+        // @Version advances at flush: flush so the returned DTO carries the new version
+        this.exerciseRepository.flush();
         return new ExerciseViewDto(existingExercise);
     }
 

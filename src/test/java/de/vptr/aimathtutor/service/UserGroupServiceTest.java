@@ -16,6 +16,7 @@ import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.Stream;
 
+import jakarta.annotation.Nullable;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceException;
@@ -37,6 +38,7 @@ import de.vptr.aimathtutor.dto.SessionCredentials;
 import de.vptr.aimathtutor.dto.UserGroupDto;
 import de.vptr.aimathtutor.dto.UserGroupFilter;
 import de.vptr.aimathtutor.dto.UserGroupViewDto;
+import de.vptr.aimathtutor.entity.UserGroupEntity;
 import de.vptr.aimathtutor.entity.UserGroupMetaEntity;
 import de.vptr.aimathtutor.exception.PermissionDeniedException;
 import de.vptr.aimathtutor.repository.UserGroupMetaRepository;
@@ -277,6 +279,81 @@ class UserGroupServiceTest {
         final var thrown = assertThrows(ValidationException.class,
                 () -> this.userGroupService.updateGroup("00000000000000000000nonexistent", update));
         assertEquals("Group not found", thrown.getMessage());
+    }
+
+    @SuppressWarnings("NullAway")
+    @Test
+    @DisplayName("updateGroup refuses a stale version and keeps the other administrator's name")
+    @TestTransaction
+    void testUpdateGroup_staleVersion_refused() {
+        final UserGroupViewDto loaded = this.userGroupService.createGroup(this.buildDto());
+        final UserGroupDto other = loaded.toUserGroupDto();
+        other.name = "Renamed by another administrator";
+        this.userGroupService.updateGroup(loaded.publicId, other);
+        // The dialog as loaded, saved unchanged
+        final UserGroupDto stale = loaded.toUserGroupDto();
+
+        final var thrown = assertThrows(ValidationException.class,
+                () -> this.userGroupService.updateGroup(loaded.publicId, stale));
+
+        assertEquals(AppConstants.STALE_EDIT_MESSAGE, thrown.getMessage());
+        assertEquals(other.name, this.storedGroup(loaded.publicId).name);
+    }
+
+    @SuppressWarnings("NullAway")
+    @Test
+    @DisplayName("updateGroup accepts the current version and returns the stored, newer one")
+    @TestTransaction
+    void testUpdateGroup_currentVersion() {
+        final UserGroupViewDto loaded = this.userGroupService.createGroup(this.buildDto());
+        final UserGroupDto update = loaded.toUserGroupDto();
+        assertEquals(loaded.version, update.version);
+        update.name = "Updated Group Name";
+
+        final UserGroupViewDto updated = this.userGroupService.updateGroup(loaded.publicId, update);
+
+        assertTrue(updated.version > loaded.version);
+        assertEquals(updated.version, this.storedGroup(loaded.publicId).version);
+    }
+
+    @SuppressWarnings("NullAway")
+    @Test
+    @DisplayName("updateGroup without a version skips the check")
+    @TestTransaction
+    void testUpdateGroup_noVersion() {
+        final UserGroupViewDto loaded = this.userGroupService.createGroup(this.buildDto());
+        final UserGroupDto update = loaded.toUserGroupDto();
+        update.name = "Renamed by another administrator";
+        this.userGroupService.updateGroup(loaded.publicId, update);
+        update.version = null;
+        update.name = "Updated Group Name";
+
+        this.userGroupService.updateGroup(loaded.publicId, update);
+
+        assertEquals("Updated Group Name", this.storedGroup(loaded.publicId).name);
+    }
+
+    @SuppressWarnings("NullAway")
+    @Test
+    @DisplayName("adding and removing a member keeps the group's version, so an open group dialog can still be saved")
+    @TestTransaction
+    void testMembership_keepsGroupVersion() {
+        final UserGroupViewDto loaded = this.userGroupService.createGroup(this.buildDto());
+        final var student = this.userRepository.findByUsername("student1");
+
+        this.userGroupService.addUserToGroup(student.publicId, loaded.publicId);
+        assertEquals(loaded.version, this.storedGroup(loaded.publicId).version);
+        assertTrue(this.userGroupService.removeUserFromGroup(student.publicId, loaded.publicId));
+
+        assertEquals(loaded.version, this.storedGroup(loaded.publicId).version);
+    }
+
+    /** Writes pending changes and empties the persistence context, so that the group is read as stored. */
+    @SuppressWarnings("NullAway")
+    private UserGroupEntity storedGroup(@Nullable final String publicId) {
+        this.em.flush();
+        this.em.clear();
+        return this.userGroupRepository.findByPublicId(publicId).orElseThrow();
     }
 
     @SuppressWarnings("NullAway")

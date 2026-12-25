@@ -100,8 +100,8 @@ public class AdminLessonsView extends AbstractAdminView {
                 return new Lessons(this.lessonService.getAllLessons(), null);
             }
             // The two reads can see different lessons. The full list is read last, so a match taken from it has the
-            // parent it was moved to in between, and that parent is in the list. The dialog saves the parent it shows,
-            // so an older one would undo the move, and a missing one would remove the parent.
+            // parent it was moved to in between, and that parent is in the list. The dialog saves the parent it shows
+            // and the version it was given, so a missing parent would be removed, and an older match refused as stale.
             final var found = this.lessonService.searchLessonIds(search);
             final var all = this.lessonService.getAllLessons();
             return new Lessons(all, all.stream().filter(lesson -> found.contains(lesson.publicId)).toList());
@@ -387,6 +387,7 @@ public class AdminLessonsView extends AbstractAdminView {
             final var lessonEntity = new LessonEntity();
             lessonEntity.publicId = this.currentLesson.publicId;
             lessonEntity.name = this.currentLesson.name;
+            lessonEntity.version = this.currentLesson.version;
 
             // Set parent if specified
             if (this.currentLesson.parentPublicId != null) {

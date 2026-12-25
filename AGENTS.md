@@ -928,10 +928,9 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
   normalised: NFKC would rewrite maths notation (`x²` to `x2`). Lesson and
   group names longer than their 255-character column are refused in the
   service (`StoredTextUtil.requireStorableName`, counting code points as the
-  column does), not by an entity `@Size`: Bean Validation checks an update at
-  the commit's flush, where the refusal reaches the caller wrapped as a failed
-  commit. Nor does the dialog's name field set a maximum length: Vaadin counts
-  it in UTF-16 units, so it would refuse a 255-character name holding an emoji.
+  column does), not by an entity `@Size` or a maximum length on the dialog's
+  name field: both count UTF-16 units, so they would refuse a 255-character name
+  holding an emoji.
 - **No write stores U+0000**, which PostgreSQL text cannot hold. Free-text
   names, exercise content and its Graspable Math fields, comments, moderation
   reasons, avatar emojis, AI configuration values and a math action's final
@@ -944,17 +943,26 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
   `LIKE` search terms drop it before the query (`SearchPatternUtil.escapeLike`);
   a search by email address sends only its blind index. Sign-in refuses a
   username holding it (see the login throttle).
-- **User and rank writes are version-checked.** `UserService` and
-  `UserRankService` refuse a DTO whose non-null `version` differs from the
+- **User, group, rank, lesson and exercise writes are version-checked.**
+  `UserService`, `UserGroupService`, `UserRankService`, `LessonService` and
+  `ExerciseService` refuse an update whose non-null `version` differs from the
   stored one (`BaseEntity.requireVersion`, `AppConstants.STALE_EDIT_MESSAGE`),
-  after the lock, permission and ceiling checks. A null version skips the check,
-  so an admin dialog sends the version it loaded (`toUserDto()`,
-  `toUserRankDto()`), and adopts a returned version only from a write that sent
-  it. A user's own settings (design, colour mode, avatars) carry
+  after the lock, permission and ceiling checks they have. A null version skips
+  the check, so an admin dialog sends the version it loaded (`toUserDto()`,
+  `toUserGroupDto()`, `toUserRankDto()`, `toLessonDto()`, `toExerciseDto()`; the
+  lesson dialog also copies it to the entity it saves), and adopts a returned
+  version only from a write that sent it and changed nothing the row shows: a
+  row with its old values and the new version would pass the check and undo the
+  write. A user's own settings (design, colour mode, avatars) carry
   `@OptimisticLock(excluded = true)` so they never make an admin's edit stale;
   a new self-service column gets it too, an admin-visible one never.
   `@DynamicUpdate` on `UserEntity` keeps a write from rewriting columns it did
   not change.
+  - **Overlapping group, lesson or exercise saves (accepted risk):** these
+    updates take no lock, so two that overlap can both pass the check.
+    Hibernate's own version check then fails the later one: nothing is
+    overwritten, but it shows the general "Failed to save" message and is logged
+    at ERROR. Reopen it if administrators report that message.
 - **Every user or rank write path a caller triggers must keep an active
   administrator** (activated, unbanned, rank holding every permission;
   `UserRepository.isActiveAdministrator`). A path that can remove one

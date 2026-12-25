@@ -9,6 +9,7 @@ import static org.mockito.Mockito.when;
 
 import java.util.UUID;
 
+import jakarta.annotation.Nullable;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 import jakarta.transaction.Transactional;
@@ -20,23 +21,32 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import de.vptr.aimathtutor.dto.Appearance;
+import de.vptr.aimathtutor.dto.ExerciseDto;
+import de.vptr.aimathtutor.dto.ExerciseViewDto;
+import de.vptr.aimathtutor.dto.LessonViewDto;
 import de.vptr.aimathtutor.dto.Permission;
 import de.vptr.aimathtutor.dto.UserDto;
 import de.vptr.aimathtutor.dto.UserRankDto;
 import de.vptr.aimathtutor.dto.UserRankViewDto;
 import de.vptr.aimathtutor.dto.UserViewDto;
+import de.vptr.aimathtutor.entity.ExerciseEntity;
+import de.vptr.aimathtutor.entity.LessonEntity;
 import de.vptr.aimathtutor.entity.UserEntity;
+import de.vptr.aimathtutor.repository.ExerciseRepository;
+import de.vptr.aimathtutor.repository.LessonRepository;
 import de.vptr.aimathtutor.repository.UserRankRepository;
 import de.vptr.aimathtutor.repository.UserRepository;
+import de.vptr.aimathtutor.service.security.AuthService;
 import de.vptr.aimathtutor.service.security.PermissionService;
 import de.vptr.aimathtutor.util.AppConstants;
+import de.vptr.aimathtutor.util.TestExerciseFactory;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.TestTransaction;
 import io.quarkus.test.junit.QuarkusTest;
 
 /**
- * Version checks of user and rank writes.
+ * Version checks of user, rank, lesson and exercise writes.
  */
 @QuarkusTest
 class StaleEditTest {
@@ -58,17 +68,35 @@ class StaleEditTest {
     UserRepository userRepository;
 
     @Inject
+    LessonService lessonService;
+
+    @Inject
+    LessonRepository lessonRepository;
+
+    @Inject
+    ExerciseService exerciseService;
+
+    @Inject
+    ExerciseRepository exerciseRepository;
+
+    @Inject
     EntityManager entityManager;
 
     // require* checks do nothing; the gates read the caller's rank from findCurrentUserRank
     @InjectMock
     PermissionService permissionService;
 
+    // the owner of the exercises the tests create
+    @InjectMock
+    AuthService authService;
+
     @BeforeEach
     @Transactional
     void actAsAdmin() {
         when(this.permissionService.findCurrentUserRank())
                 .thenReturn(this.userRankRepository.findByPublicId(ADMIN_RANK_PUBLIC_ID).orElseThrow());
+        when(this.authService.requireCurrentUser())
+                .thenAnswer(invocation -> this.userRepository.findByUsername("teacher"));
     }
 
     @SuppressWarnings("NullAway")
@@ -357,6 +385,174 @@ class StaleEditTest {
         } finally {
             this.deleteUser(publicId);
         }
+    }
+
+    @SuppressWarnings("NullAway")
+    @Test
+    @DisplayName("A stale lesson update is refused and the other administrator's name and parent stay")
+    @TestTransaction
+    void staleLessonUpdateIsRefused() {
+        final LessonViewDto parent = this.createLesson(null);
+        final LessonViewDto loaded = this.createLesson(null);
+        final LessonViewDto moved =
+                this.lessonService.updateLesson(lessonUpdate(loaded, uniqueName("Moved"), parent.publicId));
+        final LessonEntity stale = lessonUpdate(loaded, uniqueName("Renamed"), null);
+
+        final var ex = assertThrows(ValidationException.class, () -> this.lessonService.updateLesson(stale));
+
+        assertEquals(AppConstants.STALE_EDIT_MESSAGE, ex.getMessage());
+        final LessonEntity stored = this.storedLesson(loaded.publicId);
+        assertEquals(moved.name, stored.name);
+        assertEquals(parent.publicId, stored.parent.publicId);
+    }
+
+    @SuppressWarnings("NullAway")
+    @Test
+    @DisplayName("A lesson update with the current version succeeds and returns the stored, newer version")
+    @TestTransaction
+    void currentLessonVersionSucceeds() {
+        final LessonViewDto loaded = this.createLesson(null);
+        assertEquals(loaded.version, loaded.toLessonDto().version);
+
+        final LessonViewDto updated =
+                this.lessonService.updateLesson(lessonUpdate(loaded, uniqueName("Renamed"), null));
+
+        assertTrue(updated.version > loaded.version);
+        assertEquals(updated.version, this.storedLesson(loaded.publicId).version);
+    }
+
+    @SuppressWarnings("NullAway")
+    @Test
+    @DisplayName("A lesson update without a version skips the check")
+    @TestTransaction
+    void nullLessonVersionSkipsCheck() {
+        final LessonViewDto loaded = this.createLesson(null);
+        this.lessonService.updateLesson(lessonUpdate(loaded, uniqueName("Other"), null));
+        final LessonEntity unversioned = lessonUpdate(loaded, uniqueName("Renamed"), null);
+        unversioned.version = null;
+
+        this.lessonService.updateLesson(unversioned);
+
+        assertEquals(unversioned.name, this.storedLesson(loaded.publicId).name);
+    }
+
+    @SuppressWarnings("NullAway")
+    @Test
+    @DisplayName("Adding a sub-lesson and an exercise does not make a loaded lesson stale")
+    @TestTransaction
+    void lessonContentsKeepTheVersion() {
+        final LessonViewDto loaded = this.createLesson(null);
+        this.createLesson(loaded.publicId);
+        final ExerciseDto exercise = TestExerciseFactory.exerciseDto(true);
+        exercise.lessonPublicId = loaded.publicId;
+        this.exerciseService.createExercise(exercise);
+
+        assertEquals(loaded.version, this.storedLesson(loaded.publicId).version);
+    }
+
+    @SuppressWarnings("NullAway")
+    @Test
+    @DisplayName("A stale exercise update is refused and the other change stays")
+    @TestTransaction
+    void staleExerciseUpdateIsRefused() {
+        final ExerciseViewDto loaded = TestExerciseFactory.createExercise(this.exerciseService);
+        final ExerciseDto other = loaded.toExerciseDto();
+        other.content = uniqueName("Content");
+        other.graspableTargetExpression = "x = 5";
+        this.exerciseService.updateExercise(loaded.publicId, other);
+        final ExerciseDto stale = loaded.toExerciseDto();
+        stale.title = uniqueName("Renamed");
+
+        final var ex = assertThrows(ValidationException.class,
+                () -> this.exerciseService.updateExercise(loaded.publicId, stale));
+
+        assertEquals(AppConstants.STALE_EDIT_MESSAGE, ex.getMessage());
+        final ExerciseEntity stored = this.storedExercise(loaded.publicId);
+        assertEquals(loaded.title, stored.title);
+        assertEquals(other.content, stored.content);
+        assertEquals(other.graspableTargetExpression, stored.graspableTargetExpression);
+    }
+
+    @SuppressWarnings("NullAway")
+    @Test
+    @DisplayName("An exercise update with the current version succeeds and returns the stored, newer version")
+    @TestTransaction
+    void currentExerciseVersionSucceeds() {
+        final ExerciseViewDto loaded = TestExerciseFactory.createExercise(this.exerciseService);
+        final ExerciseDto dto = loaded.toExerciseDto();
+        assertEquals(loaded.version, dto.version);
+        dto.title = uniqueName("Renamed");
+
+        final ExerciseViewDto updated = this.exerciseService.updateExercise(loaded.publicId, dto);
+
+        assertTrue(updated.version > loaded.version);
+        assertEquals(updated.version, this.storedExercise(loaded.publicId).version);
+    }
+
+    @SuppressWarnings("NullAway")
+    @Test
+    @DisplayName("An exercise update without a version skips the check")
+    @TestTransaction
+    void nullExerciseVersionSkipsCheck() {
+        final ExerciseViewDto loaded = TestExerciseFactory.createExercise(this.exerciseService);
+        final ExerciseDto dto = loaded.toExerciseDto();
+        dto.title = uniqueName("Other");
+        this.exerciseService.updateExercise(loaded.publicId, dto);
+        dto.version = null;
+        dto.title = uniqueName("Renamed");
+
+        this.exerciseService.updateExercise(loaded.publicId, dto);
+
+        assertEquals(dto.title, this.storedExercise(loaded.publicId).title);
+    }
+
+    private LessonViewDto createLesson(@Nullable final String parentPublicId) {
+        final var lesson = new LessonEntity();
+        lesson.name = uniqueName("Lesson");
+        lesson.parent = parentReference(parentPublicId);
+        return this.lessonService.createLesson(lesson);
+    }
+
+    /** A save of the lesson as loaded, with the given name and parent. */
+    private static LessonEntity lessonUpdate(final LessonViewDto loaded, final String name,
+            @Nullable final String parentPublicId) {
+        final var lesson = new LessonEntity();
+        lesson.publicId = loaded.publicId;
+        lesson.version = loaded.version;
+        lesson.name = name;
+        lesson.parent = parentReference(parentPublicId);
+        return lesson;
+    }
+
+    @Nullable
+    private static LessonEntity parentReference(@Nullable final String publicId) {
+        if (publicId == null) {
+            return null;
+        }
+        final var parent = new LessonEntity();
+        parent.publicId = publicId;
+        return parent;
+    }
+
+    private LessonEntity storedLesson(@Nullable final String publicId) {
+        this.reload();
+        return this.lessonRepository.findByPublicId(publicId).orElseThrow();
+    }
+
+    @SuppressWarnings("NullAway")
+    private ExerciseEntity storedExercise(@Nullable final String publicId) {
+        this.reload();
+        return this.exerciseRepository.findByPublicId(publicId).orElseThrow();
+    }
+
+    /** Writes pending changes and empties the persistence context, so that the next read sees what is stored. */
+    private void reload() {
+        this.entityManager.flush();
+        this.entityManager.clear();
+    }
+
+    private static String uniqueName(final String prefix) {
+        return prefix + "_" + UUID.randomUUID().toString().substring(0, 8);
     }
 
     /** The concurrent change of the stale-edit tests: a full update of the rank with USER_ADD switched off. */

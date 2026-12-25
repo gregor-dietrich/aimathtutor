@@ -24,6 +24,12 @@ public class LessonDto {
     public ParentField parent;
 
     /**
+     * The version the caller loaded; a write is refused when the stored version differs. Null skips the check.
+     */
+    @Nullable
+    public Long version;
+
+    /**
      * Nested field representing a parent lesson reference.
      */
     public static class ParentField {

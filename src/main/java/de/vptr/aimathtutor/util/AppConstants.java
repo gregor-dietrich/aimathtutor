@@ -172,8 +172,8 @@ public final class AppConstants {
     public static final String NUL_CHARACTER_MESSAGE = "Text cannot contain a null character (U+0000)";
 
     /**
-     * Rejection message for a write to a user or rank that changed after the caller loaded it (the version the caller
-     * sent no longer matches the stored one).
+     * Rejection message for a write to a user, group, rank, lesson or exercise that changed after the caller loaded it
+     * (the version the caller sent no longer matches the stored one).
      */
     public static final String STALE_EDIT_MESSAGE =
             "This entry was changed after the list was loaded. Refresh the list and edit it again.";
