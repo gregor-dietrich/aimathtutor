@@ -168,14 +168,14 @@ html[data-color-scheme="dark"] {
 
 /*
    Page with the tutor chat (AiChatPanel) beside it. The chat takes 30% of the width, so its input shrinks to leave room
-   for the Send button. On a window too narrow for both, such as a phone's, the chat goes below the page. The panel's
-   size and position are inline styles, hence !important.
+   for the Send button. On a window too narrow for both, such as a phone's, the chat, which must be the last child, goes
+   below the page. The panel's size and position are inline styles, hence !important.
 */
 .chat-below vaadin-text-field {
     min-width: 0;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 768px) {
     .chat-below {
         flex-direction: column;
     }

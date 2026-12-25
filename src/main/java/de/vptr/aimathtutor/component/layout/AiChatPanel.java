@@ -29,8 +29,7 @@ import de.vptr.aimathtutor.util.StoredTextUtil;
 
 /**
  * Reusable AI chat panel component for displaying chat messages and handling user input. This component is designed to
- * be used as a right-side panel (30% width) with proper styling and layout that matches across all views. Provides a
- * chat-style interface with proper message alignment and styling.
+ * be used as a right-side panel (30% width). Provides a chat-style interface with proper message alignment and styling.
  */
 public class AiChatPanel extends VerticalLayout {
 
@@ -89,13 +88,15 @@ public class AiChatPanel extends VerticalLayout {
                 .set("flex-direction", "column").set("position", "sticky").set("top", "0").set("height", "100vh")
                 .set("overflow", "hidden");
 
-        // Correct the height so the panel fills exactly from its rendered top to the
+        // Correct the height so the panel beside the page fills exactly from its top to the
         // viewport bottom. Without this, height:100vh overshoots by the topbar height
-        // and the input area is initially hidden below the fold.
+        // and the input area is initially hidden below the fold. The top is the parent's, a
+        // row: in a narrow window the panel can be below the page (AppStyles.CHAT_BELOW), and
+        // its own top would give a wrong height once a wider window puts it beside the page.
         this.addAttachListener(e -> {
             final var page = e.getUI().getPage();
             AppScripts.load(page, "/js/katex-init.js");
-            page.executeJs("setTimeout(function(){" + "  var el=$0; var rect=el.getBoundingClientRect();"
+            page.executeJs("setTimeout(function(){" + "  var el=$0; var rect=el.parentElement.getBoundingClientRect();"
                     + "  el.style.height=(window.innerHeight-rect.top)+'px';" + "},0);", this.getElement());
         });
 
