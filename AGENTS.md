@@ -874,6 +874,10 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
     gmath's `--gm-canvas-background-color`. Keep the dark tint opaque: gmath's
     dark menus use the same colour, and after a switch from dark to light its
     light ink would stand on the light page (measured: barely visible).
+  - So do an equation's colours: gmath copies its defaults into each equation,
+    and its dark theme does not reach one already on the canvas. The script
+    therefore makes the defaults `--gm-dark-*` variables (`useThemeVariables`),
+    which `styles.css` sets.
 - **Never load Lumo and Aura together.** `styles.css`'s `--app-*` tokens
   resolve as `var(--lumo-…, <aura>)`, so with both loaded they silently take
   Lumo's values. The base theme changes only between page loads.

@@ -109,6 +109,8 @@ function initializeCanvas() {
         // from gmath 3.5.16: check this again when the version changes).
         window.jQuery.globalEval = window.jQuery._evalUrl = function () {};
 
+        useThemeVariables();
+
         // Check if dark mode is active and set it BEFORE creating canvas
         var isDarkMode = document.documentElement.dataset.colorScheme === "dark";
 
@@ -165,6 +167,37 @@ function initializeCanvas() {
         console.error("[GM] Error details:", error.stack);
         showCanvasError();
     }
+}
+
+// The library copies its default colours into each equation it creates, so its dark theme does not reach an equation
+// that is already on the canvas. As variables, the colours follow the class the library sets for its dark theme:
+// styles.css gives them their dark values, and the fallbacks are the library's light ones. The boxes of the "arrange"
+// tool are here because the library's dark theme leaves them white. "selection_color" has to stay a plain colour: the
+// library calculates with it.
+// Read from gmath 3.5.16: check all of this again when the version changes.
+function useThemeVariables() {
+    var ink = { color: "var(--gm-dark-ink, #333)" };
+    var box = function (paper, shadow) {
+        return { "background-color": "var(" + paper + ", rgba(255, 255, 255, 0.9))", "box-shadow": shadow };
+    };
+    var low = "0 3px 6px rgba(0, 0, 0, 0.23)";
+    var high = "0 10px 20px rgba(0, 0, 0, 0.19), 0 6px 6px rgba(0, 0, 0, 0.23)";
+
+    window.gmath.SettingsType.get("AlgebraView").defaults.setAll(ink);
+    window.gmath.SettingsType.get("Derivation").defaults.setAll({
+        ...ink,
+        row_background_color: "var(--gm-dark-paper, white)",
+        bg_edit_active_style: box("--gm-dark-paper", "none"),
+        bg_edit_dragging_style: box("--gm-dark-lifted", low),
+        bg_arrange_style: box("--gm-dark-paper", low),
+        bg_arrange_active_style: box("--gm-dark-paper", high),
+        bg_arrange_dragging_style: box("--gm-dark-lifted", high),
+        handle_styles: {
+            background: "var(--gm-dark-paper, white)",
+            "border-color": "var(--gm-dark-border, #ddd)",
+            "border-width": "2px",
+        },
+    });
 }
 
 // The library's formula editor (MathQuill) puts the text parts of an expression into the page as HTML, so unescaped,
