@@ -17,6 +17,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
 
+import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.router.BeforeEnterEvent;
 import com.vaadin.flow.router.RouteParameters;
 
@@ -39,6 +40,11 @@ class ExerciseWorkspaceViewTest extends AbstractWorkspaceViewTest {
     @Spy
     @InjectMocks
     private ExerciseWorkspaceView view;
+
+    @Override
+    HorizontalLayout view() {
+        return this.view;
+    }
 
     @Override
     void open() {

@@ -29,7 +29,8 @@ import de.vptr.aimathtutor.util.StoredTextUtil;
 
 /**
  * Reusable AI chat panel component for displaying chat messages and handling user input. This component is designed to
- * be used as a right-side panel (30% width). Provides a chat-style interface with proper message alignment and styling.
+ * be used as a right-side panel, in a page with the class {@link AppStyles#CHAT_BELOW}. Provides a chat-style interface
+ * with proper message alignment and styling.
  */
 public class AiChatPanel extends VerticalLayout {
 
@@ -80,24 +81,26 @@ public class AiChatPanel extends VerticalLayout {
         this.tutorAvatarEmoji = tutorAvatarEmoji;
 
         // Apply right panel styling
-        this.setWidth("30%");
+        this.addClassName(AppStyles.CHAT_PANEL);
         this.setSpacing(true);
         this.setPadding(true);
         this.getStyle().set("background-color", "var(--vaadin-background-container)")
                 .set("border-left", "1px solid var(--vaadin-border-color-secondary)").set("display", "flex")
-                .set("flex-direction", "column").set("position", "sticky").set("top", "0").set("height", "100vh")
-                .set("overflow", "hidden");
+                .set("flex-direction", "column").set("overflow", "hidden");
 
-        // Correct the height so the panel beside the page fills exactly from its top to the
-        // viewport bottom. Without this, height:100vh overshoots by the topbar height
-        // and the input area is initially hidden below the fold. The top is the parent's, a
-        // row: in a narrow window the panel can be below the page (AppStyles.CHAT_BELOW), and
-        // its own top would give a wrong height once a wider window puts it beside the page.
+        // Tell the stylesheet how far down the page starts, the topbar's height, so that the panel
+        // beside it fills exactly from there to the viewport bottom, also after the window's size
+        // changes. The top is the parent's: in a narrow window the panel is below the page's first
+        // part, and its own top would give a wrong height once a wider window puts it beside that.
         this.addAttachListener(e -> {
             final var page = e.getUI().getPage();
             AppScripts.load(page, "/js/katex-init.js");
-            page.executeJs("setTimeout(function(){" + "  var el=$0; var rect=el.parentElement.getBoundingClientRect();"
-                    + "  el.style.height=(window.innerHeight-rect.top)+'px';" + "},0);", this.getElement());
+            page.executeJs("""
+                    setTimeout(() => {
+                        const top = $0.parentElement.getBoundingClientRect().top + window.scrollY;
+                        $0.style.setProperty('--chat-top', top + 'px');
+                    }, 0);
+                    """, this.getElement());
         });
 
         // Chat header

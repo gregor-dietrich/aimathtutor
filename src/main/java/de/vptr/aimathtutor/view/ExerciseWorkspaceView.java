@@ -171,22 +171,23 @@ public class ExerciseWorkspaceView extends HorizontalLayout implements BeforeEnt
             return;
         }
 
-        // Left side: Exercise content and Graspable Math canvas (70%)
+        // Left side: Exercise content and Graspable Math canvas
         final var leftPanel = new VerticalLayout();
-        leftPanel.setWidthFull();
         leftPanel.setSpacing(true);
         leftPanel.setPadding(true);
-        leftPanel.getStyle().set("width", "70%");
+        this.addExerciseContent(leftPanel, this.createHeader());
 
-        final var header = this.createHeader();
-        final var hintsSection = this.createHintsSection();
-        this.addExerciseContent(leftPanel, header, hintsSection);
+        // Below it: hints and comments, a panel of their own so that a narrow window shows the chat before them
+        final var lowerPanel = new VerticalLayout(this.createHintsSection());
+        lowerPanel.setSpacing(true);
+        lowerPanel.setPadding(true);
+        lowerPanel.getStyle().set("padding-top", "0");
 
         if (this.exercise.commentable) {
-            this.addCommentsSection(leftPanel);
+            this.addCommentsSection(lowerPanel);
         }
 
-        // Right side: AI Chat panel with built-in styling (30%)
+        // Right side: AI Chat panel with built-in styling
         final var avatars = AiChatUtil.getAvatars(this.authService.getCurrentUserEntity());
         this.chatPanel = new AiChatPanel(this::handleUserQuestion, avatars.userAvatar(), avatars.tutorAvatar());
 
@@ -194,15 +195,7 @@ public class ExerciseWorkspaceView extends HorizontalLayout implements BeforeEnt
         this.chatPanel.addMessage(ChatMessageDto
                 .system("Work on the problem and I'll provide feedback. Feel free to ask questions anytime!"));
 
-        // Main layout: 70% for exercise + graspable + comments, 30% for chat
-        final var mainContentLayout = new HorizontalLayout();
-        mainContentLayout.setWidthFull();
-        mainContentLayout.setSpacing(false);
-        mainContentLayout.setPadding(false);
-        mainContentLayout.setFlexGrow(1, leftPanel);
-        mainContentLayout.add(leftPanel, this.chatPanel);
-
-        this.add(mainContentLayout);
+        this.add(leftPanel, this.chatPanel, lowerPanel);
     }
 
     private void resetForNewExercise() {
@@ -220,6 +213,7 @@ public class ExerciseWorkspaceView extends HorizontalLayout implements BeforeEnt
         this.setSpacing(false);
         this.setPadding(false);
         this.setAlignItems(Alignment.STRETCH);
+        this.addClassName(AppStyles.CHAT_BELOW);
     }
 
     /**
@@ -351,12 +345,11 @@ public class ExerciseWorkspaceView extends HorizontalLayout implements BeforeEnt
     }
 
     /** Adds the exercise content to the left panel, with the canvas only if Graspable Math is enabled. */
-    private void addExerciseContent(final VerticalLayout leftPanel, final VerticalLayout header,
-            final VerticalLayout hintsSection) {
+    private void addExerciseContent(final VerticalLayout leftPanel, final VerticalLayout header) {
         if (this.exercise.graspableEnabled) {
             this.graspableCanvas = GraspableMathConnector.createCanvas();
 
-            leftPanel.add(header, this.graspableCanvas, hintsSection);
+            leftPanel.add(header, this.graspableCanvas);
         } else {
             // For non-Graspable exercises, just show the instructions
             leftPanel.add(header);
@@ -368,12 +361,12 @@ public class ExerciseWorkspaceView extends HorizontalLayout implements BeforeEnt
             noticeDiv.add(
                     new Paragraph("This is a reading/study exercise. Review the content above and use the AI tutor "
                             + "if you have questions."));
-            leftPanel.add(noticeDiv, hintsSection);
+            leftPanel.add(noticeDiv);
         }
     }
 
-    /** Adds the comments panel (full width, below canvas) with its header to the left panel. */
-    private void addCommentsSection(final VerticalLayout leftPanel) {
+    /** Adds the comments panel (full width, below the hints) with its header to the lower panel. */
+    private void addCommentsSection(final VerticalLayout lowerPanel) {
         this.commentsPanel = new CommentsPanel(Objects.requireNonNull(this.exerciseId),
                 Objects.requireNonNull(this.exercise.publicId), Objects.requireNonNull(this.currentSessionId),
                 Objects.requireNonNull(this.authService.getUserId()));
@@ -381,7 +374,7 @@ public class ExerciseWorkspaceView extends HorizontalLayout implements BeforeEnt
 
         final var commentsHeader = new H4("Discussion");
         commentsHeader.getStyle().set("margin-top", "var(--vaadin-gap-xl)");
-        leftPanel.add(commentsHeader, this.commentsPanel);
+        lowerPanel.add(commentsHeader, this.commentsPanel);
     }
 
     /**
