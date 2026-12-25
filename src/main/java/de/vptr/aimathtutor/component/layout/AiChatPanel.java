@@ -22,6 +22,7 @@ import com.vaadin.flow.data.value.ValueChangeMode;
 
 import de.vptr.aimathtutor.dto.ChatMessageDto;
 import de.vptr.aimathtutor.util.AppConstants;
+import de.vptr.aimathtutor.util.AppScripts;
 import de.vptr.aimathtutor.util.AppStyles;
 import de.vptr.aimathtutor.util.LogUtil;
 import de.vptr.aimathtutor.util.StoredTextUtil;
@@ -93,7 +94,7 @@ public class AiChatPanel extends VerticalLayout {
         // and the input area is initially hidden below the fold.
         this.addAttachListener(e -> {
             final var page = e.getUI().getPage();
-            page.addJavaScript("/js/katex-init.js");
+            AppScripts.load(page, "/js/katex-init.js");
             page.executeJs("setTimeout(function(){" + "  var el=$0; var rect=el.getBoundingClientRect();"
                     + "  el.style.height=(window.innerHeight-rect.top)+'px';" + "},0);", this.getElement());
         });
