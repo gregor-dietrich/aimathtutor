@@ -31,6 +31,8 @@ class ExerciseWorkspaceViewTest extends AbstractWorkspaceViewTest {
     private static final Long EXERCISE_ID = 3L;
     private static final String SESSION_ID = "session-1";
 
+    private int steps;
+
     @Mock
     private ExerciseService exerciseService;
 
@@ -58,6 +60,7 @@ class ExerciseWorkspaceViewTest extends AbstractWorkspaceViewTest {
     @Override
     void step(final boolean canComplete) {
         this.view.onMathAction("simplify", "2x=4", TARGET, canComplete);
+        verify(this.graspableMathService, times(++this.steps)).processEvent(any(), anyBoolean());
         verify(this.graspableMathService, atLeastOnce()).processEvent(any(), eq(canComplete));
     }
 

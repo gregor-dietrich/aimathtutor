@@ -224,9 +224,10 @@ function showUnreadableMessage(unreadable, anyLoaded) {
 
 // Reports the steps on an equation to the view, and remembers the copies and the cases of an equation that may complete
 // the problem.
-// Read from gmath 3.5.16, as are its events and their fields: check them again when its version changes.
+// The events and fields used here are read from gmath 3.5.16: check them again when its version changes.
 function reportSteps(derivation) {
-    // Some equations have no model yet when they are created, such as a redone insert
+    // The expression before a change within an equation's only row. Some equations, such as a redone insert, get that
+    // row only after they were created: added_line sets it for them.
     var lastModel = derivation.getLastModel();
     var lastKnownEq = lastModel ? lastModel.to_ascii() : "";
 
@@ -252,12 +253,17 @@ function reportSteps(derivation) {
         }
     });
 
+    derivation.events.on("added_line.tutor", function () {
+        lastKnownEq = derivation.getLastModel().to_ascii();
+    });
+
     derivation.events.on("change.tutor", function (event) {
         var currentEq = derivation.getLastModel().to_ascii();
-        // Only a change within a row names the row. The library locks the first row while the equation follows the one
-        // it was made from, whose own report covers the change.
-        var followsSource = event.row !== undefined && derivation.rows[0].model.settings.get("locked");
-        if (!followsSource) {
+        // Only a change within a row names the row. It goes on to the rows below, so the last one reports it. The
+        // library locks the first row while the equation follows the one it was made from, which reports it instead.
+        var reportedElsewhere = event.row !== undefined
+            && (event.row < derivation.rows.length - 1 || derivation.rows[0].model.settings.get("locked"));
+        if (!reportedElsewhere) {
             // The first row's action says how the equation was made, not what was done to it
             var isStep = derivation.rows.length > 1;
             var action = isStep && derivation.getLastRow().action;
@@ -273,7 +279,8 @@ function reportSteps(derivation) {
     // Listen to undo events
     derivation.events.on("undo.tutor", function () {
         console.log("[GM] Undo event");
-        report("undo", "", derivation.getLastModel().to_ascii());
+        lastKnownEq = derivation.getLastModel().to_ascii();
+        report("undo", "", lastKnownEq);
     });
 
     // Listen to redo events
