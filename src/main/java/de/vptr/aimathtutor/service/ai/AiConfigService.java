@@ -10,8 +10,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import jakarta.annotation.Nullable;
@@ -60,6 +60,10 @@ public class AiConfigService {
     public static final double TEMPERATURE_MAX = 2.0;
     public static final int MAX_TOKENS_MIN = 1;
     public static final int MAX_TOKENS_MAX = 8192;
+
+    // The accepted spellings of a boolean setting; CASE_INSENSITIVE alone matches ASCII letters only
+    private static final Pattern TRUE_SPELLINGS = Pattern.compile("true|1", Pattern.CASE_INSENSITIVE);
+    private static final Pattern FALSE_SPELLINGS = Pattern.compile("false|0", Pattern.CASE_INSENSITIVE);
 
     // Internal cache for configuration values to reduce database hits.
     private final AiConfigCache cache = new AiConfigCache();
@@ -171,8 +175,9 @@ public class AiConfigService {
 
     /**
      * Returns every known AI setting: the stored value, or the built-in default for a missing row. A stored temperature
-     * that does not parse or is not finite, or a token limit that does not parse, is replaced by its default, so a
-     * caller can parse those values without a fallback of its own.
+     * that does not parse or is not finite, a token limit that does not parse, or a tutor switch that is not a boolean
+     * spelling is replaced by its default, so a caller can parse those values without a fallback of its own. The tutor
+     * switch is returned as {@code true} or {@code false}, however it is spelled in the row.
      * <p>
      * Deliberately not {@code @Transactional}: the reads go through {@link #getConfigValue}, which fills the cache only
      * outside a transaction, so a transactional snapshot would never fill it. There is no permission check: the values
@@ -183,16 +188,30 @@ public class AiConfigService {
      */
     public Map<String, String> getEffectiveConfig() {
         final var values = new HashMap<String, String>();
-        DEFAULT_VALUES.forEach((key, defaultValue) -> {
-            if (key.endsWith(AiConfigKeys.SUFFIX_TEMPERATURE)) {
-                values.put(key, String.valueOf(this.getConfigValueAsDouble(key, Double.valueOf(defaultValue))));
-            } else if (key.endsWith(AiConfigKeys.SUFFIX_MAX_TOKENS)) {
-                values.put(key, String.valueOf(this.getConfigValueAsInt(key, Integer.valueOf(defaultValue))));
-            } else {
-                values.put(key, this.getConfigValue(key));
-            }
-        });
+        DEFAULT_VALUES.keySet().forEach(key -> values.put(key, effectiveValue(key, this.getConfigValue(key, null))));
         return Map.copyOf(values);
+    }
+
+    /**
+     * What the settings page shows for a stored value.
+     *
+     * @param stored
+     *            the stored value, or null for a missing row or value
+     * @throws IllegalArgumentException
+     *             if the key has no built-in default
+     */
+    private static String effectiveValue(final String key, @Nullable final String stored) {
+        final var fallback = defaultValue(key);
+        if (key.endsWith(AiConfigKeys.SUFFIX_TEMPERATURE)) {
+            return String.valueOf(parseDouble(key, stored, Double.valueOf(fallback)));
+        }
+        if (key.endsWith(AiConfigKeys.SUFFIX_MAX_TOKENS)) {
+            return String.valueOf(parseInt(key, stored, Integer.valueOf(fallback)));
+        }
+        if (AiConfigKeys.AI_TUTOR_ENABLED.equals(key)) {
+            return String.valueOf(parseBoolean(key, stored, Boolean.valueOf(fallback)));
+        }
+        return Objects.requireNonNullElse(stored, fallback);
     }
 
     /** The built-in defaults as updates, in no particular order. */
@@ -210,7 +229,10 @@ public class AiConfigService {
      * @return the configuration value or default
      */
     public Integer getConfigValueAsInt(final String key, final Integer defaultValue) {
-        final String value = this.getConfigValue(key, null);
+        return parseInt(key, this.getConfigValue(key, null), defaultValue);
+    }
+
+    private static Integer parseInt(final String key, @Nullable final String value, final Integer defaultValue) {
         if (value == null) {
             return defaultValue;
         }
@@ -233,7 +255,10 @@ public class AiConfigService {
      * @return the configuration value or default
      */
     public Double getConfigValueAsDouble(final String key, final Double defaultValue) {
-        final String value = this.getConfigValue(key, null);
+        return parseDouble(key, this.getConfigValue(key, null), defaultValue);
+    }
+
+    private static Double parseDouble(final String key, @Nullable final String value, final Double defaultValue) {
         if (value == null) {
             return defaultValue;
         }
@@ -251,25 +276,28 @@ public class AiConfigService {
     }
 
     /**
-     * Retrieves a configuration value as a Boolean. Falls back to defaultValue if not found. Accepts "true", "false"
-     * (case-insensitive) and "1", "0".
+     * Retrieves a configuration value as a Boolean. Falls back to defaultValue if not found or if parsing fails.
+     * Accepts "true", "false" (case-insensitive) and "1", "0".
      *
      * @param key
      *            the configuration key
      * @param defaultValue
-     *            the default value if not found
+     *            the default value if not found or parsing fails
      * @return the configuration value or default
      */
     public Boolean getConfigValueAsBoolean(final String key, final Boolean defaultValue) {
-        final String value = this.getConfigValue(key, null);
+        return parseBoolean(key, this.getConfigValue(key, null), defaultValue);
+    }
+
+    private static Boolean parseBoolean(final String key, @Nullable final String value, final Boolean defaultValue) {
         if (value == null) {
             return defaultValue;
         }
-        final String lower = value.toLowerCase(Locale.ROOT).trim();
-        if ("true".equals(lower) || "1".equals(lower)) {
+        final String trimmed = value.trim();
+        if (TRUE_SPELLINGS.matcher(trimmed).matches()) {
             return true;
         }
-        if ("false".equals(lower) || "0".equals(lower)) {
+        if (FALSE_SPELLINGS.matcher(trimmed).matches()) {
             return false;
         }
         LOG.warnf("Failed to parse boolean config '%s' with value '%s', using default", LogUtil.safe(key),
@@ -311,6 +339,10 @@ public class AiConfigService {
      * Updates multiple configuration values at once. All updates are validated before any are persisted. Starts no
      * transaction of its own ({@code SUPPORTS}): the URL validation's DNS resolution must not hold a connection. Inside
      * a caller's transaction it runs in that one, and any exception it throws marks it for rollback.
+     * <p>
+     * An update with a {@code loadedValue} is stale when what {@link #getEffectiveConfig} would now show for the stored
+     * row, read in the write's transaction, is neither that value nor the new one. One stale update refuses the whole
+     * save. Such an update needs a key with a built-in default.
      *
      * @param updates
      *            a list of {@link AiConfigUpdateDto} objects containing key-value pairs
@@ -318,7 +350,7 @@ public class AiConfigService {
      *            the credentials captured by {@code AuthService.currentSessionCredentials()} when the user acted, or
      *            null
      * @throws ValidationException
-     *             if the session has ended or any validation fails
+     *             if the session has ended, any validation fails or an update is stale
      * @throws PermissionDeniedException
      *             if the user's rank lacks the permission
      */
@@ -350,26 +382,28 @@ public class AiConfigService {
         // managed user entity recorded as lastUpdatedBy.
         final UserEntity user = this.requireConfigEditPermission(credentials);
 
-        // Defensive: fills inside a transaction are never cached, but firing before the first write also keeps the
-        // eviction after completion when a later step fails
+        // Fired before the stale check: a refusal rolls back, and onConfigChanged then still evicts the keys. A row
+        // changed directly in SQL would otherwise stay cached, and a save of any value but the stored one be refused
         this.configChangedEvent
                 .fire(new AiConfigChangedEvent(updates.stream().map(update -> update.configKey).toList()));
 
+        // The check and the write share one read of each row: a second one could find a row inserted after the check,
+        // and overwrite it
+        final var rows = new HashMap<String, AiConfigEntity>();
+        for (final AiConfigUpdateDto update : updates) {
+            this.aiConfigRepository.findByConfigKey(update.configKey).ifPresent(row -> rows.put(update.configKey, row));
+        }
+        requireUnchanged(updates, rows);
+
         // Persist all updates
         for (final AiConfigUpdateDto update : updates) {
-            final Optional<AiConfigEntity> existing = this.aiConfigRepository.findByConfigKey(update.configKey);
-            final AiConfigEntity entity = existing.orElseGet(() -> {
-                final AiConfigEntity newEntity = new AiConfigEntity();
-                newEntity.configKey = update.configKey;
-                newEntity.configType = ConfigType.STRING;
-                newEntity.category = ConfigCategory.GENERAL;
-                return newEntity;
-            });
+            final var entity = rows.computeIfAbsent(update.configKey,
+                    key -> new AiConfigEntity(key, update.configValue, ConfigType.STRING, ConfigCategory.GENERAL));
 
             entity.configValue = update.configValue;
             entity.lastUpdatedBy = user;
 
-            if (existing.isEmpty()) {
+            if (entity.id == null) {
                 this.aiConfigRepository.persist(entity);
             } else {
                 this.aiConfigRepository.update(entity);
@@ -381,6 +415,34 @@ public class AiConfigService {
 
         LOG.infof("Multiple configurations updated: count=%s, updatedBy='%s'", updates.size(),
                 LogUtil.safe(user.username));
+    }
+
+    /**
+     * Refuses the save if a stored row yields neither the value its update's caller loaded nor the new one. Writing the
+     * value that is already stored undoes nothing, as when two administrators make the same change.
+     *
+     * @param rows
+     *            the stored rows by key, never the cached values, which may be from before another write
+     * @throws ValidationException
+     *             naming every stale key, in the order of the updates
+     */
+    private static void requireUnchanged(final List<AiConfigUpdateDto> updates,
+            final Map<String, AiConfigEntity> rows) {
+        final var stale = updates.stream().filter(update -> isStale(update, rows.get(update.configKey)))
+                .map(update -> "'" + update.configKey + "'").toList();
+        if (!stale.isEmpty()) {
+            throw new ValidationException(
+                    "Nothing was saved. Changed since this page was loaded: " + String.join(", ", stale)
+                            + ". Reload the page and edit again; copy your text first if you want to keep it.");
+        }
+    }
+
+    private static boolean isStale(final AiConfigUpdateDto update, @Nullable final AiConfigEntity row) {
+        if (update.loadedValue == null) {
+            return false;
+        }
+        final var current = effectiveValue(update.configKey, row == null ? null : row.configValue);
+        return !current.equals(update.loadedValue) && !current.equals(update.configValue);
     }
 
     /**
@@ -428,16 +490,10 @@ public class AiConfigService {
         if (existingEntity.isEmpty()) {
             return;
         }
-        final var configType = existingEntity.get().configType;
-        if (configType == ConfigType.BOOLEAN) {
-            // The lower-casing stays in this method: spotbugs-exclude.xml's IMPROPER_UNICODE entry is keyed on its name
-            validateBoolean(configKey, configValue, configValue.toLowerCase(Locale.ROOT).trim());
-            return;
-        }
-        validateTyped(configType, configKey, configValue);
+        validateTyped(existingEntity.get().configType, configKey, configValue);
     }
 
-    /** Validates a non-empty, non-boolean value against the declared type of its setting; a null type has none. */
+    /** Validates a non-empty value against the declared type of its setting; a null type has none. */
     private static void validateTyped(@Nullable final ConfigType configType, final String configKey,
             final String configValue) {
         if (configType == null) {
@@ -446,6 +502,7 @@ public class AiConfigService {
         switch (configType) {
             case INTEGER -> validateInteger(configKey, configValue);
             case DOUBLE -> validateDouble(configKey, configValue);
+            case BOOLEAN -> validateBoolean(configKey, configValue);
             // STRING and TEXT types accept anything
             default -> {
                 // No specific validation
@@ -481,8 +538,9 @@ public class AiConfigService {
         }
     }
 
-    private static void validateBoolean(final String configKey, final String configValue, final String lowered) {
-        if (!("true".equals(lowered) || "false".equals(lowered) || "1".equals(lowered) || "0".equals(lowered))) {
+    private static void validateBoolean(final String configKey, final String configValue) {
+        final var trimmed = configValue.trim();
+        if (!TRUE_SPELLINGS.matcher(trimmed).matches() && !FALSE_SPELLINGS.matcher(trimmed).matches()) {
             throw new IllegalArgumentException(
                     "Value must be boolean (true/false/1/0) for key '" + configKey + "', got: " + configValue);
         }
@@ -753,11 +811,12 @@ public class AiConfigService {
     }
 
     /**
-     * Evicts the written keys once the writing transaction has completed, on commit and on rollback. It serves readers
-     * outside that transaction, whose fill may have read the old row before the commit.
+     * Evicts the keys of a write once its transaction has completed, on commit and on rollback. It serves readers
+     * outside that transaction, whose fill may have read the old row before the commit, and a refused stale save, which
+     * rolls back and must not leave the outdated value cached.
      *
      * @param event
-     *            the keys the completed transaction wrote
+     *            the keys the transaction wrote, or was refused to write
      */
     void onConfigChanged(@Observes(during = TransactionPhase.AFTER_COMPLETION) final AiConfigChangedEvent event) {
         this.cache.evict(event.configKeys());

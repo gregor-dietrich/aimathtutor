@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 
 import jakarta.annotation.Nullable;
@@ -36,6 +37,7 @@ import de.vptr.aimathtutor.component.dialog.ConfirmationDialog;
 import de.vptr.aimathtutor.dto.AiConfigUpdateDto;
 import de.vptr.aimathtutor.dto.Permission;
 import de.vptr.aimathtutor.dto.ProviderTestResultDto;
+import de.vptr.aimathtutor.dto.SessionCredentials;
 import de.vptr.aimathtutor.service.ai.AiConfigKeys;
 import de.vptr.aimathtutor.service.ai.AiConfigService;
 import de.vptr.aimathtutor.service.ai.ProviderTestService;
@@ -147,11 +149,16 @@ public class AdminConfigView extends AbstractAdminView {
         final var tabs = new Tabs();
         tabs.setWidthFull();
 
+        // The values this page build loaded, updated by its successful saves: a save sends only what differs from them.
+        // Not a field, so a save that completes after a reload leaves the new page's values alone. Concurrent, since a
+        // save updates it off the UI thread.
+        final var loaded = new ConcurrentHashMap<>(config);
+
         final var providerTab = new Tab("Provider");
-        final var providerPanel = this.buildProviderPanel(config);
+        final var providerPanel = this.buildProviderPanel(loaded);
 
         final var promptsTab = new Tab("Prompts");
-        final var promptsPanel = this.buildPromptsPanel(config);
+        final var promptsPanel = this.buildPromptsPanel(loaded);
 
         tabs.add(providerTab, promptsTab);
 
@@ -178,7 +185,7 @@ public class AdminConfigView extends AbstractAdminView {
         panel.setPadding(true);
 
         final var enabledCheckbox = new Checkbox("Enable AI Tutor");
-        enabledCheckbox.setValue("true".equalsIgnoreCase(configValue(config, AiConfigKeys.AI_TUTOR_ENABLED)));
+        enabledCheckbox.setValue("true".equals(configValue(config, AiConfigKeys.AI_TUTOR_ENABLED)));
 
         final var providerCombo = new ComboBox<String>("AI Provider");
         providerCombo.setItems("mock", "google", "ollama", "openai");
@@ -254,8 +261,11 @@ public class AdminConfigView extends AbstractAdminView {
             googleSection.setEnabled(enabled);
             openaiSection.setEnabled(enabled);
             ollamaSection.setEnabled(enabled);
-            saveBtn.setEnabled(true);
-            testBtn.setEnabled(enabled && p != null && !"mock".equals(p));
+            // Reset is disabled only while a save, test or reset runs. A second save meanwhile would still send the
+            // values loaded before the first one: it could overlap that one and fail, or be refused as stale.
+            final boolean idle = resetBtn.isEnabled();
+            saveBtn.setEnabled(idle);
+            testBtn.setEnabled(idle && enabled && p != null && !"mock".equals(p));
         };
         enabledCheckbox.addValueChangeListener(ignored -> updateEnabledState.run());
         providerCombo.addValueChangeListener(ignored -> updateEnabledState.run());
@@ -297,18 +307,19 @@ public class AdminConfigView extends AbstractAdminView {
                 NotificationUtil.showError("Validation error: " + e.getMessage());
                 return Optional.empty();
             }
-            return Optional.of(updates);
+            return Optional.of(changedOnly(updates, config));
         };
 
         saveBtn.addClickListener(ignored -> this.onProviderSaveOrTest(false, saveBtn, testBtn, resetBtn, buildUpdates,
-                providerCombo, updateEnabledState));
+                config, providerCombo, updateEnabledState));
         testBtn.addClickListener(ignored -> this.onProviderSaveOrTest(true, saveBtn, testBtn, resetBtn, buildUpdates,
-                providerCombo, updateEnabledState));
-        resetBtn.addClickListener(ignored -> new ConfirmationDialog(
-                confirmed -> this.onProviderReset(saveBtn, testBtn, resetBtn, updateEnabledState), "Reset to defaults?",
-                "This replaces all AI settings, including the prompts, with the built-in defaults."
-                        + " The current values are not kept.",
-                "Reset").open());
+                config, providerCombo, updateEnabledState));
+        resetBtn.addClickListener(
+                ignored -> new ConfirmationDialog(confirmed -> this.onProviderReset(saveBtn, testBtn, resetBtn),
+                        "Reset to defaults?",
+                        "This replaces all AI settings, including the prompts, with the built-in defaults."
+                                + " The current values are not kept.",
+                        "Reset").open());
 
         panel.add(enabledCheckbox, providerCombo, googleSection, openaiSection, ollamaSection, buttonRow);
         return panel;
@@ -333,7 +344,7 @@ public class AdminConfigView extends AbstractAdminView {
         grid.add(qaPrefix, qaPostfix, mtPrefix, mtPostfix);
 
         final var saveBtn = new Button("Save");
-        saveBtn.addClickListener(e -> this.onPromptsSave(saveBtn, qaPrefix, qaPostfix, mtPrefix, mtPostfix));
+        saveBtn.addClickListener(e -> this.onPromptsSave(saveBtn, config, qaPrefix, qaPostfix, mtPrefix, mtPostfix));
 
         panel.add(grid, saveBtn);
         return panel;
@@ -393,7 +404,7 @@ public class AdminConfigView extends AbstractAdminView {
 
     private void onProviderSaveOrTest(final boolean withTest, final Button saveBtn, final Button testBtn,
             final Button resetBtn, final Supplier<Optional<List<AiConfigUpdateDto>>> buildUpdates,
-            final ComboBox<String> providerCombo, final Runnable updateEnabledState) {
+            final Map<String, String> loaded, final ComboBox<String> providerCombo, final Runnable updateEnabledState) {
         // Captured here on the UI thread: the supplier runs off it, and the session may end meanwhile.
         final var credentials = this.authService.currentSessionCredentials();
         final var updatesOpt = buildUpdates.get();
@@ -401,7 +412,10 @@ public class AdminConfigView extends AbstractAdminView {
             return;
         }
         final var updates = updatesOpt.get();
-        final String provider = withTest ? providerCombo.getValue() : "";
+        if (updates.isEmpty() && !withTest) {
+            showNoChanges();
+            return;
+        }
         saveBtn.setEnabled(false);
         testBtn.setEnabled(false);
         resetBtn.setEnabled(false);
@@ -410,28 +424,35 @@ public class AdminConfigView extends AbstractAdminView {
             resetBtn.setEnabled(true);
             updateEnabledState.run();
         };
-        AsyncDataLoader.load(() -> {
-            this.aiConfigService.updateMultipleConfigs(updates, credentials);
-            return Boolean.TRUE;
-        }, this, ignored -> {
-            // With a test, the buttons stay disabled until it completes.
-            if ("google".equals(provider)) {
-                this.testConnection(() -> this.aiProviderTestService.testGoogle(credentials), "Google", reenable);
-            } else if ("openai".equals(provider)) {
-                this.testConnection(() -> this.aiProviderTestService.testOpenAi(credentials), "OpenAI", reenable);
-            } else if ("ollama".equals(provider)) {
-                this.testConnection(() -> this.aiProviderTestService.testOllama(credentials), "Ollama", reenable);
-            } else {
-                reenable.run();
-                if (!withTest) {
-                    NotificationUtil.showSuccess("Provider configuration updated successfully");
-                }
-            }
-        }, reenable, "Error saving configuration. Please try again later.");
+        // The provider as clicked, not as it may be switched to while the save runs
+        final var provider = providerCombo.getValue();
+        final Runnable followUp = withTest ? () -> this.testProvider(provider, credentials, reenable) : () -> {
+            reenable.run();
+            NotificationUtil.showSuccess("Provider configuration updated successfully");
+        };
+        if (updates.isEmpty()) {
+            followUp.run();
+        } else {
+            this.save(updates, credentials, loaded, followUp, reenable);
+        }
     }
 
-    private void onProviderReset(final Button saveBtn, final Button testBtn, final Button resetBtn,
-            final Runnable updateEnabledState) {
+    /** Tests the connection of the provider; {@code onDone} runs when the test completes. */
+    private void testProvider(final String provider, @Nullable final SessionCredentials credentials,
+            final Runnable onDone) {
+        if ("google".equals(provider)) {
+            this.testConnection(() -> this.aiProviderTestService.testGoogle(credentials), "Google", onDone);
+        } else if ("openai".equals(provider)) {
+            this.testConnection(() -> this.aiProviderTestService.testOpenAi(credentials), "OpenAI", onDone);
+        } else if ("ollama".equals(provider)) {
+            this.testConnection(() -> this.aiProviderTestService.testOllama(credentials), "Ollama", onDone);
+        } else {
+            onDone.run();
+        }
+    }
+
+    /** Resets all settings and loads them again, also after a failure: a reset that timed out may still go through. */
+    private void onProviderReset(final Button saveBtn, final Button testBtn, final Button resetBtn) {
         // Captured here on the UI thread: the supplier runs off it, and the session may end meanwhile.
         final var credentials = this.authService.currentSessionCredentials();
         saveBtn.setEnabled(false);
@@ -443,10 +464,7 @@ public class AdminConfigView extends AbstractAdminView {
         }, this, ignored -> {
             NotificationUtil.showSuccess("All settings reset to defaults");
             this.reload();
-        }, () -> {
-            resetBtn.setEnabled(true);
-            updateEnabledState.run();
-        }, "Error resetting defaults. Please try again later.");
+        }, this::reload, "Error resetting defaults. Please try again later.");
     }
 
     // --- Connection tests ---------------------------------------------------
@@ -466,26 +484,58 @@ public class AdminConfigView extends AbstractAdminView {
 
     // --- Save helpers -------------------------------------------------------
 
-    private void onPromptsSave(final Button saveBtn, final TextArea questionPrefixArea,
-            final TextArea questionPostfixArea, final TextArea tutoringPrefixArea, final TextArea tutoringPostfixArea) {
+    private void onPromptsSave(final Button saveBtn, final Map<String, String> loaded,
+            final TextArea questionPrefixArea, final TextArea questionPostfixArea, final TextArea tutoringPrefixArea,
+            final TextArea tutoringPostfixArea) {
         // Captured here on the UI thread: the supplier runs off it, and the session may end meanwhile.
         final var credentials = this.authService.currentSessionCredentials();
-        final var updates =
+        final var updates = changedOnly(
                 List.of(new AiConfigUpdateDto(AiConfigKeys.PROMPT_QUESTION_PREFIX, questionPrefixArea.getValue()),
                         new AiConfigUpdateDto(AiConfigKeys.PROMPT_QUESTION_POSTFIX, questionPostfixArea.getValue()),
                         new AiConfigUpdateDto(AiConfigKeys.PROMPT_TUTORING_PREFIX, tutoringPrefixArea.getValue()),
-                        new AiConfigUpdateDto(AiConfigKeys.PROMPT_TUTORING_POSTFIX, tutoringPostfixArea.getValue()));
+                        new AiConfigUpdateDto(AiConfigKeys.PROMPT_TUTORING_POSTFIX, tutoringPostfixArea.getValue())),
+                loaded);
+        if (updates.isEmpty()) {
+            showNoChanges();
+            return;
+        }
         saveBtn.setEnabled(false);
-        AsyncDataLoader.load(() -> {
-            this.aiConfigService.updateMultipleConfigs(updates, credentials);
-            return Boolean.TRUE;
-        }, this, ignored -> {
+        this.save(updates, credentials, loaded, () -> {
             saveBtn.setEnabled(true);
             NotificationUtil.showSuccess("Prompts configuration updated successfully");
-        }, () -> saveBtn.setEnabled(true), "Error saving configuration. Please try again later.");
+        }, () -> saveBtn.setEnabled(true));
     }
 
-    /** The snapshot holds every key (see {@code AiConfigService.getEffectiveConfig()}); a missing one is a bug. */
+    /**
+     * The candidates whose value differs from the loaded one, in the same order, each carrying that loaded value so
+     * that the service can refuse to undo a change made since.
+     */
+    private static List<AiConfigUpdateDto> changedOnly(final List<AiConfigUpdateDto> candidates,
+            final Map<String, String> loaded) {
+        return candidates.stream()
+                .map(update -> new AiConfigUpdateDto(update.configKey, update.configValue,
+                        configValue(loaded, update.configKey)))
+                .filter(update -> !update.configValue.equals(update.loadedValue)).toList();
+    }
+
+    private static void showNoChanges() {
+        NotificationUtil.showInfo("No changes to save");
+    }
+
+    /**
+     * Saves the updates and, once saved, takes their values as the loaded ones. The save's own task does that, not the
+     * success callback: a save that timed out can still go through, and undoing its edit must then count as a change.
+     */
+    private void save(final List<AiConfigUpdateDto> updates, @Nullable final SessionCredentials credentials,
+            final Map<String, String> loaded, final Runnable onSaved, final Runnable onFailure) {
+        AsyncDataLoader.load(() -> {
+            this.aiConfigService.updateMultipleConfigs(updates, credentials);
+            updates.forEach(update -> loaded.put(update.configKey, update.configValue));
+            return Boolean.TRUE;
+        }, this, ignored -> onSaved.run(), onFailure, "Error saving configuration. Please try again later.");
+    }
+
+    /** The map holds every key (see {@code AiConfigService.getEffectiveConfig()}); a missing one is a bug. */
     private static String configValue(final Map<String, String> config, final String key) {
         return Objects.requireNonNull(config.get(key), key);
     }

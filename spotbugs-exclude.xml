@@ -180,8 +180,8 @@
     IMPROPER_UNICODE:
     The case conversions among these already pass Locale.ROOT, and the detector reports
     them anyway. Each one but GraspableMathService.normalizeExpression (below) compares
-    a value with ASCII-only tokens (enum constant names, "true", "https", AI
-    provider names, event types, moderation actions). A non-ASCII
+    a value with ASCII-only tokens (enum constant names, "https", AI provider
+    names, event types, moderation actions). A non-ASCII
     letter that folds to an ASCII one (U+0131, U+212A) only widens an accepted spelling
     of such a token and decides nothing about authorisation. The URL checks in
     AiConfigService are safe for a stricter reason: java.net.URI rejects a non-ASCII
@@ -215,8 +215,6 @@
     <Bug pattern="IMPROPER_UNICODE" />
     <Class name="de.vptr.aimathtutor.service.ai.AiConfigService" />
     <Or>
-      <Method name="getConfigValueAsBoolean" />
-      <Method name="validateConfigValue" />
       <Method name="validateGenericUrlSafe" />
       <Method name="validateProviderApiUrl" />
     </Or>
@@ -244,11 +242,6 @@
     <Bug pattern="IMPROPER_UNICODE" />
     <Class name="de.vptr.aimathtutor.service.comment.CommentModerationService" />
     <Method name="moderateComment" />
-  </Match>
-  <Match>
-    <Bug pattern="IMPROPER_UNICODE" />
-    <Class name="de.vptr.aimathtutor.view.admin.AdminConfigView" />
-    <Method name="buildProviderPanel" />
   </Match>
 
 </FindBugsFilter>

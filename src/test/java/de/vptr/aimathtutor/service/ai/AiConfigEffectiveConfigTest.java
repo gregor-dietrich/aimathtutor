@@ -17,6 +17,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import de.vptr.aimathtutor.repository.AiConfigRepository;
 import io.quarkus.test.TestTransaction;
@@ -81,6 +83,19 @@ class AiConfigEffectiveConfigTest {
         assertEquals(defaults().get(AiConfigKeys.GOOGLE_TEMPERATURE), config.get(AiConfigKeys.GOOGLE_TEMPERATURE));
         assertEquals(defaults().get(AiConfigKeys.GOOGLE_MAX_TOKENS), config.get(AiConfigKeys.GOOGLE_MAX_TOKENS));
         assertEquals(defaults().get(AiConfigKeys.OLLAMA_TEMPERATURE), config.get(AiConfigKeys.OLLAMA_TEMPERATURE));
+    }
+
+    @ParameterizedTest
+    @CsvSource({ "ai.tutor.enabled, 1, true", "ai.tutor.enabled, TRUE, true", "ai.tutor.enabled, ' True ', true",
+            "ai.tutor.enabled, 0, false", "ai.tutor.enabled, FALSE, false", "ai.tutor.enabled, maybe, true",
+            "google.temperature, 1, 1.0", "google.max-tokens, +500, 500" })
+    @DisplayName("A switch or number is returned as the page's field gives it back, however the row spells it")
+    @TestTransaction
+    void spellingIsNormalised(final String key, final String stored, final String expected) {
+        setStoredValue(this.aiConfigRepository, key, stored);
+        this.entityManager.flush();
+
+        assertEquals(expected, this.aiConfigService.getEffectiveConfig().get(key));
     }
 
     @Test

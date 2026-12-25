@@ -1,7 +1,9 @@
 package de.vptr.aimathtutor.service.ai;
 
 import static de.vptr.aimathtutor.service.ai.AiConfigTestSupport.defaults;
+import static de.vptr.aimathtutor.service.ai.AiConfigTestSupport.restoreDefaultRows;
 import static de.vptr.aimathtutor.service.ai.AiConfigTestSupport.setStoredValue;
+import static de.vptr.aimathtutor.service.ai.AiConfigTestSupport.snapshotDefaultRows;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -11,13 +13,11 @@ import static org.mockito.Mockito.when;
 
 import java.net.InetAddress;
 import java.net.UnknownHostException;
-import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
-import jakarta.annotation.Nullable;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 
@@ -27,10 +27,10 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import de.vptr.aimathtutor.dto.SessionCredentials;
-import de.vptr.aimathtutor.entity.UserEntity;
 import de.vptr.aimathtutor.exception.PermissionDeniedException;
 import de.vptr.aimathtutor.repository.AiConfigRepository;
 import de.vptr.aimathtutor.repository.UserRepository;
+import de.vptr.aimathtutor.service.ai.AiConfigTestSupport.StoredRow;
 import de.vptr.aimathtutor.util.TestSessionCredentials;
 import io.quarkus.arc.ClientProxy;
 import io.quarkus.narayana.jta.QuarkusTransaction;
@@ -64,45 +64,18 @@ class AiConfigResetTest {
     @InjectMock
     HostResolver hostResolver;
 
-    /** A default key's row as found: its value and the id of the user who last updated it, either possibly null. */
-    private record StoredRow(@Nullable String value, @Nullable Long updatedById) {
-    }
-
-    /** The committed rows of the default keys before the test; a key without a row is absent. */
+    /** The committed rows of the default keys before the test. */
     private Map<String, StoredRow> original = Map.of();
 
     @BeforeEach
     void snapshot() {
-        final var defaultKeys = defaults().keySet();
-        this.original = QuarkusTransaction.requiringNew().call(() -> {
-            final var rows = new HashMap<String, StoredRow>();
-            defaultKeys.forEach(key -> this.aiConfigRepository.findByConfigKey(key).ifPresent(entity -> rows.put(key,
-                    new StoredRow(entity.configValue, entity.lastUpdatedBy == null ? null : entity.lastUpdatedBy.id))));
-            return Map.copyOf(rows);
-        });
+        this.original = snapshotDefaultRows(this.aiConfigRepository);
         this.aiConfigService.clearCache();
     }
 
-    /**
-     * Puts the committed rows of the default keys back as {@link #snapshot()} found them: the value and the user who
-     * last updated each row that existed, and no row for a key that had none. {@code version} and {@code last_edit} are
-     * not restored, as the database sets them on every write.
-     */
     @AfterEach
     void restore() {
-        QuarkusTransaction.requiringNew().run(() -> defaults().keySet().forEach(key -> {
-            final var row = this.aiConfigRepository.findByConfigKey(key);
-            final var stored = this.original.get(key);
-            if (stored == null) {
-                row.ifPresent(this.entityManager::remove);
-            } else {
-                row.ifPresent(entity -> {
-                    entity.configValue = stored.value();
-                    entity.lastUpdatedBy = stored.updatedById() == null ? null
-                            : this.entityManager.getReference(UserEntity.class, stored.updatedById());
-                });
-            }
-        }));
+        restoreDefaultRows(this.aiConfigRepository, this.entityManager, this.original);
         this.aiConfigService.clearCache();
     }
 

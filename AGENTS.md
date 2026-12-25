@@ -1021,6 +1021,42 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
     Hibernate's own version check then fails the later one: nothing is
     overwritten, but it shows the general "Failed to save" message and is logged
     at ERROR. Reopen it if administrators report that message.
+- **AI settings saves are checked by value.** `AdminConfigView` sends only the
+  settings whose form value differs from the loaded one, of the providers only
+  the selected one's, each with that loaded value
+  (`AiConfigUpdateDto.loadedValue`). `AiConfigService` refuses the whole save,
+  naming the keys, when a stored row yields neither that value nor the new one.
+  Writing a value that is already stored undoes nothing, for example when two
+  administrators make the same change.
+  - Both sides compare what the page shows: `getEffectiveConfig()` and the check
+    share `effectiveValue`, which replaces a malformed number by its default and
+    turns every spelling of the tutor switch into `true` or `false`.
+  - It compares the value, not the version: Reset to Defaults can raise the
+    version of a row whose value it keeps, since it records who wrote it.
+  - The check and the write share one read of each row, never the cache. A null
+    `loadedValue` skips the check, as Reset to Defaults does.
+  - Once a save is stored, the page takes the values it sent as the loaded ones.
+    The save's own task does that, not the success callback, which never runs
+    after a timeout: the save can still go through, and undoing its edit must
+    then be sent. The buttons of the tab that saves stay disabled until the save
+    ends or times out: a second save meanwhile would still carry the values from
+    before the first, so it could overlap that one and fail, or be refused.
+  - A Reset to Defaults that fails or times out loads the settings again, as one
+    that succeeds does, since it may still go through. Text not saved is lost.
+  - A field the administrator did not change keeps showing the loaded value
+    until the page is reloaded, while Test Connection tests the values the
+    tutor uses. A malformed row shows its default and stays until the setting is
+    changed or reset.
+  - **Overlapping AI settings saves (accepted risk):** two that change the same
+    setting can both pass the check. The later one then fails as an overlapping
+    lesson save does (above), with "Error saving configuration". Reopen it if
+    administrators report that message.
+  - **Timed-out AI settings write still running (accepted risk):** the page
+    knows nothing of it yet. An edit undone meanwhile counts as unchanged and is
+    not sent, and a reset can go through after the page loaded the settings
+    again; "No changes to save" is then wrong once the write is stored. The
+    timeout message asks for a reload. Reopen it if administrators report a
+    setting that differs from what the page showed after a timeout.
 - **Every user or rank write path a caller triggers must keep an active
   administrator** (activated, unbanned, rank holding every permission;
   `UserRepository.isActiveAdministrator`). A path that can remove one
@@ -1311,11 +1347,12 @@ Encrypted columns cannot use SQL `LIKE`. Equality lookups use a companion
   `AiConfigChangedEvent`, also on rollback, for readers outside the writing
   transaction. Do not drop the generation check or either eviction;
   `AiConfigCacheRaceTest` pins all three. Do not narrow the observer to
-  `AFTER_SUCCESS` either, although no test catches that while no fill inside a
-  transaction is cached: its eviction on rollback is the safeguard for when one
-  is. The settings page loads
-  its values through `AiConfigService.getEffectiveConfig()` off the UI thread;
-  that method stays non-transactional so its reads fill the cache.
+  `AFTER_SUCCESS` either: a refused stale save rolls back, and a row changed in
+  SQL would then stay cached at its old value and have every save of any value
+  but the stored one refused (`AiConfigStaleSaveTest`). For the same reason the
+  event is fired before the stale check. The settings page loads its values
+  through `AiConfigService.getEffectiveConfig()` off the UI thread; that method
+  stays non-transactional so its reads fill the cache.
 - **Host resolution:** the SSRF checks resolve hosts only through
   `HostResolver`; a test-scope `TestHostResolver` replaces it in every
   `@QuarkusTest`, so no test resolves a real host name; a class needing specific
