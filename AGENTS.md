@@ -1024,8 +1024,8 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
   the selected one's, each with that loaded value
   (`AiConfigUpdateDto.loadedValue`). `AiConfigService` refuses the whole save,
   naming the keys, when a stored row yields neither that value nor the new one.
-  Writing a value that is already stored undoes nothing, for example when a save
-  that timed out went through and is tried again.
+  Writing a value that is already stored undoes nothing, for example when two
+  administrators make the same change.
   - Both sides compare what the page shows: `getEffectiveConfig()` and the check
     share `effectiveValue`, which replaces a malformed number by its default and
     turns every spelling of the tutor switch into `true` or `false`.
@@ -1033,10 +1033,14 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
     version of a row whose value it keeps, since it records who wrote it.
   - The check and the write share one read of each row, never the cache. A null
     `loadedValue` skips the check, as Reset to Defaults does.
-  - After a save, the page takes the values it sent as the loaded ones. The
-    buttons of the tab that saves stay disabled until the save ends or times
-    out: a second save meanwhile would still carry the values from before the
-    first, so it could overlap that one and fail, or be refused.
+  - Once a save is stored, the page takes the values it sent as the loaded ones.
+    The save's own task does that, not the success callback, which never runs
+    after a timeout: the save can still go through, and undoing its edit must
+    then be sent. The buttons of the tab that saves stay disabled until the save
+    ends or times out: a second save meanwhile would still carry the values from
+    before the first, so it could overlap that one and fail, or be refused.
+  - A Reset to Defaults that fails or times out loads the settings again, as one
+    that succeeds does, since it may still go through. Text not saved is lost.
   - A field the administrator did not change keeps showing the loaded value
     until the page is reloaded, while Test Connection tests the values the
     tutor uses. A malformed row shows its default and stays until the setting is
@@ -1045,6 +1049,12 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
     setting can both pass the check. The later one then fails as an overlapping
     lesson save does (above), with "Error saving configuration". Reopen it if
     administrators report that message.
+  - **Timed-out AI settings write still running (accepted risk):** the page
+    knows nothing of it yet. An edit undone meanwhile counts as unchanged and is
+    not sent, and a reset can go through after the page loaded the settings
+    again; "No changes to save" is then wrong once the write is stored. The
+    timeout message asks for a reload. Reopen it if administrators report a
+    setting that differs from what the page showed after a timeout.
 - **Every user or rank write path a caller triggers must keep an active
   administrator** (activated, unbanned, rank holding every permission;
   `UserRepository.isActiveAdministrator`). A path that can remove one

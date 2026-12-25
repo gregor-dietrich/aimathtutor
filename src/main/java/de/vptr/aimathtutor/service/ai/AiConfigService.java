@@ -419,7 +419,7 @@ public class AiConfigService {
 
     /**
      * Refuses the save if a stored row yields neither the value its update's caller loaded nor the new one. Writing the
-     * value that is already stored undoes nothing, as when a save that timed out went through and is tried again.
+     * value that is already stored undoes nothing, as when two administrators make the same change.
      *
      * @param rows
      *            the stored rows by key, never the cached values, which may be from before another write

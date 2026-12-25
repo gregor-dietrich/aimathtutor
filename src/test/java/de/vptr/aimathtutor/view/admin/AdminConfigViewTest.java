@@ -180,9 +180,8 @@ class AdminConfigViewTest extends AdminListViewTestSupport {
     void testSave_completesAfterRebuild() {
         this.openPrompts();
         this.find(TextArea.class, PREFIX_LABEL).setValue("late");
-        this.holdResults = true;
+        this.timeOutNext = true;
         this.clickByText("Save");
-        this.holdResults = false;
 
         this.navigate();
         this.held.forEach(Runnable::run);
@@ -192,6 +191,59 @@ class AdminConfigViewTest extends AdminListViewTestSupport {
 
         assertEquals(List.of(List.of(update(AiConfigKeys.PROMPT_QUESTION_PREFIX, "late")),
                 List.of(update(AiConfigKeys.PROMPT_QUESTION_PREFIX, "next"))), this.saves(2));
+    }
+
+    @Test
+    @DisplayName("undoing the edit of a save that timed out but went through is saved")
+    void testSave_undoneAfterTimeout() {
+        this.openPrompts();
+        final var prefix = this.find(TextArea.class, PREFIX_LABEL);
+        final var original = prefix.getValue();
+        this.saveLate(() -> prefix.setValue("late"));
+        assertEquals(List.of(true), this.buttonsEnabled());
+
+        prefix.setValue(original);
+        this.clickByText("Save");
+
+        assertEquals(List.of(List.of(update(AiConfigKeys.PROMPT_QUESTION_PREFIX, "late")),
+                List.of(List.of(AiConfigKeys.PROMPT_QUESTION_PREFIX, original, "late"))), this.saves(2));
+    }
+
+    @Test
+    @DisplayName("Test Connection saves the undone edit of a save that timed out but went through")
+    void testTest_undoneAfterTimeout() {
+        final var model = this.find(TextField.class, "Model");
+        final var original = model.getValue();
+        this.saveLate(() -> model.setValue("late"));
+
+        model.setValue(original);
+        this.clickByText("Test Connection");
+
+        assertEquals(List.of(List.of(update(AiConfigKeys.GOOGLE_MODEL, "late")),
+                List.of(List.of(AiConfigKeys.GOOGLE_MODEL, original, "late"))), this.saves(2));
+        verify(this.providerTestService).testGoogle(CREDENTIALS);
+    }
+
+    /** Saves the edit; the save times out and then goes through. */
+    private void saveLate(final Runnable edit) {
+        edit.run();
+        this.timeOutNext = true;
+        this.clickByText("Save");
+        this.held.forEach(Runnable::run);
+    }
+
+    @Test
+    @DisplayName("a reset that times out loads the settings again")
+    void testReset_timedOut() {
+        this.find(TextField.class, "Model").setValue("typed");
+        this.timeOutNext = true;
+        confirm(ComponentTrees.descendants(this.view, Button.class)
+                .filter(button -> "Reset to Defaults".equals(button.getText())).findFirst().orElseThrow());
+
+        verify(this.aiConfigService, times(2)).getEffectiveConfig();
+        assertEquals(AiConfigService.defaultValue(AiConfigKeys.GOOGLE_MODEL),
+                this.find(TextField.class, "Model").getValue());
+        assertEquals(List.of(true, true, true), this.buttonsEnabled());
     }
 
     @Test

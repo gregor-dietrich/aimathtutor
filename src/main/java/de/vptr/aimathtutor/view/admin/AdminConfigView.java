@@ -1,11 +1,11 @@
 package de.vptr.aimathtutor.view.admin;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 
 import jakarta.annotation.Nullable;
@@ -150,8 +150,9 @@ public class AdminConfigView extends AbstractAdminView {
         tabs.setWidthFull();
 
         // The values this page build loaded, updated by its successful saves: a save sends only what differs from them.
-        // Not a field, so a save that completes after a reload leaves the new page's values alone.
-        final var loaded = new HashMap<>(config);
+        // Not a field, so a save that completes after a reload leaves the new page's values alone. Concurrent, since a
+        // save updates it off the UI thread.
+        final var loaded = new ConcurrentHashMap<>(config);
 
         final var providerTab = new Tab("Provider");
         final var providerPanel = this.buildProviderPanel(loaded);
@@ -313,11 +314,12 @@ public class AdminConfigView extends AbstractAdminView {
                 config, providerCombo, updateEnabledState));
         testBtn.addClickListener(ignored -> this.onProviderSaveOrTest(true, saveBtn, testBtn, resetBtn, buildUpdates,
                 config, providerCombo, updateEnabledState));
-        resetBtn.addClickListener(ignored -> new ConfirmationDialog(
-                confirmed -> this.onProviderReset(saveBtn, testBtn, resetBtn, updateEnabledState), "Reset to defaults?",
-                "This replaces all AI settings, including the prompts, with the built-in defaults."
-                        + " The current values are not kept.",
-                "Reset").open());
+        resetBtn.addClickListener(
+                ignored -> new ConfirmationDialog(confirmed -> this.onProviderReset(saveBtn, testBtn, resetBtn),
+                        "Reset to defaults?",
+                        "This replaces all AI settings, including the prompts, with the built-in defaults."
+                                + " The current values are not kept.",
+                        "Reset").open());
 
         panel.add(enabledCheckbox, providerCombo, googleSection, openaiSection, ollamaSection, buttonRow);
         return panel;
@@ -449,8 +451,8 @@ public class AdminConfigView extends AbstractAdminView {
         }
     }
 
-    private void onProviderReset(final Button saveBtn, final Button testBtn, final Button resetBtn,
-            final Runnable updateEnabledState) {
+    /** Resets all settings and loads them again, also after a failure: a reset that timed out may still go through. */
+    private void onProviderReset(final Button saveBtn, final Button testBtn, final Button resetBtn) {
         // Captured here on the UI thread: the supplier runs off it, and the session may end meanwhile.
         final var credentials = this.authService.currentSessionCredentials();
         saveBtn.setEnabled(false);
@@ -462,10 +464,7 @@ public class AdminConfigView extends AbstractAdminView {
         }, this, ignored -> {
             NotificationUtil.showSuccess("All settings reset to defaults");
             this.reload();
-        }, () -> {
-            resetBtn.setEnabled(true);
-            updateEnabledState.run();
-        }, "Error resetting defaults. Please try again later.");
+        }, this::reload, "Error resetting defaults. Please try again later.");
     }
 
     // --- Connection tests ---------------------------------------------------
@@ -523,16 +522,17 @@ public class AdminConfigView extends AbstractAdminView {
         NotificationUtil.showInfo("No changes to save");
     }
 
-    /** Saves the updates and, once saved, takes their values as the loaded ones. */
+    /**
+     * Saves the updates and, once saved, takes their values as the loaded ones. The save's own task does that, not the
+     * success callback: a save that timed out can still go through, and undoing its edit must then count as a change.
+     */
     private void save(final List<AiConfigUpdateDto> updates, @Nullable final SessionCredentials credentials,
             final Map<String, String> loaded, final Runnable onSaved, final Runnable onFailure) {
         AsyncDataLoader.load(() -> {
             this.aiConfigService.updateMultipleConfigs(updates, credentials);
-            return Boolean.TRUE;
-        }, this, ignored -> {
             updates.forEach(update -> loaded.put(update.configKey, update.configValue));
-            onSaved.run();
-        }, onFailure, "Error saving configuration. Please try again later.");
+            return Boolean.TRUE;
+        }, this, ignored -> onSaved.run(), onFailure, "Error saving configuration. Please try again later.");
     }
 
     /** The map holds every key (see {@code AiConfigService.getEffectiveConfig()}); a missing one is a bug. */
