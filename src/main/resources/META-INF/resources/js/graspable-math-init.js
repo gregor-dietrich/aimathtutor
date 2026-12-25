@@ -152,16 +152,21 @@ function initializeCanvas() {
             server: "https://graspablemath.com",
         });
 
-        // On the model, so that loaded, copied and inserted equations are all covered. The library keeps one listener
-        // per event name, hence the suffix.
-        // Another tool, tapped with a second finger, takes the dragged number from the first without ending the drag
-        canvas.model.on("active_tool.tutor", function () {
-            draggedEquations.forEach(function (reportDrag, derivation) {
-                derivation.rows[0].view.interaction_handler.abort_interaction();
-                reportDrag();
+        // Another tool, tapped with a second finger, takes the dragged number from the first without ending the drag. A
+        // first row with others below it then no longer listens, so it would never learn that the first finger left.
+        canvas.model.on("active_tool.tutor", function (event) {
+            canvas.model.dls().filter(isNumberDragged).forEach(function (derivation) {
+                var pointer = derivation.rows[0].view.interaction_handler;
+                pointer.abort_interaction();
+                pointer.mtouch.connected(true);
+                pointer.cancelDraggingIfDragging();
+                pointer.modeChanged(event.tool);
             });
+            draggedEquations.forEach(function (reportDrag) { reportDrag(); });
         });
 
+        // On the model, so that loaded, copied and inserted equations are all covered. The library keeps one listener
+        // per event name, hence the suffix.
         canvas.model.on("create.tutor", function (event) {
             if (event.target_type === "derivation") {
                 reportSteps(event.target);
@@ -328,28 +333,28 @@ function reportSteps(derivation) {
         }
     };
 
+    // Whether a change within a row was made in this equation, until the last row reports it
+    var changedHere = false;
+
     derivation.events.on("change.tutor", function (event) {
         // Only a change within a row names the row
         var isWithinRow = event.row !== undefined;
 
-        // A dragged number changes the equation at every value on the way, and with it every equation that follows. The
-        // step is reported when the drag ends, and only for the equation that holds the number. That is in its first
-        // row: the library locks the rows below. Its "end-of-interaction" is of no use here, because it does not come
-        // when Shift is held at the release.
-        var dragged = isWithinRow && window.graspableCanvas?.model.dls().filter(isNumberDragged);
-        if (dragged && dragged.includes(derivation)) {
+        // A dragged number changes the equation at every value on the way, and the step is reported when the drag ends.
+        // The number is in the first row: the library locks the rows below. Its "end-of-interaction" is of no use here,
+        // because it does not come when Shift is held at the release.
+        if (isWithinRow && isNumberDragged(derivation)) {
             draggedEquations.set(derivation, reportDrag);
             derivation.rows[0].view.interaction_handler.events.on("drag_end.tutor", reportDrag);
             return; // lastKnownEq stays the expression from before the drag
         }
 
-        // A change within a row goes on to the rows below, so the last one reports it. The library locks the first row
-        // while the equation follows the one it was made from, which reports it instead.
-        var reportedElsewhere = isWithinRow
-            && (event.row < derivation.rows.length - 1 || derivation.rows[0].model.settings.get("locked")
-                || dragged.length > 0);
-        if (!reportedElsewhere) {
+        // A change within a row goes on to the rows below, so the last one reports it, and to the equations that follow
+        // this one, which do not. The library replaces the model of a row that a change is passed on to.
+        changedHere ||= isWithinRow && event.new_model === event.old_model;
+        if (!isWithinRow || (changedHere && event.row === derivation.rows.length - 1)) {
             reportChange();
+            changedHere = false;
         }
         lastKnownEq = derivation.getLastModel().to_ascii();
     });
@@ -382,7 +387,6 @@ window.graspableMathUtils = {
                 // and an equation held by its handle would be copied onto the cleared canvas. The reset also empties the
                 // undo history, so "undo" cannot bring an old problem back.
                 window.graspableCanvas.model.dls().forEach(function (derivation) {
-                    derivation.abortDerivationUserInteractions();
                     derivation.rows.forEach(function (row) {
                         row.view?.interaction_handler?.cancelDraggingIfDragging();
                         row.dragend();
