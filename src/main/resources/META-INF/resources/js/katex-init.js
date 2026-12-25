@@ -9,9 +9,9 @@
  * licence text for the fonts: fonts/OFL.txt adds it, with the copyright the font
  * files state.
  * An upgrade adds the new version's directory with that OFL.txt, removes the old
- * one and changes KATEX_VERSION. A browser may use its old copy of this script
- * for another hour: it then asks for the removed directory, and formulas stay
- * plain LaTeX text until that copy expires.
+ * one and changes KATEX_VERSION. AppScripts loads this script from a URL that
+ * names the application's version, so after a release no page runs an old copy,
+ * which would ask for the removed directory.
  */
 
 (function () {

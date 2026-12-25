@@ -42,7 +42,7 @@ public final class GraspableMathConnector {
         if (ui == null) {
             return;
         }
-        ui.getPage().addJavaScript("/js/graspable-math-init.js");
+        AppScripts.load(ui.getPage(), "/js/graspable-math-init.js");
 
         // Vaadin runs this once the file has loaded, so there is no need to wait for it.
         ui.getPage().executeJs("""
