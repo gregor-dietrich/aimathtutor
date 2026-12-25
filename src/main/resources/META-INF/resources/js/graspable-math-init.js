@@ -155,7 +155,7 @@ function initializeCanvas() {
         // Another tool, tapped with a second finger, takes the dragged number from the first without ending the drag. A
         // first row with others below it then no longer listens, so it would never learn that the first finger left.
         canvas.model.on("active_tool.tutor", function (event) {
-            canvas.model.dls().filter(isNumberDragged).forEach(function (derivation) {
+            canvas.model.dls().filter(isFirstRowHeld).forEach(function (derivation) {
                 var pointer = derivation.rows[0].view.interaction_handler;
                 pointer.abort_interaction();
                 pointer.mtouch.connected(true);
@@ -276,7 +276,7 @@ function showUnreadableMessage(unreadable, anyLoaded) {
     document.getElementById("graspable-canvas").prepend(message);
 }
 
-function isNumberDragged(derivation) {
+function isFirstRowHeld(derivation) {
     return Boolean(derivation.rows[0]?.view?.interaction_handler?.active_handler);
 }
 
@@ -284,7 +284,7 @@ function isNumberDragged(derivation) {
 // the problem.
 // The events and fields used here are read from gmath 3.5.16: check them again when its version changes.
 function reportSteps(derivation) {
-    // The expression before a change within an equation's only row. Some equations, such as a redone insert, get that
+    // The last row's expression before a change within a row. Some equations, such as a redone insert, get their first
     // row only after they were created: added_line sets it for them.
     var lastModel = derivation.getLastModel();
     var lastKnownEq = lastModel ? lastModel.to_ascii() : "";
@@ -315,23 +315,27 @@ function reportSteps(derivation) {
         lastKnownEq = derivation.getLastModel().to_ascii();
     });
 
-    var reportChange = function () {
-        // The first row's action says how the equation was made, not what was done to it
-        var isStep = derivation.rows.length > 1;
-        var action = isStep && derivation.getLastRow().action;
-        report(
-            (action && action.name) || "math_step",
-            isStep ? derivation.rows.at(-2).model.to_ascii() : lastKnownEq,
-            derivation.getLastModel().to_ascii()
-        );
+    // A change within a row adds no row, so the step starts from the last row as it was. If that row stays the same, as
+    // when the library's settings are saved, there is no step.
+    var reportChangeWithinRow = function () {
+        var before = lastKnownEq;
+        lastKnownEq = derivation.getLastModel().to_ascii();
+        if (lastKnownEq !== before) {
+            report("math_step", before, lastKnownEq);
+        }
     };
 
     var reportDrag = function () {
-        if (draggedEquations.delete(derivation) && derivation.getLastModel().to_ascii() !== lastKnownEq) {
-            reportChange();
-            lastKnownEq = derivation.getLastModel().to_ascii();
+        if (draggedEquations.delete(derivation)) {
+            reportChangeWithinRow();
         }
     };
+
+    // "undo" and "redo" can take an equation away while its number is held. The drag would go on without it.
+    derivation.events.on("removed.tutor", function () {
+        draggedEquations.delete(derivation);
+        derivation.rows[0]?.view?.interaction_handler?.cancelDraggingIfDragging();
+    });
 
     // Whether a change within a row was made in this equation, until the last row reports it
     var changedHere = false;
@@ -343,7 +347,7 @@ function reportSteps(derivation) {
         // A dragged number changes the equation at every value on the way, and the step is reported when the drag ends.
         // The number is in the first row: the library locks the rows below. Its "end-of-interaction" is of no use here,
         // because it does not come when Shift is held at the release.
-        if (isWithinRow && isNumberDragged(derivation)) {
+        if (isWithinRow && isFirstRowHeld(derivation)) {
             draggedEquations.set(derivation, reportDrag);
             derivation.rows[0].view.interaction_handler.events.on("drag_end.tutor", reportDrag);
             return; // lastKnownEq stays the expression from before the drag
@@ -352,8 +356,14 @@ function reportSteps(derivation) {
         // A change within a row goes on to the rows below, so the last one reports it, and to the equations that follow
         // this one, which do not. The library replaces the model of a row that a change is passed on to.
         changedHere ||= isWithinRow && event.new_model === event.old_model;
-        if (!isWithinRow || (changedHere && event.row === derivation.rows.length - 1)) {
-            reportChange();
+        if (!isWithinRow) {
+            report(
+                derivation.getLastRow().action?.name || "math_step",
+                derivation.rows.at(-2).model.to_ascii(),
+                derivation.getLastModel().to_ascii()
+            );
+        } else if (changedHere && event.row === derivation.rows.length - 1) {
+            reportChangeWithinRow();
             changedHere = false;
         }
         lastKnownEq = derivation.getLastModel().to_ascii();
