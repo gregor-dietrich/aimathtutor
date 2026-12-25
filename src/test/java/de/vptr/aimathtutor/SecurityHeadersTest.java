@@ -27,27 +27,26 @@ import io.quarkus.test.junit.QuarkusTest;
 
 /**
  * Pins the response headers and the session cookie's attributes against fixed values, so that a change to the HTTP
- * stack shows up here. The test servlet stands in for a page: a fresh checkout has no Vaadin frontend bundle to serve
- * one.
+ * stack shows up here. The test servlet stands in for a page, but for the nonce in a page's policy: a fresh checkout
+ * has no Vaadin frontend bundle to serve one.
  */
 @QuarkusTest
 @DisplayName("HTTP security headers and session cookie")
 class SecurityHeadersTest {
 
+    /** The policy as configured. A page's also holds its nonce, which {@link InlineScriptNonceTest} pins. */
+    static final String POLICY = "default-src 'self'; script-src 'self' 'unsafe-eval' https://graspablemath.com; "
+            + "style-src 'self' 'unsafe-inline' https://graspablemath.com; "
+            + "font-src 'self' data: https://graspablemath.com; connect-src 'self' https://graspablemath.com; "
+            + "frame-src 'none'; img-src 'self' data: https://graspablemath.com; object-src 'none'; "
+            + "base-uri 'self'; form-action 'none'; frame-ancestors 'none';";
+
     @TestHTTPResource("/session-probe")
     private URI probeUri;
 
     static Stream<Arguments> headers() {
-        return Stream.of(
-                Arguments.of("Content-Security-Policy",
-                        "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net "
-                                + "https://graspablemath.com; style-src 'self' 'unsafe-inline' "
-                                + "https://cdn.jsdelivr.net https://graspablemath.com; "
-                                + "font-src 'self' data: https://cdn.jsdelivr.net https://graspablemath.com; "
-                                + "connect-src 'self' https://graspablemath.com; frame-src 'none'; "
-                                + "img-src 'self' data: https://graspablemath.com; object-src 'none'; "
-                                + "base-uri 'self'; frame-ancestors 'none';"),
-                Arguments.of("X-Frame-Options", "DENY"), Arguments.of("X-Content-Type-Options", "nosniff"),
+        return Stream.of(Arguments.of("Content-Security-Policy", POLICY), Arguments.of("X-Frame-Options", "DENY"),
+                Arguments.of("X-Content-Type-Options", "nosniff"),
                 Arguments.of("Referrer-Policy", "strict-origin-when-cross-origin"),
                 Arguments.of("Strict-Transport-Security", "max-age=31536000; includeSubDomains"));
     }

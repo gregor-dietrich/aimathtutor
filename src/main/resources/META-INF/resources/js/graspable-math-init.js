@@ -94,10 +94,15 @@ function initializeCanvas() {
 
     try {
         // The library takes canvas settings from the page address (?options=) unless this default is off. One of them
-        // lets a page of another site put content on the canvas, and script in it would run as the signed-in user.
+        // lets a page of another site put content on the canvas, and only the Content-Security-Policy would keep script
+        // in it from running as the signed-in user.
         // It has to be the default: the library ignores parse_url_options: false among the options passed below.
         window.gmath.SettingsType.get("Canvas").defaults.set("parse_url_options", false);
         escapeFormulaEditorText();
+        // The formula editor's own jQuery (window.jQuery) runs script in HTML it inserts through eval, which the
+        // Content-Security-Policy allows, and loads script files named in it. The editor needs neither function (read
+        // from gmath 3.5.16: check this again when the version changes).
+        window.jQuery.globalEval = window.jQuery._evalUrl = function () {};
 
         // Check if dark mode is active and set it BEFORE creating canvas
         var isDarkMode = document.documentElement.dataset.colorScheme === "dark";
@@ -120,8 +125,9 @@ function initializeCanvas() {
 
         // Create canvas using gmath.Canvas with minimal toolbar
         var canvas = new window.gmath.Canvas(canvasElement, {
-            // Off: the library parses dropped HTML in this page, so script in HTML dragged from another site would run
-            // as the signed-in user, and it uploads dropped picture files to graspablemath.com.
+            // Off: the library parses dropped HTML in this page, so only the Content-Security-Policy would keep script
+            // in HTML dragged from another site from running as the signed-in user, and it uploads dropped picture files
+            // to graspablemath.com.
             accept_dropped_assets: false,
             // Off on both pages by decision: the canvas has nothing to save to. A reload therefore drops free work on
             // the math workspace without asking.
@@ -148,9 +154,11 @@ function initializeCanvas() {
     }
 }
 
-// The library's formula editor (MathQuill) puts the text parts of an expression into the page as HTML, so script in an
-// exercise's expression or in pasted text would run as the signed-in user. Escaping only works here: the library
-// reassembles expressions, which undoes a filter on what is loaded. Recheck this when the library version changes.
+// The library's formula editor (MathQuill) puts the text parts of an expression into the page as HTML, so unescaped,
+// markup in an exercise's expression or in pasted text would become part of the page, and only the
+// Content-Security-Policy and the switched-off jQuery functions would stop its script. Escaping only works here: the
+// library reassembles expressions, which undoes a filter on what is loaded. Recheck this when the library version
+// changes.
 // The mark is on the library's own class, so a library that is loaded again is escaped again.
 function escapeFormulaEditorText() {
     var field = window.MathQuill.getInterface(2).MathField(document.createElement("span"));

@@ -260,6 +260,46 @@ however.
     (add integrity hashes), or once nothing else of the workspace loads from
     that origin: the library, its `resource_path` assets, its help pages and its
     server. Self-hosting the library alone leaves the rest there.
+  - **Stalled connection (accepted risk):** when the connection to
+    graspablemath.com stalls instead of failing, the page shows neither the
+    canvas nor the message until the browser gives up. Reopen it (show the
+    message after a timeout) if an endlessly empty canvas is reported.
+  - **Canvas memory (accepted risk):** each visit to a math page keeps about
+    1.75 MB in the browser until the page is reloaded (measured with gmath
+    3.5.16): the library keeps listeners per canvas and offers no way to release
+    one, `Canvas.prototype.remove` included. Reopen it if a slow or crashing tab
+    is reported, or a library version can release a canvas.
+- **Content-Security-Policy:** `application.properties` sets it for every
+  response. `InlineScriptNonce`, called last in `AppVaadinServlet`'s
+  `modifyIndexHtmlResponse`, gives each page a new nonce, in `script-src` and on
+  its inline scripts. A page fails unless its response has exactly one policy,
+  with a `script-src`.
+  - Never add `'unsafe-inline'` or a CDN to `script-src`. `'unsafe-eval'` stays:
+    Vaadin runs `executeJs` through it.
+  - `'unsafe-eval'` also lets a library run text it passes to `eval`, nonce or
+    not. The jQuery of the Graspable Math formula editor (`window.jQuery`) does
+    that with scripts in HTML it inserts, so `graspable-math-init.js` switches
+    it off. Check a new library, and each new version of that one, for this.
+  - An inline script belongs in the page before it is sent (`@Inline`, an
+    `IndexHtmlRequestListener`), where it gets the nonce. A script loaded later
+    is a file of the application (`Page.addJavaScript`), the Graspable Math
+    library excepted.
+  - Leave Vaadin's `contentSecurityPolicy` setting off: every other mode puts
+    Vaadin's own nonce on the scripts, which this policy does not hold, and
+    `strict` makes `executeJs` with a string throw.
+  - `DevUiPolicy`, registered only in the dev profile, replaces the policy of
+    `/q/dev-ui`, which is blank under the fixed one. A `quarkus.http.filter`
+    header does not replace it: Quarkus sends both, and browsers enforce both.
+  - In dev mode, the page Vaadin shows while it builds the frontend bundle
+    cannot reload itself: reload it by hand.
+  - Quarkus's error page in dev mode shows only its headline, since an inline
+    script reveals the trace: read the trace in the terminal.
+- **KaTeX** is served from `js/katex/<version>/`: unmodified upstream files and
+  the fonts' licence. `js/katex-init.js` loads them and says how to upgrade.
+  - **No advisory check (accepted risk):** `make audit` does not check these
+    files. Chat text is rendered with `trust: false`. Reopen it (an npm
+    dependency, which `pnpm audit` covers) if `trust` is switched on, or an
+    advisory that applies without it is published.
 - **Appearance:** each user's design and colour mode are `users.design` and
   `users.color_mode` (`Appearance.Design`/`ColorMode`, stored as enum names).
   - `AuthService` loads them into the session at login and clears them with the

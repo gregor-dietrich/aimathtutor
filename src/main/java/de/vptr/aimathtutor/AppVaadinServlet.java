@@ -9,8 +9,10 @@ import com.vaadin.flow.component.UI;
 import com.vaadin.flow.function.DeploymentConfiguration;
 import com.vaadin.flow.server.ServiceException;
 import com.vaadin.flow.server.VaadinRequest;
+import com.vaadin.flow.server.VaadinServletResponse;
 import com.vaadin.flow.server.VaadinServletService;
 import com.vaadin.flow.server.VaadinSession;
+import com.vaadin.flow.server.communication.IndexHtmlResponse;
 import com.vaadin.quarkus.QuarkusVaadinServlet;
 import com.vaadin.quarkus.QuarkusVaadinServletService;
 
@@ -35,7 +37,8 @@ public class AppVaadinServlet extends QuarkusVaadinServlet {
     }
 
     /**
-     * The extension's service, apart from the class of its sessions and the lookup of a page after its session ended.
+     * The extension's service, apart from the class of its sessions, the nonce on its pages and the lookup of a page
+     * after its session ended.
      */
     private static final class AppVaadinService extends QuarkusVaadinServletService {
 
@@ -47,6 +50,13 @@ public class AppVaadinServlet extends QuarkusVaadinServlet {
         @Override
         protected VaadinSession createVaadinSession(final VaadinRequest request) {
             return new AppVaadinSession(this);
+        }
+
+        /** Adds the page's nonce after the page listeners, so that the inline scripts they insert get it too. */
+        @Override
+        public void modifyIndexHtmlResponse(final IndexHtmlResponse response) {
+            super.modifyIndexHtmlResponse(response);
+            InlineScriptNonce.add(response.getDocument(), (VaadinServletResponse) response.getVaadinResponse());
         }
 
         /**

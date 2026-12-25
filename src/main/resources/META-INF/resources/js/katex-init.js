@@ -1,7 +1,17 @@
 /**
  * KaTeX Integration
- * Loads KaTeX from a CDN and exposes a safe render helper for AI tutor chat
- * messages. Mirrors the CDN-loading pattern used by graspable-math-init.js.
+ * Loads KaTeX and exposes a safe render helper for AI tutor chat messages.
+ *
+ * katex/<version>/ holds unmodified files of the npm package
+ * (https://registry.npmjs.org/katex/-/katex-<version>.tgz): the minified
+ * stylesheet and scripts from dist/, their fonts as woff2 only, which every
+ * supported browser reads, and LICENSE as LICENSE.txt. The package has no
+ * licence text for the fonts: fonts/OFL.txt adds it, with the copyright the font
+ * files state.
+ * An upgrade adds the new version's directory with that OFL.txt, removes the old
+ * one and changes KATEX_VERSION. A browser may use its old copy of this script
+ * for another hour: it then asks for the removed directory, and formulas stay
+ * plain LaTeX text until that copy expires.
  */
 
 (function () {
@@ -10,7 +20,7 @@
     }
 
     var KATEX_VERSION = "0.16.46";
-    var BASE = "https://cdn.jsdelivr.net/npm/katex@" + KATEX_VERSION + "/dist/";
+    var BASE = "/js/katex/" + KATEX_VERSION + "/";
 
     var ready = false;
     var pending = [];
@@ -51,18 +61,14 @@
         var link = document.createElement("link");
         link.rel = "stylesheet";
         link.href = BASE + "katex.min.css";
-        link.setAttribute("integrity", "sha384-hW6ZmmePRD2f/9cuxGE6C9faGprtIBOme5OLUiEjtRKMTN67tY23ur9eAi21H8De");
-        link.setAttribute("crossorigin", "anonymous");
         link.setAttribute("data-katex", "1");
         document.head.appendChild(link);
     }
 
-    function loadScript(src, onload, integrity) {
+    function loadScript(src, onload) {
         var s = document.createElement("script");
         s.src = src;
         s.defer = true;
-        s.setAttribute("integrity", integrity);
-        s.setAttribute("crossorigin", "anonymous");
         s.onload = onload;
         s.onerror = function () {
             console.error("[KaTeX] Failed to load:", src);
@@ -71,19 +77,9 @@
     }
 
     loadCss();
-    loadScript(
-        BASE + "katex.min.js",
-        function () {
-            loadScript(
-                BASE + "contrib/auto-render.min.js",
-                function () {
-                    flushPending();
-                },
-                "sha384-bjyGPfbij8/NDKJhSGZNP/khQVgtHUE5exjm4Ydllo42FwIgYsdLO2lXGmRBf5Mz"
-            );
-        },
-        "sha384-FVvsvR4UzyIP8Y5hVvHjOfjVh+LWV78ll63SYx1t+nuuMPGMAihB8dJ2YsYyg1Wb"
-    );
+    loadScript(BASE + "katex.min.js", function () {
+        loadScript(BASE + "contrib/auto-render.min.js", flushPending);
+    });
 
     /**
      * Render AI message text into el. Sets textContent first (XSS-safe and a
