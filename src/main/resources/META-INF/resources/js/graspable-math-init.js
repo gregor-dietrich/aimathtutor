@@ -10,6 +10,8 @@ var graspableCanvasFailed = false;
 // The equations whose steps may complete the problem, by ID: the loaded ones, and the copies and cases of one that may.
 // An ID survives undo and redo.
 var problemEquationIds = new Set();
+// The equations with a number that is being dragged to another value. The step is reported when the drag ends.
+var draggedEquations = new Set();
 
 // Global initialization function
 window.initializeGraspableMath = function () {
@@ -257,23 +259,43 @@ function reportSteps(derivation) {
         lastKnownEq = derivation.getLastModel().to_ascii();
     });
 
+    var reportChange = function () {
+        // The first row's action says how the equation was made, not what was done to it
+        var isStep = derivation.rows.length > 1;
+        var action = isStep && derivation.getLastRow().action;
+        report(
+            (action && action.name) || "math_step",
+            isStep ? derivation.rows.at(-2).model.to_ascii() : lastKnownEq,
+            derivation.getLastModel().to_ascii()
+        );
+    };
+
     derivation.events.on("change.tutor", function (event) {
-        var currentEq = derivation.getLastModel().to_ascii();
-        // Only a change within a row names the row. It goes on to the rows below, so the last one reports it. The
-        // library locks the first row while the equation follows the one it was made from, which reports it instead.
-        var reportedElsewhere = event.row !== undefined
+        // Only a change within a row names the row
+        var isWithinRow = event.row !== undefined;
+
+        // A dragged number changes the equation at every value on the way. Only the first row's numbers can be dragged:
+        // the library locks the rows below. It leaves out its own "end-of-interaction" when Shift is held at the end.
+        var pointer = isWithinRow && derivation.rows[0].view?.interaction_handler;
+        if (pointer && pointer.active_handler) {
+            draggedEquations.add(derivation);
+            pointer.events.on("drag_end.tutor", function () {
+                if (draggedEquations.delete(derivation) && derivation.getLastModel().to_ascii() !== lastKnownEq) {
+                    reportChange();
+                    lastKnownEq = derivation.getLastModel().to_ascii();
+                }
+            });
+            return; // lastKnownEq stays the expression from before the drag
+        }
+
+        // A change within a row goes on to the rows below, so the last one reports it. The library locks the first row
+        // while the equation follows the one it was made from, which reports it instead.
+        var reportedElsewhere = isWithinRow
             && (event.row < derivation.rows.length - 1 || derivation.rows[0].model.settings.get("locked"));
         if (!reportedElsewhere) {
-            // The first row's action says how the equation was made, not what was done to it
-            var isStep = derivation.rows.length > 1;
-            var action = isStep && derivation.getLastRow().action;
-            report(
-                (action && action.name) || "math_step",
-                isStep ? derivation.rows.at(-2).model.to_ascii() : lastKnownEq,
-                currentEq
-            );
+            reportChange();
         }
-        lastKnownEq = currentEq;
+        lastKnownEq = derivation.getLastModel().to_ascii();
     });
 
     // Listen to undo events
@@ -294,9 +316,10 @@ function reportSteps(derivation) {
 window.graspableMathUtils = {
     clearCanvas: function () {
         console.log("[GM] Clearing canvas...");
-        // Outside the try below, so that both also go when the library fails to clear
+        // Outside the try below, so that all of these also go when the library fails to clear
         document.querySelector("#graspable-canvas > .gm-unreadable")?.remove();
         problemEquationIds.clear();
+        draggedEquations.clear();
         if (window.graspableCanvas) {
             try {
                 // A term still held in a drag or an open formula editor would change the old problem and report that,

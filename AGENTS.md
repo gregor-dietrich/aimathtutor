@@ -254,6 +254,10 @@ however.
     the equations apart by ID and sends `canComplete` with each step. This is no
     protection against cheating: a student can retype a loaded equation (#495),
     and a crafted client can send any step.
+  - **Dragging a number is one step:** the canvas's "scrub" tool changes the
+    equation at every value the pointer passes. The script reports one step when
+    the drag ends, so a target that is only passed does not complete a problem,
+    and a drag back to the first value reports nothing.
   - **Trust in graspablemath.com (accepted risk):** `js/graspable-math-init.js`
     loads the version-pinned library from graspablemath.com with Subresource
     Integrity, but its two stylesheets (`shared/fonts/fonts.css`,
