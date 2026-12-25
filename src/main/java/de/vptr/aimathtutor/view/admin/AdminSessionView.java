@@ -104,8 +104,8 @@ public class AdminSessionView extends AbstractAdminView {
         this.statusBadge.addThemeVariants(BadgeVariant.CONTRAST);
 
         final var titleRow = new Div(title, this.statusBadge);
-        titleRow.getStyle().set("display", "flex").set("align-items", "center").set("gap", "12px").set("margin-bottom",
-                "4px");
+        titleRow.getStyle().set("display", "flex").set("align-items", "center").set("gap", "var(--vaadin-gap-m)")
+                .set("margin-bottom", "var(--vaadin-gap-xs)");
         this.add(titleRow);
 
         this.headerSubtitle = new Span("Loading session information...");
@@ -120,7 +120,8 @@ public class AdminSessionView extends AbstractAdminView {
 
         final var statsRow = new Div(this.actionsCard, this.correctActionsCard, this.successRateCard, this.hintsCard);
         statsRow.setWidthFull();
-        statsRow.getStyle().set("display", "grid").set("grid-template-columns", "repeat(4, 1fr)").set("gap", "14px");
+        statsRow.getStyle().set("display", "grid").set("grid-template-columns", "repeat(4, 1fr)").set("gap",
+                "var(--vaadin-gap-m)");
         this.add(statsRow);
 
         // Row 2: session context KPI cards
@@ -131,7 +132,8 @@ public class AdminSessionView extends AbstractAdminView {
 
         final var contextRow = new Div(this.studentCard, this.exerciseCard, this.startTimeCard, this.endTimeCard);
         contextRow.setWidthFull();
-        contextRow.getStyle().set("display", "grid").set("grid-template-columns", "repeat(4, 1fr)").set("gap", "14px");
+        contextRow.getStyle().set("display", "grid").set("grid-template-columns", "repeat(4, 1fr)").set("gap",
+                "var(--vaadin-gap-m)");
         this.add(contextRow);
 
         // Row 3: final expression (single full-width card)
@@ -155,12 +157,12 @@ public class AdminSessionView extends AbstractAdminView {
         final var accentBar = new GlassAccentBar();
         final var cardTitle = new Span("Interactions & Feedback");
         cardTitle.addClassName(AppStyles.CARD_TITLE);
-        cardTitle.getStyle().set("padding", "12px 16px 4px");
+        cardTitle.getStyle().set("padding", "var(--vaadin-padding-m) var(--vaadin-padding-l) var(--vaadin-padding-xs)");
 
         this.interactionsGrid = new Grid<>(AiInteractionViewDto.class, false);
         this.interactionsGrid.addThemeVariants(GridVariant.ROW_STRIPES);
         this.interactionsGrid.setWidthFull();
-        this.interactionsGrid.getStyle().set("padding", "0 8px 8px");
+        this.interactionsGrid.getStyle().set("padding", "0 var(--vaadin-padding-s) var(--vaadin-padding-s)");
 
         this.interactionsGrid.addColumn(interaction -> this.dateTimeFormatter.formatDateTime(interaction.created))
                 .setHeader("Time").setFlexGrow(0).setWidth(AppConstants.GRID_ACTION_WIDTH);

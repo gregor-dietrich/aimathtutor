@@ -100,8 +100,8 @@ public class AdminDashboardView extends AbstractAdminView {
 
         final var kpiRow1 = new Div(this.activeStudentsCard, this.totalUsersCard, this.publishedExercisesCard);
         kpiRow1.setWidthFull();
-        kpiRow1.getStyle().set("display", "grid").set("grid-template-columns", "repeat(3, 1fr)").set("gap", "14px")
-                .set("margin-bottom", "6px");
+        kpiRow1.getStyle().set("display", "grid").set("grid-template-columns", "repeat(3, 1fr)")
+                .set("gap", "var(--vaadin-gap-m)").set("margin-bottom", "var(--vaadin-gap-xs)");
         this.add(kpiRow1);
 
         // Row 2: Total Sessions, Completed Sessions, Today's Sessions, Avg Success Rate
@@ -113,8 +113,8 @@ public class AdminDashboardView extends AbstractAdminView {
         final var kpiRow2 = new Div(this.totalSessionsCard, this.completedSessionsCard, this.todaySessionsCard,
                 this.avgSuccessRateCard);
         kpiRow2.setWidthFull();
-        kpiRow2.getStyle().set("display", "grid").set("grid-template-columns", "repeat(4, 1fr)").set("gap", "14px")
-                .set("margin-bottom", "6px");
+        kpiRow2.getStyle().set("display", "grid").set("grid-template-columns", "repeat(4, 1fr)")
+                .set("gap", "var(--vaadin-gap-m)").set("margin-bottom", "var(--vaadin-gap-xs)");
         this.add(kpiRow2);
 
         // Row 3: Sessions per Day (wider) + Completion Rate Distribution (narrower)

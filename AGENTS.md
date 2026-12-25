@@ -612,6 +612,8 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
   - Checkstyle `RegexpSinglelineJava` `BaseThemeCoupling` rejects `--lumo-*`,
     `--aura-*` (also their private `--_lumo-*`/`--_aura-*`), `LUMO_*` and
     `AURA_*` in Java.
+  - Checkstyle `Regexp` `LiteralSpacing` rejects a `px`, `em` or `rem` length
+    as an inline padding, margin or gap in Java.
 - **The base-theme bridge** at the top of `styles.css` and the design
   stylesheets are the only places `--lumo-*` and `--aura-*` appear.
   - Each `--app-*` token takes Lumo's value and falls back to Aura's, so it
@@ -623,7 +625,7 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
   - So they reference only `--lumo-*`/`--aura-*`, never `--vaadin-*` colours:
     Vaadin registers six of those as `<color>`, which fixes them to one colour
     on `<html>`. Read a `--vaadin-*` colour where it is used.
-  - `AppStylesTest` pins every `AppStyles` name against the stylesheet.
+  - `AppStylesTest` pins every `AppStyles` name against the stylesheets.
 - **Designs** are one stylesheet each under `META-INF/resources/designs/`,
   keyed on `html[data-design]` (Vellum's contrast badge keys on
   `html[data-base="aura"]`); the Lumo designs feed private `--design-*`
@@ -854,6 +856,11 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
     gmath 3.5.16 cannot switch from dark back to light (`setDarkTheme(false)`
     throws and the class stays), so these overrides follow gmath, not the
     scheme, and the workspace stays dark until the next page load.
+  - The canvas's tint follows the same class. Each design sets it as
+    `--design-canvas-l` and `--design-canvas-d`, which `styles.css` hands to
+    gmath's `--gm-canvas-background-color`. Keep the dark tint opaque: gmath's
+    dark menus use the same colour, and after a switch from dark to light its
+    light ink would stand on the light page (measured: barely visible).
 - **Never load Lumo and Aura together.** `styles.css`'s `--app-*` tokens
   resolve as `var(--lumo-…, <aura>)`, so with both loaded they silently take
   Lumo's values. The base theme changes only between page loads.

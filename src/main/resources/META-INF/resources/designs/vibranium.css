@@ -23,6 +23,8 @@ html[data-design="vibranium"] {
     --design-warning-d: #ff9a2e;
     --design-font: "Chakra Petch", system-ui, sans-serif;
     --design-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    --design-canvas-l: #ffffff;
+    --design-canvas-d: #120a1d;
     --design-gold: light-dark(#a87a06, #f2c230);
     --design-violet: light-dark(#5b1fc4, #a970ff);
     --design-heading: light-dark(#3a1580, #f2c230);
@@ -77,6 +79,26 @@ html[data-design="vibranium"] .chat-bubble-tutor {
 html[data-design="vibranium"] .app-top-bar {
     background: light-dark(rgb(255 255 255 / .6), rgb(13 7 20 / .7));
     border-bottom: 1px solid var(--design-gold);
+}
+
+/*
+   The six stones before the application name: space, mind, reality, power, time, soul. On a narrower window they would
+   push the buttons beside the administration's title past the edge.
+*/
+@media (min-width: 721px) {
+    html[data-design="vibranium"] .app-name::before {
+        content: "";
+        width: 66px;
+        height: 8px;
+        margin-right: 12px;
+        background:
+            radial-gradient(circle, #2f6bff 3.5px, transparent 4px) 0 0 / 11px 8px no-repeat,
+            radial-gradient(circle, #f2c230 3.5px, transparent 4px) 11px 0 / 11px 8px no-repeat,
+            radial-gradient(circle, #e8233f 3.5px, transparent 4px) 22px 0 / 11px 8px no-repeat,
+            radial-gradient(circle, #8d3cff 3.5px, transparent 4px) 33px 0 / 11px 8px no-repeat,
+            radial-gradient(circle, #24c45c 3.5px, transparent 4px) 44px 0 / 11px 8px no-repeat,
+            radial-gradient(circle, #ff8a1f 3.5px, transparent 4px) 55px 0 / 11px 8px no-repeat;
+    }
 }
 
 html[data-design="vibranium"] vaadin-grid {

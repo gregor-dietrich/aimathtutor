@@ -34,14 +34,15 @@ public class ChartCard extends VerticalLayout {
         if (title != null && !title.isEmpty()) {
             final var titleSpan = new Span(title);
             titleSpan.addClassName(AppStyles.CARD_TITLE);
-            titleSpan.getStyle().set("padding", "12px 16px 0");
+            titleSpan.getStyle().set("padding", "var(--vaadin-padding-m) var(--vaadin-padding-l) 0");
             this.add(titleSpan);
         }
 
         this.chartContainer = new Div();
         this.chartContainer.setWidthFull();
         this.chartContainer.setHeightFull();
-        this.chartContainer.getStyle().set("min-height", "200px").set("padding", "8px 8px 4px");
+        this.chartContainer.getStyle().set("min-height", "200px").set("padding",
+                "var(--vaadin-padding-s) var(--vaadin-padding-s) var(--vaadin-padding-xs)");
         this.add(this.chartContainer);
     }
 

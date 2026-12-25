@@ -22,6 +22,9 @@ html[data-design="chalkboard"] {
     --design-warning-d: #f7b26a;
     --design-on-error-d: #1f2d26;
     --design-font: "Andika", system-ui, sans-serif;
+    --design-canvas-l: rgb(255 255 255 / .6);
+    --design-canvas-d: #1b2721;
+    --design-margin-line: light-dark(#e6a3a3, transparent);
     --design-grid: light-dark(#d9e4f3, rgb(236 238 230 / .055));
     --design-dust: light-dark(transparent, rgb(236 238 230 / .05));
     --design-line: light-dark(#25282d, rgb(236 238 230 / .75));
@@ -78,6 +81,16 @@ html[data-design="chalkboard"] .app-top-bar {
 
 html[data-design="chalkboard"][data-color-scheme="dark"] .app-top-bar {
     border-bottom: 5px solid #1c1610;
+}
+
+/* The exam sheet's red margin line by day, in the padding every page leaves at the left. */
+html[data-design="chalkboard"] .app-content {
+    background: linear-gradient(var(--design-margin-line), var(--design-margin-line)) 7px 0 / 2px 100% no-repeat;
+}
+
+/* The graph paper shows through the canvas's light tint; in fullscreen, the browser's black would. */
+html[data-design="chalkboard"] #graspable-canvas:not(:fullscreen) {
+    background-color: transparent;
 }
 
 html[data-design="chalkboard"] vaadin-button:not([theme~="primary"], [theme~="tertiary"], .app-top-bar vaadin-button) {

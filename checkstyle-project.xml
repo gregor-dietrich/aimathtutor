@@ -28,7 +28,7 @@
             <property name="illegalPkgs" value="" />
             <property name="illegalClasses" value="org.eclipse.microprofile.context.ManagedExecutor" />
             <message key="import.illegal"
-                value="Importing ManagedExecutor is not allowed — use AsyncDataLoader, or a service's VirtualThreads.perTask executor, instead." />
+                value="Importing ManagedExecutor is not allowed — use AsyncDataLoader, or a service''s VirtualThreads.perTask executor, instead." />
         </module>
         <!-- The app has no REST endpoints, and the write helpers show a WebApplicationException as an
              unexpected failure; see AGENTS.md "A service refuses with a plain ValidationException".
@@ -74,7 +74,7 @@
                 value="(?i)JOIN\s+FETCH\s+\w+\.(userGroupMetas|commentFlags|exercises|children|comments|users)\b" />
             <property name="ignoreComments" value="true" />
             <property name="message"
-                value="JOIN FETCH on a collection cannot coexist with pagination (HHH000104, in-memory paging). Use @BatchSize, a second 'WHERE id IN :ids' query, or drop the JOIN FETCH." />
+                value="JOIN FETCH on a collection cannot coexist with pagination (HHH000104, in-memory paging). Use @BatchSize, a second ''WHERE id IN :ids'' query, or drop the JOIN FETCH." />
         </module>
         <!-- The app runs on Lumo or Aura, so Java names no base-theme token or variant: the
              base-theme bridge in styles.css is the only place their tokens appear (AGENTS.md,
@@ -85,6 +85,19 @@
             <property name="ignoreComments" value="true" />
             <property name="message"
                 value="Java names no base-theme token or variant. Use a --vaadin-* property, an AppStyles token or class, or a theme-neutral variant constant instead of --lumo-*, --aura-*, LUMO_* or AURA_*." />
+        </module>
+        <!-- Inline spacing follows the theme's scale (AGENTS.md, "Theme-neutral styling"). Regexp, not
+             RegexpSinglelineJava: the formatter may put the value on the line after the property.
+             Known limit: a value that is not one string literal (a constant, a concatenation, a
+             ternary) gets past it. -->
+        <module name="Regexp">
+            <property name="id" value="Regexp.LiteralSpacing" />
+            <property name="format"
+                value="(&quot;(padding|margin|((row|column)-?)?[gG]ap)[a-zA-Z-]*&quot;\s*,|\.set(Padding|Margin|Gap|Spacing)\w*\()\s*&quot;[^&quot;]*\d(px|r?em)\b" />
+            <property name="illegalPattern" value="true" />
+            <property name="ignoreComments" value="true" />
+            <message key="illegal.regexp"
+                value="Inline padding, margins and gaps name no literal length. Use --vaadin-padding-* for padding and --vaadin-gap-* for margins and gaps." />
         </module>
     </module>
 </module>

@@ -25,7 +25,7 @@ public final class GraspableMathConnector {
         canvas.setId("graspable-canvas");
         canvas.getStyle().set("width", "100%").set("height", AppConstants.CANVAS_HEIGHT_WORKSPACE)
                 .set("border", "1px solid var(--vaadin-border-color)").set("border-radius", "var(--vaadin-radius-m)")
-                .set("background-color", "var(--vaadin-background-color)").set("margin-top", "1rem");
+                .set("margin-top", "var(--vaadin-gap-l)");
         return canvas;
     }
 

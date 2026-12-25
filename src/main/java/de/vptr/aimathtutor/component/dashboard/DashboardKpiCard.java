@@ -38,16 +38,16 @@ public class DashboardKpiCard extends VerticalLayout {
         final var content = new VerticalLayout();
         content.setPadding(true);
         content.setSpacing(false);
-        content.getStyle().set("padding", "14px 16px 12px");
+        content.getStyle().set("padding", "var(--vaadin-padding-m) var(--vaadin-padding-l)");
 
         final var titleLabel = new Span(label);
         titleLabel.getStyle().set("font-size", "11px").set("color", "var(--vaadin-text-color-secondary)")
                 .set("text-transform", "uppercase").set("font-weight", "700").set("letter-spacing", "0.8px")
-                .set("margin-bottom", "6px");
+                .set("margin-bottom", "var(--vaadin-gap-xs)");
 
         this.valueLabel = new Span(initialValue);
         this.valueLabel.getStyle().set("font-size", "30px").set("font-weight", "800")
-                .set("color", AppStyles.ACCENT_TEXT).set("line-height", "1.2").set("margin-bottom", "2px");
+                .set("color", AppStyles.ACCENT_TEXT).set("line-height", "1.2");
 
         this.trendLabel = new Span();
         this.trendLabel.getStyle().set("font-size", "12px").set("font-weight", "500");
