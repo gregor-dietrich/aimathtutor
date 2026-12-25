@@ -122,7 +122,8 @@ public class UserGroupService {
     }
 
     /**
-     * Completely replaces a user group (PUT semantics).
+     * Completely replaces a user group (PUT semantics). A non-null {@code groupDto.version} must equal the stored one,
+     * otherwise the update is refused as stale; null skips the check.
      *
      * @param publicId
      *            the group public ID to update
@@ -131,7 +132,8 @@ public class UserGroupService {
      * @return the updated {@link UserGroupViewDto}
      * @throws ValidationException
      *             if the group is not found, name is missing, displays as blank, holds U+0000 or is longer than
-     *             {@value AppConstants#USER_GROUP_NAME_MAX_LENGTH} characters, or the session has ended
+     *             {@value AppConstants#USER_GROUP_NAME_MAX_LENGTH} characters, the DTO's version is stale, or the
+     *             session has ended
      * @throws PermissionDeniedException
      *             if the caller may not edit groups
      */
@@ -145,10 +147,13 @@ public class UserGroupService {
         if (existingGroup == null) {
             throw new ValidationException("Group not found");
         }
+        existingGroup.requireVersion(groupDto.version);
 
         // Complete replacement (PUT semantics)
         existingGroup.name = groupDto.name;
         this.userGroupRepository.persist(existingGroup);
+        // @Version advances at flush: flush so the returned DTO carries the new version
+        this.userGroupRepository.flush();
 
         return new UserGroupViewDto(existingGroup);
     }

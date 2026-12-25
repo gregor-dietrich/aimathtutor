@@ -943,26 +943,26 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
   `LIKE` search terms drop it before the query (`SearchPatternUtil.escapeLike`);
   a search by email address sends only its blind index. Sign-in refuses a
   username holding it (see the login throttle).
-- **User, rank, lesson and exercise writes are version-checked.**
-  `UserService`, `UserRankService`, `LessonService` and `ExerciseService` refuse
-  an update whose non-null `version` differs from the stored one
-  (`BaseEntity.requireVersion`, `AppConstants.STALE_EDIT_MESSAGE`), after the
-  lock, permission and ceiling checks they have. A null version skips the check,
-  so an admin dialog sends the version it loaded (`toUserDto()`,
-  `toUserRankDto()`, `toLessonDto()`, `toExerciseDto()`; the lesson dialog also
-  copies it to the entity it saves), and adopts a returned version only from a
-  write that sent it and changed nothing the row shows: a row with its old
-  values and the new version would pass the check and undo the write. A user's
-  own settings (design, colour mode, avatars) carry
+- **User, group, rank, lesson and exercise writes are version-checked.**
+  `UserService`, `UserGroupService`, `UserRankService`, `LessonService` and
+  `ExerciseService` refuse an update whose non-null `version` differs from the
+  stored one (`BaseEntity.requireVersion`, `AppConstants.STALE_EDIT_MESSAGE`),
+  after the lock, permission and ceiling checks they have. A null version skips
+  the check, so an admin dialog sends the version it loaded (`toUserDto()`,
+  `toUserGroupDto()`, `toUserRankDto()`, `toLessonDto()`, `toExerciseDto()`; the
+  lesson dialog also copies it to the entity it saves), and adopts a returned
+  version only from a write that sent it and changed nothing the row shows: a
+  row with its old values and the new version would pass the check and undo the
+  write. A user's own settings (design, colour mode, avatars) carry
   `@OptimisticLock(excluded = true)` so they never make an admin's edit stale;
   a new self-service column gets it too, an admin-visible one never.
   `@DynamicUpdate` on `UserEntity` keeps a write from rewriting columns it did
   not change.
-  - **Overlapping lesson or exercise saves (accepted risk):** these updates take
-    no lock, so two that overlap can both pass the check. Hibernate's own
-    version check then fails the later one: nothing is overwritten, but it shows
-    the general "Failed to save" message and is logged at ERROR. Reopen it if
-    administrators report that message.
+  - **Overlapping group, lesson or exercise saves (accepted risk):** these
+    updates take no lock, so two that overlap can both pass the check.
+    Hibernate's own version check then fails the later one: nothing is
+    overwritten, but it shows the general "Failed to save" message and is logged
+    at ERROR. Reopen it if administrators report that message.
 - **Every user or rank write path a caller triggers must keep an active
   administrator** (activated, unbanned, rank holding every permission;
   `UserRepository.isActiveAdministrator`). A path that can remove one
