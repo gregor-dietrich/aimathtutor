@@ -315,8 +315,8 @@ function reportSteps(derivation) {
         lastKnownEq = derivation.getLastModel().to_ascii();
     });
 
-    // A change within a row adds no row, so the step starts from the last row as it was. If that row stays the same, as
-    // when the library's settings are saved, there is no step.
+    // A change within a row adds no row, so the step starts from the last row as it was. If that row stays the same,
+    // there is no step: the library also sends changes that change nothing, for example when its settings are saved.
     var reportChangeWithinRow = function () {
         var before = lastKnownEq;
         lastKnownEq = derivation.getLastModel().to_ascii();
@@ -331,10 +331,11 @@ function reportSteps(derivation) {
         }
     };
 
-    // "undo" and "redo" can take an equation away while its number is held. The drag would go on without it.
+    // "undo" and "redo" can take an equation away while a number in its first row, or a term in its last one, is held.
+    // The drag would go on without it.
     derivation.events.on("removed.tutor", function () {
         draggedEquations.delete(derivation);
-        derivation.rows[0]?.view?.interaction_handler?.cancelDraggingIfDragging();
+        derivation.rows.forEach(function (row) { row.view?.interaction_handler?.cancelDraggingIfDragging(); });
     });
 
     // Whether a change within a row was made in this equation, until the last row reports it
