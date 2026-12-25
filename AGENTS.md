@@ -291,9 +291,9 @@ however.
   - An inline script belongs in the page before it is sent (`@Inline`, an
     `IndexHtmlRequestListener`), where it gets the nonce. A script loaded later
     is a file of the application, the Graspable Math library excepted. Load it
-    with `AppScripts.load`, not `Page.addJavaScript`: that names the
-    application's version in the URL, since a browser may use its copy of a URL
-    for an hour without asking.
+    with `AppScripts.load`, which names the application's version in the URL,
+    not with `Page.addJavaScript`: a browser may use its copy of a URL for an
+    hour without asking.
   - Leave Vaadin's `contentSecurityPolicy` setting off: every other mode puts
     Vaadin's own nonce on the scripts, which this policy does not hold, and
     `strict` makes `executeJs` with a string throw.
