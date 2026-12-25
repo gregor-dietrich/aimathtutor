@@ -158,7 +158,7 @@ public class MathWorkspaceView extends HorizontalLayout implements BeforeEnterOb
         controls.add(generateProblemButton, customProblemButton, resetButton);
         leftPanel.add(header, this.graspableCanvas, controls);
 
-        // Right side: AI Chat panel with built-in styling
+        // Right side: AI Chat panel
         final var avatars = AiChatUtil.getAvatars(this.authService.getCurrentUserEntity());
         this.chatPanel = new AiChatPanel(this::handleUserQuestion, avatars.userAvatar(), avatars.tutorAvatar());
 

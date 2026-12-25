@@ -187,7 +187,7 @@ public class ExerciseWorkspaceView extends HorizontalLayout implements BeforeEnt
             this.addCommentsSection(lowerPanel);
         }
 
-        // Right side: AI Chat panel with built-in styling
+        // Right side: AI Chat panel
         final var avatars = AiChatUtil.getAvatars(this.authService.getCurrentUserEntity());
         this.chatPanel = new AiChatPanel(this::handleUserQuestion, avatars.userAvatar(), avatars.tutorAvatar());
 
@@ -326,7 +326,7 @@ public class ExerciseWorkspaceView extends HorizontalLayout implements BeforeEnt
         return contentSection;
     }
 
-    /** Creates the hints section (below the canvas, or below the notice when Graspable Math is off). */
+    /** Creates the hints section. */
     private VerticalLayout createHintsSection() {
         final var hintsHeader = new H4("Hints");
         this.hintsPanel = new VerticalLayout();

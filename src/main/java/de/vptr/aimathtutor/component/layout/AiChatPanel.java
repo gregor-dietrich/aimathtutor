@@ -89,7 +89,7 @@ public class AiChatPanel extends VerticalLayout {
                 .set("flex-direction", "column").set("overflow", "hidden");
 
         // Tell the stylesheet how far down the page starts, the topbar's height, so that the panel
-        // beside it fills exactly from there to the viewport bottom, also after the window's size
+        // beside it reaches from there to the viewport bottom, also after the window's size
         // changes. The top is the parent's: in a narrow window the panel is below the page's first
         // part, and its own top would give a wrong height once a wider window puts it beside that.
         this.addAttachListener(e -> {

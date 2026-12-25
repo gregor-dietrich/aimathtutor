@@ -43,9 +43,8 @@ import de.vptr.aimathtutor.util.AppStyles;
 import de.vptr.aimathtutor.util.NotificationUtil;
 
 /**
- * What the views with a math canvas share: only a step the canvas says may complete the problem does so. A subclass
- * declares its view with {@code @Spy} and {@code @InjectMocks} and opens it with a problem whose target is
- * {@link #TARGET}.
+ * What the views with a math canvas share. A subclass declares its view with {@code @Spy} and {@code @InjectMocks} and
+ * opens it with a problem whose target is {@link #TARGET}.
  */
 abstract class AbstractWorkspaceViewTest {
 
@@ -158,7 +157,8 @@ abstract class AbstractWorkspaceViewTest {
         this.open();
 
         assertTrue(this.view().hasClassName(AppStyles.CHAT_BELOW));
-        assertInstanceOf(AiChatPanel.class, this.view().getComponentAt(1));
+        final var chat = assertInstanceOf(AiChatPanel.class, this.view().getComponentAt(1));
+        assertTrue(chat.hasClassName(AppStyles.CHAT_PANEL));
     }
 
     /** Asserts which of the steps completed the problem, and that each of them was sent for feedback. */

@@ -168,9 +168,10 @@ html[data-color-scheme="dark"] {
 
 /*
    Page with the tutor chat (AiChatPanel) beside it. The chat takes 30% of the width, so its input shrinks to leave room
-   for the Send button, and it ends at the window's lower edge (AiChatPanel sets --chat-top, where the page starts). The
-   chat must be the second child: on a window too narrow for both, such as a phone's, it goes below the page's first part
-   and above an optional third child, which is otherwise below the first.
+   for the Send button. It ends at the window's lower edge (AiChatPanel sets --chat-top, where the page starts), and once
+   the page is scrolled, higher by the top bar's height. The chat must be the second child: on a window too narrow for
+   both, such as a phone's, it goes below the page's first part and above an optional third child, which is otherwise
+   below the first.
 */
 .chat-below {
     display: grid;
