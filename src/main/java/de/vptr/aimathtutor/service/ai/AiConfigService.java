@@ -383,7 +383,7 @@ public class AiConfigService {
         final UserEntity user = this.requireConfigEditPermission(credentials);
 
         // Fired before the stale check: a refusal rolls back, and onConfigChanged then still evicts the keys. A row
-        // changed directly in SQL would otherwise stay cached, and every save of it be refused
+        // changed directly in SQL would otherwise stay cached, and a save of any value but the stored one be refused
         this.configChangedEvent
                 .fire(new AiConfigChangedEvent(updates.stream().map(update -> update.configKey).toList()));
 

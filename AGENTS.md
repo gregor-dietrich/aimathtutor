@@ -1346,11 +1346,11 @@ Encrypted columns cannot use SQL `LIKE`. Equality lookups use a companion
   transaction. Do not drop the generation check or either eviction;
   `AiConfigCacheRaceTest` pins all three. Do not narrow the observer to
   `AFTER_SUCCESS` either: a refused stale save rolls back, and a row changed in
-  SQL would then stay cached at its old value and have every save of it refused
-  (`AiConfigStaleSaveTest`). For the same reason the event is fired before the
-  stale check. The settings page loads its values through
-  `AiConfigService.getEffectiveConfig()` off the UI thread; that method stays
-  non-transactional so its reads fill the cache.
+  SQL would then stay cached at its old value and have every save of any value
+  but the stored one refused (`AiConfigStaleSaveTest`). For the same reason the
+  event is fired before the stale check. The settings page loads its values
+  through `AiConfigService.getEffectiveConfig()` off the UI thread; that method
+  stays non-transactional so its reads fill the cache.
 - **Host resolution:** the SSRF checks resolve hosts only through
   `HostResolver`; a test-scope `TestHostResolver` replaces it in every
   `@QuarkusTest`, so no test resolves a real host name; a class needing specific
