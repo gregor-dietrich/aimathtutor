@@ -10,6 +10,9 @@ var graspableCanvasFailed = false;
 // The equations whose steps may complete the problem, by ID: the loaded ones, and the copies and cases of one that may.
 // An ID survives undo and redo.
 var problemEquationIds = new Set();
+// The equations with a number that is being dragged to another value, each with the function that ends the drag by
+// reporting its one step.
+var draggedEquations = new Map();
 
 // Global initialization function
 window.initializeGraspableMath = function () {
@@ -107,6 +110,8 @@ function initializeCanvas() {
         // from gmath 3.5.16: check this again when the version changes).
         window.jQuery.globalEval = window.jQuery._evalUrl = function () {};
 
+        useThemeVariables();
+
         // Check if dark mode is active and set it BEFORE creating canvas
         var isDarkMode = document.documentElement.dataset.colorScheme === "dark";
 
@@ -147,6 +152,19 @@ function initializeCanvas() {
             server: "https://graspablemath.com",
         });
 
+        // Another tool, tapped with a second finger, takes the dragged number from the first without ending the drag. A
+        // first row with others below it then no longer listens, so it would never learn that the first finger left.
+        canvas.model.on("active_tool.tutor", function (event) {
+            canvas.model.dls().filter(isFirstRowHeld).forEach(function (derivation) {
+                var pointer = derivation.rows[0].view.interaction_handler;
+                pointer.abort_interaction();
+                pointer.mtouch.connected(true);
+                pointer.cancelDraggingIfDragging();
+                pointer.modeChanged(event.tool);
+            });
+            draggedEquations.forEach(function (reportDrag) { reportDrag(); });
+        });
+
         // On the model, so that loaded, copied and inserted equations are all covered. The library keeps one listener
         // per event name, hence the suffix.
         canvas.model.on("create.tutor", function (event) {
@@ -163,6 +181,42 @@ function initializeCanvas() {
         console.error("[GM] Error details:", error.stack);
         showCanvasError();
     }
+}
+
+// The library copies its default colours into each equation it creates, so its dark theme does not reach an equation
+// that is already on the canvas. As variables, the colours follow the class the library sets for its dark theme;
+// styles.css has their values. The boxes of the "arrange" tool and those of a text are here because the library's dark
+// theme leaves them white. "selection_color" has to stay a plain colour: the library calculates with it.
+// The library animates the ink by counting the digits in its value up or down, so never write a digit there: a fallback
+// such as "var(--name, #333)" would be broken during every animation.
+function useThemeVariables() {
+    var ink = { color: "var(--gm-equation-ink)", shadow_node_color: "var(--gm-equation-shadow)" };
+    var box = function (color, shadow) {
+        return { "background-color": "var(" + color + ")", "box-shadow": shadow };
+    };
+    var low = "0 3px 6px rgba(0, 0, 0, 0.23)";
+    var high = "0 10px 20px rgba(0, 0, 0, 0.19), 0 6px 6px rgba(0, 0, 0, 0.23)";
+
+    var boxes = {
+        bg_edit_active_style: box("--gm-equation-box", "none"),
+        bg_edit_dragging_style: box("--gm-equation-box-dragged", low),
+        bg_arrange_style: box("--gm-equation-box", low),
+        bg_arrange_active_style: box("--gm-equation-box", high),
+        bg_arrange_dragging_style: box("--gm-equation-box-dragged", high),
+    };
+
+    window.gmath.SettingsType.get("AlgebraView").defaults.setAll(ink);
+    window.gmath.SettingsType.get("TextBox").defaults.setAll(boxes);
+    window.gmath.SettingsType.get("Derivation").defaults.setAll({
+        ...ink,
+        ...boxes,
+        row_background_color: "var(--gm-equation-handle)",
+        handle_styles: {
+            background: "var(--gm-equation-handle)",
+            "border-color": "var(--gm-equation-handle-border)",
+            "border-width": "2px",
+        },
+    });
 }
 
 // The library's formula editor (MathQuill) puts the text parts of an expression into the page as HTML, so unescaped,
@@ -222,11 +276,15 @@ function showUnreadableMessage(unreadable, anyLoaded) {
     document.getElementById("graspable-canvas").prepend(message);
 }
 
+function isFirstRowHeld(derivation) {
+    return Boolean(derivation.rows[0]?.view?.interaction_handler?.active_handler);
+}
+
 // Reports the steps on an equation to the view, and remembers the copies and the cases of an equation that may complete
 // the problem.
 // The events and fields used here are read from gmath 3.5.16: check them again when its version changes.
 function reportSteps(derivation) {
-    // The expression before a change within an equation's only row. Some equations, such as a redone insert, get that
+    // The last row's expression before a change within a row. Some equations, such as a redone insert, get their first
     // row only after they were created: added_line sets it for them.
     var lastModel = derivation.getLastModel();
     var lastKnownEq = lastModel ? lastModel.to_ascii() : "";
@@ -257,23 +315,59 @@ function reportSteps(derivation) {
         lastKnownEq = derivation.getLastModel().to_ascii();
     });
 
-    derivation.events.on("change.tutor", function (event) {
-        var currentEq = derivation.getLastModel().to_ascii();
-        // Only a change within a row names the row. It goes on to the rows below, so the last one reports it. The
-        // library locks the first row while the equation follows the one it was made from, which reports it instead.
-        var reportedElsewhere = event.row !== undefined
-            && (event.row < derivation.rows.length - 1 || derivation.rows[0].model.settings.get("locked"));
-        if (!reportedElsewhere) {
-            // The first row's action says how the equation was made, not what was done to it
-            var isStep = derivation.rows.length > 1;
-            var action = isStep && derivation.getLastRow().action;
-            report(
-                (action && action.name) || "math_step",
-                isStep ? derivation.rows.at(-2).model.to_ascii() : lastKnownEq,
-                currentEq
-            );
+    // A change within a row adds no row, so the step starts from the last row as it was. If that row stays the same,
+    // there is no step: the library also sends changes that change nothing, for example when its settings are saved.
+    var reportChangeWithinRow = function () {
+        var before = lastKnownEq;
+        lastKnownEq = derivation.getLastModel().to_ascii();
+        if (lastKnownEq !== before) {
+            report("math_step", before, lastKnownEq);
         }
-        lastKnownEq = currentEq;
+    };
+
+    var reportDrag = function () {
+        if (draggedEquations.delete(derivation)) {
+            reportChangeWithinRow();
+        }
+    };
+
+    // "undo" and "redo" can take an equation away while a number in its first row, or a term in its last one, is held.
+    // The drag would go on without it.
+    derivation.events.on("removed.tutor", function () {
+        draggedEquations.delete(derivation);
+        derivation.rows.forEach(function (row) { row.view?.interaction_handler?.cancelDraggingIfDragging(); });
+    });
+
+    // Whether a change within a row was made in this equation, until the last row reports it
+    var changedHere = false;
+
+    derivation.events.on("change.tutor", function (event) {
+        // Only a change within a row names the row
+        var isWithinRow = event.row !== undefined;
+
+        // A dragged number changes the equation at every value on the way, and the step is reported when the drag ends.
+        // The number is in the first row: the library locks the rows below. Its "end-of-interaction" is of no use here,
+        // because it does not come when Shift is held at the release.
+        if (isWithinRow && isFirstRowHeld(derivation)) {
+            draggedEquations.set(derivation, reportDrag);
+            derivation.rows[0].view.interaction_handler.events.on("drag_end.tutor", reportDrag);
+            return; // lastKnownEq stays the expression from before the drag
+        }
+
+        // A change within a row goes on to the rows below, so the last one reports it, and to the equations that follow
+        // this one, which do not. The library replaces the model of a row that a change is passed on to.
+        changedHere ||= isWithinRow && event.new_model === event.old_model;
+        if (!isWithinRow) {
+            report(
+                derivation.getLastRow().action?.name || "math_step",
+                derivation.rows.at(-2).model.to_ascii(),
+                derivation.getLastModel().to_ascii()
+            );
+        } else if (changedHere && event.row === derivation.rows.length - 1) {
+            reportChangeWithinRow();
+            changedHere = false;
+        }
+        lastKnownEq = derivation.getLastModel().to_ascii();
     });
 
     // Listen to undo events
@@ -294,17 +388,20 @@ function reportSteps(derivation) {
 window.graspableMathUtils = {
     clearCanvas: function () {
         console.log("[GM] Clearing canvas...");
-        // Outside the try below, so that both also go when the library fails to clear
+        // Outside the try below, so that all of these also go when the library fails to clear
         document.querySelector("#graspable-canvas > .gm-unreadable")?.remove();
         problemEquationIds.clear();
+        draggedEquations.clear();
         if (window.graspableCanvas) {
             try {
                 // A term still held in a drag or an open formula editor would change the old problem and report that,
                 // and an equation held by its handle would be copied onto the cleared canvas. The reset also empties the
                 // undo history, so "undo" cannot bring an old problem back.
                 window.graspableCanvas.model.dls().forEach(function (derivation) {
-                    derivation.abortDerivationUserInteractions();
-                    derivation.rows.forEach(function (row) { row.dragend(); });
+                    derivation.rows.forEach(function (row) {
+                        row.view?.interaction_handler?.cancelDraggingIfDragging();
+                        row.dragend();
+                    });
                 });
                 window.graspableCanvas.controller.closeKeyboard();
                 window.graspableCanvas.controller.reset();

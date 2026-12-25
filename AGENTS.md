@@ -254,6 +254,12 @@ however.
     the equations apart by ID and sends `canComplete` with each step. This is no
     protection against cheating: a student can retype a loaded equation (#495),
     and a crafted client can send any step.
+  - **Dragging a number is one step:** the canvas's "scrub" tool changes the
+    equation at every value the pointer passes. The script reports one step when
+    the drag ends, or when another tool is chosen during it, so a target that is
+    only passed does not complete a problem, and a drag back to the first value
+    reports nothing. An equation that follows the dragged one (a copy, or one it
+    was substituted into) changes with it and reports no step of its own.
   - **Trust in graspablemath.com (accepted risk):** `js/graspable-math-init.js`
     loads the version-pinned library from graspablemath.com with Subresource
     Integrity, but its two stylesheets (`shared/fonts/fonts.css`,
@@ -872,6 +878,13 @@ this.someService.loadAsync(/* ... */).thenAccept(result -> {
     gmath's `--gm-canvas-background-color`. Keep the dark tint opaque: gmath's
     dark menus use the same colour, and after a switch from dark to light its
     light ink would stand on the light page (measured: barely visible).
+  - So do an equation's colours: gmath copies its defaults into each equation,
+    and its dark theme does not reach one already on the canvas. The script
+    therefore makes the defaults `--gm-equation-*` variables
+    (`useThemeVariables`), which `styles.css` sets for light and dark. gmath
+    animates the ink by counting the digits in its value up or down, so the
+    script names only the variable: with a fallback colour beside it, fraction
+    bars vanished during every animation on a light page (measured).
 - **Never load Lumo and Aura together.** `styles.css`'s `--app-*` tokens
   resolve as `var(--lumo-…, <aura>)`, so with both loaded they silently take
   Lumo's values. The base theme changes only between page loads.
