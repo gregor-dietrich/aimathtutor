@@ -16,6 +16,14 @@ on:
 permissions:
   contents: read
 
+env:
+  # Maven Central limits the rate of GitHub's runners at times, and its 429 fails the job. Google's
+  # public mirror therefore stands in for the repository with the ID central, without a fallback for
+  # a file it lacks. The mirror has that ID too: Maven ignores cached files recorded under another
+  # one, so every run would download them again. mvnw, which dependency-submission runs, still
+  # downloads Maven itself from Central.
+  MVN_MIRRORS: central:https://maven-central.storage-download.googleapis.com/maven2:central
+
 # Each job's timeout-minutes is three times its longest successful run between 2026-11-28 and
 # 2026-12-02, rounded up to a multiple of five minutes and at least ten, so a hung step does not
 # run for GitHub's default of six hours.
@@ -37,11 +45,12 @@ jobs:
       - name: Download the pinned JDK
         run: .github/download_jdk.sh
       - name: Set up JDK 25
-        uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: "jdkfile"
           jdk-file: ${{ runner.temp }}/jdk.tar.gz
           java-version: "25" # a label for a jdkfile: the step above picks the build
+          mvn-mirrors: ${{ env.MVN_MIRRORS }}
       - name: Cache Maven packages
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -141,11 +150,12 @@ jobs:
       - name: Download the pinned JDK
         run: .github/download_jdk.sh
       - name: Set up JDK 25
-        uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: "jdkfile"
           jdk-file: ${{ runner.temp }}/jdk.tar.gz
           java-version: "25" # a label for a jdkfile: the step above picks the build
+          mvn-mirrors: ${{ env.MVN_MIRRORS }}
       - name: Cache Maven packages
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -239,11 +249,12 @@ jobs:
       - name: Download the pinned JDK
         run: .github/download_jdk.sh
       - name: Set up JDK 25
-        uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: "jdkfile"
           jdk-file: ${{ runner.temp }}/jdk.tar.gz
           java-version: "25" # a label for a jdkfile: the step above picks the build
+          mvn-mirrors: ${{ env.MVN_MIRRORS }}
       - name: Cache Maven packages
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -286,11 +297,12 @@ jobs:
       - name: Download the pinned JDK
         run: .github/download_jdk.sh
       - name: Set up JDK 25
-        uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: "jdkfile"
           jdk-file: ${{ runner.temp }}/jdk.tar.gz
           java-version: "25" # a label for a jdkfile: the step above picks the build
+          mvn-mirrors: ${{ env.MVN_MIRRORS }}
       - name: Cache Maven packages
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
