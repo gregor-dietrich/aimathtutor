@@ -16,7 +16,7 @@
 # commit aef21145323716e649d4b888e03dd12bd44fa784). No signature shows whether somebody else holds the key:
 # before trusting it, read what Adoptium has said of it since the incident reported in December 2026
 # (github.com/adoptium/infrastructure/issues/4634). Then change the version, the URL and the checksum, to the
-# one sha256sum printed, and check again or delete what is said above of the checksum and the signature.
+# one sha256sum printed, and update or delete what is said above of the checksum and the signature.
 set -euo pipefail
 
 curl -fsSL --retry 3 --retry-all-errors --max-time 150 -o "$RUNNER_TEMP/jdk.tar.gz" \

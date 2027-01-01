@@ -19,10 +19,10 @@ permissions:
 env:
   # Maven Central limits the rate of GitHub's runners at times, and its 429 fails the job. Google's
   # public mirror therefore replaces it: the value is the mirror's ID, its URL and the repository ID
-  # it replaces. Both IDs are central, because Maven ignores cached files recorded under another one
-  # and would download them in every run until the cache key changes. dependency-submission keeps
-  # Central: its token can write to the repository, and no checksum list covers the plugin it
-  # downloads.
+  # it replaces. The mirror's ID is central too, because Maven ignores cached files recorded under
+  # another ID and would download them in every run until the cache key changes.
+  # dependency-submission still downloads from Central: its token can write to the repository, and
+  # no checksum list covers its plugin. The Maven cache it restores holds files from the mirror.
   # Accepted risk: there is no fallback, so a file the mirror lacks or cannot serve fails the job.
   # Reopen it (drop mvn-mirrors) if one does.
   MVN_MIRRORS: central:https://maven-central.storage-download.googleapis.com/maven2:central

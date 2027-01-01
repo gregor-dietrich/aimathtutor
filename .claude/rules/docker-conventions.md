@@ -97,11 +97,12 @@ paths:
     distribution has the new version, `TemurinBasePinTest` fails that PR;
     wait for the other tag, or set it by hand.
   - The `Base images` workflow runs on pull requests into `main` that change
-    `src/main/docker/**`, the script, `.github/download_jdk.sh` or the
-    workflow. It also fails when an image's `JAVA_VERSION` is not its tag's
-    version (a tag changed over an old digest). A change to either `FROM` line
-    needs a passing run: `main` has no required checks, and a run that never
-    started shows as nothing. Where none ran, run `make check-base-images`.
+    `src/main/docker/**`, `scripts/check_base_images.py`,
+    `.github/download_jdk.sh` or the workflow. It also fails when an image's
+    `JAVA_VERSION` is not its tag's version (a tag changed over an old
+    digest). A change to either `FROM` line needs a passing run: `main` has no
+    required checks, and a run that never started shows as nothing. Where
+    none ran, run `make check-base-images`.
   - The check allowlists what the pins carry: a new Env name or image-config
     key in a Temurin release fails it until `ALLOWED_ENV` or
     `ALLOWED_CONFIG_KEYS` in the script lists it. Before adding one, check that
