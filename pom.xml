@@ -162,6 +162,20 @@
   <build>
     <plugins>
       <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <configuration>
+          <!-- The JDK HttpClient's upgrade from cleartext HTTP/1.1 to HTTP/2 can lose every read buffer after
+          the first (#506), which then fails as a ProtocolException or hangs. Until the client has upgraded,
+          a server may send at most 65,535 bytes of body, so with this size the first read fits in one
+          buffer (default 16,384). Only surefire sets it: an *IT that uses the client needs it on failsafe
+          too. Merged with the parent's systemPropertyVariables. -->
+          <systemPropertyVariables>
+            <jdk.httpclient.bufsize>131072</jdk.httpclient.bufsize>
+          </systemPropertyVariables>
+        </configuration>
+      </plugin>
+      <plugin>
         <groupId>com.github.spotbugs</groupId>
         <artifactId>spotbugs-maven-plugin</artifactId>
         <configuration>
