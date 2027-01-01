@@ -22,7 +22,10 @@ env:
   # it replaces. The mirror's ID is central too, because Maven ignores cached files recorded under
   # another ID and would download them in every run until the cache key changes.
   # dependency-submission still downloads from Central: its token can write to the repository, and
-  # no checksum list covers its plugin. The Maven cache it restores holds files from the mirror.
+  # no checksum list covers its plugin.
+  # Accepted risk: the Maven cache that job restores holds files from the mirror, and some of them
+  # run beside its token. Reopen it (delete the Linux-m2- caches and drop the job's cache step) if
+  # the mirror is reported serving altered files.
   # Accepted risk: there is no fallback, so a file the mirror lacks or cannot serve fails the job.
   # Reopen it (drop mvn-mirrors) if one does.
   MVN_MIRRORS: central:https://maven-central.storage-download.googleapis.com/maven2:central
