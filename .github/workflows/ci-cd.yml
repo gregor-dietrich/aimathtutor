@@ -20,8 +20,9 @@ env:
   # Maven Central limits the rate of GitHub's runners at times, and its 429 fails the job. Google's
   # public mirror therefore replaces it: the value is the mirror's ID, its URL and the repository ID
   # it replaces. Both IDs are central, because Maven ignores cached files recorded under another one
-  # and would download them in every run until the cache key changes. mvnw, which
-  # dependency-submission runs, still gets its jar and Maven from Central.
+  # and would download them in every run until the cache key changes. dependency-submission keeps
+  # Central: its token can write to the repository, and no checksum list covers the plugin it
+  # downloads.
   # Accepted risk: there is no fallback, so a file the mirror lacks or cannot serve fails the job.
   # Reopen it (drop mvn-mirrors) if one does.
   MVN_MIRRORS: central:https://maven-central.storage-download.googleapis.com/maven2:central
@@ -304,7 +305,6 @@ jobs:
           distribution: "jdkfile"
           jdk-file: ${{ runner.temp }}/jdk.tar.gz
           java-version: "25" # a label for a jdkfile: the step above picks the build
-          mvn-mirrors: ${{ env.MVN_MIRRORS }}
       - name: Cache Maven packages
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
