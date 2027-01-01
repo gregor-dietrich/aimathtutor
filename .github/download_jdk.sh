@@ -4,8 +4,19 @@
 # API went offline on 2026-12-24 after a compromise of Adoptium's CI, and every job failed. The checksum is
 # the one Adoptium's container Dockerfiles have named since 2026-11-20, and the build's signature of
 # 2026-11-17 is valid.
-# Nothing proposes a newer build: when the Dockerfiles' Temurin base moves, change the version, the URL and
-# the checksum here too.
+# Nothing proposes a newer build: when the Dockerfiles' Temurin base moves, take that build here too. Save it
+# as jdk.tar.gz and the file at its URL plus ".sig" as jdk.sig, and run
+#   export GNUPGHOME="$(mktemp -d)"
+#   gpg --keyserver hkps://keyserver.ubuntu.com --recv-keys 3B04D753C9050D9A5D343F39843C48A565F8F04B
+#   gpg --verify jdk.sig jdk.tar.gz
+#   sha256sum jdk.tar.gz
+# gpg has to say "Good signature", made about when the build was released, name that primary key, and say
+# nothing against the key but that it is not certified: a revoked key gives a "Good signature" too. The
+# fingerprint is trusted because Adoptium's blog named it in 2022 (github.com/adoptium/blog.adoptium.net,
+# commit aef21145323716e649d4b888e03dd12bd44fa784). No signature shows whether somebody else holds the key:
+# before trusting it, read what Adoptium has said of it since the incident reported in December 2026
+# (github.com/adoptium/infrastructure/issues/4634). Then change the version, the URL and the checksum, to the
+# one sha256sum printed.
 set -euo pipefail
 
 curl -fsSL --retry 3 --retry-all-errors --max-time 150 -o "$RUNNER_TEMP/jdk.tar.gz" \
